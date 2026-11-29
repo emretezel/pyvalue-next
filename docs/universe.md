@@ -1,6 +1,6 @@
 # The stock universe
 
-What the universe holds at the end of the universe phase, on 2026-11-26, after the review of the two-fund universe. The universe is every company and security in `company` and `instrument`. How it is built is in `docs/architecture.md` and in ADR 0006, ADR 0009 to ADR 0017 and ADR 0020 to ADR 0023.
+What the universe holds at the end of the universe phase, on 2026-11-26, after the review of the two-fund universe. The universe is every company and security in `company` and `instrument`. How it is built is in `docs/architecture.md` and in ADR 0006, ADR 0009 to ADR 0017 and ADR 0020 to ADR 0023. On 2026-11-29 VTI moved to its September filing; what that changed is in the last section.
 
 ## In short
 
@@ -230,3 +230,41 @@ The other figures were worked out on 2026-11-26 with one-off scripts that are no
 - **Funds and property trusts:** from the security type the open identifier mapping (OpenFIGI) gives each ISIN, as ADR 0023 describes.
 
 The database holds no country for a company; the trading country is on each holding line.
+
+## The move to VTI's September filing, 2026-11-29
+
+VTI moved from its filing of 30 June 2026 to `0000036405-26-000663`, holdings of 30 September 2026, by the rule of ADR 0032, and the database was rebuilt. VXUS keeps its filing of 31 July 2026; its next one is due about 2026-12-30, after the subscription month.
+
+| Figure | 2026-11-26 | 2026-11-29 |
+|---|---|---|
+| Companies | 11,479 | 11,473 |
+| Securities (instruments) | 11,704 | 11,697 |
+| Companies with a legal-entity identifier | 7,603 | 7,605 |
+| Companies with more than one security | 224 | 223 |
+| VTI lines in the filing | 3,546 | 3,534 |
+| Holding lines stored | 11,734 | 11,728 |
+| Lines not loaded | 680 | 674: 102 debt or derivative, 53 without a valid ISIN, 31 receipts of a company already in, 488 kept out by decision |
+| Rows in `excluded.csv` | 493 | 497 |
+
+What changed among VTI's share lines:
+
+| Change | Securities |
+|---|---|
+| Gone | 105. 95 were in the universe and left it; 10 were already kept out by decision |
+| New | 93, all common shares trading in the United States |
+| Of the new, kept out | 4, below |
+| Of the new, already in the universe | 1: James Hardie's ordinary share, which VXUS's receipt is read as (ADR 0015) |
+| Of the new, added | 88 |
+| Gone and new, the same company under a new ISIN | 33 by name: reverse splits, Gates re-registered from the United Kingdom in Bermuda, Expro from the Netherlands in the Cayman Islands, Marqeta, Alight, Beyond Meat, New Fortress Energy. Exxon Mobil (as ExxonMobil Holdings, its new holding company) and ONEOK (as Falcon Topco) came back under new ISINs too |
+
+The four kept out, approved by the author on 2026-11-29. OpenFIGI classes the other 89 as common stock.
+
+| Security | Why it is out |
+|---|---|
+| Lument Finance Trust, Service Properties Trust | Property trusts under new ISINs: OpenFIGI classes both as REITs, and their old ISINs were already kept out (ADR 0023) |
+| Hyperscale Data's Class B | An unlisted line: no ticker, no OpenFIGI entry, no market price. The company stays through its listed share |
+| Next Bridge Hydrocarbons, filed under Meta Materials | An unlisted company, which Vanguard calls private equity |
+
+- **Decision rows on securities VTI dropped stay in the files** (ADR 0032): 10 in `excluded.csv` and 2 in `name.csv` are unused now. The load used 45 of the 47 name decisions.
+- **A name follows the filing.** ONEOK is stored as "Falcon Topco Inc", the name VTI files for its new holding company. `name.csv` is for vendor placeholders only (ADR 0012), so the name stays until a filing changes it.
+- **Requests made:** the filing, from `www.sec.gov`, and ten requests to OpenFIGI with the 93 new ISINs.

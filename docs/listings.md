@@ -1,6 +1,6 @@
 # The listings
 
-What the listings hold on 2026-11-27, after the first download of EODHD's symbol lists and the first pass of the agent. A listing says where a security trades and what the provider calls it there (`listing`, `provider_listing`). How one is determined is decided in ADR 0019, ADR 0026 and ADR 0027.
+What the listings hold on 2026-11-27, after the first download of EODHD's symbol lists and the first pass of the agent. A listing says where a security trades and what the provider calls it there (`listing`, `provider_listing`). How one is determined is decided in ADR 0019, ADR 0026 and ADR 0027. The listings after VTI's move to its September filing, on 2026-11-29, are in the last section.
 
 ## In short
 
@@ -126,3 +126,33 @@ What clears them:
 - **8,179 listings are on a line that carries the security's ISIN.** The other 130 are decided.
 - **A second run changes nothing** and writes the same report, byte for byte.
 - **A rebuild from the saved files gives the same listings.** Tried on a copy: `db migrate`, `universe load`, `symbols load`, `listings fill` gave the same 8,309 listings and the same report.
+
+## After the move to VTI's September filing, 2026-11-29
+
+The universe moved to VTI's filing of 30 September 2026 (`docs/universe.md`, ADR 0032), and the fill ran on a rebuilt database. No symbol list was downloaded again: the fill used the lists of 2026-11-27.
+
+| Figure | 2026-11-27 | 2026-11-29 |
+|---|---|---|
+| Securities in the universe | 11,704 | 11,697 |
+| Securities with a listing | 8,309 | 8,374, or 72% |
+| Companies with at least one listed security | 8,210 | 8,275 |
+| Filled by the rule | 8,026 | 8,087, of which 302 by ISIN alone |
+| Filled by a decision | 283 | 287 |
+| Decided to have no listing | 115 | 115 |
+| Market not served | 3,110 | 3,110 |
+| Undecided, on the report | 170 | 98 |
+
+80 securities left the report: all were VTI's, and the newer filing no longer holds them. 12 came onto it, all new in the filing:
+
+| Case | Securities | Decided |
+|---|---|---|
+| The ticker finds one line, which still carries the company's old ISIN | 4: American Bitcoin, Hyperscale Data, Solana Co, Xtend AI Robotics | Listing, by the agent, approved by the author. The fund's ISIN is the current one (Vanguard's file of 31 October agrees), and OpenFIGI ties it to the ticker |
+| Trades only over the counter, which is left out | 4: Private Bancorp of America, River City Bank, BioStem, Verdera Energy | Undecided |
+| Changed ISIN again after the filing | 2: Nakamoto, NextNRG. EODHD and Vanguard's October file show the newer ISIN | Undecided, until the next move |
+| EODHD's line carries the ISIN but states no venue | 1: American Savings Bank | Undecided, until a download gives the line a venue |
+| The filed ISIN is not the Nasdaq line's | 1: ABVC BioPharma, filed under a Cayman ISIN that OpenFIGI gives as BioKey Cayman, over the counter | Undecided |
+
+The 80 new listings' payloads were downloaded on the same day: 78 requests, 780 of the day's allowance, none failed; the other two lines had a saved payload. The statements load then stored statements for 8,261 companies, 65 more than on 2026-11-27, with 16,099 findings.
+
+- **8,240 listings are on a line that carries the security's ISIN.** The other 134 are decided.
+- **A second fill changes nothing,** and a second statements load gives the same rows and the same report, byte for byte.
