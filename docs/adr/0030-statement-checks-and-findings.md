@@ -1,6 +1,6 @@
 # ADR 0030: The statements load checks every row and reports what it finds
 
-- Status: Accepted
+- Status: Accepted. ADR 0033 settles the open point on corrections: rules in the load for the big patterns, then a committed corrections file.
 - Date: 2026-11-27
 - Settles: the second half of the first point ADR 0028 left open, what is checked when payloads are read into tables. It goes with ADR 0029, which decides the tables.
 

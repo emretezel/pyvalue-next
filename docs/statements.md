@@ -148,7 +148,7 @@ Of the original reports, five were later restated or re-presented by the compani
 ## What the next steps have to deal with
 
 - **Interim rows.** The next step reads quarters and half-years into the same tables, proven against their fiscal year.
-- **The corrections file.** The report is the work list; how an approved correction comes back into the tables is not decided.
+- **The corrections file.** The report is the work list. Decided on 2026-11-29 in ADR 0033: the big patterns are sampled against the companies' reports and fixed by rules in the load, then the gaps left in companies relevant to QARP are read company by company after the December refresh, and the corrections the author approves go into a committed file. The metrics are built after that.
 - **The cash figure.** Which cash figure each metric reads, decided with the QARP screen (above).
 - **Years that belong to another period, and wrong figures of financial companies.** Four of the 20 years checked against annual reports have one (above). Neither is caught by a check today.
 - **No check for a misdated year.** The payload cannot show one: for Amentum and EQ Resources it names December as the fiscal year end, and every yearly and quarterly row sits on a calendar date. The author decided on 2026-11-29 to build no check for it. The figures of such a year are right and only its date is off, so it is caught where the screen's passers are checked against their filings, and fixed through the corrections file.
