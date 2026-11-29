@@ -113,9 +113,22 @@ Every difference has a known cause:
 | A field the legacy did not store | Minority interest of Citigroup, Tesla, Intel, Palantir and SK Hynix in recent years (29) |
 | A lagging cash field | AMD's cash for 2020 to 2022 is the year before's balance in EODHD's `cash` field. The legacy chose between `cash` and `cashAndEquivalents` with EODHD's own total of cash and short-term investments; this load reads `cash` only. See below |
 
-## A defect found: the cash field lags a year
+## A defect found: two cash fields that disagree
 
-EODHD gives cash twice, as `cash` and `cashAndEquivalents`. On 242 yearly balance sheets since 2015, in 108 payloads, only `cashAndEquivalents` plus short-term investments equals EODHD's own total of cash and short-term investments; `cash` does not. On AMD's 2021 balance sheet, `cash` is 1,595 million dollars, the 2020 balance, and `cashAndEquivalents` is 2,535 million, the real one. The load stores `cash` as decided in ADR 0029, so these 242 rows hold a wrong cash figure. Nothing reports it yet.
+EODHD gives cash twice, as `cash` and `cashAndEquivalents`, beside short-term investments and its own total of cash and short-term investments. Where the two cash fields differ, the total shows which one fits. Measured on 2026-11-29 on the yearly balance sheets of the payloads since 2014, within 1%:
+
+| Which cash field fits the total | Balance sheets |
+|---|---|
+| Only `cash` | 3,582 |
+| Only `cashAndEquivalents` | 252, in 111 payloads |
+| Both | 886 |
+| Neither | 1,101 |
+
+Among the 252, `cash` is the year before's balance on AMD's 2020 to 2022 balance sheets: in 2021 it is 1,595 million dollars, the 2020 balance, and `cashAndEquivalents` is 2,535 million, the real one. On 53 it is the whole total, investments included, and on the rest some other figure. The load stores `cash`, as decided in ADR 0029, so these rows hold a wrong cash figure, while the stored total is right on them. Nothing reports it.
+
+The stored total and `cash` plus short-term investments also disagree: on 8,234 stored balance sheets the total equals `cash` alone and leaves the investments out. Which of the two is right there is not established.
+
+Which cash figure a metric reads is decided with the QARP screen (decided by the author on 2026-11-29), so the load is not changed for this.
 
 ## Against annual reports
 
@@ -136,5 +149,6 @@ Of the original reports, five were later restated or re-presented by the compani
 
 - **Interim rows.** The next step reads quarters and half-years into the same tables, proven against their fiscal year.
 - **The corrections file.** The report is the work list; how an approved correction comes back into the tables is not decided.
-- **The cash field.** A decision on the lagging cash field (above).
+- **The cash figure.** Which cash figure each metric reads, decided with the QARP screen (above).
 - **Years that belong to another period, and wrong figures of financial companies.** Four of the 20 years checked against annual reports have one (above). Neither is caught by a check today.
+- **No check for a misdated year.** The payload cannot show one: for Amentum and EQ Resources it names December as the fiscal year end, and every yearly and quarterly row sits on a calendar date. The author decided on 2026-11-29 to build no check for it. The figures of such a year are right and only its date is off, so it is caught where the screen's passers are checked against their filings, and fixed through the corrections file.
