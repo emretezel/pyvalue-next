@@ -678,8 +678,8 @@ def test_the_sample_documents_are_recorded_line_by_line(
             name="Vanguard Total Stock Market Index Fund",
             scope="US",
             sec_series_id="S000002848",
-            sec_filing_number="0000036405-26-000480",
-            holdings_date=date(2026, 6, 30),
+            sec_filing_number="0000036405-26-000663",
+            holdings_date=date(2026, 9, 30),
             sponsor_file_date=date(2026, 10, 31),
         ),
         Fund(

@@ -37,10 +37,10 @@ def test_the_scope_values_are_the_ones_the_fund_table_accepts() -> None:
     assert [scope.value for scope in Scope] == ["US", "NON_US"]
 
 
-def test_the_pins_are_the_filings_recorded_in_adr_0016() -> None:
-    """Changing a pin changes the universe, so the current ones are spelled out here."""
+def test_the_pins_are_the_filings_of_the_latest_move() -> None:
+    """Changing a pin changes the universe (ADR 0032), so the current ones are spelled out here."""
     assert [(fund.filing_number, fund.holdings_date) for fund in FUNDS] == [
-        ("0000036405-26-000480", date(2026, 6, 30)),
+        ("0000036405-26-000663", date(2026, 9, 30)),
         ("0000736054-26-000275", date(2026, 7, 31)),
     ]
 
@@ -75,7 +75,7 @@ def test_the_address_is_the_permanent_one_at_the_sec() -> None:
 
 def test_the_local_file_is_named_by_code_and_filing_number() -> None:
     """A newer pin gets a new file name, so an old download is never mistaken for it."""
-    assert FUNDS[0].filing_file_name == "VTI_0000036405-26-000480.xml"
+    assert FUNDS[0].filing_file_name == "VTI_0000036405-26-000663.xml"
     assert len({fund.filing_file_name for fund in FUNDS}) == 2
 
 
@@ -104,12 +104,12 @@ def test_a_file_for_another_holdings_date_is_refused(filings_dir: Path) -> None:
     path = filings_dir / vti.filing_file_name
     path.write_text(
         path.read_text(encoding="utf-8").replace(
-            "<repPdDate>2026-06-30</repPdDate>", "<repPdDate>2026-03-31</repPdDate>"
+            "<repPdDate>2026-09-30</repPdDate>", "<repPdDate>2026-06-30</repPdDate>"
         ),
         encoding="utf-8",
     )
 
-    with pytest.raises(FilingError, match="holdings date 2026-03-31, where .* 2026-06-30"):
+    with pytest.raises(FilingError, match="holdings date 2026-06-30, where .* 2026-09-30"):
         read_pinned_filing(path, vti)
 
 

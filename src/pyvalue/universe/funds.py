@@ -2,8 +2,9 @@
 
 The funds are fixed by ADR 0016 and the exact filings are pinned here by their
 SEC filing numbers (ADR 0009). To load newer holdings, change the filing
-numbers and dates here. To use another fund company, add its funds here and
-give the company an adapter.
+numbers and dates here: each fund moves to its newest filing once per
+subscription month (ADR 0032). To use another fund company, add its funds here
+and give the company an adapter.
 
 Author: Emre Tezel
 """
@@ -89,8 +90,8 @@ FUNDS: tuple[FundDefinition, ...] = (
         sponsor=Sponsor.VANGUARD,
         series_id="S000002848",
         registrant_cik=36405,
-        filing_number="0000036405-26-000480",
-        holdings_date=date(2026, 6, 30),
+        filing_number="0000036405-26-000663",
+        holdings_date=date(2026, 9, 30),
     ),
     FundDefinition(
         code="VXUS",

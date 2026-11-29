@@ -20,7 +20,7 @@ The funds themselves are chosen in ADR 0016. The row says which of a fund's docu
 
 | `fund_code` | `name` | `scope` | `sec_series_id` | `sec_filing_number` | `holdings_date` | `sponsor_file_date` |
 |---|---|---|---|---|---|---|
-| `VTI` | Vanguard Total Stock Market Index Fund | `US` | `S000002848` | `0000036405-26-000480` | `2026-06-30` | `2026-10-31` |
+| `VTI` | Vanguard Total Stock Market Index Fund | `US` | `S000002848` | `0000036405-26-000663` | `2026-09-30` | `2026-10-31` |
 | `VXUS` | Vanguard Total International Stock Index Fund | `NON_US` | `S000002932` | `0000736054-26-000275` | `2026-07-31` | `2026-10-31` |
 
 ## Notes

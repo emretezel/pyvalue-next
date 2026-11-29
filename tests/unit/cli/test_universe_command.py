@@ -55,7 +55,7 @@ def test_load_fills_the_database_and_says_what_it_did(
     assert output.err == ""
     assert output.out.splitlines() == [
         f"Database: {Path('data') / 'pyvalue.db'}",
-        "Filing VTI 0000036405-26-000480: already there",
+        "Filing VTI 0000036405-26-000663: already there",
         "Filing VXUS 0000736054-26-000275: already there",
         "Sponsor file VTI: already there",
         "Sponsor file VXUS: already there",
