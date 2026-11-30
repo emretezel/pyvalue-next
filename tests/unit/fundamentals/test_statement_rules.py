@@ -413,6 +413,18 @@ def test_the_chinese_interest_rule_holds_in_china_from_2019_only(country: str, y
     assert _found(result, Check.CHINESE_INTEREST_YEAR) == []
 
 
+def test_the_chinese_interest_rule_needs_other_figures_to_prove_the_quarters() -> None:
+    """The interest adds up once the rule has changed it, so it proves nothing about the rows."""
+    yearly = _years(income_2025={"revenue": 1300, "interest_expense": 108})
+    interim = _quarters(_INCOME, interest_expense=[20, 30, 25, 25])
+
+    ruled, found = apply_to_reported(_ISIN, _reported(yearly, interim), "CN")
+
+    assert found == ()
+    result = _read(yearly, interim, country="CN")
+    assert _found(result, Check.INTERIM_LENGTH_UNKNOWN) != []
+
+
 def test_the_chinese_interest_rule_reads_no_quarter_in_another_currency() -> None:
     """Such a quarter leaves the year's rows out of the interim reader, so the year stays."""
     yearly, interim = _chinese_interest()

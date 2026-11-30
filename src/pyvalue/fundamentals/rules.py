@@ -36,11 +36,18 @@ from types import MappingProxyType
 
 from pyvalue.fundamentals.checks import Check, Finding
 from pyvalue.fundamentals.fiscal_years import FiscalYear, fiscal_years
-from pyvalue.fundamentals.interim_build import Reading
+from pyvalue.fundamentals.interim_build import Build, Reading, fitting_builds, statement_build
 from pyvalue.fundamentals.interim_grid import Cadence, year_grid
 from pyvalue.fundamentals.rows import YEAR_MONTHS, Place, holds_nothing, whole
 from pyvalue.providers.eodhd import currency_of
-from pyvalue.providers.statements import Figure, Other, ReportedRow, ReportedStatements, Statement
+from pyvalue.providers.statements import (
+    FIGURES,
+    Figure,
+    Other,
+    ReportedRow,
+    ReportedStatements,
+    Statement,
+)
 
 # The countries some rules are limited to: those of the exchanges they were
 # read on (ISO 3166). The provider's patterns differ by market.
@@ -222,12 +229,16 @@ class _Reported:
         return _with(row, Figure.SHORT_TERM_DEBT, debt)
 
     def _quarters_of(
-        self, year: FiscalYear, interim: Mapping[date, ReportedRow], label: str | None
+        self, year: FiscalYear, interim: Mapping[date, ReportedRow], yearly: ReportedRow
     ) -> list[ReportedRow] | None:
-        """Return a year's interim income rows when they are quarters in the year's currency.
+        """Return a year's interim income rows when they are proven quarters in its currency.
 
         The dates are found as ADR 0034 finds them, so the rule reads the
-        quarters the interim reader will read.
+        quarters the interim reader will read. The rows must be quarters that
+        add up to the year by the income statement's other figures: the
+        interest the rule changes adds up by construction afterwards, so it
+        proves nothing about the rows' length, and the rule's premise is that
+        the rows are quarters.
         """
         if year.year_before is None:
             return None
@@ -235,10 +246,25 @@ class _Reported:
         if grid is None or grid.cadence is not Cadence.QUARTERS:
             return None
         rows = [interim[day] for day in grid.dates]
-        currency = None if label is None else currency_of(label)
+        currency = None if yearly.currency is None else currency_of(yearly.currency)
         for row in rows:
             if row.currency is not None and currency_of(row.currency) != currency:
                 return None
+        fits: list[frozenset[Build]] = []
+        for figure in FIGURES[Statement.INCOME]:
+            if figure is Figure.INTEREST_EXPENSE or not any(figure in row.figures for row in rows):
+                continue
+            amount = yearly.figures.get(figure)
+            values = [row.figures.get(figure) for row in rows]
+            fits.append(
+                fitting_builds(
+                    grid.cadence,
+                    None if amount is None else whole(amount),
+                    [None if each is None else whole(each) for each in values],
+                )
+            )
+        if statement_build(fits) is not Build.PARTS:
+            return None
         return rows
 
     def _yearly_income(self) -> dict[date, ReportedRow]:
@@ -262,7 +288,7 @@ class _Reported:
             if row is None or year.period_end.year < _CHINESE_INTEREST_FROM:
                 continue
             interest = row.figures.get(Figure.INTEREST_EXPENSE)
-            quarters = self._quarters_of(year, interim, row.currency)
+            quarters = self._quarters_of(year, interim, row)
             if interest is None or quarters is None:
                 continue
             amounts = [each.figures.get(Figure.INTEREST_EXPENSE) for each in quarters]

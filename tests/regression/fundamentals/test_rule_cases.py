@@ -1297,7 +1297,8 @@ def _interest(case: _SeriesCase) -> int | None:
     """Return the yearly interest after the rules on reported figures, or ``None`` if unchanged.
 
     The payload is rebuilt as the rule sees it: the year and the year before (so that the year
-    is proven), and the year's four quarters.
+    is proven), and the year's four quarters, whose revenue adds up to the year's as it did in
+    every case read, so that the rows are proven quarters.
     """
     name, _, _, country, _, year, quarters, _, _, _ = case
     end = _end(name)
@@ -1307,7 +1308,7 @@ def _interest(case: _SeriesCase) -> int | None:
             statement=Statement.INCOME,
             period_end=day,
             currency="CNY",
-            figures={Figure.REVENUE: Decimal(1), Figure.INTEREST_EXPENSE: Decimal(amount)},
+            figures={Figure.REVENUE: Decimal(4), Figure.INTEREST_EXPENSE: Decimal(amount)},
         )
         for day, amount in ((before, year), (end, year))
     )
