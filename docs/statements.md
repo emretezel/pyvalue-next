@@ -1176,7 +1176,7 @@ A trial on a copy of the database applied two rows read in step 1 for Huaxin Cem
 | Interest expense, 2022-12-31, 12 months | 384,272,085 (the rule's sum) | 406,554,646 | the rule's line, then `corrected`: 384272085 set to 406554646 |
 | A third row with a wrong `replaces` | 317,408,000 | 317,408,000 | `correction_not_applied`: out of date, the load reads 317408000 |
 
-The four quarters now add up exactly to the report's year. The trial's rows were not committed. They are proposed to the author as the file's first rows.
+The four quarters now add up exactly to the report's year. The author approved the two rows of the readings as the file's first rows the same day, and the load applies them (the third was a trial only).
 
 ### Step 3's first work list
 

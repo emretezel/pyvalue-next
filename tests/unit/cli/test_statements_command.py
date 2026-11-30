@@ -38,8 +38,13 @@ class _Screen(io.StringIO):
 
 @pytest.fixture
 def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fundamentals_samples: Path) -> Path:
-    """Return a temporary working folder after the listing fill and the download."""
+    """Return a temporary working folder after the listing fill and the download.
+
+    The sample payloads are made up, so the shipped corrections file, which is
+    about real companies, is not read: the load gets no corrections.
+    """
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("pyvalue.fundamentals.load.packaged_corrections", tuple)
     assert main(["db", "migrate"]) == 0
     with Database(tmp_path / "data" / "pyvalue.db").unit_of_work() as work:
         work.providers.save(Provider(provider_code="eodhd", name="EODHD"))

@@ -90,9 +90,12 @@ def workspace(
 
     The filings, Vanguard's files and the symbol lists are where the commands
     look for them, the four commands before the load have run, and each
-    sample payload is saved under the name the download gives it.
+    sample payload is saved under the name the download gives it. The sample
+    payloads are made up, so the shipped corrections file, which is about
+    real companies, is not read: the load gets no corrections.
     """
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("pyvalue.fundamentals.load.packaged_corrections", tuple)
     data = tmp_path / "data"
     for folder in ("sec", "vanguard", "eodhd"):
         (data / folder).mkdir(parents=True)

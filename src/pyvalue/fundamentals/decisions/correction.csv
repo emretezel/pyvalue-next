@@ -1,1 +1,3 @@
 isin,statement,period_end,months,action,figure,value,replaces,company,decided_on,decided_by,evidence
+CNE000000DC6,income_statement,2022-09-30,3,set,interest_expense,112009203,89726642,Huaxin Building Materials Group Co Ltd,2026-11-30,agent,"Q3 = 9M 261227426 (2022 Q3 report p.7, 其中：利息费用) minus 6M 149218223 (2022 half-year report p.37)"
+CNE000000DC6,income_statement,2022-12-31,12,set,interest_expense,406554646,384272085,Huaxin Building Materials Group Co Ltd,2026-11-30,agent,"2022 annual report p.79, 其中：利息费用"
