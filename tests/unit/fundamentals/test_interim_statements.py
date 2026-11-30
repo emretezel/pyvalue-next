@@ -476,12 +476,19 @@ def test_zero_interest_is_judged_against_the_balance_sheet_of_the_same_date() ->
 
     result = _read(yearly, interim)
 
-    emptied = sorted(
+    warned = sorted(
         (str(each.period_end), each.months)
         for each in result.findings
         if each.check is Check.ZERO_INTEREST_WITH_DEBT and each.months is not None
     )
-    assert emptied == [("2025-06-30", 3), ("2025-12-31", 3), ("2025-12-31", 12)]
+    assert warned == [("2025-06-30", 3), ("2025-12-31", 3), ("2025-12-31", 12)]
+    # Kept, not emptied (ADR 0035): the year and its four quarters.
+    kept = [
+        row.figures.get(Figure.INTEREST_EXPENSE)
+        for row in result.rows
+        if row.statement is _INCOME and row.period_end.year == 2025
+    ]
+    assert kept == [0] * 5
 
 
 def test_a_row_emptied_by_the_checks_is_not_stored_and_not_reported_again() -> None:

@@ -50,8 +50,10 @@ class Check(Enum):
     IMPOSSIBLE_NEGATIVE = "impossible_negative"
     ABSURD_VALUE = "absurd_value"
     PLACEHOLDER_CAPEX = "placeholder_capex"
-    ZERO_INTEREST_WITH_DEBT = "zero_interest_with_debt"
     # Warning.
+    # Emptied until ADR 0035: the zero was the report's figure in 7 of 11
+    # cases read, so it is kept.
+    ZERO_INTEREST_WITH_DEBT = "zero_interest_with_debt"
     GROSS_PROFIT_MISMATCH = "gross_profit_mismatch"
     BALANCE_SIDES_DIFFER = "balance_sides_differ"
     SCALE_STEP = "scale_step"
@@ -83,7 +85,6 @@ _FIGURE_LEFT_EMPTY: frozenset[Check] = frozenset(
         Check.IMPOSSIBLE_NEGATIVE,
         Check.ABSURD_VALUE,
         Check.PLACEHOLDER_CAPEX,
-        Check.ZERO_INTEREST_WITH_DEBT,
     }
 )
 
@@ -228,9 +229,10 @@ def is_zero_interest_with_debt(
 ) -> bool:
     """Say whether a zero interest expense sits beside debt on the same date.
 
-    With debt on the balance sheet, a zero is more likely a figure that was
-    not reported than free borrowing, and a metric would read it as
-    unlimited interest cover.
+    Such a zero is odd, but the companies' reports show it is more often true
+    than not: no interest-bearing debt, interest capitalised, a company with
+    no operations yet (ADR 0035). So it is kept, with a warning: a metric of
+    interest cover must decide what it means.
 
     Args:
         income: The income statement's figures.

@@ -13,8 +13,8 @@ GB00000D0016,DELTA PLC,LSE,DLT,cash_flow_statement,2026-06-30,,currencies_differ
 GB00000D0016,DELTA PLC,LSE,DLT,income_statement,2022-12-31,,length_not_proven,left_out,,no fiscal year ends 350 to 380 days before it
 US00000A0014,ALPHA CORP,US,ALPH,cash_flow_statement,2022-12-31,,length_not_proven,left_out,,no fiscal year ends 350 to 380 days before it
 US00000A0014,ALPHA CORP,US,ALPH,income_statement,2022-12-31,,length_not_proven,left_out,,no fiscal year ends 350 to 380 days before it
-US00000A0014,ALPHA CORP,US,ALPH,income_statement,2024-12-31,12,zero_interest_with_debt,figure_left_empty,interest_expense,interest expense 0 with debt on the balance sheet
-US00000A0014,ALPHA CORP,US,ALPH,income_statement,2025-03-31,3,zero_interest_with_debt,figure_left_empty,interest_expense,interest expense 0 with debt on the balance sheet
+US00000A0014,ALPHA CORP,US,ALPH,income_statement,2024-12-31,12,zero_interest_with_debt,warning,interest_expense,interest expense 0 with debt on the balance sheet
+US00000A0014,ALPHA CORP,US,ALPH,income_statement,2025-03-31,3,zero_interest_with_debt,warning,interest_expense,interest expense 0 with debt on the balance sheet
 US00000A0022,ALPHA CORP,US,ALPH-PA,income_statement,2025-12-31,,payloads_disagree,warning,net_income,"223200000 here, 203200000 in the payload of US00000A0014, which is read"
 US00000A0022,ALPHA CORP,US,ALPH-PA,income_statement,2025-12-31,,payloads_disagree,warning,revenue,"1300000000 here, 1250000000 in the payload of US00000A0014, which is read"
 US00000B0013,BETA INC,US,BETA,,2024-06-30,,off_chain,left_out,,the date is not one of the company's fiscal years

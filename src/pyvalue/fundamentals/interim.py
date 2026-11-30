@@ -409,8 +409,7 @@ class _Reader:
         stored: set[date] = set()
         for (statement, day, months), values in self._values.items():
             place = Place(isin=self._isin, statement=statement, period_end=day, months=months)
-            balance_sheet = self._balance_sheet_of(day) if statement is Statement.INCOME else {}
-            figures, found = clean_figures(place, values, balance_sheet)
+            figures, found = clean_figures(place, values)
             self.findings.extend(found)
             if not figures:
                 # The findings that emptied it are its report.
@@ -418,7 +417,8 @@ class _Reader:
             reported = self._interim[statement][day]
             total = reported.other.get(Other.LIABILITIES_AND_EQUITY)
             other = None if total is None else whole(total)
-            self.findings.extend(figure_warnings(place, figures, other))
+            balance_sheet = self._balance_sheet_of(day) if statement is Statement.INCOME else {}
+            self.findings.extend(figure_warnings(place, figures, other, balance_sheet))
             frozen = MappingProxyType(figures)
             if months is None:
                 rows.append(BalanceSheetRow(period_end=day, figures=frozen))

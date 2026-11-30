@@ -56,10 +56,11 @@ def test_every_check_has_the_outcome_of_adr_0030_and_adr_0034() -> None:
         "impossible_negative",
         "absurd_value",
         "placeholder_capex",
-        "zero_interest_with_debt",
     }
-    assert len(by_outcome[Outcome.WARNING]) == 11
+    assert len(by_outcome[Outcome.WARNING]) == 12
     assert "interim_does_not_add_up" in by_outcome[Outcome.WARNING]
+    # Emptied until ADR 0035, which keeps the zero with a warning.
+    assert "zero_interest_with_debt" in by_outcome[Outcome.WARNING]
 
 
 def test_a_finding_knows_its_outcome() -> None:

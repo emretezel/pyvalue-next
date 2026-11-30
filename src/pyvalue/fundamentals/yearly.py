@@ -281,10 +281,7 @@ class _Reader:
                     )
                     self._outliers.add((statement, day))
                     continue
-            balance_row = self._rows[day].get(Statement.BALANCE_SHEET)
-            figures, found = clean_figures(
-                place, rounded(row), {} if balance_row is None else rounded(balance_row)
-            )
+            figures, found = clean_figures(place, rounded(row))
             self.findings.extend(found)
             if not figures:
                 self.findings.append(
@@ -313,7 +310,11 @@ class _Reader:
         """Report what is odd about a yearly row that is stored."""
         total = row.other.get(Other.LIABILITIES_AND_EQUITY)
         other = None if total is None else whole(total)
-        self.findings.extend(figure_warnings(place, figures, other))
+        # An income statement's zero interest is judged against the debt on
+        # the balance sheet of the same date, as reported.
+        balance_row = self._rows[place.period_end].get(Statement.BALANCE_SHEET)
+        balance_sheet = {} if balance_row is None else rounded(balance_row)
+        self.findings.extend(figure_warnings(place, figures, other, balance_sheet))
         if place.statement in _SCALE_FIGURE:
             figure = _SCALE_FIGURE[place.statement]
             value = figures.get(figure)

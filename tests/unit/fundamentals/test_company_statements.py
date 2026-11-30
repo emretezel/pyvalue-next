@@ -373,8 +373,8 @@ def test_a_placeholder_capex_is_emptied() -> None:
     assert result.findings[-1].check is Check.PLACEHOLDER_CAPEX
 
 
-def test_zero_interest_beside_debt_on_the_balance_sheet_of_the_same_date_is_emptied() -> None:
-    """A metric would read it as unlimited interest cover."""
+def test_zero_interest_beside_debt_on_the_same_date_is_kept_with_a_warning() -> None:
+    """The zero was the report's figure in 7 of 11 cases read (ADR 0035)."""
     rows = [
         _row(_INCOME, "2024-12-31", revenue=1),
         _row(_INCOME, "2025-12-31", revenue=900, interest_expense=0),
@@ -386,7 +386,7 @@ def test_zero_interest_beside_debt_on_the_balance_sheet_of_the_same_date_is_empt
     income = next(
         row for row in result.rows if row.statement is _INCOME and row.period_end.year == 2025
     )
-    assert dict(income.figures) == {Figure.REVENUE: 900}
+    assert dict(income.figures) == {Figure.REVENUE: 900, Figure.INTEREST_EXPENSE: 0}
     assert (Check.ZERO_INTEREST_WITH_DEBT, _INCOME, "2025-12-31") in _checks(result)
 
 

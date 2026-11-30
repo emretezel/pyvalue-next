@@ -143,16 +143,13 @@ def rounded(row: ReportedRow) -> dict[Figure, int]:
 
 
 def clean_figures(
-    place: Place, figures: Mapping[Figure, int], balance_sheet: Mapping[Figure, int]
+    place: Place, figures: Mapping[Figure, int]
 ) -> tuple[dict[Figure, int], list[Finding]]:
     """Empty the figures of a row that cannot be true, and report each (ADR 0030).
 
     Args:
         place: The row.
         figures: Its figures, in whole units.
-        balance_sheet: The figures of the balance sheet of the same date, as
-            reported, or an empty mapping when there is none. An income
-            statement's zero interest is judged against its debt.
 
     Returns:
         The figures that are kept, and a finding for each that is not.
@@ -175,20 +172,14 @@ def clean_figures(
                 Figure.CAPITAL_EXPENDITURE,
             )
         )
-    if place.statement is Statement.INCOME and is_zero_interest_with_debt(kept, balance_sheet):
-        del kept[Figure.INTEREST_EXPENSE]
-        found.append(
-            place.finding(
-                Check.ZERO_INTEREST_WITH_DEBT,
-                "interest expense 0 with debt on the balance sheet",
-                Figure.INTEREST_EXPENSE,
-            )
-        )
     return kept, found
 
 
 def figure_warnings(
-    place: Place, figures: Mapping[Figure, int], liabilities_and_equity: int | None
+    place: Place,
+    figures: Mapping[Figure, int],
+    liabilities_and_equity: int | None,
+    balance_sheet: Mapping[Figure, int],
 ) -> list[Finding]:
     """Report what is odd about the figures of a row that is stored (ADR 0030).
 
@@ -197,8 +188,19 @@ def figure_warnings(
         figures: The figures that are stored.
         liabilities_and_equity: On a balance sheet, the provider's own total
             of liabilities and equity, in whole units, or ``None``.
+        balance_sheet: The figures of the balance sheet of the same date, as
+            reported, or an empty mapping when there is none. An income
+            statement's zero interest is judged against its debt.
     """
     found: list[Finding] = []
+    if place.statement is Statement.INCOME and is_zero_interest_with_debt(figures, balance_sheet):
+        found.append(
+            place.finding(
+                Check.ZERO_INTEREST_WITH_DEBT,
+                "interest expense 0 with debt on the balance sheet",
+                Figure.INTEREST_EXPENSE,
+            )
+        )
     if place.statement is Statement.INCOME and gross_profit_mismatch(figures):
         found.append(
             place.finding(
