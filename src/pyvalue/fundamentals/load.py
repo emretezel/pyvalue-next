@@ -1,9 +1,10 @@
 """The statements load: the saved payloads into the statement tables (ADR 0029, ADR 0030).
 
 ``pyvalue fundamentals load`` reads every saved fundamentals payload of the
-listings, works out each company's fiscal years and checks every row, and
-replaces the four statement tables as a whole. Everything it found is
-written to ``data/fundamentals/findings.csv``.
+listings, works out each company's fiscal years, reads the interim rows
+against them (ADR 0034), checks every row, and replaces the four statement
+tables as a whole. Everything it found is written to
+``data/fundamentals/findings.csv``.
 
 The load reads files and the database only: it never contacts the provider.
 It is plain code with no clock in it, so the same payloads give the same
@@ -36,14 +37,15 @@ from pyvalue.fundamentals.checks import Check, Finding, is_stale
 from pyvalue.fundamentals.errors import FundamentalsError
 from pyvalue.fundamentals.findings import Security, write_findings
 from pyvalue.fundamentals.report import DEFAULT_REPORT_DIR
-from pyvalue.fundamentals.saved_payloads import DEFAULT_PAYLOADS_DIR, payload_file
-from pyvalue.fundamentals.statements import (
+from pyvalue.fundamentals.rows import (
+    YEAR_MONTHS,
     BalanceSheetRow,
-    CompanyStatements,
     FlowRow,
-    Payload,
-    company_statements,
+    Period,
+    StatementRow,
 )
+from pyvalue.fundamentals.saved_payloads import DEFAULT_PAYLOADS_DIR, payload_file
+from pyvalue.fundamentals.statements import CompanyStatements, Payload, company_statements
 from pyvalue.providers import ProviderError
 from pyvalue.providers.eodhd import PROVIDER_CODE
 from pyvalue.providers.eodhd_statements import read_statements
@@ -72,8 +74,12 @@ class StatementsLoad:
     Attributes:
         companies: The companies with a listing at the provider.
         companies_stored: Those that have at least one statement stored.
-        periods: The reporting periods stored.
-        rows: The statements stored, by statement.
+        fiscal_year_ends: The reporting periods stored that end a fiscal year.
+        interim_dates: The reporting periods stored that are interim dates.
+        fiscal_year_rows: The statements of fiscal years stored, by statement:
+            12-month rows, and balance sheets on fiscal year ends.
+        interim_rows: The interim statements stored, by statement: 3-, 6- and
+            9-month rows, and balance sheets on interim dates.
         findings: The findings, by check, in the order of ``Check``. A check
             that found nothing is left out.
         report: Where the findings were written.
@@ -81,10 +87,22 @@ class StatementsLoad:
 
     companies: int
     companies_stored: int
-    periods: int
-    rows: Mapping[Statement, int]
+    fiscal_year_ends: int
+    interim_dates: int
+    fiscal_year_rows: Mapping[Statement, int]
+    interim_rows: Mapping[Statement, int]
     findings: Mapping[Check, int]
     report: Path
+
+
+def period_record(company_id: int, period: Period) -> ReportingPeriod:
+    """Return the row of ``reporting_period`` for a period to store, with its kind (ADR 0034)."""
+    return ReportingPeriod(
+        company_id=company_id,
+        period_end=period.period_end,
+        currency=period.currency,
+        kind=PeriodKind.FISCAL_YEAR_END if period.fiscal_year_end else PeriodKind.INTERIM,
+    )
 
 
 def income_record(company_id: int, row: FlowRow) -> IncomeStatement:
@@ -217,20 +235,26 @@ def _read(listed: _Listed) -> Payload | Finding:
     return Payload(isin=isin, preferred=listed.preferred, reported=reported)
 
 
-def _store(work: UnitOfWork, company_id: int, statements: CompanyStatements) -> Counter[Statement]:
-    """Add one company's periods and statements, and count the statements."""
-    stored: Counter[Statement] = Counter()
+def _is_interim(row: StatementRow, year_ends: set[date]) -> bool:
+    """Say whether a stored row is an interim one: shorter than a year, or on an interim date."""
+    if isinstance(row, FlowRow):
+        return row.months != YEAR_MONTHS
+    return row.period_end not in year_ends
+
+
+def _store(
+    work: UnitOfWork, company_id: int, statements: CompanyStatements
+) -> tuple[Counter[Statement], Counter[Statement]]:
+    """Add one company's periods and statements.
+
+    Returns:
+        The statements stored, by statement: of fiscal years, and interim.
+    """
+    year_ends = {period.period_end for period in statements.periods if period.fiscal_year_end}
     for period in statements.periods:
-        work.reporting_periods.add(
-            ReportingPeriod(
-                company_id=company_id,
-                period_end=period.period_end,
-                currency=period.currency,
-                # Every period the load stores is a fiscal year end until it
-                # reads interim rows (ADR 0034).
-                kind=PeriodKind.FISCAL_YEAR_END,
-            )
-        )
+        work.reporting_periods.add(period_record(company_id, period))
+    fiscal: Counter[Statement] = Counter()
+    interim: Counter[Statement] = Counter()
     for row in statements.rows:
         if isinstance(row, BalanceSheetRow):
             work.balance_sheets.add(balance_sheet_record(company_id, row))
@@ -238,8 +262,8 @@ def _store(work: UnitOfWork, company_id: int, statements: CompanyStatements) -> 
             work.income_statements.add(income_record(company_id, row))
         else:
             work.cash_flow_statements.add(cash_flow_record(company_id, row))
-        stored[row.statement] += 1
-    return stored
+        (interim if _is_interim(row, year_ends) else fiscal)[row.statement] += 1
+    return fiscal, interim
 
 
 def load_statements(
@@ -273,10 +297,13 @@ def load_statements(
         each.security.isin: each.security for listed in companies.values() for each in listed
     }
     findings: list[Finding] = []
-    stored: Counter[Statement] = Counter()
-    # The end of each stored company's latest year, by the ISIN whose payload was read.
+    fiscal: Counter[Statement] = Counter()
+    interim: Counter[Statement] = Counter()
+    # The end of each stored company's latest fiscal year, by the ISIN whose
+    # payload was read. An interim date after it never counts (ADR 0034).
     ends: dict[str, date] = {}
-    periods = 0
+    year_ends = 0
+    interim_dates = 0
     with database.unit_of_work() as work:
         # Statements first: a period that a statement points at cannot go.
         work.income_statements.remove_all()
@@ -293,10 +320,17 @@ def load_statements(
                     payloads.append(read)
             statements = company_statements(payloads)
             findings.extend(statements.findings)
-            stored.update(_store(work, company_id, statements))
-            periods += len(statements.periods)
-            if statements.isin is not None and statements.latest is not None:
-                ends[statements.isin] = statements.latest
+            fiscal_rows, interim_rows = _store(work, company_id, statements)
+            fiscal.update(fiscal_rows)
+            interim.update(interim_rows)
+            for period in statements.periods:
+                if period.fiscal_year_end:
+                    year_ends += 1
+                else:
+                    interim_dates += 1
+            latest = statements.latest_fiscal_year
+            if statements.isin is not None and latest is not None:
+                ends[statements.isin] = latest
             if progress is not None:
                 progress(done, len(companies))
         findings.extend(_stale(ends))
@@ -307,8 +341,12 @@ def load_statements(
     return StatementsLoad(
         companies=len(companies),
         companies_stored=len(ends),
-        periods=periods,
-        rows=MappingProxyType({statement: stored[statement] for statement in Statement}),
+        fiscal_year_ends=year_ends,
+        interim_dates=interim_dates,
+        fiscal_year_rows=MappingProxyType(
+            {statement: fiscal[statement] for statement in Statement}
+        ),
+        interim_rows=MappingProxyType({statement: interim[statement] for statement in Statement}),
         findings=MappingProxyType({check: counts[check] for check in Check if counts[check]}),
         report=report,
     )

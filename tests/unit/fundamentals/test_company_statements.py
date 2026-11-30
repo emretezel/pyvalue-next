@@ -7,6 +7,7 @@ Author: Emre Tezel
 """
 
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -15,16 +16,15 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from pyvalue.fundamentals.checks import Check, Finding
-from pyvalue.fundamentals.statements import (
-    BalanceSheetRow,
-    CompanyStatements,
-    FlowRow,
-    Payload,
-    Period,
-    company_statements,
-    whole,
+from pyvalue.fundamentals.rows import BalanceSheetRow, FlowRow, Period, whole
+from pyvalue.fundamentals.statements import CompanyStatements, Payload, company_statements
+from pyvalue.providers.statements import (
+    FIGURES,
+    Figure,
+    ReportedRow,
+    ReportedStatements,
+    Statement,
 )
-from pyvalue.providers.statements import Figure, ReportedRow, ReportedStatements, Statement
 
 _ISIN: str = "US0000000001"
 _INCOME, _CASH, _BALANCE = Statement.INCOME, Statement.CASH_FLOW, Statement.BALANCE_SHEET
@@ -117,7 +117,9 @@ def test_every_year_is_stored_and_the_oldest_years_flows_are_left_out() -> None:
     result = _one(*_year("2023-12-31"), *_year("2024-12-31"), *_year("2025-12-31"))
 
     assert result.isin == _ISIN
-    assert result.periods == tuple(Period(date(year, 12, 31), "USD") for year in (2023, 2024, 2025))
+    assert result.periods == tuple(
+        Period(date(year, 12, 31), "USD", fiscal_year_end=True) for year in (2023, 2024, 2025)
+    )
     assert _stored(result) == [
         (_BALANCE, "2023-12-31", None),
         (_INCOME, "2024-12-31", 12),
@@ -131,7 +133,7 @@ def test_every_year_is_stored_and_the_oldest_years_flows_are_left_out() -> None:
         (Check.LENGTH_NOT_PROVEN, _INCOME, "2023-12-31"),
         (Check.LENGTH_NOT_PROVEN, _CASH, "2023-12-31"),
     ]
-    assert result.latest == date(2025, 12, 31)
+    assert result.latest_fiscal_year == date(2025, 12, 31)
 
 
 def test_amounts_are_rounded_half_to_even() -> None:
@@ -247,7 +249,7 @@ def test_a_sub_unit_label_is_read_as_its_currency_with_the_amounts_unchanged() -
     """Measured: rows labelled GBX hold pounds. Each such row is reported."""
     result = _one(_row(_BALANCE, "2025-12-31", "GBX", total_assets=67_241_000))
 
-    assert result.periods == (Period(date(2025, 12, 31), "GBP"),)
+    assert result.periods == (Period(date(2025, 12, 31), "GBP", fiscal_year_end=True),)
     assert dict(result.rows[0].figures) == {Figure.TOTAL_ASSETS: 67_241_000}
     assert _checks(result) == [(Check.SUB_UNIT_LABEL, _BALANCE, "2025-12-31")]
 
@@ -458,7 +460,7 @@ def test_a_company_whose_payloads_have_no_yearly_row_gets_nothing() -> None:
             Finding(isin=_ISIN, check=Check.NO_FISCAL_YEAR, detail="the payload has no yearly row"),
         ),
     )
-    assert result.latest is None
+    assert result.latest_fiscal_year is None
 
 
 def test_a_common_shares_payload_is_read_before_a_preferred_shares() -> None:
@@ -546,3 +548,121 @@ def test_stored_rows_carry_their_figures_under_pyvalues_names() -> None:
         ),
     )
     assert result.rows[0].statement is Statement.BALANCE_SHEET
+
+
+# Interim rows in EODHD's shape: any statement, any date from 2022 to 2027,
+# any currency label, and a few figures.
+_INTERIM_ROWS = st.lists(
+    st.builds(
+        lambda statement, day, currency, amount: ReportedRow(
+            statement=statement,
+            period_end=day,
+            currency=currency,
+            figures={figure: Decimal(amount) for figure in FIGURES[statement][:3]},
+        ),
+        st.sampled_from(Statement),
+        st.dates(min_value=date(2022, 1, 1), max_value=date(2027, 12, 31)),
+        st.sampled_from(["USD", "EUR", "GBX", None]),
+        st.integers(min_value=-1000, max_value=10**9),
+    ),
+    max_size=30,
+)
+
+
+def _with_interim(payload: Payload, rows: list[ReportedRow]) -> Payload:
+    """Return the payload with these interim rows added, one per statement and date."""
+    unique = {(row.statement, row.period_end): row for row in rows}
+    return replace(
+        payload,
+        reported=replace(
+            payload.reported,
+            interim=tuple(
+                sorted(
+                    unique.values(),
+                    key=lambda row: (list(Statement).index(row.statement), row.period_end),
+                )
+            ),
+        ),
+    )
+
+
+def _about_the_years(finding: Finding, year_ends: set[date]) -> bool:
+    """Say whether a finding is about the fiscal years rather than interim rows.
+
+    It is when it names a 12-month row, no statement (a whole year, payload
+    or company), a year's balance sheet, or a year whose length is not proven.
+    Every interim finding names a statement and a length shorter than a year,
+    or a statement on an interim date, or a year end with no length.
+    """
+    interim_only = {
+        Check.INTERIM_DATES_IRREGULAR,
+        Check.INTERIM_LENGTH_UNKNOWN,
+        Check.INTERIM_DOES_NOT_ADD_UP,
+    }
+    if finding.check in interim_only:
+        return False
+    if finding.months == 12 or finding.statement is None:
+        return True
+    if finding.check is Check.LENGTH_NOT_PROVEN:
+        return True
+    # A year's currency is about the year as a whole; an interim row's names its statement.
+    if finding.check in {Check.CURRENCIES_DIFFER, Check.NO_CURRENCY}:
+        return False
+    return (
+        finding.statement is Statement.BALANCE_SHEET
+        and finding.months is None
+        and finding.period_end in year_ends
+    )
+
+
+def _yearly_part(result: CompanyStatements) -> tuple[object, ...]:
+    """Return what a result says about the fiscal years: their periods, rows and findings."""
+    years = tuple(period for period in result.periods if period.fiscal_year_end)
+    year_ends = {period.period_end for period in years}
+    rows = tuple(
+        row
+        for row in result.rows
+        if (isinstance(row, FlowRow) and row.months == 12)
+        or (isinstance(row, BalanceSheetRow) and row.period_end in year_ends)
+    )
+    findings = tuple(each for each in result.findings if _about_the_years(each, year_ends))
+    return result.isin, years, rows, findings
+
+
+@given(_INTERIM_ROWS)
+def test_interim_rows_never_change_what_is_stored_or_found_for_the_fiscal_years(
+    rows: list[ReportedRow],
+) -> None:
+    """Whatever the interim lists hold, the years come out as they did without them (ADR 0034)."""
+    payload = _payload(
+        *_year("2023-12-31"),
+        *_year("2024-12-31"),
+        *_year("2025-12-31", revenue=1_100_000_000),
+    )
+
+    plain = company_statements([payload])
+    with_interim = company_statements([_with_interim(payload, rows)])
+
+    assert _yearly_part(with_interim) == _yearly_part(plain)
+    assert with_interim.latest_fiscal_year == plain.latest_fiscal_year
+
+
+def test_interim_rows_change_neither_the_payload_read_nor_the_comparison() -> None:
+    """A payload with more quarters does not win, and payloads are compared on a fiscal year."""
+    common = _payload(*_year("2024-12-31"), *_year("2025-12-31"), isin="US0000000002")
+    other = _with_interim(
+        _payload(*_year("2025-12-31", revenue=1_300_000_000), isin="US0000000001"),
+        [
+            _row(_INCOME, day, revenue=5)
+            for day in ("2026-03-31", "2026-06-30", "2026-09-30", "2024-06-30")
+        ],
+    )
+
+    result = company_statements([common, other])
+
+    assert result.isin == "US0000000002"
+    assert [
+        (each.isin, each.check, each.period_end, each.figure)
+        for each in result.findings
+        if each.check is Check.PAYLOADS_DISAGREE
+    ] == [("US0000000001", Check.PAYLOADS_DISAGREE, date(2025, 12, 31), Figure.REVENUE)]

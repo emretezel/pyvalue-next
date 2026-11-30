@@ -1,6 +1,6 @@
 # `income_statement`
 
-One row per company, period end and length: a company's income statement for one period. Decided in ADR 0029. Created by migration `0008_statements`. Filled by `pyvalue fundamentals load`, which replaces it as a whole on every run.
+One row per company, period end and length: a company's income statement for one period, a fiscal year or an interim one. Decided in ADR 0029; the interim rows in ADR 0034. Created by migration `0008_statements`. Filled by `pyvalue fundamentals load`, which replaces it as a whole on every run.
 
 ## Columns
 
@@ -24,7 +24,7 @@ A row must hold at least one figure. The table is `STRICT`: an amount with a fra
 
 ## Example row
 
-Microsoft, `2026-06-30`, 12 months, in millions here for width:
+Microsoft, `2026-06-30`, 12 months, in millions here for width. The same date also holds Microsoft's last quarter, with `months` 3:
 
 | `revenue` | `cost_of_revenue` | `gross_profit` | `operating_income` | `pretax_income` | `income_tax` | `net_income` | `interest_expense` |
 |---|---|---|---|---|---|---|---|
@@ -33,7 +33,9 @@ Microsoft, `2026-06-30`, 12 months, in millions here for width:
 ## Notes
 
 - **A row with `months` 12 is a proven fiscal year.** The load stores an income statement only for a year whose year before it was found, a year earlier. A company's oldest year in the payload has none (ADR 0029).
-- **Only fiscal years are stored for now.** The lengths 3, 6 and 9 are allowed for the interim rows of the next step.
+- **A row of 3, 6 or 9 months is an interim row** (ADR 0034). Its length is proven against its fiscal year: the year's figures that add up to it show whether the rows are quarters, half-years or year to date. A quarter is 3 months, a half-year 6, and a year to date 3, 6 or 9 months back from `period_end`. The last quarter of a year sits on the year end beside the 12-month row. One date can hold rows of two lengths, for instance a quarter's figures and another figure reported year to date.
+- **An interim figure is not guaranteed to add up to its year.** A figure whose interim values do not add up is kept, with the warning `interim_does_not_add_up` in `data/fundamentals/findings.csv`. A metric that needs the guarantee checks it from this table, which holds both the year and its quarters.
+- **The rows after the latest fiscal year are the running year.** They are read the way the latest year's were, so their length rests on that year. Once the year is complete, the next load proves them against it.
 - **An empty cell is never a zero.** A figure the load empties is reported in `data/fundamentals/findings.csv` (ADR 0030), as a zero interest expense beside debt is.
 - **Nothing is derived.** Gross profit is stored as reported, also where it is not revenue minus cost; the load reports the difference.
 

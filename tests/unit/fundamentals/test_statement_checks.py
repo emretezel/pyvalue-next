@@ -34,8 +34,8 @@ from pyvalue.fundamentals.checks import (
 from pyvalue.providers.statements import Figure
 
 
-def test_every_check_has_the_outcome_of_adr_0030() -> None:
-    """Seven leave out, four empty a figure, the rest warn."""
+def test_every_check_has_the_outcome_of_adr_0030_and_adr_0034() -> None:
+    """Nine leave out, four empty a figure, the rest warn."""
     by_outcome = {
         outcome: {check.value for check in Check if OUTCOME_OF[check] is outcome}
         for outcome in Outcome
@@ -49,6 +49,8 @@ def test_every_check_has_the_outcome_of_adr_0030() -> None:
         "no_currency",
         "scale_outlier",
         "no_figure",
+        "interim_dates_irregular",
+        "interim_length_unknown",
     }
     assert by_outcome[Outcome.FIGURE_LEFT_EMPTY] == {
         "impossible_negative",
@@ -56,7 +58,8 @@ def test_every_check_has_the_outcome_of_adr_0030() -> None:
         "placeholder_capex",
         "zero_interest_with_debt",
     }
-    assert len(by_outcome[Outcome.WARNING]) == 10
+    assert len(by_outcome[Outcome.WARNING]) == 11
+    assert "interim_does_not_add_up" in by_outcome[Outcome.WARNING]
 
 
 def test_a_finding_knows_its_outcome() -> None:

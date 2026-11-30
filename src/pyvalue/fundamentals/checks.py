@@ -31,7 +31,10 @@ class Outcome(Enum):
 
 
 class Check(Enum):
-    """One check of ADR 0030. The value is its name in the report."""
+    """One check of ADR 0030, or of ADR 0034 for interim rows.
+
+    The value is its name in the report.
+    """
 
     # Left out.
     PAYLOAD_NOT_READABLE = "payload_not_readable"
@@ -41,6 +44,8 @@ class Check(Enum):
     NO_CURRENCY = "no_currency"
     SCALE_OUTLIER = "scale_outlier"
     NO_FIGURE = "no_figure"
+    INTERIM_DATES_IRREGULAR = "interim_dates_irregular"
+    INTERIM_LENGTH_UNKNOWN = "interim_length_unknown"
     # Figure left empty.
     IMPOSSIBLE_NEGATIVE = "impossible_negative"
     ABSURD_VALUE = "absurd_value"
@@ -57,6 +62,7 @@ class Check(Enum):
     PAYLOADS_DISAGREE = "payloads_disagree"
     NO_PAYLOAD = "no_payload"
     NO_FISCAL_YEAR = "no_fiscal_year"
+    INTERIM_DOES_NOT_ADD_UP = "interim_does_not_add_up"
 
 
 _LEFT_OUT: frozenset[Check] = frozenset(
@@ -68,6 +74,8 @@ _LEFT_OUT: frozenset[Check] = frozenset(
         Check.NO_CURRENCY,
         Check.SCALE_OUTLIER,
         Check.NO_FIGURE,
+        Check.INTERIM_DATES_IRREGULAR,
+        Check.INTERIM_LENGTH_UNKNOWN,
     }
 )
 _FIGURE_LEFT_EMPTY: frozenset[Check] = frozenset(
@@ -159,7 +167,14 @@ class Finding:
         statement: The statement, or ``None`` when the finding is about a
             whole period, payload or company.
         period_end: The period, or ``None`` when the finding is about a
-            whole payload or company.
+            whole payload or company. For a finding about a whole year's
+            interim rows, the end of that year.
+        months: The length of the stored income or cash-flow row the
+            finding is about: 12 for a fiscal year, 3, 6 or 9 for an interim
+            row (ADR 0034). ``None`` for a balance sheet, for a finding about
+            a whole year's interim rows or a reported interim row as a whole,
+            for a row whose length is the thing not known, and for anything
+            that is not about one row.
         figure: The figure, or ``None`` when the finding is not about one.
         detail: The values that made the check fire, in words.
     """
@@ -168,6 +183,7 @@ class Finding:
     check: Check
     statement: Statement | None = None
     period_end: date | None = None
+    months: int | None = None
     figure: Figure | None = None
     detail: str = ""
 

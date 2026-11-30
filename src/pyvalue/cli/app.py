@@ -396,10 +396,17 @@ def _fundamentals_load(arguments: argparse.Namespace) -> int:
     print(f"Payloads folder: {DEFAULT_PAYLOADS_DIR}")
     print(f"Companies with a listing at {PROVIDER_NAME}: {outcome.companies:,}")
     print(f"  With statements stored: {outcome.companies_stored:,}")
-    print(f"Reporting periods: {outcome.periods:,}")
-    print(f"  Income statements: {outcome.rows[Statement.INCOME]:,}")
-    print(f"  Cash-flow statements: {outcome.rows[Statement.CASH_FLOW]:,}")
-    print(f"  Balance sheets: {outcome.rows[Statement.BALANCE_SHEET]:,}")
+    print(f"Reporting periods: {outcome.fiscal_year_ends + outcome.interim_dates:,}")
+    print(f"  Fiscal year ends: {outcome.fiscal_year_ends:,}")
+    print(f"  Interim dates: {outcome.interim_dates:,}")
+    for heading, rows in (
+        ("Statements of fiscal years", outcome.fiscal_year_rows),
+        ("Interim statements", outcome.interim_rows),
+    ):
+        print(f"{heading}:")
+        print(f"  Income statements: {rows[Statement.INCOME]:,}")
+        print(f"  Cash-flow statements: {rows[Statement.CASH_FLOW]:,}")
+        print(f"  Balance sheets: {rows[Statement.BALANCE_SHEET]:,}")
     print(f"Findings: {sum(outcome.findings.values()):,}")
     for kind, words in _OUTCOME_WORDS.items():
         found = {
@@ -528,13 +535,15 @@ def build_parser() -> argparse.ArgumentParser:
     fundamentals_download.set_defaults(run=_fundamentals_download)
     fundamentals_load = fundamentals_commands.add_parser(
         "load",
-        help="read the fiscal years of the saved payloads into the statement tables",
+        help="read the fiscal years and interim rows of the saved payloads into the tables",
         description=(
             f"Read the payloads saved in {DEFAULT_PAYLOADS_DIR} and replace the statement "
-            "tables with each company's fiscal years: its income statement, cash-flow "
-            "statement and balance sheet, in the currency they were reported in. Every row "
-            "is checked; a row that cannot be used is left out, an impossible figure is "
-            "left empty, and everything found is written to "
+            "tables with each company's fiscal years and interim rows: its income statement, "
+            "cash-flow statement and balance sheet, in the currency they were reported in. "
+            "An interim row is stored with the length its fiscal year proves, and the rows "
+            "after the latest fiscal year are read the way that year's were. Every row is "
+            "checked; a row that cannot be used is left out, an impossible figure is left "
+            "empty, an odd one is stored with a warning, and everything found is written to "
             f"{FUNDAMENTALS_REPORT_DIR}. This command never reaches the network. Running it "
             "again gives the same tables and the same report. It refuses to run when fewer "
             "than half of the listings have a saved payload."

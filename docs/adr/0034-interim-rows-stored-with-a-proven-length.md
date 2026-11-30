@@ -1,6 +1,6 @@
 # ADR 0034: Interim rows are stored with a proven length, and a figure that does not add up is kept with a warning
 
-- Status: Accepted
+- Status: Accepted. Amended on 2026-11-30, before the code that implements it: a year to date must build up to the year, because most series whose last value equals the year fall on the way and are quarters with the year written into the last row (Evidence).
 - Date: 2026-11-30
 - Settles: the point ADR 0029 left open, how a quarter, a half-year or a year-to-date row is proven against its fiscal year, and what happens in the running year. It also widens ADR 0029's window of fiscal years from 12 to 13, and adds three checks and a column to the report of ADR 0030.
 
@@ -33,7 +33,7 @@ Each figure is compared with the year's figure as reported, in whole units, befo
 | Build | Fits a figure when | The length of each stored value |
 |---|---|---|
 | Parts | The interim values add up to the year | Quarters: 3, 3, 3, 3 months. Halves: 6, 6 |
-| Year to date | They do not, and the last value equals the year | Quarters: 3, 6, 9 months; the last is the year itself and is not stored. Halves: 6; the second is not stored |
+| Year to date | They build up to it: no value is smaller in size than the one before, and the last equals the year. A running total of a figure that cannot be negative never falls, and one of a buyback only grows more negative | Quarters: 3, 6, 9 months; the last is the year itself and is not stored. Halves: 6; the second is not stored |
 | Halves inside quarters | Quarters only: the second value plus the fourth equal the year | The second and fourth cover 6 months. The first and third are made up (EODHD fills them with half of the next one) and are not stored |
 
 | Step | Rule |
@@ -85,13 +85,13 @@ Measured on 2026-11-30 on the 8,374 saved payloads. No request was made.
 | Proven fiscal years since 2016 whose interim rows are four quarters ending on the year end | 72,254 of the income statements' and 71,874 of the cash flows' (91%) |
 | Two halves ending on the year end | 1,984 and 1,979 (2.5%: Australia, London, Paris) |
 | Four quarters that add up to the year | Revenue 84%, net income 84%, pre-tax income 85%, gross profit 71%, operating income 70%, operating cash flow 72%, capital expenditure 75%, depreciation 53%, interest expense 48% |
-| Year to date instead | Depreciation in 4,370 years, dividends 3,374, share sales 2,405, capital expenditure 1,534, revenue 127 |
+| Year to date, building up to the year, over the 13-year window | Depreciation in 3,667 years, dividends 2,249, capital expenditure 1,650, share sales 1,018, operating cash flow 836, revenue 22 |
+| Series whose last value equals the year but that fall on the way | Of the series of a figure that cannot be negative which only this test fits, most fall: depreciation 3,585 of 4,428, dividends 1,445 of 3,694, capital expenditure 655 of 2,305. A running total cannot fall, so these are quarters with the year written into the last row. Read as year to date, their second and third quarters would be stored as six and nine months |
 | Halves inside quarters (as BAMNB.AS: 1,484, 2,969, 1,651 and 3,302 against a year of 6,270) | Revenue in 2,624 years, net income 2,663, operating cash flow 2,752 |
-| Over the 13-year window, figures of a statement and year that fit one build | 826,000 |
+| Over the 13-year window, figures of a statement and year that fit exactly one build | 811,700: parts 761,500, halves inside quarters 40,400, year to date 9,800. About 11,000 more fit several |
 | Figures that fit none, in a statement whose other figures prove its length | 248,000: stored with a warning |
-| Figures in a statement and year where no figure fits a build | 35,000, in about 6,500 statements and years: left out |
+| Statements and years where no figure fits a build | 6,766, with about 35,000 figures: left out |
 | Statements and years with irregular dates | About 7,300: left out |
-| Statements and years whose figures fit different builds | 14,155 cash flows and 2,618 income statements, mostly depreciation to date beside quarterly operating cash flow |
 | A figure's build holds the next year | Revenue 93.4%, net income 93.5%, gross profit 86.6%, operating income 83.4%, operating cash flow 85.9%, capital expenditure 85.4%, depreciation 81.8%, interest 81.2%. Requiring two years would raise this by 1 to 7 points and lose 7% to 36% of the companies |
 | Running-year rows that continue the latest year's spacing | 7,126 of 7,175 cash flows of quarterly reporters, 437 of 440 of half-year reporters |
 | Interim rows without a currency label | 6%. 482 recent rows carry another currency than their year |
@@ -105,7 +105,7 @@ Measured on 2026-11-30 on the 8,374 saved payloads. No request was made.
 - **An interim figure is not guaranteed to add up to its year.** A row in the tables has still passed every check that leaves out or empties (ADR 0030), and the yearly rows keep every guarantee they had. A metric that needs interim figures to agree with the year checks it from the tables, which hold both. For a TTM, it checks whether the latest year's interim figures add up to the year, and falls back to the year when they do not: the rule agreed for the TTM, which says which basis a result has.
 - **The TTM is the metrics' business.** It is four 3-month rows, two 6-month rows, or the year plus a year-to-date row minus the same row a year earlier. Rows dated after the latest fiscal year are the running year.
 - **The running year's lengths rest on the year before.** Once the year is complete, the next load proves them against it.
-- **The report grows** from 16,099 findings to roughly 280,000, most of them `interim_does_not_add_up` on sub-totals such as operating income, interest and depreciation.
+- **The report grows** from 16,099 findings to roughly 330,000, most of them `interim_does_not_add_up` on sub-totals such as operating income, interest and depreciation.
 - **The warnings are the input to ADR 0033.** Step 1 samples their patterns too. A pattern the sample explains becomes a rule in the load in step 2, and what is left goes to the corrections of step 3. Step 3's work list needs a narrower rule for interim gaps, decided at step 1.
 - **A 13th fiscal year** gives the owner-earnings chain its full ten points. The other rows of the window do not change.
 - **The schema changes once**: `reporting_period.kind`, by a migration that rebuilds that table and marks its rows as fiscal year ends, which all of them are until this load runs. No default stays on the column, so a period written without a kind is refused.
@@ -126,6 +126,6 @@ Measured on 2026-11-30 on the 8,374 saved payloads. No request was made.
 | Prove each figure on its own, without the statement's build | 248,000 figures would be lost whose row length is known |
 | Rest the running year on two years | 1 to 7 points more reliable, but 7% to 36% fewer companies would have a current figure |
 | Finished years only | Every TTM would be up to a year old |
-| Keep the interim rows of the latest year only | Measured: about 28,000 findings instead of about 280,000. The author chose the window of the longest metric |
+| Keep the interim rows of the latest year only | Measured: about 28,000 findings instead of about 330,000. The author chose the window of the longest metric |
 | A looser walk over the dates | Reads a three-month quarter as a half when one quarter is missing |
 | `kind` added with a default | The default would stay, and a period written without a kind would silently become a fiscal year end |

@@ -2,9 +2,10 @@
 
 The commands run one after the other in a temporary folder: ``db migrate``,
 ``universe load``, ``symbols load``, ``listings fill`` and then
-``fundamentals load`` (ADR 0029, ADR 0030). The payloads are the samples of
-``tests/fixtures/eodhd_fundamentals``, saved where the download keeps them;
-each company has one or two planted defects, and
+``fundamentals load`` (ADR 0029, ADR 0030, ADR 0034). The payloads are the
+samples of ``tests/fixtures/eodhd_fundamentals``, saved where the download
+keeps them; each company has one or two planted defects and one shape of
+interim rows, and
 ``expected/findings.csv`` is the report they give, byte for byte.
 
 No request leaves the test: the load never reaches the network.
@@ -28,26 +29,35 @@ _PRINTED: list[str] = [
     "Payloads folder: data/eodhd/fundamentals",
     "Companies with a listing at EODHD: 5",
     "  With statements stored: 4",
-    "Reporting periods: 14",
+    "Reporting periods: 27",
+    "  Fiscal year ends: 14",
+    "  Interim dates: 13",
+    "Statements of fiscal years:",
     "  Income statements: 10",
     "  Cash-flow statements: 10",
     "  Balance sheets: 13",
-    "Findings: 20",
-    "  Left out: 11",
+    "Interim statements:",
+    "  Income statements: 13",
+    "  Cash-flow statements: 11",
+    "  Balance sheets: 13",
+    "Findings: 24",
+    "  Left out: 13",
     "    off_chain: 1",
     "    length_not_proven: 8",
-    "    currencies_differ: 1",
+    "    currencies_differ: 2",
     "    scale_outlier: 1",
-    "  A figure left empty: 2",
+    "    interim_dates_irregular: 1",
+    "  A figure left empty: 3",
     "    impossible_negative: 1",
-    "    zero_interest_with_debt: 1",
-    "  Stored with a warning: 7",
+    "    zero_interest_with_debt: 2",
+    "  Stored with a warning: 8",
     "    gross_profit_mismatch: 1",
     "    sub_unit_label: 1",
     "    stale_payload: 1",
     "    other_isin: 1",
     "    payloads_disagree: 2",
     "    no_payload: 1",
+    "    interim_does_not_add_up: 1",
     "The findings are listed in data/fundamentals/findings.csv",
 ]
 

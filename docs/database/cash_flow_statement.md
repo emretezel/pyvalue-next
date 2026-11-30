@@ -1,6 +1,6 @@
 # `cash_flow_statement`
 
-One row per company, period end and length: a company's cash-flow statement for one period. Decided in ADR 0029. Created by migration `0008_statements`. Filled by `pyvalue fundamentals load`, which replaces it as a whole on every run.
+One row per company, period end and length: a company's cash-flow statement for one period, a fiscal year or an interim one. Decided in ADR 0029; the interim rows in ADR 0034. Created by migration `0008_statements`. Filled by `pyvalue fundamentals load`, which replaces it as a whole on every run.
 
 ## Columns
 
@@ -29,7 +29,7 @@ Microsoft, `2026-06-30`, 12 months, in millions:
 
 ## Notes
 
-- **A row with `months` 12 is a proven fiscal year,** as for [`income_statement`](income_statement.md).
+- **A row with `months` 12 is a proven fiscal year, and one of 3, 6 or 9 months an interim row,** as for [`income_statement`](income_statement.md). Cash flows are the statement most often reported year to date: a company's 6- and 9-month rows sit on its second and third quarter ends.
 - **A zero capital expenditure in a row without operating cash flow is not stored.** It is a placeholder of the provider's, and the load reports it (ADR 0030).
 
 ## Relationships

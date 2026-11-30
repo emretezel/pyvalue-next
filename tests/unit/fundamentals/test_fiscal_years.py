@@ -28,21 +28,21 @@ def test_years_a_year_apart_are_all_fiscal_years_and_all_but_the_oldest_proven()
     found = fiscal_years(_days("2023-12-31", "2025-12-31", "2024-12-31"))
 
     assert found.years == (
-        FiscalYear(date(2023, 12, 31), proven=False),
-        FiscalYear(date(2024, 12, 31), proven=True),
-        FiscalYear(date(2025, 12, 31), proven=True),
+        FiscalYear(date(2023, 12, 31), year_before=None),
+        FiscalYear(date(2024, 12, 31), year_before=date(2023, 12, 31)),
+        FiscalYear(date(2025, 12, 31), year_before=date(2024, 12, 31)),
     )
     assert found.off_chain == ()
 
 
 def test_only_the_latest_years_are_kept_and_the_oldest_kept_is_proven_by_the_one_before() -> None:
-    """Of twenty years, twelve. The year before the oldest still proves it."""
+    """Of twenty years, thirteen. The year before the oldest still proves it."""
     dates = [date(2005 + offset, 6, 30) for offset in range(20)]
 
     found = fiscal_years(dates)
 
     assert len(found.years) == WINDOW_YEARS
-    assert found.years[0] == FiscalYear(date(2013, 6, 30), proven=True)
+    assert found.years[0] == FiscalYear(date(2012, 6, 30), year_before=date(2011, 6, 30))
     assert found.years[-1].period_end == date(2024, 6, 30)
     assert found.off_chain == ()
 
@@ -54,10 +54,10 @@ def test_after_a_change_of_year_end_the_old_series_is_followed_and_the_short_yea
     found = fiscal_years(_days("2023-06-30", "2024-06-30", "2024-12-31", "2025-12-31"))
 
     assert found.years == (
-        FiscalYear(date(2023, 6, 30), proven=False),
-        FiscalYear(date(2024, 6, 30), proven=True),
-        FiscalYear(date(2024, 12, 31), proven=False),
-        FiscalYear(date(2025, 12, 31), proven=True),
+        FiscalYear(date(2023, 6, 30), year_before=None),
+        FiscalYear(date(2024, 6, 30), year_before=date(2023, 6, 30)),
+        FiscalYear(date(2024, 12, 31), year_before=None),
+        FiscalYear(date(2025, 12, 31), year_before=date(2024, 12, 31)),
     )
 
 
@@ -93,8 +93,8 @@ def test_a_second_row_days_before_an_unproven_year_is_not_a_year_of_its_own() ->
     found = fiscal_years(_days("2024-12-25", "2024-12-31", "2025-12-31"))
 
     assert found.years == (
-        FiscalYear(date(2024, 12, 31), proven=False),
-        FiscalYear(date(2025, 12, 31), proven=True),
+        FiscalYear(date(2024, 12, 31), year_before=None),
+        FiscalYear(date(2025, 12, 31), year_before=date(2024, 12, 31)),
     )
     assert found.off_chain == ()
 
@@ -136,7 +136,7 @@ def test_a_missing_year_leaves_the_year_after_it_unproven() -> None:
 
 def test_a_single_date_is_one_year_that_is_not_proven() -> None:
     """A company with one annual report so far."""
-    assert fiscal_years(_days("2025-12-31")).years == (FiscalYear(date(2025, 12, 31), False),)
+    assert fiscal_years(_days("2025-12-31")).years == (FiscalYear(date(2025, 12, 31), None),)
 
 
 def test_no_date_gives_no_year() -> None:
@@ -170,19 +170,23 @@ def test_the_latest_date_always_ends_the_latest_year(dates: list[date]) -> None:
 
 
 @given(_DATES)
-def test_years_are_in_order_at_most_twelve_and_a_proven_year_has_its_year_before(
+def test_years_are_in_order_at_most_the_window_and_a_proven_year_has_its_year_before(
     dates: list[date],
 ) -> None:
-    """A proven year is 350 to 380 days after the year before it, when that is kept."""
+    """A proven year's year before is one of the dates, 350 to 380 days earlier, and the
+    year before it in the chain when that is kept."""
     years = fiscal_years(dates).years
 
     assert len(years) <= WINDOW_YEARS
-    assert list(years) == sorted(years) and len({year.period_end for year in years}) == len(years)
+    ends = [year.period_end for year in years]
+    assert ends == sorted(set(ends))
+    for year in years:
+        if year.year_before is not None:
+            assert year.year_before in dates
+            assert timedelta(days=350) <= year.period_end - year.year_before <= timedelta(days=380)
     for earlier, later in zip(years, years[1:], strict=False):
         if later.proven:
-            assert (
-                timedelta(days=350) <= later.period_end - earlier.period_end <= timedelta(days=380)
-            )
+            assert later.year_before == earlier.period_end
 
 
 @given(_DATES)

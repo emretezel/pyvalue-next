@@ -29,21 +29,76 @@
     "Balance_Sheet": {
       "currency_symbol": "GBP",
       "quarterly": {
-        "2026-09-30": {
-          "date": "2026-09-30",
-          "filing_date": "2026-09-30",
+        "2026-06-30": {
+          "date": "2026-06-30",
+          "filing_date": "2026-06-30",
           "currency_symbol": "GBP",
           "totalAssets": "1320000000.00",
-          "totalLiab": "530000000.00",
-          "totalStockholderEquity": "790000000.00",
+          "totalLiab": "528000000.00",
+          "totalStockholderEquity": "792000000.00",
           "liabilitiesAndStockholdersEquity": "1320000000.00",
           "cash": "132000000.00",
-          "shortTermDebt": "66250000.00",
-          "longTermDebt": "198750000.00",
-          "shortLongTermDebtTotal": "265000000.00",
-          "totalCurrentAssets": "440000000.00",
-          "totalCurrentLiabilities": "176666666.00",
-          "nonCurrentLiabilitiesTotal": "353333334.00",
+          "shortLongTermDebtTotal": "200000000.00",
+          "commonStockSharesOutstanding": "100000000.00"
+        },
+        "2026-03-31": {
+          "date": "2026-03-31",
+          "filing_date": "2026-03-31",
+          "currency_symbol": "GBP",
+          "totalAssets": "1315000000.00",
+          "totalLiab": "526000000.00",
+          "totalStockholderEquity": "789000000.00",
+          "liabilitiesAndStockholdersEquity": "1315000000.00",
+          "cash": "131000000.00",
+          "shortLongTermDebtTotal": "200000000.00",
+          "commonStockSharesOutstanding": "100000000.00"
+        },
+        "2025-12-31": {
+          "date": "2025-12-31",
+          "filing_date": "2025-12-31",
+          "currency_symbol": "GBP",
+          "totalAssets": "1310000000.00",
+          "totalLiab": "524000000.00",
+          "totalStockholderEquity": "786000000.00",
+          "liabilitiesAndStockholdersEquity": "1310000000.00",
+          "cash": "131000000.00",
+          "shortLongTermDebtTotal": "200000000.00",
+          "commonStockSharesOutstanding": "100000000.00"
+        },
+        "2025-09-30": {
+          "date": "2025-09-30",
+          "filing_date": "2025-09-30",
+          "currency_symbol": "GBP",
+          "totalAssets": "1300000000.00",
+          "totalLiab": "520000000.00",
+          "totalStockholderEquity": "780000000.00",
+          "liabilitiesAndStockholdersEquity": "1300000000.00",
+          "cash": "130000000.00",
+          "shortLongTermDebtTotal": "200000000.00",
+          "commonStockSharesOutstanding": "100000000.00"
+        },
+        "2025-06-30": {
+          "date": "2025-06-30",
+          "filing_date": "2025-06-30",
+          "currency_symbol": "GBP",
+          "totalAssets": "1295000000.00",
+          "totalLiab": "518000000.00",
+          "totalStockholderEquity": "777000000.00",
+          "liabilitiesAndStockholdersEquity": "1295000000.00",
+          "cash": "129000000.00",
+          "shortLongTermDebtTotal": "200000000.00",
+          "commonStockSharesOutstanding": "100000000.00"
+        },
+        "2025-03-31": {
+          "date": "2025-03-31",
+          "filing_date": "2025-03-31",
+          "currency_symbol": "GBP",
+          "totalAssets": "1290000000.00",
+          "totalLiab": "516000000.00",
+          "totalStockholderEquity": "774000000.00",
+          "liabilitiesAndStockholdersEquity": "1290000000.00",
+          "cash": "129000000.00",
+          "shortLongTermDebtTotal": "200000000.00",
           "commonStockSharesOutstanding": "100000000.00"
         }
       },
@@ -121,16 +176,65 @@
     "Cash_Flow": {
       "currency_symbol": "GBP",
       "quarterly": {
-        "2026-09-30": {
-          "date": "2026-09-30",
-          "filing_date": "2026-09-30",
+        "2026-06-30": {
+          "date": "2026-06-30",
+          "filing_date": "2026-06-30",
+          "currency_symbol": "EUR",
+          "totalCashFromOperatingActivities": "66000000.00",
+          "capitalExpenditures": "22000000.00",
+          "depreciation": "17000000.00",
+          "dividendsPaid": "7000000.00",
+          "salePurchaseOfStock": null
+        },
+        "2026-03-31": {
+          "date": "2026-03-31",
+          "filing_date": "2026-03-31",
           "currency_symbol": "GBP",
-          "totalCashFromOperatingActivities": "34000000.00",
-          "capitalExpenditures": "8500000.00",
-          "depreciation": "4250000.00",
-          "dividendsPaid": null,
-          "salePurchaseOfStock": null,
-          "freeCashFlow": "25500000.00"
+          "totalCashFromOperatingActivities": "33000000.00",
+          "capitalExpenditures": "11000000.00",
+          "depreciation": "8500000.00",
+          "dividendsPaid": "0.00",
+          "salePurchaseOfStock": null
+        },
+        "2025-12-31": {
+          "date": "2025-12-31",
+          "filing_date": "2025-12-31",
+          "currency_symbol": "GBP",
+          "totalCashFromOperatingActivities": "67000000.00",
+          "capitalExpenditures": "22000000.00",
+          "depreciation": "17000000.00",
+          "dividendsPaid": "12000000.00",
+          "salePurchaseOfStock": null
+        },
+        "2025-09-30": {
+          "date": "2025-09-30",
+          "filing_date": "2025-09-30",
+          "currency_symbol": "GBP",
+          "totalCashFromOperatingActivities": "33500000.00",
+          "capitalExpenditures": "11000000.00",
+          "depreciation": "8500000.00",
+          "dividendsPaid": "0.00",
+          "salePurchaseOfStock": null
+        },
+        "2025-06-30": {
+          "date": "2025-06-30",
+          "filing_date": "2025-06-30",
+          "currency_symbol": "GBP",
+          "totalCashFromOperatingActivities": "64000000.00",
+          "capitalExpenditures": "21000000.00",
+          "depreciation": "16000000.00",
+          "dividendsPaid": "6000000.00",
+          "salePurchaseOfStock": null
+        },
+        "2025-03-31": {
+          "date": "2025-03-31",
+          "filing_date": "2025-03-31",
+          "currency_symbol": "GBP",
+          "totalCashFromOperatingActivities": "32000000.00",
+          "capitalExpenditures": "10500000.00",
+          "depreciation": "8000000.00",
+          "dividendsPaid": "0.00",
+          "salePurchaseOfStock": null
         }
       },
       "yearly": {
@@ -183,19 +287,82 @@
     "Income_Statement": {
       "currency_symbol": "GBP",
       "quarterly": {
-        "2026-09-30": {
-          "date": "2026-09-30",
-          "filing_date": "2026-09-30",
+        "2026-06-30": {
+          "date": "2026-06-30",
+          "filing_date": "2026-06-30",
           "currency_symbol": "GBP",
-          "totalRevenue": "170000000.00",
+          "totalRevenue": "330000000.00",
+          "costOfRevenue": "165000000.00",
+          "grossProfit": "165000000.00",
+          "operatingIncome": "82000000.00",
+          "incomeBeforeTax": "82000000.00",
+          "incomeTaxExpense": "16400000.00",
+          "netIncome": "65600000.00",
+          "interestExpense": null
+        },
+        "2026-03-31": {
+          "date": "2026-03-31",
+          "filing_date": "2026-03-31",
+          "currency_symbol": "GBP",
+          "totalRevenue": "165000000.00",
+          "costOfRevenue": "82500000.00",
+          "grossProfit": "82500000.00",
+          "operatingIncome": "41000000.00",
+          "incomeBeforeTax": "41000000.00",
+          "incomeTaxExpense": "8200000.00",
+          "netIncome": "32800000.00",
+          "interestExpense": null
+        },
+        "2025-12-31": {
+          "date": "2025-12-31",
+          "filing_date": "2025-12-31",
+          "currency_symbol": "GBP",
+          "totalRevenue": "335000000.00",
+          "costOfRevenue": "170000000.00",
+          "grossProfit": "165000000.00",
+          "operatingIncome": "82500000.00",
+          "incomeBeforeTax": "82500000.00",
+          "incomeTaxExpense": "16500000.00",
+          "netIncome": "66000000.00",
+          "interestExpense": null
+        },
+        "2025-09-30": {
+          "date": "2025-09-30",
+          "filing_date": "2025-09-30",
+          "currency_symbol": "GBP",
+          "totalRevenue": "167500000.00",
           "costOfRevenue": "85000000.00",
-          "grossProfit": "85000000.00",
-          "operatingIncome": "42500000.00",
-          "ebit": "42500000.00",
-          "incomeBeforeTax": "42500000.00",
-          "incomeTaxExpense": "8500000.00",
-          "taxProvision": "8500000.00",
-          "netIncome": "34000000.00",
+          "grossProfit": "82500000.00",
+          "operatingIncome": "41250000.00",
+          "incomeBeforeTax": "41250000.00",
+          "incomeTaxExpense": "8250000.00",
+          "netIncome": "33000000.00",
+          "interestExpense": null
+        },
+        "2025-06-30": {
+          "date": "2025-06-30",
+          "filing_date": "2025-06-30",
+          "currency_symbol": "GBP",
+          "totalRevenue": "320000000.00",
+          "costOfRevenue": "160000000.00",
+          "grossProfit": "160000000.00",
+          "operatingIncome": "80000000.00",
+          "incomeBeforeTax": "80000000.00",
+          "incomeTaxExpense": "16000000.00",
+          "netIncome": "64000000.00",
+          "interestExpense": null
+        },
+        "2025-03-31": {
+          "date": "2025-03-31",
+          "filing_date": "2025-03-31",
+          "currency_symbol": "GBP",
+          "totalRevenue": "160000000.00",
+          "costOfRevenue": "80000000.00",
+          "grossProfit": "80000000.00",
+          "operatingIncome": "40000000.00",
+          "incomeBeforeTax": "40000000.00",
+          "incomeTaxExpense": "8000000.00",
+          "netIncome": "32000000.00",
           "interestExpense": null
         }
       },

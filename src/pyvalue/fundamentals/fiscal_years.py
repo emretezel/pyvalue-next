@@ -20,9 +20,12 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 
-# How many fiscal years are kept. The QARP screen reads eleven; older years
-# would only be checked and reported for no reader (ADR 0029).
-WINDOW_YEARS: int = 12
+# How many fiscal years are kept: as many as the longest QARP metric reads
+# (ADR 0034). The owner-earnings growth gate takes up to ten yearly points,
+# and each point subtracts the average of the three changes in working
+# capital before it, so a full chain needs thirteen balance sheets. Older
+# years would only be checked and reported for no reader.
+WINDOW_YEARS: int = 13
 
 # The span within which a date ends the year before. A year of 52 weeks is
 # 364 days and one of 53 weeks 371, so a retailer's years are found; half a
@@ -38,19 +41,28 @@ _YEAR_DAYS: int = 365
 _SHORTEST_PERIOD_DAYS: int = 85
 
 
-@dataclass(frozen=True, slots=True, order=True)
+@dataclass(frozen=True, slots=True)
 class FiscalYear:
     """One of a company's fiscal years.
 
     Attributes:
         period_end: The last day of the year.
-        proven: Whether the year before it was found, a year earlier. Only
-            then are its income and cash-flow rows known to cover twelve
-            months.
+        year_before: The last day of the year before it, when that was found
+            350 to 380 days earlier, or ``None``. The interim rows of the year
+            are the ones dated after it (ADR 0034).
     """
 
     period_end: date
-    proven: bool
+    year_before: date | None
+
+    @property
+    def proven(self) -> bool:
+        """Whether the year before it was found, a year earlier.
+
+        Only then are its income and cash-flow rows known to cover twelve
+        months.
+        """
+        return self.year_before is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,7 +126,7 @@ def fiscal_years(dates: Iterable[date], window: int = WINDOW_YEARS) -> FiscalYea
     while remaining and len(chain) < window:
         day = remaining.pop()
         before = _year_before(day, remaining)
-        chain.append(FiscalYear(period_end=day, proven=before is not None))
+        chain.append(FiscalYear(period_end=day, year_before=before))
         if before is not None:
             # Every date between the two years is off the chain.
             remaining = [each for each in remaining if each <= before]

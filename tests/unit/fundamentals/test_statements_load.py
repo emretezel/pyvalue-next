@@ -11,6 +11,7 @@ Author: Emre Tezel
 
 import gzip
 import json
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
@@ -21,20 +22,27 @@ from pyvalue.db import (
     Exchange,
     Fund,
     Holding,
+    PeriodKind,
     Provider,
     ProviderExchange,
     ProviderListing,
+    ReportingPeriod,
 )
 from pyvalue.fundamentals import Check, FundamentalsError, load_statements
 from pyvalue.fundamentals.findings import FINDINGS_FILE
-from pyvalue.fundamentals.load import balance_sheet_record, cash_flow_record, income_record
+from pyvalue.fundamentals.load import (
+    balance_sheet_record,
+    cash_flow_record,
+    income_record,
+    period_record,
+)
+from pyvalue.fundamentals.rows import BalanceSheetRow, FlowRow, Period
 from pyvalue.fundamentals.saved_payloads import pack, payload_file
-from pyvalue.fundamentals.statements import BalanceSheetRow, FlowRow
 from pyvalue.providers.statements import FIGURES, Statement
 
 _HEADER: str = (
-    "isin,company,provider_exchange_code,provider_symbol,statement,period_end,check,outcome,"
-    "figure,detail"
+    "isin,company,provider_exchange_code,provider_symbol,statement,period_end,months,check,"
+    "outcome,figure,detail"
 )
 
 
@@ -50,17 +58,42 @@ def _year(
     }
 
 
-def _body(symbol: str, *years: dict[str, dict[str, object]], isin: str | None = None) -> bytes:
-    """Return a payload holding the given fiscal years."""
+def _quarter(
+    day: str, net_income: int = 25, capex: int | None = None, total_assets: int = 5_000_000_000
+) -> dict[str, dict[str, object]]:
+    """Return one quarter of the three statements: a quarter of ``_year``'s revenue and cash."""
+    common = {"date": day, "filing_date": day, "currency_symbol": "USD"}
+    cash: dict[str, object] = {**common, "totalCashFromOperatingActivities": "50.00"}
+    if capex is not None:
+        cash["capitalExpenditures"] = f"{capex}.00"
+    return {
+        "Income_Statement": {
+            **common,
+            "totalRevenue": "250000000.00",
+            "netIncome": f"{net_income}.00",
+        },
+        "Cash_Flow": cash,
+        "Balance_Sheet": {**common, "totalAssets": f"{total_assets}.00"},
+    }
+
+
+def _body(
+    symbol: str,
+    *years: dict[str, dict[str, object]],
+    isin: str | None = None,
+    quarterly: Sequence[dict[str, dict[str, object]]] = (),
+) -> bytes:
+    """Return a payload holding the given fiscal years, and interim rows in the same shape."""
     financials: dict[str, dict[str, object]] = {
         name: {"currency_symbol": "USD", "quarterly": {}, "yearly": {}}
         for name in ("Income_Statement", "Cash_Flow", "Balance_Sheet")
     }
-    for year in years:
-        for name, entry in year.items():
-            yearly = financials[name]["yearly"]
-            assert isinstance(yearly, dict)
-            yearly[str(entry["date"])] = entry
+    for key, rows in (("yearly", years), ("quarterly", quarterly)):
+        for row in rows:
+            for name, entry in row.items():
+                listed = financials[name][key]
+                assert isinstance(listed, dict)
+                listed[str(entry["date"])] = entry
     document = {"General": {"Code": symbol, "ISIN": isin}, "Financials": financials}
     return json.dumps(document).encode()
 
@@ -162,12 +195,14 @@ def test_the_load_stores_each_companys_years_and_counts_them(
 
     outcome = load_statements(market, payloads, tmp_path / "report")
 
-    assert (outcome.companies, outcome.companies_stored, outcome.periods) == (2, 2, 4)
-    assert dict(outcome.rows) == {
+    assert (outcome.companies, outcome.companies_stored) == (2, 2)
+    assert (outcome.fiscal_year_ends, outcome.interim_dates) == (4, 0)
+    assert dict(outcome.fiscal_year_rows) == {
         Statement.INCOME: 2,
         Statement.CASH_FLOW: 2,
         Statement.BALANCE_SHEET: 4,
     }
+    assert dict(outcome.interim_rows) == dict.fromkeys(Statement, 0)
     assert dict(outcome.findings) == {Check.LENGTH_NOT_PROVEN: 4, Check.STALE_PAYLOAD: 1}
     assert outcome.report == tmp_path / "report" / FINDINGS_FILE
 
@@ -181,15 +216,15 @@ def test_the_report_names_each_finding_by_isin_and_line_sorted(
     load_statements(market, payloads, tmp_path)
 
     assert _report(tmp_path) == [
-        "US00000A0014,Alpha Corp,US,ALPH,cash_flow_statement,2023-12-31,length_not_proven,"
+        "US00000A0014,Alpha Corp,US,ALPH,cash_flow_statement,2023-12-31,,length_not_proven,"
         "left_out,,no fiscal year ends 350 to 380 days before it",
-        "US00000A0014,Alpha Corp,US,ALPH,income_statement,2023-12-31,length_not_proven,"
+        "US00000A0014,Alpha Corp,US,ALPH,income_statement,2023-12-31,,length_not_proven,"
         "left_out,,no fiscal year ends 350 to 380 days before it",
-        "US00000B0013,Beta Inc,US,BETA,,2023-06-30,stale_payload,warning,,the latest fiscal "
+        "US00000B0013,Beta Inc,US,BETA,,2023-06-30,,stale_payload,warning,,the latest fiscal "
         "year ends 2023-06-30; the newest in the load ends 2025-12-31",
-        "US00000B0013,Beta Inc,US,BETA,cash_flow_statement,2023-06-30,length_not_proven,"
+        "US00000B0013,Beta Inc,US,BETA,cash_flow_statement,2023-06-30,,length_not_proven,"
         "left_out,,no fiscal year ends 350 to 380 days before it",
-        "US00000B0013,Beta Inc,US,BETA,income_statement,2023-06-30,length_not_proven,"
+        "US00000B0013,Beta Inc,US,BETA,income_statement,2023-06-30,,length_not_proven,"
         "left_out,,no fiscal year ends 350 to 380 days before it",
     ]
 
@@ -226,15 +261,17 @@ def test_a_listing_without_a_payload_and_an_unreadable_payload_are_reported_and_
     assert outcome.findings[Check.NO_PAYLOAD] == 1
     assert outcome.findings[Check.PAYLOAD_NOT_READABLE] == 2
     rows = _report(tmp_path)
-    assert any(row.startswith("US00000M0016,Mu Corp,US,MUC,,,no_payload,warning,,") for row in rows)
     assert any(
-        row.startswith("US00000B0013,Beta Inc,US,BETA,,,payload_not_readable,left_out,,")
+        row.startswith("US00000M0016,Mu Corp,US,MUC,,,,no_payload,warning,,") for row in rows
+    )
+    assert any(
+        row.startswith("US00000B0013,Beta Inc,US,BETA,,,,payload_not_readable,left_out,,")
         and "is not an EODHD fundamentals payload" in row
         for row in rows
     )
     assert any(
         row.startswith(
-            "US00000C0012,Gamma Inc,US,GAMA,,,payload_not_readable,left_out,,cannot read"
+            "US00000C0012,Gamma Inc,US,GAMA,,,,payload_not_readable,left_out,,cannot read"
         )
         for row in rows
     )
@@ -305,7 +342,7 @@ def test_of_a_companys_two_securities_the_common_share_is_read_and_the_other_com
 
     outcome = load_statements(market, payloads, tmp_path)
 
-    assert outcome.periods == 1
+    assert outcome.fiscal_year_ends == 1
     assert outcome.findings[Check.PAYLOADS_DISAGREE] == 1
     assert any(
         row.startswith("US00000A0022,Alpha Corp,US,ALPH-PA,income_statement,2025-12-31,")
@@ -333,7 +370,7 @@ def test_a_database_without_listings_loads_nothing_and_writes_an_empty_report(
     """Before the first listing fill there is nothing to read."""
     outcome = load_statements(database, payloads, tmp_path)
 
-    assert (outcome.companies, outcome.periods, dict(outcome.findings)) == (0, 0, {})
+    assert (outcome.companies, outcome.fiscal_year_ends, dict(outcome.findings)) == (0, 0, {})
     assert _report(tmp_path) == []
 
 
@@ -379,4 +416,83 @@ def test_the_sample_payload_of_a_listing_is_read_where_the_download_saved_it(
     path.parent.mkdir(parents=True)
     path.write_bytes(gzip.compress((fundamentals_samples / "US_BETA.json").read_bytes()))
 
-    assert load_statements(market, payloads, tmp_path).periods == 3
+    assert load_statements(market, payloads, tmp_path).fiscal_year_ends == 3
+
+
+def _alpha_with_quarters(market: Database, payloads: Path, *running: str) -> None:
+    """Add Alpha with three years, the quarters of 2025 and the running quarters given.
+
+    Its net income of the quarters adds up to 105 against a year of 100, and
+    its capital expenditure is negative in the quarters and in the year.
+    """
+    _company(market, "Alpha Corp", ("US00000A0014", "ALPH", "EC"))
+    year = _year("2025-12-31")
+    year["Cash_Flow"]["capitalExpenditures"] = "-4.00"
+    quarters = [
+        _quarter("2025-03-31", net_income=30, capex=-1),
+        _quarter("2025-06-30", capex=-1),
+        _quarter("2025-09-30", capex=-1),
+        _quarter("2025-12-31", capex=-1),
+        *(_quarter(day) for day in running),
+    ]
+    _save(
+        payloads,
+        "ALPH",
+        _body("ALPH", _year("2023-12-31"), _year("2024-12-31"), year, quarterly=quarters),
+    )
+
+
+def test_interim_rows_are_stored_counted_apart_and_named_with_their_length(
+    market: Database, payloads: Path, tmp_path: Path
+) -> None:
+    """The quarters of 2025 and the running quarter are stored; a fiscal year's row is 12 months.
+
+    On one date and statement, the quarter's finding comes before the year's:
+    the report is sorted on the length as a number (ADR 0034).
+    """
+    _alpha_with_quarters(market, payloads, "2026-03-31")
+
+    outcome = load_statements(market, payloads, tmp_path)
+
+    assert (outcome.fiscal_year_ends, outcome.interim_dates) == (3, 4)
+    assert dict(outcome.interim_rows) == {
+        Statement.INCOME: 5,
+        Statement.CASH_FLOW: 5,
+        Statement.BALANCE_SHEET: 4,
+    }
+    assert [row for row in _report(tmp_path) if ",2025-12-31," in row] == [
+        "US00000A0014,Alpha Corp,US,ALPH,cash_flow_statement,2025-12-31,3,impossible_negative,"
+        "figure_left_empty,capital_expenditure,-1",
+        "US00000A0014,Alpha Corp,US,ALPH,cash_flow_statement,2025-12-31,12,impossible_negative,"
+        "figure_left_empty,capital_expenditure,-4",
+        "US00000A0014,Alpha Corp,US,ALPH,income_statement,2025-12-31,,interim_does_not_add_up,"
+        'warning,net_income,"the interim values 30, 25, 25, 25 add up to 105; the year is 100"',
+    ]
+
+
+def test_the_stale_check_measures_fiscal_years_and_never_an_interim_date(
+    market: Database, payloads: Path, tmp_path: Path
+) -> None:
+    """Beta's year to September 2024 is 15 months older than Alpha's latest year.
+
+    Against Alpha's running quarter of June 2026 it would be 21 months old,
+    and stale. A running quarter is not a fiscal year.
+    """
+    _alpha_with_quarters(market, payloads, "2026-03-31", "2026-06-30")
+    _company(market, "Beta Inc", ("US00000B0013", "BETA", "EC"))
+    _save(payloads, "BETA", _body("BETA", _year("2023-09-30"), _year("2024-09-30")))
+
+    outcome = load_statements(market, payloads, tmp_path)
+
+    assert outcome.interim_dates == 5
+    assert Check.STALE_PAYLOAD not in outcome.findings
+
+
+@pytest.mark.parametrize(
+    ("fiscal_year_end", "kind"), [(True, PeriodKind.FISCAL_YEAR_END), (False, PeriodKind.INTERIM)]
+)
+def test_a_period_is_stored_with_its_kind(fiscal_year_end: bool, kind: PeriodKind) -> None:
+    """A date with a balance sheet only still says whether it ends a fiscal year."""
+    period = Period(period_end=date(2026, 3, 31), currency="USD", fiscal_year_end=fiscal_year_end)
+
+    assert period_record(7, period) == ReportingPeriod(7, date(2026, 3, 31), "USD", kind)

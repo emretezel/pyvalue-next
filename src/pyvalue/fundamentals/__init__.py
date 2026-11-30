@@ -3,9 +3,9 @@
 The component downloads the fundamentals of every provider line a listing is
 on and keeps each answer as one compressed file (ADR 0028); the download
 reads the database and writes nothing to it. The statements load then reads
-the fiscal years of the saved payloads into the four statement tables,
-checking every row, and writes what it found to a report (ADR 0029,
-ADR 0030).
+the fiscal years and the interim rows of the saved payloads into the four
+statement tables, checking every row, and writes what it found to a report
+(ADR 0029, ADR 0030, ADR 0034).
 
 Author: Emre Tezel
 """

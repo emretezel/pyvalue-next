@@ -1,6 +1,6 @@
 # `balance_sheet`
 
-One row per company and date: a company's balance sheet. Decided in ADR 0029. Created by migration `0008_statements`. Filled by `pyvalue fundamentals load`, which replaces it as a whole on every run.
+One row per company and date: a company's balance sheet, on a fiscal year end or an interim date. Decided in ADR 0029; the interim balance sheets in ADR 0034. Created by migration `0008_statements`. Filled by `pyvalue fundamentals load`, which replaces it as a whole on every run.
 
 ## Columns
 
@@ -39,6 +39,7 @@ Microsoft, `2026-06-30`, in millions (shares in millions of shares). Minority in
 ## Notes
 
 - **A balance sheet is a snapshot, so it has no length.** It is stored for every fiscal year, also for one whose income statement is not, such as a company's oldest year (ADR 0029).
+- **Interim balance sheets are stored too** (ADR 0034), on the quarter or half-year ends of a proven fiscal year and of the running year after it. Whether a date ends a fiscal year is `reporting_period.kind`. A year end keeps its yearly balance sheet: the provider's interim one of that day is not read.
 - **Debt is stored twice, as the provider states it.** Its two parts and its own total agree on about a third of the rows that have the total. A metric chooses.
 - **The provider's total of liabilities and equity is not stored.** The load compares it with total assets and reports a difference (ADR 0030).
 

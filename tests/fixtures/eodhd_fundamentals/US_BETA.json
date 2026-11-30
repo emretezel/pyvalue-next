@@ -29,21 +29,40 @@
     "Balance_Sheet": {
       "currency_symbol": "USD",
       "quarterly": {
-        "2026-09-30": {
-          "date": "2026-09-30",
-          "filing_date": "2026-09-30",
+        "2026-06-30": {
+          "date": "2026-06-30",
+          "filing_date": "2026-06-30",
           "currency_symbol": "USD",
           "totalAssets": "1620000000.00",
-          "totalLiab": "650000000.00",
-          "totalStockholderEquity": "970000000.00",
+          "totalLiab": "648000000.00",
+          "totalStockholderEquity": "972000000.00",
           "liabilitiesAndStockholdersEquity": "1620000000.00",
           "cash": "162000000.00",
-          "shortTermDebt": "81250000.00",
-          "longTermDebt": "243750000.00",
-          "shortLongTermDebtTotal": "325000000.00",
-          "totalCurrentAssets": "540000000.00",
-          "totalCurrentLiabilities": "216666666.00",
-          "nonCurrentLiabilitiesTotal": "433333334.00",
+          "shortLongTermDebtTotal": "0.00",
+          "commonStockSharesOutstanding": "50000000.00"
+        },
+        "2025-12-31": {
+          "date": "2025-12-31",
+          "filing_date": "2025-12-31",
+          "currency_symbol": "USD",
+          "totalAssets": "1600000000.00",
+          "totalLiab": "640000000.00",
+          "totalStockholderEquity": "960000000.00",
+          "liabilitiesAndStockholdersEquity": "1600000000.00",
+          "cash": "160000000.00",
+          "shortLongTermDebtTotal": "0.00",
+          "commonStockSharesOutstanding": "50000000.00"
+        },
+        "2025-06-30": {
+          "date": "2025-06-30",
+          "filing_date": "2025-06-30",
+          "currency_symbol": "USD",
+          "totalAssets": "1580000000.00",
+          "totalLiab": "632000000.00",
+          "totalStockholderEquity": "948000000.00",
+          "liabilitiesAndStockholdersEquity": "1580000000.00",
+          "cash": "158000000.00",
+          "shortLongTermDebtTotal": "0.00",
           "commonStockSharesOutstanding": "50000000.00"
         }
       },
@@ -121,16 +140,35 @@
     "Cash_Flow": {
       "currency_symbol": "USD",
       "quarterly": {
-        "2026-09-30": {
-          "date": "2026-09-30",
-          "filing_date": "2026-09-30",
+        "2026-06-30": {
+          "date": "2026-06-30",
+          "filing_date": "2026-06-30",
           "currency_symbol": "USD",
-          "totalCashFromOperatingActivities": "26000000.00",
-          "capitalExpenditures": "6500000.00",
-          "depreciation": "3250000.00",
+          "totalCashFromOperatingActivities": "50000000.00",
+          "capitalExpenditures": "16000000.00",
+          "depreciation": "11000000.00",
           "dividendsPaid": null,
-          "salePurchaseOfStock": null,
-          "freeCashFlow": "19500000.00"
+          "salePurchaseOfStock": null
+        },
+        "2025-12-31": {
+          "date": "2025-12-31",
+          "filing_date": "2025-12-31",
+          "currency_symbol": "USD",
+          "totalCashFromOperatingActivities": "55000000.00",
+          "capitalExpenditures": "17000000.00",
+          "depreciation": "11000000.00",
+          "dividendsPaid": null,
+          "salePurchaseOfStock": null
+        },
+        "2025-06-30": {
+          "date": "2025-06-30",
+          "filing_date": "2025-06-30",
+          "currency_symbol": "USD",
+          "totalCashFromOperatingActivities": "45000000.00",
+          "capitalExpenditures": "15000000.00",
+          "depreciation": "10000000.00",
+          "dividendsPaid": null,
+          "salePurchaseOfStock": null
         }
       },
       "yearly": {
@@ -172,19 +210,43 @@
     "Income_Statement": {
       "currency_symbol": "USD",
       "quarterly": {
-        "2026-09-30": {
-          "date": "2026-09-30",
-          "filing_date": "2026-09-30",
+        "2026-06-30": {
+          "date": "2026-06-30",
+          "filing_date": "2026-06-30",
           "currency_symbol": "USD",
-          "totalRevenue": "210000000.00",
-          "costOfRevenue": "105000000.00",
-          "grossProfit": "105000000.00",
-          "operatingIncome": "52500000.00",
-          "ebit": "52500000.00",
-          "incomeBeforeTax": "52500000.00",
-          "incomeTaxExpense": "10500000.00",
-          "taxProvision": "10500000.00",
-          "netIncome": "42000000.00",
+          "totalRevenue": "400000000.00",
+          "costOfRevenue": "250000000.00",
+          "grossProfit": "150000000.00",
+          "operatingIncome": "88000000.00",
+          "incomeBeforeTax": "88000000.00",
+          "incomeTaxExpense": "17600000.00",
+          "netIncome": "70400000.00",
+          "interestExpense": null
+        },
+        "2025-12-31": {
+          "date": "2025-12-31",
+          "filing_date": "2025-12-31",
+          "currency_symbol": "USD",
+          "totalRevenue": "420000000.00",
+          "costOfRevenue": "260000000.00",
+          "grossProfit": "160000000.00",
+          "operatingIncome": "90000000.00",
+          "incomeBeforeTax": "90000000.00",
+          "incomeTaxExpense": "18000000.00",
+          "netIncome": "72000000.00",
+          "interestExpense": null
+        },
+        "2025-06-30": {
+          "date": "2025-06-30",
+          "filing_date": "2025-06-30",
+          "currency_symbol": "USD",
+          "totalRevenue": "380000000.00",
+          "costOfRevenue": "240000000.00",
+          "grossProfit": "140000000.00",
+          "operatingIncome": "85000000.00",
+          "incomeBeforeTax": "85000000.00",
+          "incomeTaxExpense": "17000000.00",
+          "netIncome": "68000000.00",
           "interestExpense": null
         }
       },
