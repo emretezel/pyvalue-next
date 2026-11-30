@@ -95,7 +95,9 @@ def _read(yearly: list[ReportedRow], interim: list[ReportedRow]) -> CompanyState
         yearly=tuple(sorted(yearly, key=order)),
         interim=tuple(sorted(interim, key=order)),
     )
-    return company_statements([Payload(isin=_ISIN, preferred=False, reported=reported)])
+    return company_statements(
+        [Payload(isin=_ISIN, preferred=False, country="US", reported=reported)]
+    )
 
 
 def _interim_rows(result: CompanyStatements) -> list[tuple[str, str, int | None, dict[str, int]]]:

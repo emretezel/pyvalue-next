@@ -72,6 +72,7 @@ def _payload(
     return Payload(
         isin=isin,
         preferred=preferred,
+        country="US",
         reported=ReportedStatements(
             isin=named,
             statement_currency=headers or dict.fromkeys(Statement),

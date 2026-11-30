@@ -93,13 +93,14 @@
           "totalStockholderEquity": "930000000.00",
           "liabilitiesAndStockholdersEquity": "1550000000.00",
           "cash": "110000000.00",
-          "shortTermDebt": "0.00",
+          "shortTermDebt": "-30000000.00",
           "longTermDebt": "0.00",
           "shortLongTermDebtTotal": "0.00",
           "totalCurrentAssets": "516666666.00",
           "totalCurrentLiabilities": "206666666.00",
           "nonCurrentLiabilitiesTotal": "413333334.00",
-          "commonStockSharesOutstanding": "50000000.00"
+          "commonStockSharesOutstanding": "50000000.00",
+          "currentDeferredRevenue": "30000000.00"
         },
         "2024-06-30": {
           "date": "2024-06-30",

@@ -357,7 +357,7 @@
           "grossProfit": "137000000.00",
           "operatingIncome": "69000000.00",
           "incomeBeforeTax": "67000000.00",
-          "incomeTaxExpense": "13400000.00",
+          "incomeTaxExpense": "50800000.00",
           "netIncome": "53600000.00",
           "interestExpense": "4000000.00"
         },
@@ -370,7 +370,7 @@
           "grossProfit": "133000000.00",
           "operatingIncome": "66000000.00",
           "incomeBeforeTax": "63000000.00",
-          "incomeTaxExpense": "12600000.00",
+          "incomeTaxExpense": "-24800000.00",
           "netIncome": "50400000.00",
           "interestExpense": "3500000.00"
         },
@@ -383,7 +383,7 @@
           "grossProfit": "132000000.00",
           "operatingIncome": "66000000.00",
           "incomeBeforeTax": "63000000.00",
-          "incomeTaxExpense": "12600000.00",
+          "incomeTaxExpense": "24800000.00",
           "netIncome": "50400000.00",
           "interestExpense": "3500000.00"
         },
@@ -396,7 +396,7 @@
           "grossProfit": "128000000.00",
           "operatingIncome": "64000000.00",
           "incomeBeforeTax": "61000000.00",
-          "incomeTaxExpense": "12200000.00",
+          "incomeTaxExpense": null,
           "netIncome": "48800000.00",
           "interestExpense": "0.00"
         }

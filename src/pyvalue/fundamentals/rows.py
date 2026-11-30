@@ -142,14 +142,32 @@ def rounded(row: ReportedRow) -> dict[Figure, int]:
     return {figure: whole(amount) for figure, amount in row.figures.items()}
 
 
+def holds_nothing(row: ReportedRow) -> bool:
+    """Say whether a reported interim row holds nothing to read.
+
+    It holds nothing when it has no figure, or none but a capital expenditure
+    of zero beside no operating cash flow: the provider's placeholder of
+    ADR 0030. The provider fills the quarter ends between BHP's halves with
+    such rows, so their dates are not counted (ADR 0034).
+    """
+    figures = rounded(row)
+    if row.statement is Statement.CASH_FLOW and is_placeholder_capex(figures):
+        del figures[Figure.CAPITAL_EXPENDITURE]
+    return not figures
+
+
 def clean_figures(
-    place: Place, figures: Mapping[Figure, int]
+    place: Place, figures: Mapping[Figure, int], set_by_rule: frozenset[Figure] = frozenset()
 ) -> tuple[dict[Figure, int], list[Finding]]:
     """Empty the figures of a row that cannot be true, and report each (ADR 0030).
 
     Args:
         place: The row.
         figures: Its figures, in whole units.
+        set_by_rule: The figures whose value a rule set against what the
+            provider reports, such as a sign it restored. A check never
+            undoes a rule (ADR 0035), so these are not emptied; the schema
+            allows every value a rule sets.
 
     Returns:
         The figures that are kept, and a finding for each that is not.
@@ -157,13 +175,19 @@ def clean_figures(
     kept: dict[Figure, int] = {}
     found: list[Finding] = []
     for figure, amount in figures.items():
-        if is_absurd(amount):
+        if figure in set_by_rule:
+            kept[figure] = amount
+        elif is_absurd(amount):
             found.append(place.finding(Check.ABSURD_VALUE, str(amount), figure))
         elif is_impossible(figure, amount):
             found.append(place.finding(Check.IMPOSSIBLE_NEGATIVE, str(amount), figure))
         else:
             kept[figure] = amount
-    if place.statement is Statement.CASH_FLOW and is_placeholder_capex(kept):
+    if (
+        place.statement is Statement.CASH_FLOW
+        and Figure.CAPITAL_EXPENDITURE not in set_by_rule
+        and is_placeholder_capex(kept)
+    ):
         del kept[Figure.CAPITAL_EXPENDITURE]
         found.append(
             place.finding(

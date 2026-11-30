@@ -60,10 +60,19 @@ _PREFERRED: str = "EP"
 
 @dataclass(frozen=True, slots=True)
 class _Listed:
-    """One listed security of a company, with where its payload is."""
+    """One listed security of a company, with where its payload is.
+
+    Attributes:
+        security: The security and its provider line, as the report names it.
+        preferred: Whether it is a preferred share.
+        country: The country of the exchange its listing trades on: some
+            rules of ADR 0035 hold in one market only.
+        payload: Where its saved payload is.
+    """
 
     security: Security
     preferred: bool
+    country: str
     payload: Path
 
 
@@ -173,7 +182,8 @@ def _companies(database: Database, payloads_dir: Path) -> dict[int, tuple[_Liste
     line it was loaded from says so.
     """
     with database.unit_of_work() as work:
-        instrument_of = {each.listing_id: each.instrument_id for each in work.listings.all()}
+        listings = {each.listing_id: each for each in work.listings.all()}
+        country_of = {each.mic: each.country for each in work.exchanges.all()}
         instruments = {each.instrument_id: each for each in work.instruments.all()}
         name_of = {each.company_id: each.name for each in work.companies.all()}
         categories: dict[int, set[str]] = {}
@@ -182,7 +192,8 @@ def _companies(database: Database, payloads_dir: Path) -> dict[int, tuple[_Liste
         addresses = work.provider_listings.addresses_of_provider(PROVIDER_CODE)
     companies: dict[int, list[_Listed]] = {}
     for address in addresses:
-        instrument = instruments[instrument_of[address.listing_id]]
+        listing = listings[address.listing_id]
+        instrument = instruments[listing.instrument_id]
         companies.setdefault(instrument.company_id, []).append(
             _Listed(
                 security=Security(
@@ -192,6 +203,7 @@ def _companies(database: Database, payloads_dir: Path) -> dict[int, tuple[_Liste
                     provider_symbol=address.provider_symbol,
                 ),
                 preferred=categories.get(instrument.instrument_id) == {_PREFERRED},
+                country=country_of[listing.mic],
                 payload=payloads_dir
                 / payload_file(address.provider_exchange_code, address.provider_symbol),
             )
@@ -232,7 +244,7 @@ def _read(listed: _Listed) -> Payload | Finding:
         )
     except ProviderError as error:
         return Finding(isin=isin, check=Check.PAYLOAD_NOT_READABLE, detail=str(error))
-    return Payload(isin=isin, preferred=listed.preferred, reported=reported)
+    return Payload(isin=isin, preferred=listed.preferred, country=listed.country, reported=reported)
 
 
 def _is_interim(row: StatementRow, year_ends: set[date]) -> bool:

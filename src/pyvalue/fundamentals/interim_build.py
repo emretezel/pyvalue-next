@@ -30,6 +30,12 @@ build: the one most of its figures fit on their own. A figure that does not
 fit it is still stored by it, with a warning (``pyvalue.fundamentals.interim``):
 a mismatch does not say whether the quarters or the year are wrong.
 
+What is stored of a figure's values of a year is a **reading**: for each row,
+the value and its length, or nothing. A build gives the reading of the values
+as reported. A rule of ADR 0035 (``pyvalue.fundamentals.rules``) gives its own
+for a figure that fits no build, such as a half-year written into the second
+row.
+
 The module is pure: it takes whole amounts and returns answers.
 
 Author: Emre Tezel
@@ -37,6 +43,7 @@ Author: Emre Tezel
 
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from enum import Enum
 from types import MappingProxyType
 
@@ -155,3 +162,45 @@ def stored_months(cadence: Cadence, build: Build) -> tuple[int | None, ...]:
     if months is None:
         raise ValueError(f"no {build.value} build for {cadence.name.lower()}")
     return months
+
+
+@dataclass(frozen=True, slots=True)
+class Reading:
+    """How one figure's interim values of a year are stored.
+
+    A build reads the values as reported, each with the length of its
+    position (``build_reading``). A rule of ADR 0035 reads them its own way:
+    it may store a value with another length, leave one out, or set one.
+
+    Attributes:
+        stored: For each interim row, oldest first, the months and the value
+            stored, or ``None`` where nothing is stored. The running year may
+            have fewer rows than a year.
+        set_by_rule: The positions whose value a rule set against what the
+            provider reports: a sign it restored, or a zero for a quarter in
+            which nothing was paid. A check does not empty them (ADR 0035).
+    """
+
+    stored: tuple[tuple[int, int] | None, ...]
+    set_by_rule: frozenset[int] = frozenset()
+
+
+def build_reading(cadence: Cadence, build: Build, values: Sequence[int | None]) -> Reading:
+    """Return the reading of a figure's interim values by a build.
+
+    Args:
+        cadence: Quarters or halves.
+        build: How the values are built.
+        values: The figure in each interim row, oldest first, or ``None``
+            where a row does not give it. The running year may have fewer.
+
+    Returns:
+        Each value with the months of its position; nothing where the build
+        does not store the position or the row does not give the figure.
+    """
+    return Reading(
+        stored=tuple(
+            None if length is None or value is None else (length, value)
+            for length, value in zip(stored_months(cadence, build), values, strict=False)
+        )
+    )

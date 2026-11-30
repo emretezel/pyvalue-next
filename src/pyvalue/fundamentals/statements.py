@@ -5,15 +5,17 @@ the common shape of ``pyvalue.providers.statements``. It returns the rows to
 store and everything it found on the way. It touches no file and no
 database, reads no clock, and gives the same answer for the same payloads.
 
-What it does, in order (ADR 0029, ADR 0030, ADR 0034):
+What it does, in order (ADR 0029, ADR 0030, ADR 0034, ADR 0035):
 
 1. **Which payload.** A company with several listed securities has a payload
    for each. One is read: a common share's before a preferred share's, then
    the one with more fiscal years, then the one of the smaller ISIN. The
    others are only compared with it, on their fiscal years.
-2. **The fiscal years** of that payload: ``yearly`` works out the chain,
+2. **The rules on reported figures** of ADR 0035 fix the provider's known
+   patterns in that payload (``rules``), before anything reads it.
+3. **The fiscal years** of that payload: ``yearly`` works out the chain,
    settles each year's currency and checks every yearly row.
-3. **The interim rows**: ``interim`` reads the quarters, half-years and
+4. **The interim rows**: ``interim`` reads the quarters, half-years and
    year-to-date rows against those years, and the running year after them.
 
 Everything about choosing and comparing payloads reads the yearly rows only:
@@ -31,6 +33,7 @@ from pyvalue.fundamentals.checks import Check, Finding, differ
 from pyvalue.fundamentals.fiscal_years import fiscal_years
 from pyvalue.fundamentals.interim import read_interim
 from pyvalue.fundamentals.rows import Period, StatementRow, row_order, whole
+from pyvalue.fundamentals.rules import apply_to_reported
 from pyvalue.fundamentals.yearly import read_yearly
 from pyvalue.providers.statements import Figure, ReportedStatements, Statement
 
@@ -49,11 +52,14 @@ class Payload:
     Attributes:
         isin: The security the payload was downloaded for.
         preferred: Whether that security is a preferred share.
+        country: The country of the exchange the security's listing trades
+            on (ISO 3166). Some rules of ADR 0035 hold in one market only.
         reported: What the payload reports.
     """
 
     isin: str
     preferred: bool
+    country: str
     reported: ReportedStatements
 
 
@@ -182,8 +188,12 @@ def company_statements(payloads: Sequence[Payload]) -> CompanyStatements:
     if not candidates:
         return CompanyStatements(isin=None, periods=(), rows=(), findings=tuple(findings))
     chosen = _chosen(candidates)
-    yearly = read_yearly(chosen.isin, chosen.reported)
-    interim = read_interim(chosen.isin, chosen.reported, yearly)
+    # The rules on reported figures come first, so every reader and every
+    # check sees the fixed figure (ADR 0035).
+    ruled, changed = apply_to_reported(chosen.isin, chosen.reported, chosen.country)
+    yearly = read_yearly(chosen.isin, ruled)
+    interim = read_interim(chosen.isin, ruled, yearly, chosen.country)
+    findings.extend(changed)
     findings.extend(yearly.findings)
     findings.extend(interim.findings)
     for other in candidates:

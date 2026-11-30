@@ -18,9 +18,13 @@ year a row belongs to. So the interim rows are read after the fiscal years
 4. **The length.** For an income or cash-flow statement, each figure is
    tested against the year: its values add up to it, build up to it, or make
    it in two halves (``interim_build``). The build most figures fit is the
-   statement's, and gives every row its length. A figure that does not fit
-   is still stored by it, with a warning: a mismatch does not say whether the
-   quarters or the year are wrong, and corrections come later (ADR 0033).
+   statement's, and gives every row its length. A figure that fits no build
+   is offered to the rules of ADR 0035 (``rules.read_by_rule``), which read
+   the provider's known patterns: a half-year written into the second row,
+   a first quarter that copies it, empty quarters in which nothing was paid.
+   A figure no rule reads is still stored by the statement's build, with a
+   warning: a mismatch does not say whether the quarters or the year are
+   wrong, and corrections come later (ADR 0033).
 5. **The running year.** Its dates must go on with the latest year's cadence,
    and each figure is read the way it was built in the latest year.
 6. **The checks.** Every value that is stored goes through the same checks
@@ -38,13 +42,14 @@ from dataclasses import dataclass
 from datetime import date
 from types import MappingProxyType
 
-from pyvalue.fundamentals.checks import Check, Finding, is_placeholder_capex
+from pyvalue.fundamentals.checks import Check, Finding
 from pyvalue.fundamentals.fiscal_years import FiscalYear
 from pyvalue.fundamentals.interim_build import (
     Build,
+    Reading,
+    build_reading,
     fitting_builds,
     statement_build,
-    stored_months,
 )
 from pyvalue.fundamentals.interim_grid import Cadence, Grid, running_grid, within, year_grid
 from pyvalue.fundamentals.rows import (
@@ -55,11 +60,13 @@ from pyvalue.fundamentals.rows import (
     StatementRow,
     clean_figures,
     figure_warnings,
+    holds_nothing,
     rounded,
     row_order,
     sub_unit_warning,
     whole,
 )
+from pyvalue.fundamentals.rules import read_by_rule
 from pyvalue.fundamentals.yearly import YearlyStatements
 from pyvalue.providers.eodhd import currency_of
 from pyvalue.providers.statements import (
@@ -115,6 +122,13 @@ def _amounts(values: Sequence[int | None]) -> str:
     return ", ".join("none" if value is None else str(value) for value in values)
 
 
+def _stored(reading: Reading) -> str:
+    """Return what a rule stores of a figure's year, as text, ``none`` where nothing."""
+    return ", ".join(
+        "none" if each is None else f"{each[1]} as {each[0]} months" for each in reading.stored
+    )
+
+
 def _mismatch(values: Sequence[int | None], year: int | None) -> str:
     """Return the detail of a figure that does not fit its statement's build."""
     told = f"the interim values {_amounts(values)}"
@@ -122,20 +136,6 @@ def _mismatch(values: Sequence[int | None], year: int | None) -> str:
     if len(known) == len(values):
         told += f" add up to {sum(known)}"
     return f"{told}; the year {'gives none' if year is None else f'is {year}'}"
-
-
-def _empty(row: ReportedRow) -> bool:
-    """Say whether a reported interim row holds nothing to read.
-
-    It holds nothing when it has no figure, or none but a capital expenditure
-    of zero beside no operating cash flow: the provider's placeholder of
-    ADR 0030. The provider fills the quarter ends between BHP's halves with
-    such rows.
-    """
-    figures = rounded(row)
-    if row.statement is Statement.CASH_FLOW and is_placeholder_capex(figures):
-        del figures[Figure.CAPITAL_EXPENDITURE]
-    return not figures
 
 
 class _Reader:
@@ -146,16 +146,19 @@ class _Reader:
     thrown away.
     """
 
-    def __init__(self, isin: str, reported: ReportedStatements, yearly: YearlyStatements) -> None:
+    def __init__(
+        self, isin: str, reported: ReportedStatements, yearly: YearlyStatements, country: str
+    ) -> None:
         """Index the payload's rows by statement and date."""
         self._isin = isin
         self._yearly = yearly
+        self._country = country
         # An empty row is no row: the provider writes such rows on the quarter
         # ends between a half-year reporter's halves (BHP), and counting their
         # dates would make the halves irregular.
         self._interim: dict[Statement, dict[date, ReportedRow]] = {each: {} for each in Statement}
         for row in reported.interim:
-            if not _empty(row):
+            if not holds_nothing(row):
                 self._interim[row.statement][row.period_end] = row
         self._reported_yearly: dict[Statement, dict[date, ReportedRow]] = {
             each: {} for each in Statement
@@ -165,6 +168,9 @@ class _Reader:
         self.findings: list[Finding] = []
         # The values to store, by row; and the currency of each date.
         self._values: dict[_Key, dict[Figure, int]] = {}
+        # The figures of each row whose value a rule set, which no check
+        # empties (ADR 0035).
+        self._set_by_rule: dict[_Key, set[Figure]] = {}
         self._currency: dict[date, str] = {}
         # The reported rows something was read from, for the sub-unit warning.
         self._read: set[tuple[Statement, date]] = set()
@@ -234,20 +240,22 @@ class _Reader:
         grid: Grid,
         currency: str,
         figure: Figure,
-        build: Build,
-        rows: Sequence[Mapping[Figure, int]],
+        reading: Reading,
     ) -> None:
         """Put one figure's values into the rows to store, each with its length.
 
-        A value whose position the build does not store (a made-up quarter, or
-        a year to date that is the whole year) is skipped, and so is a row
-        that does not give the figure.
+        A position the reading does not store (a made-up quarter, a year to
+        date that is the whole year, a row that does not give the figure) is
+        skipped.
         """
-        months = stored_months(grid.cadence, build)
-        for day, length, row in zip(grid.dates, months, rows, strict=False):
-            if length is None or figure not in row:
+        for position, (day, stored) in enumerate(zip(grid.dates, reading.stored, strict=False)):
+            if stored is None:
                 continue
-            self._values.setdefault((statement, day, length), {})[figure] = row[figure]
+            length, value = stored
+            key = (statement, day, length)
+            self._values.setdefault(key, {})[figure] = value
+            if position in reading.set_by_rule:
+                self._set_by_rule.setdefault(key, set()).add(figure)
             self._currency[day] = currency
             self._read.add((statement, day))
 
@@ -321,20 +329,59 @@ class _Reader:
         builds: dict[Figure, Build] = {}
         for figure, each in values.items():
             fit = fits[figure]
-            if len(fit) == 1:
-                builds[figure] = next(iter(fit))
-            else:
-                builds[figure] = build
-                if build not in fit:
-                    self._find(
-                        Check.INTERIM_DOES_NOT_ADD_UP,
-                        _mismatch(each, year_figures.get(figure)),
-                        statement,
-                        day,
-                        figure,
-                    )
-            self._place_flow(statement, grid, currency, figure, builds[figure], rows)
+            # A figure that one build fits is read by it; any other figure by
+            # the statement's build, which the running year goes on with.
+            builds[figure] = next(iter(fit)) if len(fit) == 1 else build
+            reading = self._reading(
+                statement, day, grid, figure, each, year_figures.get(figure), fit, builds[figure]
+            )
+            self._place_flow(statement, grid, currency, figure, reading)
         return _Reading(cadence=grid.cadence, build=build, builds=MappingProxyType(builds))
+
+    def _reading(
+        self,
+        statement: Statement,
+        day: date,
+        grid: Grid,
+        figure: Figure,
+        values: Sequence[int | None],
+        year: int | None,
+        fit: frozenset[Build],
+        build: Build,
+    ) -> Reading:
+        """Return how a figure's values of a finished year are stored, and report it.
+
+        A figure that fits no build is offered to the rules of ADR 0035 first;
+        a rule that reads it replaces the warning with its own finding. A
+        figure stored by a build it does not fit gets the warning of
+        ADR 0034.
+
+        Args:
+            statement: The statement.
+            day: The year's end.
+            grid: The year's interim dates.
+            figure: The figure.
+            values: Its value in each interim row, oldest first.
+            year: The year's figure as reported, or ``None``.
+            fit: The builds its values fit.
+            build: The build it is stored by when no rule reads it.
+        """
+        ruled = None if fit else read_by_rule(self._country, figure, grid.cadence, year, values)
+        if ruled is not None:
+            check, reading = ruled
+            self._find(
+                check,
+                f"{_mismatch(values, year)}; stored: {_stored(reading)}",
+                statement,
+                day,
+                figure,
+            )
+            return reading
+        if build not in fit:
+            self._find(
+                Check.INTERIM_DOES_NOT_ADD_UP, _mismatch(values, year), statement, day, figure
+            )
+        return build_reading(grid.cadence, build, values)
 
     def _running(self, statement: Statement, latest: FiscalYear, reading: _Reading | None) -> None:
         """Read a statement's interim rows after the latest fiscal year, when it has some.
@@ -373,7 +420,10 @@ class _Reader:
         for figure in FIGURES[statement]:
             if any(figure in row for row in rows):
                 build = reading.builds.get(figure, reading.build)
-                self._place_flow(statement, grid, currency, figure, build, rows)
+                values = [row.get(figure) for row in rows]
+                self._place_flow(
+                    statement, grid, currency, figure, build_reading(reading.cadence, build, values)
+                )
 
     def _statement(self, statement: Statement) -> None:
         """Read every year's interim rows of one statement, then the running year's."""
@@ -409,7 +459,8 @@ class _Reader:
         stored: set[date] = set()
         for (statement, day, months), values in self._values.items():
             place = Place(isin=self._isin, statement=statement, period_end=day, months=months)
-            figures, found = clean_figures(place, values)
+            set_by_rule = frozenset(self._set_by_rule.get((statement, day, months), ()))
+            figures, found = clean_figures(place, values, set_by_rule)
             self.findings.extend(found)
             if not figures:
                 # The findings that emptied it are its report.
@@ -447,17 +498,20 @@ class _Reader:
 
 
 def read_interim(
-    isin: str, reported: ReportedStatements, yearly: YearlyStatements
+    isin: str, reported: ReportedStatements, yearly: YearlyStatements, country: str
 ) -> InterimStatements:
     """Work out what is stored for a payload's interim rows, and what was found.
 
     Args:
         isin: The security the payload was downloaded for.
-        reported: What the payload reports. Its interim rows are read, and
-            its yearly rows are what they are proven against.
+        reported: What the payload reports, with the rules on reported
+            figures applied. Its interim rows are read, and its yearly rows
+            are what they are proven against.
         yearly: What was settled for the payload's fiscal years.
+        country: The country of the exchange the security's listing trades
+            on (ISO 3166). Some rules of ADR 0035 hold in one market only.
 
     Returns:
         The interim periods and rows to store, and the findings.
     """
-    return _Reader(isin, reported, yearly).read()
+    return _Reader(isin, reported, yearly, country).read()

@@ -5,7 +5,9 @@ read from. It works out the fiscal years from the dates, settles each year's
 currency, and checks every yearly row (ADR 0029, ADR 0030):
 
 1. **Which rows are fiscal years.** ``fiscal_years`` works out the chain from
-   the dates. A date off the chain is left out.
+   the dates. A date off the chain is left out. A payload's first year, which
+   has no year before it, is proven twelve months long when a rule says so
+   (``rules.first_year_twelve_months``, ADR 0035).
 2. **The currency of each year.** One currency per year, for all three
    statements. Nothing is converted.
 3. **The rows.** An income or cash-flow row is stored only for a year whose
@@ -21,7 +23,7 @@ Author: Emre Tezel
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from types import MappingProxyType
 
@@ -41,6 +43,7 @@ from pyvalue.fundamentals.rows import (
     sub_unit_warning,
     whole,
 )
+from pyvalue.fundamentals.rules import first_year_twelve_months
 from pyvalue.providers.eodhd import currency_of
 from pyvalue.providers.statements import Figure, Other, ReportedRow, ReportedStatements, Statement
 
@@ -213,7 +216,12 @@ class _Reader:
             self._find(
                 Check.OFF_CHAIN, "the date is not one of the company's fiscal years", None, day
             )
-        years = chain.years
+        years = tuple(
+            replace(year, twelve_months_by_rule=True)
+            if not year.proven and first_year_twelve_months(year, self._reported)
+            else year
+            for year in chain.years
+        )
         currency = self._currencies(years)
         periods: list[Period] = []
         rows: list[StatementRow] = []
@@ -261,6 +269,19 @@ class _Reader:
                     day,
                 )
                 continue
+            if statement in FLOWS and year.twelve_months_by_rule:
+                self.findings.append(
+                    Finding(
+                        isin=self._isin,
+                        check=Check.FIRST_YEAR_TWELVE_MONTHS,
+                        statement=statement,
+                        period_end=day,
+                        months=YEAR_MONTHS,
+                        detail="the payload's first year has no interim row and ends in month "
+                        f"{self._reported.fiscal_year_end_month}, the company's fiscal year end: "
+                        "read as twelve months",
+                    )
+                )
             place = Place(
                 isin=self._isin,
                 statement=statement,

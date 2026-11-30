@@ -50,19 +50,24 @@ class FiscalYear:
         year_before: The last day of the year before it, when that was found
             350 to 380 days earlier, or ``None``. The interim rows of the year
             are the ones dated after it (ADR 0034).
+        twelve_months_by_rule: Whether a rule proved the year twelve months
+            long without the year before: a payload's first year that ends in
+            the month of the company's fiscal year end (ADR 0035). The walk
+            over the dates never sets it.
     """
 
     period_end: date
     year_before: date | None
+    twelve_months_by_rule: bool = False
 
     @property
     def proven(self) -> bool:
-        """Whether the year before it was found, a year earlier.
+        """Whether the year is known to be twelve months long.
 
-        Only then are its income and cash-flow rows known to cover twelve
-        months.
+        It is when the year before it was found, a year earlier, or when a
+        rule proved it. Only then are its income and cash-flow rows stored.
         """
-        return self.year_before is not None
+        return self.year_before is not None or self.twelve_months_by_rule
 
 
 @dataclass(frozen=True, slots=True)
