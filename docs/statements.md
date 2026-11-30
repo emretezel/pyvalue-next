@@ -1155,3 +1155,49 @@ The regression cases were built from the payloads and the readers' answers befor
   - 989 are in years whose operating income did not add up before, the population read;
   - 127 are in the running year;
   - 4 are in years whose interim rows were left out before, and which the fixed quarters now prove.
+
+## The corrections file (ADR 0036), 2026-11-30
+
+The load now reads a committed corrections file, `src/pyvalue/fundamentals/decisions/correction.csv`. Each row fixes one figure or row of one company's statements that no rule fixes, with the value it replaces and its evidence. Every row of the file ends in one line of the findings report: `corrected`, or `correction_not_applied` with the reason. The file ships with its header only. Step 3 of ADR 0033 fills it after the December refresh, each batch approved by the author.
+
+### The load with the empty file
+
+With the empty file, the full load of 8,275 companies gave a findings report byte-identical to the one before the change. It prints one more count, "Corrected: 0". So the file changes nothing until it has rows.
+
+### A trial on real payloads
+
+A trial on a copy of the database applied two rows read in step 1 for Huaxin Cement 2022 (SHG.600801), the known miss of ADR 0035's Chinese interest rule.
+- **The payload's third quarter is wrong:** 89,726,642. In the reports, the nine months (261,227,426) minus the half-year (149,218,223) give 112,009,203.
+- **The rule therefore summed the year 5% low:** 384,272,085 against the report's 406,554,646.
+
+| Row | Stored before | Stored after | Report line |
+|---|---|---|---|
+| Interest expense, 2022-09-30, 3 months | 89,726,642 | 112,009,203 | `corrected`: 89726642 set to 112009203 |
+| Interest expense, 2022-12-31, 12 months | 384,272,085 (the rule's sum) | 406,554,646 | the rule's line, then `corrected`: 384272085 set to 406554646 |
+| A third row with a wrong `replaces` | 317,408,000 | 317,408,000 | `correction_not_applied`: out of date, the load reads 317408000 |
+
+The four quarters now add up exactly to the report's year. The trial's rows were not committed. They are proposed to the author as the file's first rows.
+
+### Step 3's first work list
+
+The author decided the scope on 2026-11-30 (ADR 0036): the yearly core.
+
+| Companies relevant to QARP with a gap since 2016, on this load | Count |
+|---|---|
+| With a fiscal year left out or a figure emptied | 1,587 |
+| Of those, the only such gap a negative cash or short-term investment: they wait for the screen's cash decision | 792 |
+| **The yearly core, read first** | **795** |
+| With an interim gap only: left to the rules, the fallback to the fiscal year, and reading the screen's passers | 4,174 |
+
+What the file can do for the yearly gaps, by kind, among the 1,587 companies (one company can have several):
+
+| Gap | Companies | The file |
+|---|---|---|
+| A figure emptied (`impossible_negative`, `placeholder_capex`, `absurd_value`) | 1,177, of which 385 in the core | `set` the report's figure, or `empty` to confirm none |
+| `length_not_proven` | 319 | `keep` each flow statement of the year |
+| `scale_outlier` | 29 | `keep`, or `set` the figures |
+| `no_figure` | 41 | `set` a figure the report gives |
+| `off_chain` | 74 | Cannot: it would add a fiscal year |
+| `currencies_differ`, `no_currency` | 58 | Cannot: the file has no currency column |
+
+**Misdated years are outside the file too.** Massimo's years, dated on 30 September while its year ends in December, were to be "fixed by a correction" (ADR 0035; above, "What building the rules showed"). The corrections file cannot move a date, so such a year needs a decision of its own when a passer shows one.
