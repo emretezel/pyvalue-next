@@ -1,6 +1,6 @@
 # ADR 0034: Interim rows are stored with a proven length, and a figure that does not add up is kept with a warning
 
-- Status: Accepted. Amended twice on 2026-11-30, before the code was first run on the saved payloads: a year to date must build up to the year, because most series whose last value equals the year fall on the way and are quarters with the year written into the last row; and an interim row without any figure is not counted as a date, because the provider writes such rows between a half-year reporter's halves (Evidence).
+- Status: Accepted. Amended twice on 2026-11-30, before the code was first run on the saved payloads: a year to date must build up to the year, because most series whose last value equals the year fall on the way and are quarters with the year written into the last row; and an interim row without any figure is not counted as a date, because the provider writes such rows between a half-year reporter's halves, while a balance sheet's year end always counts, because its yearly balance sheet stands on it (Evidence).
 - Date: 2026-11-30
 - Settles: the point ADR 0029 left open, how a quarter, a half-year or a year-to-date row is proven against its fiscal year, and what happens in the running year. It also widens ADR 0029's window of fiscal years from 12 to 13, and adds three checks and a column to the report of ADR 0030.
 
@@ -51,7 +51,7 @@ One date can therefore hold a 3-month and a 6-month row of the same statement, f
 
 | Topic | Rule |
 |---|---|
-| Interim balance sheets | Stored on the interim dates that the same date rule accepts, per statement. A balance sheet needs no length. A year end keeps its yearly balance sheet |
+| Interim balance sheets | Stored on the interim dates that the same date rule accepts, per statement. A balance sheet needs no length. A year end keeps its yearly balance sheet, and counts as a date of the rule whether or not the provider repeats it as an interim row |
 | The period's kind | `reporting_period` gets a column `kind`: `fiscal_year_end` or `interim`. A date that holds a balance sheet only would otherwise not say whether it ends a fiscal year |
 | Currency | A year's currency is settled from its yearly rows alone, as before, so no fiscal year's outcome changes. An interim row without a label takes its fiscal year's currency; a running-year row takes the latest year's. A row labelled with another currency leaves the statement's interim rows of that year out (`currencies_differ`); a label that is not a currency does the same (`no_currency`) |
 | Checks of a stored interim value | `impossible_negative`, `absurd_value`, `placeholder_capex` and `zero_interest_with_debt`, the last against the balance sheet of the same date as reported (the yearly one on a year end). The warnings `gross_profit_mismatch` and `balance_sides_differ`, and `sub_unit_label` once per reported row |

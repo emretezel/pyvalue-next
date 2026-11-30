@@ -373,6 +373,19 @@ def test_interim_balance_sheets_are_stored_and_a_year_end_keeps_its_yearly_one()
     assert [dict(row.figures) for row in year_end] == [{Figure.TOTAL_ASSETS: 5000}]
 
 
+def test_a_balance_sheet_year_needs_no_interim_row_on_its_year_end() -> None:
+    """The yearly balance sheet stands on that date; the provider's copy may be empty or absent."""
+    interim = [
+        *_quarters(_BALANCE, total_assets=[5100, 5200, 5300, 0])[:3],
+        _row(_BALANCE, "2025-12-31"),
+    ]
+
+    result = _read(_years(), interim)
+
+    assert [row[1] for row in _interim_rows(result)] == ["2025-03-31", "2025-06-30", "2025-09-30"]
+    assert _interim_findings(result) == []
+
+
 def test_a_row_without_a_label_takes_its_years_currency() -> None:
     """6% of interim rows carry no label."""
     result = _read(_years(), _quarters(_INCOME, currency=None, revenue=[250] * 4))

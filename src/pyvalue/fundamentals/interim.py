@@ -247,12 +247,17 @@ class _Reader:
         day, year_before = year.period_end, year.year_before
         if year_before is None:
             return None
-        grid = year_grid(year_before, day, self._interim[statement])
+        dates = set(self._interim[statement])
+        if statement is Statement.BALANCE_SHEET:
+            # The yearly balance sheet stands on the year end, so the grid has
+            # that date whether or not the provider repeats it as an interim row.
+            dates.add(day)
+        grid = year_grid(year_before, day, dates)
         if grid is None:
-            dates = within(year_before, day, self._interim[statement])
+            inside = within(year_before, day, self._interim[statement])
             self._find(
                 Check.INTERIM_DATES_IRREGULAR,
-                f"the interim dates {', '.join(each.isoformat() for each in dates)} are not four "
+                f"the interim dates {', '.join(each.isoformat() for each in inside)} are not four "
                 "quarters or two halves ending on the year end",
                 statement,
                 day,
