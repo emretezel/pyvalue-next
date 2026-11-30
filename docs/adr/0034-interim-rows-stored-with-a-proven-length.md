@@ -1,6 +1,6 @@
 # ADR 0034: Interim rows are stored with a proven length, and a figure that does not add up is kept with a warning
 
-- Status: Accepted. Amended on 2026-11-30, before the code that implements it: a year to date must build up to the year, because most series whose last value equals the year fall on the way and are quarters with the year written into the last row (Evidence).
+- Status: Accepted. Amended twice on 2026-11-30, before the code was first run on the saved payloads: a year to date must build up to the year, because most series whose last value equals the year fall on the way and are quarters with the year written into the last row; and an interim row without any figure is not counted as a date, because the provider writes such rows between a half-year reporter's halves (Evidence).
 - Date: 2026-11-30
 - Settles: the point ADR 0029 left open, how a quarter, a half-year or a year-to-date row is proven against its fiscal year, and what happens in the running year. It also widens ADR 0029's window of fiscal years from 12 to 13, and adds three checks and a column to the report of ADR 0030.
 
@@ -19,7 +19,7 @@ The payload never says how many months an interim row covers. So what the load p
 | Case | Rule |
 |---|---|
 | Which years | Every proven fiscal year of the window (ADR 0029) whose currency is settled, for a statement whose yearly row of that year is stored. The rows are proven against the stored year: a year left out as off in scale would otherwise prove quarters in the wrong unit. And the running year: the interim dates after the latest fiscal year |
-| A finished year | Per statement, the interim dates after the end of the year before, up to and including the year end |
+| A finished year | Per statement, the interim dates after the end of the year before, up to and including the year end. A row that holds no figure is not counted: the provider writes such rows on the quarter ends between a half-year reporter's halves, as for BHP |
 | Quarters | Four such dates, each 80 to 100 days after the one before (the first measured from the end of the year before), the last on the year end |
 | Halves | Two such dates, each 170 to 195 days after the one before, the last on the year end |
 | No interim date | Nothing is stored and nothing is reported: the company reports that statement yearly only |
@@ -96,6 +96,7 @@ Measured on 2026-11-30 on the 8,374 saved payloads. No request was made.
 | Running-year rows that continue the latest year's spacing | 7,126 of 7,175 cash flows of quarterly reporters, 437 of 440 of half-year reporters |
 | Interim rows without a currency label | 6%. 482 recent rows carry another currency than their year |
 | Half-year reporters' first- and third-quarter balance sheets | About 15% repeat the figures of the next half-year end; under 1% for quarterly reporters |
+| Interim rows without any figure | 2,922 in all payloads. Not counting them as dates changes 268 payloads and stores 659 more interim rows; BHP's halves, between empty rows on September and March, are read |
 | A looser walk over the dates, as for the fiscal years | When a quarter is missing it reads a three-month quarter as a half, so it is not used |
 | The strict reader of ADR 0029 on every interim list | 25,161 lists read, no error, no date given twice |
 | Time | Reading every interim row adds about 30 seconds to the load |

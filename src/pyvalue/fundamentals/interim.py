@@ -10,7 +10,8 @@ year a row belongs to. So the interim rows are read after the fiscal years
    running year after the latest fiscal year.
 2. **The dates.** A finished year's interim dates must be four quarters or
    two halves ending on the year end (``interim_grid``). A year without any
-   is a statement reported yearly only; any other shape is left out.
+   is a statement reported yearly only; any other shape is left out. A row
+   that holds no figure is not counted: it has nothing to read.
 3. **The currency.** A row without a label takes its fiscal year's; a row
    labelled otherwise leaves the year's rows of the statement out.
 4. **The length.** For an income or cash-flow statement, each figure is
@@ -127,9 +128,13 @@ class _Reader:
         """Index the payload's rows by statement and date."""
         self._isin = isin
         self._yearly = yearly
+        # A row without any figure is no row: the provider writes such rows on
+        # the quarter ends between a half-year reporter's halves (BHP), and
+        # counting their dates would make the halves irregular.
         self._interim: dict[Statement, dict[date, ReportedRow]] = {each: {} for each in Statement}
         for row in reported.interim:
-            self._interim[row.statement][row.period_end] = row
+            if row.figures:
+                self._interim[row.statement][row.period_end] = row
         self._reported_yearly: dict[Statement, dict[date, ReportedRow]] = {
             each: {} for each in Statement
         }

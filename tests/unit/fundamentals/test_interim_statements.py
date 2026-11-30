@@ -212,6 +212,24 @@ def test_quarters_with_the_year_in_the_last_row_are_not_read_as_year_to_date() -
     assert [each.figure for each in _interim_findings(result)] == [Figure.DIVIDENDS_PAID]
 
 
+def test_rows_without_a_figure_between_a_half_year_reporters_halves_are_not_dates() -> None:
+    """BHP: the provider writes empty rows on the quarter ends between the halves."""
+    interim = [
+        _row(_INCOME, "2025-03-31"),
+        _row(_INCOME, "2025-06-30", revenue=450),
+        _row(_INCOME, "2025-09-30"),
+        _row(_INCOME, "2025-12-31", revenue=550),
+    ]
+
+    result = _read(_years(), interim)
+
+    assert _interim_rows(result) == [
+        ("income_statement", "2025-06-30", 6, {"revenue": 450}),
+        ("income_statement", "2025-12-31", 6, {"revenue": 550}),
+    ]
+    assert _interim_findings(result) == []
+
+
 def test_halves_inside_quarters_are_stored_as_two_half_years() -> None:
     """BAMNB.AS: the first and third rows are made up and are not stored."""
     yearly = _years(income_2025={"revenue": 6270, "net_income": 100})
