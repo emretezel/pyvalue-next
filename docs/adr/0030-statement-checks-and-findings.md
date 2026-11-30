@@ -1,6 +1,6 @@
 # ADR 0030: The statements load checks every row and reports what it finds
 
-- Status: Accepted. ADR 0033 settles the open point on corrections: rules in the load for the big patterns, then a committed corrections file. ADR 0034 settles the checks of interim rows: three checks are added (`interim_dates_irregular`, `interim_length_unknown`, `interim_does_not_add_up`), the report gets a `months` column, and an interim figure is not guaranteed to add up to its year.
+- Status: Accepted. ADR 0033 settles the open point on corrections: rules in the load for the big patterns, then a committed corrections file. ADR 0034 settles the checks of interim rows: three checks are added (`interim_dates_irregular`, `interim_length_unknown`, `interim_does_not_add_up`), the report gets a `months` column, and an interim figure is not guaranteed to add up to its year. ADR 0035 makes `zero_interest_with_debt` a warning (the zero was the report's figure in 7 of 11 cases read), adds the outcome `changed_by_rule` for the rules of ADR 0033's step 2, and keeps a figure a rule set from being emptied by a check.
 - Date: 2026-11-27
 - Settles: the second half of the first point ADR 0028 left open, what is checked when payloads are read into tables. It goes with ADR 0029, which decides the tables.
 
