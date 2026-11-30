@@ -1101,3 +1101,57 @@ Each case is one company-year and candidate. Round 1 is step 1's reading, round 
 | TW.6533.2018-12-31 | 2 | short term debt | rule right | No borrowings in the report; EODHD's negative is minus the contract liabilities |
 | US.AVIR.2018-12-31 | 2 | short term debt | rule right | No borrowings in the report; EODHD's negative is minus the contract liabilities |
 | US.ESP.2024-06-30 | 2 | short term debt | rule right | No borrowings in the report; EODHD's negative is minus the contract liabilities |
+
+## The first load with the rules (ADR 0035), 2026-11-30
+
+The load now applies the nine rules of ADR 0035, and keeps a zero interest expense beside debt with a warning instead of emptying it. It ran on the same 8,374 payloads as the first load with interim rows (above), after migration `0010_interim_capex_may_be_negative`; nothing was downloaded. Two runs gave the same report byte for byte.
+
+### In short
+
+- **29,589 figures were changed by a rule,** in 5,720 companies. Each change is in the report under the rule's name, with the outcome `changed_by_rule` and the values before.
+- **The warnings that interim figures do not add up fell by a tenth:** from 245,917 to 220,964, and from 185,626 to 165,627 for companies relevant to QARP since 2016.
+- **3,180 first years are stored** as twelve months: 1,590 income statements and 1,590 cash-flow statements. `length_not_proven` fell from 4,263 to 1,083.
+- **Zero interest beside debt is kept.** The 5,589 zeros the check emptied are all kept, each with the warning `zero_interest_with_debt`. 270 more warnings are on the first years, which are now stored and checked: 5,859 in all.
+- **The cases read give the report's figure in the tables.** That holds for all 98 cases where the rule's figure can be compared with the report's. The other 3 right cases were judged against the notes. The 117 regression cases pin them all, with the two known misses and the cases a rule must leave alone.
+
+| Rule | Figures changed | Companies | QARP since 2016 | What changed |
+|---|---|---|---|---|
+| `korean_operating_income` | 1,124 | 308 | 1,117 | Korean quarters' operating income read from EBIT |
+| `chinese_interest_year` | 4,753 | 1,463 | 4,748 | Chinese yearly interest read as the sum of its quarters |
+| `short_term_debt_beside_deferred_revenue` | 745 | 430 | 561 | A negative short-term debt read as the borrowings, or none |
+| `first_year_twelve_months` | 3,180 | 1,626 | 2,174 | A payload's first year stored as twelve months |
+| `half_year_and_year` | 7,116 | 1,689 | 4,179 | Depreciation 6,195, share sales 916, five others: the half-year stored as 6 months |
+| `dividends_first_quarter_copy` | 445 | 325 | 389 | The half-year of dividends stored as 6 months, the copy left out |
+| `none_paid_in_empty_quarters` | 5,887 | 2,856 | 4,379 | Dividends 3,286 and share sales 2,601: empty quarters stored as 0 |
+| `chinese_depreciation_half_year` | 5,223 | 1,824 | 5,078 | The Chinese half-year of depreciation stored as 6 months |
+| `chinese_capex_quarter_negative` | 1,116 | 700 | 814 | A Chinese capital expenditure quarter stored negative |
+
+### What the tables hold now
+
+| Statement | 12 months | 3 months | 6 months | 9 months |
+|---|---|---|---|---|
+| Income statements | 97,307 (95,717 before) | 339,769 (unchanged) | 17,439 (17,381) | 299 (unchanged) |
+| Cash-flow statements | 97,215 (95,667) | 326,868 (324,893) | 42,341 (30,711) | 5,003 (unchanged) |
+
+- **More 6-month cash flows.** The half-years that the rules store are 6-month rows on the second quarter's date, beside the 3-month rows of the figures read as quarters.
+- **1,975 more 3-month cash flows.** They come from the three rules that store quarters (empty quarters, the dividend copy, the capex sign), on dates where the statement's other figures have no 3-month row.
+- **58 more 6-month income rows.** 55 are rows whose only figure is a zero interest beside debt, which the check used to empty with the row. 5 are half-years stored by `half_year_and_year`. Korea's fixed operating income changed how two years are read, which is 2 rows fewer.
+- **1,116 interim capital expenditures are negative,** all of them set by the Chinese capex rule. A negative given by the provider on its own is still emptied.
+- **Balance sheets did not change in number.** 745 short-term debts are now borrowings or zero instead of empty.
+
+The other findings moved with the rules:
+- `impossible_negative` fell from 34,287 to 25,457. The minus-half-year values of `half_year_and_year` are no longer stored, and the short-term debts are read.
+- `no_figure` (+42), `placeholder_capex` (+46) and `gross_profit_mismatch` (+25) rose. All the new ones are on the first years, which are now checked.
+
+### What building the rules showed
+
+The regression cases were built from the payloads and the readers' answers before the load. They, and the load itself, corrected four points of the plan and of step 1's record:
+
+- **Massimo is inside the first-year rule.** The provider dates every one of Massimo's years on 30 September, and `General.FiscalYearEnd` says September too, while the company's year ends in December. The date test cannot leave it out, as step 1's record said it would. The author kept the rule with Massimo as its known miss, a second exception to ADR 0033 beside Huaxin's interest. The misdating is the one decided on 2026-11-29: no check sees it, and a correction fixes it.
+- **The capex case 600166 (2018) is inside its rule and right.** The negative year in its record was the report's own sign, not the provider's. The rule holds in 8 of 8.
+- **An all-zero case is outside the empty-quarters rule.** KQ.036540 (2024) gives none, none, 0, 0 against a year of 0. The rule holds in 11 of 11.
+- **The Chinese interest rule needs the other figures to prove the quarters.** The first run without this condition read 16 statement-years as quarters on the interest alone, although nothing else proved their length. Once the year is set to the sum of its quarters, the interest adds up by construction, so it proves nothing. The rule now fires only where the statement's other figures make its build parts (ADR 0035). It fires 4,753 times instead of 4,770, and every case read still gives the report's figure.
+- **Four Korean years that added up before no longer do.** In Hankook & Co's 2019 and Kia's 2022, the provider's yearly operating income is the sum of quarters that equal gross profit. That cannot be the operating profit of a company with operating expenses. The rule now reads those quarters from EBIT, and the year carries the warning instead of hiding the error. Of the rule's 1,124 changes:
+  - 989 are in years whose operating income did not add up before, the population read;
+  - 127 are in the running year;
+  - 4 are in years whose interim rows were left out before, and which the fixed quarters now prove.
