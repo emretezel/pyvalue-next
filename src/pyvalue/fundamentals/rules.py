@@ -328,9 +328,11 @@ def first_year_twelve_months(year: FiscalYear, reported: ReportedStatements) -> 
     A year whose year before is missing has no proven length (ADR 0029). When
     it is the payload's very first, has no interim row, and ends in the month
     the payload names as the company's fiscal year end, it is a full year (7
-    of 7 read). A year dated on another month, as Massimo's 2021-09-30 against
-    a December year end, is left unproven. So is a year after a change of year
-    end, which has a yearly row before it.
+    of 8 read). A year dated on another month is left unproven, and so is a
+    year after a change of year end, which has a yearly row before it. The
+    one miss, Massimo, is a company whose years the provider dates on another
+    month than its own, payload and year end alike: no rule can see that, and
+    its other years are read the same way (ADR 0035).
 
     Args:
         year: A fiscal year whose year before was not found.
@@ -393,7 +395,7 @@ def _none_paid_in_empty_quarters(
     """Read empty quarters of dividends or share sales as none paid.
 
     When the quarters given add up to the year, nothing was paid in the empty
-    ones (12 of 12 read): they are stored as zero, every quarter as three
+    ones (11 of 11 read): they are stored as zero, every quarter as three
     months. A lone value equal to the year is not of this shape.
     """
     if figure not in (Figure.DIVIDENDS_PAID, Figure.NET_SHARE_SALES):
@@ -438,7 +440,7 @@ def _chinese_capex_quarter_negative(
     one year-to-date figure minus the one before. When the company revised
     the year to date down, the quarter is negative; the provider drops the
     sign. Only by turning that one quarter negative do the four add up to the
-    year (7 of 7 read). A series that is another shape of step 1 first, the
+    year (8 of 8 read). A series that is another shape of step 1 first, the
     year written into the last value or a running total, is left alone.
     """
     if country != CHINA or figure is not Figure.CAPITAL_EXPENDITURE or None in values:

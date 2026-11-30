@@ -10,6 +10,7 @@ The statements load applies nine rules. Each fixes one pattern of the provider's
 
 - Seven candidates that gave the report's figure in every case read become rules, although each had fewer than the 15 changes step 1 set as the bar: "Accept them". With the Korean rule, which met the bar, that makes eight.
 - The Chinese interest rule from 2019 becomes the ninth, with its one known miss. This is an exception to ADR 0033, which asks a rule to give the report's figure in every sampled case it changes.
+- The first-year rule keeps its one known miss too, Massimo, decided when the regression cases were built: the provider dates all of that company's years on another month than its own, which no rule can see. A second exception to ADR 0033.
 - `zero_interest_with_debt` keeps the zero with a warning.
 - A Chinese capital expenditure quarter whose restored sign makes the year add up is stored negative.
 
@@ -41,7 +42,7 @@ The rules compare within 0.2% of the larger amount, as the shape tests of step 1
 
 | Rule | Fires when | Does |
 |---|---|---|
-| `first_year_twelve_months` | The payload's oldest yearly date, with no yearly row before it and no interim income or cash-flow row in the 366 days up to it, falls in the month the payload names as the company's fiscal year end | The year is proven twelve months long, so its income and cash-flow rows are stored. `length_not_proven` left them out (ADR 0030) |
+| `first_year_twelve_months` | The payload's oldest yearly date, with no yearly row before it and no interim income or cash-flow row in the 366 days up to it, falls in the month the payload names as the company's fiscal year end | The year is proven twelve months long, so its income and cash-flow rows are stored. `length_not_proven` left them out (ADR 0030). A company whose years the provider dates on another month than its own (Massimo, below) is read wrongly, as its other years already are |
 
 ### How a rule meets the checks and the report
 
@@ -64,7 +65,8 @@ The schema refused a negative capital expenditure on every row. Migration 0010 a
 ## Why
 
 - **One reading of a pattern fixes every company.** A reading per company would learn the same fact a thousand times (ADR 0033).
-- **Each rule rests on its pattern read in the reports.** The payload shows each pattern, and each rule gives the report's figure in every case read in which the report prints the line the provider uses. Chinese interest is the exception, below.
+- **Each rule rests on its pattern read in the reports.** The payload shows each pattern, and each rule gives the report's figure in every case read in which the report prints the line the provider uses. Chinese interest and the first year are the exceptions, below.
+- **The first-year rule's miss is not of its own making.** Massimo's payload dates every year on 30 September and names September as the year end, while the company's year ends in December. The load already stores its later September rows as fiscal years, and no check can see it (the misdated years of `docs/statements.md`, decided 2026-11-29: found when a company passes the screen and fixed by a correction). The rule reads one more of its rows the same way, and is right in the 7 other cases read.
 - **The Chinese interest rule is better than no rule in every case read but one.** Without it, the year is the provider's, which was wrong in all 19 cases from 2019 on, and the fallback agreed for a TTM would use it. With it, the year is right in 18 of them.
 - **A zero is more often right than wrong.** Emptying it gave a metric no value for most companies whose zero was true.
 - **A stored figure means what its length says.** Reading a half-year as a quarter, or the year written into the last row as a fourth quarter, is a silent error of the kind ADR 0034 exists to prevent.
@@ -79,12 +81,12 @@ The cases are in `docs/statements.md`, case by case. The pools are the warnings 
 | `korean_operating_income` | 527 warnings | 9 company-years, 19 quarters | 19 of 19 |
 | `chinese_interest_year` | 5,722 warnings, all years since 2016 | 19 from 2019 on | 18 of 19. Huaxin Cement 2022 (SHG.600801): the provider's Q3 is wrong too, so the sum is 5% low. In 2018, 3 of 3 were wrong (the reports of the first quarter and the half-year print no interest line), so the rule starts in 2019 |
 | `short_term_debt_beside_deferred_revenue` | 222 rows | 8 | 8 of 8: 4 with borrowings, 4 with none |
-| `first_year_twelve_months` | 1,175 rows | 7 (2 more could not be checked) | 7 of 7. Massimo (2021-09-30, a December year end) is the one case read that is not twelve months, and the date test leaves it out |
+| `first_year_twelve_months` | 1,175 rows | 8 (2 more could not be checked) | 7 of 8. Massimo (2021-09-30): the provider dates all its years on September and names September as its year end, while the company's year ends in December |
 | `half_year_and_year` | 4,173 warnings | 11 | 8 of 8 where the report prints the provider's line; 2 Chinese share-sale figures are the provider's own line, 1 could not be checked |
 | `dividends_first_quarter_copy` | 386 warnings | 9 | 9 of 9 |
-| `none_paid_in_empty_quarters` | 4,349 warnings | 17 | 12 of 12; 1 Chinese share-sale figure is the provider's own line, 4 could not be checked |
+| `none_paid_in_empty_quarters` | 4,349 warnings | 16 | 11 of 11; 1 Chinese share-sale figure is the provider's own line, 4 could not be checked. A seventeenth case read (KQ.036540, 2024) gives only zeros and a year of zero, and is outside the rule: nothing is lost by leaving it |
 | `chinese_depreciation_half_year` | 5,073 warnings | 16 | 13 of 13; in 2 the provider's value leaves out a line, 1 could not be checked |
-| `chinese_capex_quarter_negative` | 818 warnings | 7 | 7 of 7. An eighth case read (600166, 2018) carries the opposite sign in its year and is outside the rule |
+| `chinese_capex_quarter_negative` | 818 warnings | 8 | 8 of 8 |
 | Zero interest kept | 1,650 rows with interest income or net interest beside the zero | 11 that could be checked | The zero is the report's in 7 |
 
 These rules were rejected and are not made: the yearly operating income as the sum of the quarters (7 of 24), the US fourth quarter as the year minus nine months (5 of 18), a lone value equal to the year (1 of 4), the year as the sum when it gives none (1 of 12), and a value equal to the year as a year to date (3 of 11).
@@ -96,7 +98,7 @@ These rules were rejected and are not made: the yearly operating income as the s
 - **A figure's year can mix lengths.** Dividends read by `dividends_first_quarter_copy` have a 6-month row on Q2's date and 3-month rows after it. A TTM is built from rows that cover twelve months between them, whatever their lengths.
 - **An interim capital expenditure can be negative,** on the rows of `chinese_capex_quarter_negative`.
 - **The report changes.** Some `interim_does_not_add_up`, `length_not_proven` and `impossible_negative` findings become `changed_by_rule`, and the emptied zero interest expenses become warnings. The first load with the rules is recorded in `docs/statements.md`.
-- **A rule that is wrong is wrong for every company.** The known miss of the Chinese interest rule is one such case; a correction can set it right (ADR 0033).
+- **A rule that is wrong is wrong for every company.** The known misses of the Chinese interest rule and of the first-year rule are such cases; a correction can set them right (ADR 0033).
 - **The provider's field names stay in the provider's reader.** The figures read for a check or a rule and never stored (the total of liabilities and equity, EBIT, total operating expenses, short-term borrowings, current deferred revenue) and the month of the fiscal year end are read there, under pyvalue's names.
 
 ## Not decided here

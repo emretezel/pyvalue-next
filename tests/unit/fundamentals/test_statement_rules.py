@@ -438,7 +438,7 @@ def _first_year(
 
 
 def test_a_first_year_ending_in_the_month_of_the_fiscal_year_end_is_twelve_months() -> None:
-    """Seven of seven read (ADR 0035)."""
+    """Seven of the eight read (ADR 0035)."""
     assert _first_year()
 
 
@@ -447,7 +447,7 @@ def test_a_first_year_ending_in_the_month_of_the_fiscal_year_end_is_twelve_month
     ["another_month", "no_month", "a_year_before", "an_interim_row"],
 )
 def test_a_first_year_is_left_unproven_outside_the_pattern(case: str) -> None:
-    """Massimo's year ended on another month; a year after a change of year end has rows before."""
+    """Another month, no month named, a year after a change of year end, or interim rows."""
     if case == "another_month":
         assert not _first_year(month=9)
     elif case == "no_month":
