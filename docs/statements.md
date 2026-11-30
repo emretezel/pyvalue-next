@@ -1158,7 +1158,7 @@ The regression cases were built from the payloads and the readers' answers befor
 
 ## The corrections file (ADR 0036), 2026-11-30
 
-The load now reads a committed corrections file, `src/pyvalue/fundamentals/decisions/correction.csv`. Each row fixes one figure or row of one company's statements that no rule fixes, with the value it replaces and its evidence. Every row of the file ends in one line of the findings report: `corrected`, or `correction_not_applied` with the reason. The file ships with its header only. Step 3 of ADR 0033 fills it after the December refresh, each batch approved by the author.
+The load now reads a committed corrections file, `src/pyvalue/fundamentals/decisions/correction.csv`. Each row fixes one figure or row of one company's statements that no rule fixes, with the value it replaces and its evidence. Every row of the file ends in one line of the findings report: `corrected`, or `correction_not_applied` with the reason. The file ships with its header only. Step 3 of ADR 0033 fills it after the December refresh, each batch approved by the author. (ADR 0037 changed this the same day: step 3 starts on the payloads saved on 2026-11-27, and code checks accept the rows.)
 
 ### The load with the empty file
 

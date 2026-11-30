@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-30
-- Settles: the corrections file of ADR 0033, the other half of its step 2, and step 3's first work list. Amends two details of ADR 0033: a correction is applied after the rules of ADR 0035, and `replaces` is the value the load reads after them. A row that is not applied is reported as `correction_not_applied`, of which "out of date" is one reason.
+- Settles: the corrections file of ADR 0033, the other half of its step 2, and step 3's first work list. Amends two details of ADR 0033: a correction is applied after the rules of ADR 0035, and `replaces` is the value the load reads after them. A row that is not applied is reported as `correction_not_applied`, of which "out of date" is one reason. ADR 0037 (2026-11-30) changes how step 3 fills the file: a row is accepted by code checks, not approved by the author, and the pass starts on the payloads saved on 2026-11-27, before the refresh.
 
 ## Decision
 
