@@ -736,8 +736,8 @@ A script then applied each candidate as a rule to every case read for it, in eit
   - The rule gives the report's figure in 18 of 19 cases.
   - EODHD's year, which the agreed fallback for a TTM would use, is wrong in all 19.
   - So the rule is better than none in every case read but one.
-  - Whether a rule may have a known miss is the author's call; ADR 0033 says it must not.
-- **`zero_interest_with_debt` should warn, not empty.** In 7 of 11 checkable cases the zero is the report's figure. This changes the outcome ADR 0030 gave the check, so step 2's ADR would record it.
+  - ADR 0033 says a rule must have no known miss. The author accepted this one on 2026-11-30 as an exception, to be recorded in step 2's ADR with the miss.
+- **`zero_interest_with_debt` should warn, not empty.** In 7 of 11 checkable cases the zero is the report's figure. The author agreed on 2026-11-30. This changes the outcome ADR 0030 gave the check, so step 2's ADR records it.
 - **Total assets stay as they are** when the sides differ. `gross_profit_mismatch` stays a warning.
 - **The rejected candidates stay with the fallback and step 3.** They are yearly operating income, the US fourth quarter, the lone value, the year that gives none, and the year to date.
   - Step 1 said the fallback to the fiscal year is wrong for operating income. With 24 cases read, it is the other way round:
