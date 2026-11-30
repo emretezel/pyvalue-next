@@ -273,3 +273,373 @@ ADR 0034 was amended three times on 2026-11-30, each time after the code met the
 - **A year to date must build up to the year.** Most series whose last value equals the year fall on the way and are quarters with the year written into the last row.
 - **A row that holds no figure is not counted as a date.** This also covers a row whose only figure is the placeholder capital expenditure.
 - **A balance sheet's year end always counts as a date of its year,** because the yearly balance sheet stands on it.
+
+## The big patterns, sampled against the companies' reports (ADR 0033 step 1), 2026-11-30
+
+Step 1 of ADR 0033 asks, for each big pattern in the findings, which value is right, whether the payload alone shows which case a row is, and whether a check that now only warns should leave rows out. It was done in two passes on the report of 2026-11-30 (above). First, scripts sorted every big pattern into shapes and tested each shape against the payloads, at no cost. Then 170 cases were read in the companies' own reports, blind. Nothing in the code changed and no request went to EODHD.
+
+### In short
+
+- **EODHD's yearly figure is often the wrong side.** In the 78 cases where both the quarters and the year could be checked against the same lines, the year was wrong in 31 and a quarter in 59. For operating income and Chinese interest the year is mostly the bad side; for operating cash flow and capital expenditure the year is right and a quarter wrong.
+- **Many mismatches are definitions, not errors.** In 71 of 170 cases the report prints no such line (no gross profit, no operating profit, no gross interest), or EODHD's yearly and quarterly figures take in different lines (lease interest, capitalised software, the amortisation of long-term prepaid expenses, interest paid inside a Chinese dividend line).
+- **Eight patterns have a cause the payload reveals.** They are the candidates for the rules of step 2 (below). Two of them, the largest, rest on only three to six readings so far.
+- **The agreed fallback for a TTM is right for some figures and wrong for others.** It uses the fiscal year when the latest year's quarters do not add up. That gives the right figure for operating cash flow and capital expenditure, and the wrong one for operating income and Chinese interest, where the year is the bad side. So the rules for those two matter before the metrics.
+
+### How it was done
+
+| Pass | What |
+|---|---|
+| Payloads | Every `interim_does_not_add_up` warning was given one shape from its interim values and its year, and the shapes were tested on the payload (another field that adds up, a sign, a running total, the year written into one row). The other big checks were tested the same way. Counted for all companies, for those relevant to QARP (ADR 0031), by era and by region |
+| Pilot | 6 readings of the costliest kind: operating income needing the annual report and three interim reports, plus one case whose answer was known (Standex, matched exactly) |
+| Readings | 164 cases in 121 company-years, about 20 per pattern of tier 1 and 10 per pattern of tier 2 (approved by the author on 2026-11-30). QARP-relevant companies since 2016, two-thirds from 2021 on, spread over the US, China and the rest, in the order of `sha256("code.symbol.date")`, at most one case per company and pattern. One Sonnet reader per two to four company-years. US filings were read from their SEC statement pages, fetched by code from `www.sec.gov`; Taiwanese ones partly from MOPS's static viewer (`mopsov.twse.com.tw`), fetched by code; the rest from cninfo, DART, the ASX, CVM and the companies' own sites |
+| Blindness | No reader was told a value from the payload. Checked by script: the only numbers a prompt shares with its companies' payloads are the unit multipliers of the instructions (1,000 to 100,000,000) |
+| Comparing | A script converted units, worked quarters out of the year-to-date figures the reports print, and compared each period with EODHD's within 1%. Every case was then reviewed by hand and given one verdict and a one-line note |
+| Cost | About 66 reader runs and about 6 million Sonnet tokens, 75,000 to 140,000 per run; no reading took more than 20 minutes |
+
+### What the payloads show
+
+The 245,917 warnings that interim figures do not add up, by shape (`interim_does_not_add_up`; each shape tested within 0.2%, so that a coincidence does not pass):
+
+| Shape | Warnings | Main figures | Cause, where the payload shows it |
+|---|---|---|---|
+| Every value present, within 5% of the year | 26,183 | Gross profit, interest, operating income, cost | Not read: a question of tolerance |
+| Every value present, 5% to 50% off | 47,856 | Interest, operating income, gross profit, operating cash flow | Read (below) |
+| Every value present, further off | 42,266 | Operating income, dividends, interest, D&A | Read (below) |
+| The same share of the year in three or more years of a company | 29,538 | Interest, gross profit, operating income, cost | A line placed differently, every year |
+| The last value equals the year | 5,150 | Share sales, dividends, D&A, operating cash flow | The year written into the last row |
+| An earlier value is a running total | 4,662 | Share sales, dividends, capex | A year to date stored as a quarter |
+| One value has the wrong sign | 5,674 | Capex, dividends, interest (China 2,735) | A derived quarter's sign dropped |
+| One value off by 1,000 or a million | 4,190 | Share sales | Coincidence: no case of the 10 read was a scale error |
+| Another field adds up (`ebit`, `reconciledDepreciation`, attributable net income) | 5,302 | D&A, operating income, net income | |
+| The year is zero | 2,809 | Interest (mostly up to 2020) | A placeholder zero in the year |
+| None, H1, minus H1, year | 7,360 | D&A 6,198, share sales 988 (China, 2013 to 2018) | EODHD has the half-year and the year only; it works Q3 out as nine months minus H1 with no nine months, and stores the year as Q4 |
+| A lone value equals the year | 6,524 | Share sales, dividends | The year stored in one quarter, or one payment a year |
+| The values present add up | 11,756 | Dividends, share sales | Empty quarters mean nothing was paid |
+| Only the last value missing | 4,341 | Operating cash flow (China, 2025) | EODHD has no 2025 Q4 cash flow for Chinese companies |
+| A value equals the year, others present | 7,720 | Dividends, share sales | |
+| Other gaps | 26,984 | Interest, share sales, D&A, dividends | |
+| The year gives none | 7,583 | Share sales, dividends | |
+
+The other big checks:
+
+| Check | Findings | What the payload shows |
+|---|---|---|
+| Negative interim D&A (`impossible_negative`) | 15,090 | 6,194 sit in years of the shape "none, H1, minus H1, year": the minus H1 is the artefact |
+| Negative short-term investments | 10,180 | In 9,848 the payload's cash total equals cash alone, so the negative is a residual. Already emptied; the cash question stays with the screen |
+| Negative cash | 2,386 | 1,794 equal net debt minus short-term investments: EODHD worked cash out backwards. Already emptied |
+| Negative short-term debt | 2,475 | No pair of fields explains 1,401; about 300 involve deferred revenue. Mostly up to 2020 |
+| `zero_interest_with_debt` | 5,589 | 2,495 rows give interest income or net interest beside the zero; 2,288 of the rest are up to 2020 |
+| `gross_profit_mismatch` | 8,985 | Gross profit equals revenue in 4,588, although cost is given |
+| `balance_sides_differ` | 2,707 | In 1,358 the total of liabilities and equity equals its parts with minority interest and total assets is the odd one; in 487 the reverse. 2,342 are up to 2020 |
+| `length_not_proven` | 4,263 | 3,482 years have no interim rows at all; only 158 would be proven by their quarters |
+| `interim_length_unknown`, cash flows | 3,101 | The cash chain (each row's opening cash equals the last row's closing cash) proves three-month rows in 703 |
+| `interim_dates_irregular` | 11,326 | A quarter missing (about 2,500), a lone date, two dates, or five dates; the years with a half-year gap do not add up as quarters plus a half |
+
+**Korea.** EODHD's Korean interim operating income is revenue minus cost of sales in some quarters, which is gross profit, while its `ebit` field holds the reported operating profit. Using `ebit` in those quarters makes 418 of 534 Korean years add up, almost all of them 2021 to 2023.
+
+**Operating income.** EODHD's yearly operating income equals its gross profit minus total operating expenses in 12,028 of the 21,823 years whose quarters do not add up. That figure leaves out the impairments and other items a company reports between gross profit and operating profit.
+
+### What the reports show
+
+Verdicts of the 170 cases, by figure:
+
+| Figure | EODHD right | Quarters right, year wrong | Year right, a quarter wrong | Both wrong | Definition, or no such line | A vendor artefact the payload reveals | Not checkable | Cases |
+|---|---|---|---|---|---|---|---|---|
+| Dividends and share sales | 4 | 0 | 7 | 0 | 21 | 6 | 3 | 41 |
+| Interest | 0 | 8 | 3 | 4 | 12 | 1 | 0 | 28 |
+| Operating income | 2 | 3 | 1 | 6 | 9 | 3 | 0 | 24 |
+| Gross profit and cost of revenue | 0 | 0 | 3 | 3 | 14 | 0 | 1 | 21 |
+| Operating cash flow | 0 | 1 | 14 | 2 | 2 | 0 | 0 | 19 |
+| D&A | 0 | 0 | 6 | 4 | 6 | 3 | 0 | 19 |
+| Capital expenditure | 0 | 0 | 6 | 0 | 5 | 2 | 0 | 13 |
+| Income tax, net income, revenue | 1 | 0 | 0 | 0 | 2 | 0 | 2 | 5 |
+
+- **Operating income.** In 3 US cases (US Foods, Anika, Ranger) every quarter matches the filings and EODHD's year is gross profit minus operating expenses, leaving out a restructuring charge or a 62 million impairment. In 6 cases the year is wrong with a quarter, often the third: a Chinese Q3 report prints nine months only, and EODHD's own Q3 is off. Nine cases are definitions or restatements: five companies print no operating-profit line (Star Holdings, M&G, TechnipFMC, ICG, Centuria) and EODHD makes up its own; two report another measure in their halves (Unilever, Guzman y Gomez); two restated their quarters within the year (voestalpine, Bilfinger). Korean Q1 and Q3 are gross profit (above). Pre-tax income, read as an anchor, matched in 71 of 76 periods; the exceptions are voestalpine's restated quarters and the years of Anika and TechnipFMC, where EODHD's yearly pre-tax income is as wrong as its operating income.
+- **Interest.** In 7 Chinese cases the quarters equal the statement's 其中：利息费用 line exactly and EODHD's year is another, usually 1% to 13% larger figure. Elsewhere the definitions differ: lease interest (Endeavour), bank fees (Boss Energy), the net finance cost instead of interest (ChipMOS, Cytek, Lovesac), and reports that print only net interest.
+- **Gross profit and cost of revenue.** Most reports print no gross-profit line, and many no cost-of-revenue line (utilities, universities, expenses by nature), so EODHD computes its own; it includes depreciation in some quarters and not in others (Lumen). Where the line exists, the year is wrong as often as a quarter.
+- **Operating cash flow and capital expenditure.** The year was right in 14 of 19 and 6 of 6 checkable cases. The wrong quarters are mostly the fourth, or Chinese quarters that EODHD works out of the year-to-date statements, two of which it stores as year to date (Grupo Carso, Yungshin). Capex differs where a company capitalises software beside property and equipment (Dave, DigitalOcean).
+- **D&A.** Chinese quarterly reports print no D&A; the half-year and annual reports do. EODHD splits the half-year evenly into Q1 and Q2, and its yearly figure leaves out the amortisation of long-term prepaid expenses. US and Taiwanese companies change which amortisation lines they show, and EODHD follows them inconsistently.
+- **Dividends and share sales.** Empty quarters do mean nothing was paid (4 of 4). A Chinese dividend line includes interest paid; EODHD's Chinese share sales are the buyback taken from the notes, with shares issued left out. EODHD puts a payment into the wrong quarter or repeats it (Highwealth, Mcnex, Taiwan's 3218).
+
+### Rule candidates for step 2
+
+A pattern becomes a rule only when the payload reveals its cause and the rule gives the report's figure in every sampled case it changes (ADR 0033).
+
+| Candidate | The payload shows | Readings | Reach | Status |
+|---|---|---|---|---|
+| **Korean operating income.** An interim operating income equal to its gross profit, with operating expenses reported, takes `ebit` | Operating income = gross profit; `ebit` makes 418 of 534 Korean years add up | 6 quarters of 3 companies, `ebit` within 0.3% | About 530 Korean years, 2021 to 2023 | Ready |
+| **None, H1, minus H1, year.** Q2 holds the half-year and Q4 the year: store Q2 as 6 months and the second half (the year minus H1) as 6 months; drop the 3-month values | The shape, exactly | 5 of 5 confirmed (D&A 3, buybacks 2) | 7,360 warnings, and 6,194 negative D&A; 2013 to 2018 | Ready |
+| **A lone value equal to the year** in the last row, the others empty, is the year, not a quarter | The shape | 4 of 4 where it held | 6,524 warnings, mostly share sales and dividends | Ready, small sample |
+| **Empty quarters of dividends and share sales whose present values add up to the year** mean none was paid | The shape | 4 of 4 checkable | 11,756 warnings | Ready, small sample; it changes ADR 0034's builds |
+| **The same six months to date in Q1 and Q2** of dividends, with Q2 to Q4 adding up to the year: Q1 is a copy | The shape | 4 of 4 | 422 warnings | Ready, small reach |
+| **A Chinese quarter whose sign, restored, makes the year add up exactly** is negative: the company's own year-to-date figure fell | The shape | 3 of 4 Chinese cases; 0 of 5 elsewhere | 2,735 Chinese warnings | Ready for China only |
+| **Yearly operating income equal to gross profit minus operating expenses,** with four quarters that do not add up: the year is the sum of the quarters | Year = gross profit − operating expenses | 3 of 3 US cases | 10,534 warnings; 1,485 on the latest year of QARP companies | **Needs about 15 more readings** before it changes yearly figures |
+| **Chinese interest with four quarters,** the year 1% to 15% above their sum: the year is the sum of the quarters | Region, shape and ratio | 6 of 9 Chinese cases; the other 3 had a wrong quarter too | 13,122 warnings; 287 on the latest year of QARP companies | **Needs about 15 more readings** |
+
+Not rules:
+- **Off by 1,000.** The shape is a coincidence of the test.
+- **Another field adds up.** Mixed causes; Korea is the only clean one.
+- **Operating cash flow, capital expenditure, D&A, gross profit, and interest outside China.** Each has several causes, mostly definitions. The fallback to the fiscal year gives the right figure for the first two.
+
+### The open questions
+
+- **`gross_profit_mismatch` and `balance_sides_differ`** (recommended): keep them as warnings. Tier 3 was not read. The readings show that most reports print no gross-profit line at all, so a mismatch is about EODHD's own computation; and the balance-sheet sides are almost all from 2020 or earlier. Neither gives a reason to leave rows out.
+- **Step 3's work list for interim gaps** (proposed, for the author to decide with step 2). No company-by-company reading of interim gaps. 6,394 QARP companies have a warning on their latest fiscal year, too many to read, and most are definitions or explained by the rules. Instead:
+  - the rules of step 2 fix the explained patterns;
+  - the TTM falls back to the fiscal year where the latest year still does not add up, as agreed;
+  - the interim figures of the screen's passers and near misses are read before buying (ADR 0033 step 3, the agent's targets).
+- **ADR 0034 changes.** The rules on the Chinese half-year shape, on empty dividend quarters and on a lone value equal to the year change how interim rows are built and stored, so step 2's ADR amends ADR 0034 too.
+
+### The cases
+
+Each case is one company-year and figure from `findings.csv`; the verdict compares the report with EODHD's interim values and year.
+
+#### Pilot, known answer
+
+| Case | Figure | Verdict | What the reports show |
+|---|---|---|---|
+| US.SXI.2024-06-30 | operating income | EODHD right | Every figure right: the reader matched all of EODHD's quarters and the year |
+
+#### China Q4 cash flow missing
+
+| Case | Figure | Verdict | What the reports show |
+|---|---|---|---|
+| MC.SCYR.2023-12-31 | operating cash flow | quarter wrong | Sacyr publishes cash flows for the half-year and the year only; EODHD's quarters are not in any filing; the year right |
+| SHE.300128.2024-12-31 | operating cash flow | quarter wrong | Q4 missing in EODHD; Q3 slightly off; the year right |
+| TWO.5508.2017-12-31 | operating cash flow | quarter wrong | Q1 right; EODHD's Q2 and Q3 are the year-to-date totals, not quarters; the year right |
+
+#### capital expenditure
+
+| Case | Figure | Verdict | What the reports show |
+|---|---|---|---|
+| AU.CWY.2019-06-30 | capex | definition | Half-year reporter; EODHD's halves and year differ from the cash flow statement |
+| KO.192820.2022-12-31 | capex | quarter wrong | Q4 wrong; the year right |
+| LSE.ULVR.2023-12-31 | capex | definition | Half-year reporter; EODHD's year counts property and equipment only (1,502 of 1,745) |
+| SHE.000968.2016-12-31 | capex | quarter wrong | Q4 wrong; the year right |
+| SHE.002690.2022-12-31 | capex | quarter wrong | Q4 wrong; the year right |
+| TW.2704.2024-12-31 | capex | quarter wrong | Q1 wrong; the year right |
+| US.AYTU.2018-06-30 | capex | quarter wrong | Q4 wrong; the year right |
+| US.CNTN.2025-12-31 | capex | definition | No capex line (purchases of digital assets only) |
+| US.DAVE.2025-12-31 | capex | definition | EODHD's year counts property and equipment only and leaves out capitalised software (6.5m of 6.8m) |
+| US.DOCN.2024-12-31 | capex | definition | Q2 leaves out capitalised software; the year right |
+
+#### depreciation
+
+| Case | Figure | Verdict | What the reports show |
+|---|---|---|---|
+| AU.KCN.2016-06-30 | D&A | definition | Half-year reporter; EODHD's Q2 is the half-year, the other quarters are made up |
+| KQ.122870.2022-12-31 | D&A | quarter wrong | Q1 is depreciation alone; Q2 is the six months to date; the year right |
+| SHE.002240.2023-12-31 | D&A | quarter wrong | D&A printed for the half-year and the year only. EODHD split the half-year evenly; the year right |
+| SHE.002603.2016-12-31 | D&A | both wrong | The shape none, H1, minus H1, year; EODHD's figures leave out a component line |
+| SHE.300128.2024-12-31 | D&A | definition | D&A printed for the half-year and the year only. EODHD split the half-year evenly; its year leaves out a component line |
+| SHE.300999.2024-12-31 | D&A | definition | D&A printed for the half-year and the year only. EODHD split the half-year evenly into Q1 and Q2; its year leaves out the amortisation of long-term prepaid expenses |
+| SHG.600006.2019-12-31 | D&A | both wrong | D&A printed for the half-year and the year only; EODHD's figures leave out a component line |
+| TWO.6679.2020-12-31 | D&A | definition | From Q2 on EODHD leaves out amortisation (Q1 includes it) |
+| US.CNTN.2025-12-31 | D&A | definition | No D&A line |
+| US.MATX.2019-12-31 | D&A | both wrong | Q2 to Q4 and the year wrong |
+
+#### dividends and buybacks, a value equals the year
+
+| Case | Figure | Verdict | What the reports show |
+|---|---|---|---|
+| AU.KCN.2016-06-30 | share sales | definition | Half-year reporter: the payment fell in the first half; EODHD put the year's figure into Q4 |
+| KQ.032820.2021-12-31 | share sales | quarter wrong | Q4 holds the year (10,594m) instead of the quarter (10,000m); the year right |
+| SHE.002240.2023-12-31 | share sales | definition | EODHD's year is the buyback from the notes (32.3m); shares issued (246m) are left out; Q4 holds the year |
+| SHE.300624.2020-12-31 | share sales | definition | EODHD's figure matches no printed line; Q4 holds the year |
+| TW.6239.2018-12-31 | dividends | definition | EODHD's year counts the shareholders' dividends only (3,498m) and leaves out those to non-controlling interests (1,038m) |
+| US.ADPT.2018-12-31 | dividends | not checkable | No filings for 2018 (listed in 2019) |
+| US.ITRI.2021-12-31 | share sales | definition | EODHD's Q1 counts the share offering (389m); its year counts the buyback alone |
+
+#### dividends and buybacks, other gaps
+
+| Case | Figure | Verdict | What the reports show |
+|---|---|---|---|
+| KO.097520.2024-12-31 | dividends | quarter wrong | Paid in Q2 (10.6bn), but EODHD's Q1 and Q2 are empty; the year right |
+| SHE.300128.2024-12-31 | share sales | definition | EODHD's figures are the buybacks from the notes (Q3 = minus the half-year); shares issued are left out |
+| SHG.603667.2019-12-31 | share sales | definition | EODHD's year is the buyback from the notes (24.0m); shares issued are left out |
+| TWO.3218.2024-12-31 | dividends | quarter wrong | Paid in Q2 (593m), but EODHD's Q1 and Q2 are empty; the year right |
+| US.ITRI.2021-12-31 | dividends | definition | No dividend line: the company pays none; EODHD's figure is something else |
+| US.PNTG.2020-12-31 | dividends | definition | No dividend line; EODHD's figure is something else |
+
+#### dividends and buybacks, the present values add up
+
+| Case | Figure | Verdict | What the reports show |
+|---|---|---|---|
+| AU.ALD.2020-12-31 | share sales | not checkable | EODHD gives 0; the company bought back 1.2m (half-year report not found) |
+| KQ.036540.2024-12-31 | dividends | EODHD right | Right: no dividend that year |
+| SHG.600109.2016-12-31 | dividends | EODHD right | Right (the Chinese line includes interest paid); nothing paid in Q1 |
+| SHG.603063.2021-12-31 | share sales | definition | EODHD's year is the buyback from the notes (0.9m); shares issued (22.7m) are left out |
+| TW.2015.2025-12-31 | dividends | EODHD right | Right: paid once, in Q2; empty quarters mean none |
+| US.ADPT.2018-12-31 | share sales | not checkable | No filings for 2018 (listed in 2019) |
+| US.LUMN.2021-12-31 | share sales | EODHD right | Right: the buyback began in Q3; empty quarters mean none |
+
+#### gross profit and cost
+
+| Case | Figure | Verdict | What the reports show |
+|---|---|---|---|
+| AU.GYG.2025-06-30 | cost of revenue | definition | Half-year reporter. EODHD's halves are another measure; the year right |
+| AU.S32.2016-06-30 | cost of revenue | definition | No cost-of-sales line (expenses by nature); EODHD's cost is its own |
+| KLSE.7084.2016-03-31 | cost of revenue | both wrong | The quarterly announcements print no cost of sales: EODHD's quarterly costs are not in the filings. The year right |
+| KQ.087010.2019-12-31 | cost of revenue | quarter wrong | Q1 and Q2 wrong; the year right |
+| LSE.ULVR.2023-12-31 | gross profit | definition | No gross-profit line; EODHD's figures are its own |
+| SA.MDIA3.2022-12-31 | gross profit | both wrong | Q1 and Q2 right; Q3, Q4 and the year wrong |
+| SHG.600748.2025-12-31 | cost of revenue | quarter wrong | Q2 wrong; the year right |
+| SHG.601958.2017-12-31 | gross profit | definition | Chinese statements print no gross-profit line; EODHD computes it |
+| ST.EVO.2021-12-31 | gross profit | definition | No gross-profit line; EODHD's quarterly gross profit is the revenue |
+| TW.2704.2024-12-31 | gross profit | quarter wrong | Q1 and Q2 wrong; the year right |
+| US.BCC.2025-12-31 | gross profit | definition | No gross-profit line; EODHD's figure is its own |
+| US.BE.2019-12-31 | gross profit | definition | The 10-K restated every 2019 quarter; EODHD's quarters are the restated ones, its year matches neither version |
+| US.FTI.2019-12-31 | cost of revenue | definition | Quarters right (all three cost lines). EODHD's year counts only part of them |
+| US.LOPE.2017-12-31 | cost of revenue | definition | No cost-of-revenue line (a university); EODHD's Q3 and year take in other expense lines |
+| US.LUMN.2021-12-31 | cost of revenue | definition | EODHD's quarters include depreciation; the report's cost of services excludes it |
+| US.SR.2025-09-30 | cost of revenue | definition | No cost-of-revenue line (a gas utility); EODHD's cost is another measure |
+| US.TEL.2023-09-30 | gross profit | both wrong | Q1 and the year wrong; Q2 to Q4 right |
+| US.VYGR.2021-12-31 | gross profit | definition | No gross-profit line (collaboration revenue only) |
+| XETRA.QIA.2021-12-31 | cost of revenue | definition | Quarters right (total cost of sales). EODHD's year leaves out the amortisation of acquired intangibles |
+| XETRA.VBK.2026-06-30 | gross profit | definition | No gross-profit line (expenses by nature); EODHD's figure is its own |
+
+#### interest expense
+
+| Case | Figure | Verdict | What the reports show |
+|---|---|---|---|
+| AU.CWY.2019-06-30 | interest | definition | Half-year reporter; EODHD's year matches no printed interest figure |
+| AU.EDV.2021-06-30 | interest | definition | EODHD's year is total finance costs, lease interest included |
+| KO.000990.2024-12-31 | interest | definition | No interest line on the statement; the company's own notes disagree for the interim periods |
+| LSE.ULVR.2023-12-31 | interest | definition | No interest line, finance costs only; EODHD's figures are its own |
+| SA.MDIA3.2022-12-31 | interest | definition | Only total financial expenses printed; EODHD's Q2 and Q3 match them, its Q1 and year do not |
+| SHE.000403.2024-12-31 | interest | year wrong | Quarters right; EODHD's year is another, larger figure |
+| SHE.002859.2024-12-31 | interest | year wrong | Quarters right; EODHD's year is another, larger figure |
+| SHE.300128.2024-12-31 | interest | year wrong | Quarters right; EODHD's year is another, larger figure |
+| SHE.300624.2020-12-31 | interest | year wrong | Q1 right; EODHD's year is another figure (931k against 76k) |
+| SHE.300999.2024-12-31 | interest | year wrong | Quarters right (利息费用); EODHD's year is another, larger figure |
+| SHG.600325.2023-12-31 | interest | year wrong | Quarters right; EODHD's year is another, larger figure |
+| SHG.600660.2024-12-31 | interest | both wrong | Q1 to Q3 right; Q4 and the year wrong |
+| SHG.601390.2024-12-31 | interest | both wrong | Q2 and the year wrong |
+| SHG.601958.2017-12-31 | interest | quarter wrong | Interest is printed for the half-year and the year only; the year right |
+| SHG.603515.2020-12-31 | interest | year wrong | Quarters right; EODHD's year is another, larger figure |
+| SHG.603638.2018-12-31 | interest | both wrong | Q3 a little off (2%); the year wrong |
+| TW.8150.2016-12-31 | interest | definition | Q2 and Q3 right; EODHD's Q1 and year are the net finance cost (36.2m, 179.1m), not interest (32.5m, 145.2m) |
+| US.BSX.2025-12-31 | interest | quarter wrong | Q1 wrong; the year right |
+| US.FTI.2019-12-31 | interest | definition | The 10-Qs print net interest only; EODHD's year matches no printed figure |
+| US.VYGR.2021-12-31 | interest | definition | No interest-expense line (interest income only; the 10-K prints net interest) |
+
+#### operating cash flow
+
+| Case | Figure | Verdict | What the reports show |
+|---|---|---|---|
+| AU.GYG.2025-06-30 | operating cash flow | quarter wrong | Half-year reporter; EODHD's halves wrong, the year right |
+| KQ.196170.2020-12-31 | operating cash flow | year wrong | Quarters right; EODHD's year wrong |
+| LSE.BPT.2021-12-31 | operating cash flow | definition | EODHD's year is the 2022 report's restated 2021 figure (4.7) against 23.1 as filed |
+| MX.GCARSOA1.2017-12-31 | operating cash flow | definition | EODHD stored the year-to-date totals as quarters; its year is wrong too |
+| SA.MDIA3.2022-12-31 | operating cash flow | quarter wrong | Q2 to Q4 wrong; the year right |
+| SHE.002014.2018-12-31 | operating cash flow | quarter wrong | Q2 wrong; the year right |
+| SHE.002020.2022-12-31 | operating cash flow | quarter wrong | Q2 and Q3 wrong; the year right |
+| SHE.002215.2023-12-31 | operating cash flow | quarter wrong | Q1 wrong; the year right |
+| SHE.002266.2019-12-31 | operating cash flow | both wrong | Q3, Q4 and the year wrong |
+| SHE.300682.2017-12-31 | operating cash flow | quarter wrong | Q3 and Q4 wrong; the year right |
+| SHE.300999.2024-12-31 | operating cash flow | quarter wrong | Q1 to Q3 wrong; Q4 and the year right |
+| SHG.600325.2023-12-31 | operating cash flow | quarter wrong | Q1 and Q4 wrong; the year right |
+| SHG.601390.2024-12-31 | operating cash flow | quarter wrong | Q2 and Q3 wrong; the year right |
+| TW.2913.2025-12-31 | operating cash flow | both wrong | Q1 to Q3 right; Q4 and the year wrong (EODHD's year has the wrong sign and size) |
+| US.ITRI.2021-12-31 | operating cash flow | quarter wrong | Q4 wrong; the year right |
+| US.RUN.2018-12-31 | operating cash flow | quarter wrong | Q4 wrong; the year right |
+
+#### operating income
+
+| Case | Figure | Verdict | What the reports show |
+|---|---|---|---|
+| AU.CNI.2026-06-30 | operating income | definition | No operating-profit line (a stapled financial group); EODHD's figure is its own |
+| AU.GYG.2025-06-30 | operating income | definition | Half-year reporter. EODHD's halves and year are another measure than the operating profit line |
+| KO.192820.2022-12-31 | operating income | artefact | Q1 is gross profit (revenue minus cost of sales): the Korean artefact; EODHD's ebit holds the reported Q1. Q4 follows from it |
+| LSE.MNG.2025-12-31 | operating income | definition | No operating-profit line; EODHD's year is the profit before tax, its first half (2,238m) is in no report |
+| LSE.ULVR.2023-12-31 | operating income | definition | Half-year reporter. EODHD's halves (5,275 and 4,793) are another measure than the statutory operating profit (5,516 and 4,242); its year is right |
+| MX.GCARSOA1.2017-12-31 | operating income | both wrong | Q1 to Q3 right; Q4 and the year wrong |
+| SA.MOVI3.2019-12-31 | operating income | both wrong | Q1 to Q3 right; Q4 and the year wrong |
+| SHE.300682.2017-12-31 | operating income | EODHD right | Right (listed in 2017; the report has no Q1) |
+| SHG.601298.2025-12-31 | operating income | quarter wrong | Only Q3 wrong (1,270m against 1,753m): the Q3 report prints nine months only, and EODHD's own Q3 is wrong; the year right |
+| SHG.603009.2025-12-31 | operating income | both wrong | Q3 and the year wrong (203.5m against 150.1m); Q1, Q2 and every pre-tax figure right |
+| SHG.603568.2025-12-31 | operating income | both wrong | Q1 to Q3 right; Q4 and the year wrong |
+| TW.3703.2021-12-31 | operating income | both wrong | Q4 is not the year minus nine months |
+| US.ANIK.2023-12-31 | operating income | year wrong | Quarters right. EODHD's year is gross profit minus operating expenses; it leaves out a 62m impairment |
+| US.FTI.2019-12-31 | operating income | definition | No operating-income line. EODHD's quarters leave out impairment, merger costs and other items; its year is gross profit minus operating expenses |
+| US.KLTR.2025-12-31 | operating income | both wrong | Q3 and the year wrong (the year -7.8m against -5.0m in the 10-K); Q1 and Q2 right |
+| US.RNGR.2021-12-31 | operating income | year wrong | Quarters right. EODHD's year is gross profit minus operating expenses |
+| US.STHO.2025-12-31 | operating income | definition | No operating-income line; EODHD's figure is its own. Its quarterly revenue differs too; the year's revenue and every pre-tax figure right |
+| US.USFD.2022-12-31 | operating income | year wrong | Quarters right. EODHD's year is gross profit minus operating expenses; it leaves out restructuring |
+| VI.VOE.2024-03-31 | operating income | definition | Every period differs; the company restated its quarters within the year, and EODHD's year matches neither |
+| XETRA.GBF.2016-12-31 | operating income | definition | Quarters close to the original reports (later restated for discontinued operations); EODHD's year wrong |
+
+#### Chinese H1 and minus H1
+
+| Case | Figure | Verdict | What the reports show |
+|---|---|---|---|
+| KQ.323990.2021-12-31 | cost of revenue | not checkable | No revenue that year; nothing to compare |
+| SHE.002215.2023-12-31 | share sales | definition | The shape holds, but EODHD's figures (0.1m) match no printed line; shares issued (65.6m) are left out |
+| SHE.002859.2024-12-31 | share sales | artefact | Confirmed shape: Q2 is the half-year buyback (133.7m), Q4 the year's; the buyback sits inside other financing payments |
+| SHG.600660.2024-12-31 | D&A | artefact | Confirmed: Q2 is the half-year, Q3 minus it, Q4 the year; the year right |
+| SHG.600690.2021-12-31 | share sales | artefact | Confirmed shape: Q2 is the half-year buyback, Q4 the year's (3,221m, from the notes) |
+| SHG.601958.2017-12-31 | D&A | artefact | Confirmed shape; EODHD's figures leave out the amortisation of long-term prepaid expenses |
+| SHG.603638.2018-12-31 | D&A | artefact | Confirmed: Q2 is the half-year, Q3 minus it, Q4 the year; the year right |
+| TWO.4772.2024-12-31 | income tax | EODHD right | Right: no tax all year; the shape comes from zeros |
+| US.BNAI.2023-12-31 | dividends | definition | No dividend line (a SPAC); zeros |
+| US.KOD.2017-12-31 | revenue | not checkable | No filings for 2017 (listed in 2018) |
+
+#### a running total in an earlier quarter
+
+| Case | Figure | Verdict | What the reports show |
+|---|---|---|---|
+| AU.ASX.2020-06-30 | capex | quarter wrong | Half-year reporter: Q2 holds the half-year, Q1 is half of it, the second half is split evenly; the year right |
+| KO.023530.2019-12-31 | dividends | artefact | Confirmed: Q1 and Q2 both hold the six months to date |
+| SHE.000762.2022-12-31 | dividends | artefact | Confirmed: Q1 and Q2 both hold the six months to date |
+| SHG.601857.2019-12-31 | dividends | definition | EODHD's dividends (30.7bn) leave out interest paid; the Chinese line (61.8bn) includes it |
+| TW.3703.2019-12-31 | dividends | artefact | Confirmed: Q1 and Q2 both hold the six months to date |
+| US.BHE.2024-12-31 | share sales | definition | Q1 and Q2 wrong; EODHD's year counts the buyback alone |
+| US.DFH.2022-12-31 | dividends | definition | EODHD counts preferred dividends only; distributions to non-controlling interests are left out |
+| US.FTI.2019-12-31 | dividends | artefact | Confirmed: Q2 holds the six months to date (116.6m) |
+| US.OIS.2023-12-31 | share sales | definition | EODHD includes shares withheld for taxes; the year differs |
+| US.PNTG.2020-12-31 | share sales | definition | EODHD's quarters match nothing printed; shares issued (1.1m) are left out |
+
+#### another field adds up
+
+| Case | Figure | Verdict | What the reports show |
+|---|---|---|---|
+| AU.TCL.2024-06-30 | net income | definition | Half-year reporter; EODHD's half-year is the group's profit, its year the attributable profit |
+| KO.352820.2022-12-31 | operating income | artefact | Q1 and Q3 are gross profit (the Korean artefact); ebit adds up |
+| LSE.ICG.2026-03-31 | operating income | definition | No operating-profit line (an asset manager); EODHD's figure is its own |
+| SHE.000797.2023-12-31 | D&A | quarter wrong | D&A printed for the half-year and the year only; EODHD split the half-year evenly; the year right |
+| SHG.600063.2020-12-31 | D&A | quarter wrong | D&A printed for the half-year and the year only; the shape repeats the half-year in Q1; the year right |
+| TW.4904.2023-12-31 | D&A | definition | Q1 and Q2 leave out licence amortisation; Q3, Q4 and the year include it |
+| US.DOCN.2024-12-31 | D&A | quarter wrong | Q3 wrong; the year right |
+| US.DXPE.2023-12-31 | D&A | both wrong | The company changes which amortisation lines it shows; EODHD follows them inconsistently |
+| US.LOVE.2021-01-31 | interest | definition | Only net interest is printed; EODHD's quarters are net interest without its sign |
+| US.PATK.2016-12-31 | net income | not checkable | No interim pages (the SEC download failed); the year right |
+
+#### one value off by 1000
+
+| Case | Figure | Verdict | What the reports show |
+|---|---|---|---|
+| AU.BOE.2019-06-30 | interest | definition | EODHD's year is total financing charges, bank fees included (246.7k against 74.5k interest) |
+| KO.007070.2023-12-31 | interest | both wrong | Q1 and the year wrong |
+| SHE.000612.2021-12-31 | D&A | quarter wrong | D&A printed for the half-year and the year only; EODHD's Q1 is the half-year; the year right |
+| SHE.002351.2019-12-31 | dividends | quarter wrong | Q2 and Q4 wrong; the year 1% off |
+| TW.2374.2017-12-31 | share sales | definition | No share issue or buyback line printed; EODHD's figures are other financing items |
+| US.FTI.2019-12-31 | share sales | definition | Not a scale error: the 10-K prints the buyback with the wrong sign; EODHD's Q4 is minus the year |
+| US.LOPE.2017-12-31 | share sales | definition | EODHD's year is the buyback alone (11.3m); shares issued (7.4m) are left out |
+| US.NABL.2024-12-31 | share sales | quarter wrong | EODHD's quarters match nothing printed; the year right |
+| US.RLYB.2021-12-31 | interest | quarter wrong | Q4 (121k) matches nothing printed; the year right |
+| US.TARA.2022-12-31 | share sales | quarter wrong | Q4 is minus the year; the year right |
+
+#### one value with the wrong sign
+
+| Case | Figure | Verdict | What the reports show |
+|---|---|---|---|
+| AU.STX.2018-06-30 | income tax | definition | Half-year reporter: the whole year's tax benefit fell in the first half; EODHD's quarters are made up |
+| KO.042700.2022-12-31 | operating income | artefact | Not a sign error: Q1 and Q3 are gross profit (the Korean artefact) |
+| SHE.002229.2024-12-31 | capex | artefact | Confirmed: the six months to date fell below Q1, so Q2 is negative; EODHD stored it positive |
+| SHE.002792.2021-12-31 | interest | definition | Q1 and Q2 right; the company's own year (1.33m) is below its six months (1.56m); EODHD's Q3, Q4 and year match nothing printed |
+| SHG.600166.2018-12-31 | capex | artefact | Confirmed: the company's own six months to date fell below its Q1, so Q2 is negative; EODHD stored it positive |
+| SHG.601099.2021-12-31 | interest | artefact | Confirmed: the company's nine months fell below its six months, so Q3 is negative; EODHD stored it positive |
+| TW.2542.2020-12-31 | dividends | quarter wrong | EODHD repeats the Q4 payment (1,656m) in Q2 and Q3, where nothing was paid; Q1 and the year right |
+| US.BCC.2025-12-31 | interest | year wrong | Quarters right (sign aside); EODHD's year (9.8m) matches no printed figure (21.8m) |
+| US.BE.2019-12-31 | dividends | definition | No dividend line: the report prints distributions to non-controlling interests (12.5m); EODHD's figure (0.4m) is neither |
+| US.CTKB.2025-12-31 | interest | definition | Quarters right; EODHD's year is the 10-K's net interest line |
