@@ -1,4 +1,4 @@
-"""Tests for the four statement tables of migration 0008 (ADR 0029).
+"""Tests for the four statement tables of migrations 0008 and 0009 (ADR 0029, ADR 0034).
 
 The tests pin which rows the database accepts, which it refuses and by which
 constraint, that the schema's figures that cannot be negative are exactly the
@@ -51,7 +51,8 @@ _KEYS: dict[Statement, tuple[str, ...]] = {
 # One company with two periods: Microsoft's last two fiscal years.
 _SEED: tuple[str, ...] = (
     "INSERT INTO company (name) VALUES ('Microsoft Corp')",
-    "INSERT INTO reporting_period VALUES (1, '2026-06-30', 'USD'), (1, '2025-06-30', 'USD')",
+    "INSERT INTO reporting_period VALUES "
+    "(1, '2026-06-30', 'USD', 'fiscal_year_end'), (1, '2025-06-30', 'USD', 'fiscal_year_end')",
 )
 
 
@@ -123,13 +124,25 @@ def test_an_amount_given_as_a_whole_float_is_stored_as_an_integer(
 @pytest.mark.parametrize(
     ("statement", "message"),
     [
-        ("INSERT INTO reporting_period VALUES (9, '2026-06-30', 'USD')", _FOREIGN_KEY),
-        ("INSERT INTO reporting_period VALUES (1, '2026-06-30', 'EUR')", _UNIQUE),
-        ("INSERT INTO reporting_period VALUES (1, '30/06/2024', 'USD')", _CHECK),
-        ("INSERT INTO reporting_period VALUES (1, '2024-02-30', 'USD')", _CHECK),
-        ("INSERT INTO reporting_period VALUES (1, '2024-06-30', 'usd')", _CHECK),
-        ("INSERT INTO reporting_period VALUES (1, '2024-06-30', 'USDX')", _CHECK),
-        ("INSERT INTO reporting_period VALUES (1, '2024-06-30', NULL)", _NOT_NULL),
+        (
+            "INSERT INTO reporting_period VALUES (9, '2026-06-30', 'USD', 'fiscal_year_end')",
+            _FOREIGN_KEY,
+        ),
+        (
+            "INSERT INTO reporting_period VALUES (1, '2026-06-30', 'EUR', 'fiscal_year_end')",
+            _UNIQUE,
+        ),
+        ("INSERT INTO reporting_period VALUES (1, '30/06/2024', 'USD', 'fiscal_year_end')", _CHECK),
+        ("INSERT INTO reporting_period VALUES (1, '2024-02-30', 'USD', 'fiscal_year_end')", _CHECK),
+        ("INSERT INTO reporting_period VALUES (1, '2024-06-30', 'usd', 'fiscal_year_end')", _CHECK),
+        (
+            "INSERT INTO reporting_period VALUES (1, '2024-06-30', 'USDX', 'fiscal_year_end')",
+            _CHECK,
+        ),
+        ("INSERT INTO reporting_period VALUES (1, '2024-06-30', NULL, 'interim')", _NOT_NULL),
+        ("INSERT INTO reporting_period VALUES (1, '2024-06-30', 'USD', NULL)", _NOT_NULL),
+        ("INSERT INTO reporting_period VALUES (1, '2024-06-30', 'USD', 'quarter')", _CHECK),
+        ("INSERT INTO reporting_period VALUES (1, '2024-06-30', 'USD', 'Interim')", _CHECK),
         (_insert("income_statement", period_end="'2024-06-30'", revenue=1), _FOREIGN_KEY),
         (_insert("balance_sheet", period_end="'2024-06-30'", cash=1), _FOREIGN_KEY),
         (_insert("income_statement", months=4, revenue=1), _CHECK),
@@ -144,7 +157,7 @@ def test_an_amount_given_as_a_whole_float_is_stored_as_an_integer(
 def test_invalid_rows_are_refused_by_the_intended_constraint(
     seeded: sqlite3.Connection, statement: str, message: str
 ) -> None:
-    """A wrong currency, date, length, kind of amount or an empty row never gets in."""
+    """A wrong currency, date, period kind, length, kind of amount or an empty row never gets in."""
     with pytest.raises(sqlite3.IntegrityError, match=message):
         seeded.execute(statement)
 
@@ -225,3 +238,64 @@ def test_migration_0008_adds_four_empty_tables_and_changes_nothing_else(tmp_path
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
     finally:
         connection.close()
+
+
+def test_migration_0009_marks_every_stored_period_as_a_fiscal_year_end(tmp_path: Path) -> None:
+    """The rows are kept, the statements still point at the periods, and nothing breaks.
+
+    The table is built again (ADR 0034). The statement tables refer to it by
+    name, so their foreign keys must still name ``reporting_period`` after it.
+    """
+    path = tmp_path / "pyvalue.db"
+    migrate(path, packaged_migrations()[:8])
+    connection = connect(path)
+    try:
+        connection.execute("INSERT INTO company (name) VALUES ('Microsoft Corp')")
+        connection.execute(
+            "INSERT INTO reporting_period VALUES (1, '2026-06-30', 'USD'), (1, '2025-06-30', 'USD')"
+        )
+        connection.execute(
+            "INSERT INTO income_statement (company_id, period_end, months, revenue) "
+            "VALUES (1, '2026-06-30', 12, 5)"
+        )
+        connection.execute(
+            "INSERT INTO balance_sheet (company_id, period_end, cash) VALUES (1, '2025-06-30', 7)"
+        )
+    finally:
+        connection.close()
+
+    report = migrate(path, packaged_migrations()[:9])
+
+    assert [migration.label for migration in report.applied] == ["0009_reporting_period_kind"]
+    connection = connect(path)
+    try:
+        assert connection.execute(
+            "SELECT company_id, period_end, currency, kind FROM reporting_period ORDER BY 2"
+        ).fetchall() == [
+            (1, "2025-06-30", "USD", "fiscal_year_end"),
+            (1, "2026-06-30", "USD", "fiscal_year_end"),
+        ]
+        assert connection.execute("SELECT count(*) FROM income_statement").fetchone() == (1,)
+        assert connection.execute("SELECT count(*) FROM balance_sheet").fetchone() == (1,)
+        for table in ("income_statement", "cash_flow_statement", "balance_sheet"):
+            parents = {
+                str(row[2]) for row in connection.execute(f"PRAGMA foreign_key_list({table})")
+            }
+            assert parents == {"reporting_period"}, table
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+        # The foreign keys are enforced again on the rebuilt table.
+        with pytest.raises(sqlite3.IntegrityError, match=_FOREIGN_KEY):
+            connection.execute("DELETE FROM reporting_period WHERE period_end = '2026-06-30'")
+    finally:
+        connection.close()
+
+
+def test_the_kind_has_no_default(migrated_db: sqlite3.Connection) -> None:
+    """A period written without its kind is refused, never taken for a fiscal year end."""
+    migrated_db.execute("INSERT INTO company (name) VALUES ('Microsoft Corp')")
+
+    with pytest.raises(sqlite3.IntegrityError, match=_NOT_NULL):
+        migrated_db.execute(
+            "INSERT INTO reporting_period (company_id, period_end, currency) "
+            "VALUES (1, '2026-06-30', 'USD')"
+        )

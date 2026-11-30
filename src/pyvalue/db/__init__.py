@@ -36,7 +36,7 @@ from pyvalue.db.provider_listing import (
     ProviderListingRepository,
 )
 from pyvalue.db.provider_symbol import ProviderSymbol, ProviderSymbolRepository
-from pyvalue.db.reporting_period import ReportingPeriod, ReportingPeriodRepository
+from pyvalue.db.reporting_period import PeriodKind, ReportingPeriod, ReportingPeriodRepository
 from pyvalue.db.unit_of_work import Database, UnitOfWork
 
 __all__ = [
@@ -65,6 +65,7 @@ __all__ = [
     "Migration",
     "MigrationError",
     "MigrationReport",
+    "PeriodKind",
     "Provider",
     "ProviderExchange",
     "ProviderExchangeRepository",

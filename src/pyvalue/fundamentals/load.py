@@ -28,6 +28,7 @@ from pyvalue.db import (
     CashFlowStatement,
     Database,
     IncomeStatement,
+    PeriodKind,
     ReportingPeriod,
     UnitOfWork,
 )
@@ -222,7 +223,12 @@ def _store(work: UnitOfWork, company_id: int, statements: CompanyStatements) -> 
     for period in statements.periods:
         work.reporting_periods.add(
             ReportingPeriod(
-                company_id=company_id, period_end=period.period_end, currency=period.currency
+                company_id=company_id,
+                period_end=period.period_end,
+                currency=period.currency,
+                # Every period the load stores is a fiscal year end until it
+                # reads interim rows (ADR 0034).
+                kind=PeriodKind.FISCAL_YEAR_END,
             )
         )
     for row in statements.rows:

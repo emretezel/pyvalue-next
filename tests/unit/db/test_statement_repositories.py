@@ -17,6 +17,7 @@ from pyvalue.db import (
     ConstraintError,
     Database,
     IncomeStatement,
+    PeriodKind,
     ReportingPeriod,
 )
 from pyvalue.db.connection import connect
@@ -92,15 +93,25 @@ def company_id(database: Database) -> int:
     """Return the id of a company with a reporting period on 2026-06-30."""
     with database.unit_of_work() as work:
         company = work.companies.add(name="Microsoft Corp", lei=None)
-        work.reporting_periods.add(ReportingPeriod(company.company_id, _DAY, "USD"))
+        work.reporting_periods.add(
+            ReportingPeriod(company.company_id, _DAY, "USD", PeriodKind.FISCAL_YEAR_END)
+        )
     return company.company_id
 
 
-def test_a_period_is_stored_with_its_date_written_as_yyyy_mm_dd(
+def test_a_period_is_stored_with_its_date_written_as_yyyy_mm_dd_and_its_kind(
     database: Database, company_id: int
 ) -> None:
-    """The schema only takes a date in that form."""
-    assert _rows(database, "reporting_period") == [(company_id, "2026-06-30", "USD")]
+    """The schema only takes a date in that form, and the kind as its text."""
+    with database.unit_of_work() as work:
+        work.reporting_periods.add(
+            ReportingPeriod(company_id, date(2026, 3, 31), "USD", PeriodKind.INTERIM)
+        )
+
+    assert _rows(database, "reporting_period") == [
+        (company_id, "2026-03-31", "USD", "interim"),
+        (company_id, "2026-06-30", "USD", "fiscal_year_end"),
+    ]
 
 
 def test_each_statement_is_stored_column_for_column(database: Database, company_id: int) -> None:
