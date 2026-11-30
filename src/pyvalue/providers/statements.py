@@ -11,8 +11,9 @@ The figures are the ones the QARP screen reads, and each is a column of the
 statement tables (ADR 0029). A reader reports what the provider says and
 decides nothing: the amounts are exact decimals, the currency is the
 provider's label as given, and a figure the provider does not give is simply
-absent. Which rows are kept, in which currency, and what is wrong with them
-is the business of ``pyvalue.fundamentals``.
+absent. A few more figures are read beside them for a check or a rule of the
+load and never stored (``Other``). Which rows are kept, in which currency,
+and what is wrong with them is the business of ``pyvalue.fundamentals``.
 
 Author: Emre Tezel
 """
@@ -110,6 +111,43 @@ FIGURES: Mapping[Statement, tuple[Figure, ...]] = MappingProxyType(
 )
 
 
+class Other(Enum):
+    """A figure a provider gives that is read for a check or a rule, and never stored.
+
+    These are not columns of the statement tables: no metric reads them. The
+    load reads them to judge or fix a stored figure (ADR 0030, ADR 0035).
+    """
+
+    # Balance sheet: the provider's own total of the right-hand side, which
+    # the check that the two sides agree compares with total assets.
+    LIABILITIES_AND_EQUITY = "liabilities_and_equity"
+    # Balance sheet: the borrowings due within a year, without the other
+    # current debt the provider may add to its short-term debt.
+    SHORT_TERM_BORROWINGS = "short_term_borrowings"
+    # Balance sheet: revenue received but not yet earned, due within a year.
+    CURRENT_DEFERRED_REVENUE = "current_deferred_revenue"
+    # Income statement: the provider's earnings before interest and taxes,
+    # which in some markets holds the operating profit the company reports.
+    EBIT = "ebit"
+    # Income statement: the total of the operating expenses between gross
+    # profit and operating profit.
+    OPERATING_EXPENSES = "operating_expenses"
+
+
+# The other figures each statement can give.
+OTHERS: Mapping[Statement, tuple[Other, ...]] = MappingProxyType(
+    {
+        Statement.INCOME: (Other.EBIT, Other.OPERATING_EXPENSES),
+        Statement.CASH_FLOW: (),
+        Statement.BALANCE_SHEET: (
+            Other.LIABILITIES_AND_EQUITY,
+            Other.SHORT_TERM_BORROWINGS,
+            Other.CURRENT_DEFERRED_REVENUE,
+        ),
+    }
+)
+
+
 @dataclass(frozen=True, slots=True)
 class ReportedRow:
     """One row of one statement, as a provider reports it: yearly or interim.
@@ -126,16 +164,16 @@ class ReportedRow:
             sub-unit code such as ``GBX``.
         figures: The figures the provider gives on the row, as exact
             decimals. A figure it does not give is absent.
-        liabilities_and_equity: On a balance sheet, the provider's own total
-            of liabilities and equity, when it gives one. It is read for one
-            check (ADR 0030) and never stored. ``None`` on every other row.
+        other: The figures of ``OTHERS`` the provider gives on the row, read
+            for a check or a rule and never stored. A figure it does not
+            give is absent.
     """
 
     statement: Statement
     period_end: date
     currency: str | None
     figures: Mapping[Figure, Decimal]
-    liabilities_and_equity: Decimal | None = None
+    other: Mapping[Other, Decimal] = MappingProxyType({})
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,9 +190,13 @@ class ReportedStatements:
         interim: The rows of its interim lists (quarters, half-years and
             year-to-date rows, which the provider does not tell apart),
             ordered the same way. Empty when it gives none.
+        fiscal_year_end_month: The month, 1 to 12, in which the provider says
+            the company's fiscal year ends, or ``None`` when it does not say.
+            It is the company's current year end: one that moved is not told.
     """
 
     isin: str | None
     statement_currency: Mapping[Statement, str | None]
     yearly: tuple[ReportedRow, ...]
     interim: tuple[ReportedRow, ...] = ()
+    fiscal_year_end_month: int | None = None

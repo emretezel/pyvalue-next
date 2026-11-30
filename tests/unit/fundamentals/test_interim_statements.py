@@ -14,7 +14,13 @@ from decimal import Decimal
 from pyvalue.fundamentals.checks import Check, Finding
 from pyvalue.fundamentals.rows import BalanceSheetRow, FlowRow, Period
 from pyvalue.fundamentals.statements import CompanyStatements, Payload, company_statements
-from pyvalue.providers.statements import Figure, ReportedRow, ReportedStatements, Statement
+from pyvalue.providers.statements import (
+    Figure,
+    Other,
+    ReportedRow,
+    ReportedStatements,
+    Statement,
+)
 
 _ISIN: str = "US0000000001"
 _INCOME, _CASH, _BALANCE = Statement.INCOME, Statement.CASH_FLOW, Statement.BALANCE_SHEET
@@ -34,8 +40,10 @@ def _row(
         period_end=date.fromisoformat(day),
         currency=currency,
         figures={Figure(name): Decimal(value) for name, value in figures.items()},
-        liabilities_and_equity=(
-            None if liabilities_and_equity is None else Decimal(liabilities_and_equity)
+        other=(
+            {}
+            if liabilities_and_equity is None
+            else {Other.LIABILITIES_AND_EQUITY: Decimal(liabilities_and_equity)}
         ),
     )
 

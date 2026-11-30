@@ -62,7 +62,14 @@ from pyvalue.fundamentals.rows import (
 )
 from pyvalue.fundamentals.yearly import YearlyStatements
 from pyvalue.providers.eodhd import currency_of
-from pyvalue.providers.statements import FIGURES, Figure, ReportedRow, ReportedStatements, Statement
+from pyvalue.providers.statements import (
+    FIGURES,
+    Figure,
+    Other,
+    ReportedRow,
+    ReportedStatements,
+    Statement,
+)
 
 # The key of one row to store: its statement, date and length (``None`` for
 # a balance sheet).
@@ -409,11 +416,8 @@ class _Reader:
                 # The findings that emptied it are its report.
                 continue
             reported = self._interim[statement][day]
-            other = (
-                None
-                if reported.liabilities_and_equity is None
-                else whole(reported.liabilities_and_equity)
-            )
+            total = reported.other.get(Other.LIABILITIES_AND_EQUITY)
+            other = None if total is None else whole(total)
             self.findings.extend(figure_warnings(place, figures, other))
             frozen = MappingProxyType(figures)
             if months is None:

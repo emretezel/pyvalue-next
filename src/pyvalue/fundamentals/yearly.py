@@ -42,7 +42,7 @@ from pyvalue.fundamentals.rows import (
     whole,
 )
 from pyvalue.providers.eodhd import currency_of
-from pyvalue.providers.statements import Figure, ReportedRow, ReportedStatements, Statement
+from pyvalue.providers.statements import Figure, Other, ReportedRow, ReportedStatements, Statement
 
 # The one figure of a statement whose scale is checked against its
 # neighbours: the total that a change of unit moves most visibly.
@@ -311,7 +311,8 @@ class _Reader:
         self, place: Place, row: ReportedRow, figures: Mapping[Figure, int], before: int | None
     ) -> None:
         """Report what is odd about a yearly row that is stored."""
-        other = None if row.liabilities_and_equity is None else whole(row.liabilities_and_equity)
+        total = row.other.get(Other.LIABILITIES_AND_EQUITY)
+        other = None if total is None else whole(total)
         self.findings.extend(figure_warnings(place, figures, other))
         if place.statement in _SCALE_FIGURE:
             figure = _SCALE_FIGURE[place.statement]

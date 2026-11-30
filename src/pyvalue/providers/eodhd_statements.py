@@ -11,6 +11,9 @@ which it does not tell apart.
 
 This module turns both lists into the common shape of
 ``pyvalue.providers.statements``, and it alone knows EODHD's field names.
+Beside the stored figures it reads a few that the load uses for a check or a
+rule and never stores, and the month ``General.FiscalYearEnd`` names as the
+end of the company's fiscal year (ADR 0035).
 It reports what the payload says and decides nothing: which rows are a
 company's fiscal years, how long an interim row is, in which currency, and
 what is wrong with them is decided by ``pyvalue.fundamentals`` (ADR 0029,
@@ -37,7 +40,9 @@ from types import MappingProxyType
 from pyvalue.providers.errors import ProviderError
 from pyvalue.providers.statements import (
     FIGURES,
+    OTHERS,
     Figure,
+    Other,
     ReportedRow,
     ReportedStatements,
     Statement,
@@ -95,9 +100,49 @@ _FIELDS: Mapping[Figure, str] = MappingProxyType(
 # the second only where the first is missing (ADR 0029).
 _TAX_FIELDS: tuple[str, str] = ("incomeTaxExpense", "taxProvision")
 
-# The provider's own total of the right-hand side of the balance sheet. It is
-# read for the check that the two sides agree (ADR 0030) and never stored.
-_LIABILITIES_AND_EQUITY: str = "liabilitiesAndStockholdersEquity"
+# The field each other figure is read from: figures read for a check or a
+# rule of the load and never stored (ADR 0030, ADR 0035).
+_OTHER_FIELDS: Mapping[Other, str] = MappingProxyType(
+    {
+        # The provider's own total of the right-hand side of the balance sheet.
+        Other.LIABILITIES_AND_EQUITY: "liabilitiesAndStockholdersEquity",
+        # "Short/current long-term debt": the borrowings due within a year.
+        # EODHD's ``shortTermDebt`` sometimes has the current deferred revenue
+        # subtracted from it, and this field has not (ADR 0035).
+        Other.SHORT_TERM_BORROWINGS: "shortLongTermDebt",
+        Other.CURRENT_DEFERRED_REVENUE: "currentDeferredRevenue",
+        # In Korean quarters ``operatingIncome`` is sometimes gross profit,
+        # while ``ebit`` holds the reported operating profit (ADR 0035).
+        Other.EBIT: "ebit",
+        Other.OPERATING_EXPENSES: "totalOperatingExpenses",
+    }
+)
+
+# The months as ``General.FiscalYearEnd`` names them, in English. Every one of
+# the 8,374 payloads saved on 2026-11-30 gives one of these names or nothing.
+# Spelled out, not taken from ``calendar``, whose names follow the locale.
+_MONTHS: Mapping[str, int] = MappingProxyType(
+    {
+        name: number
+        for number, name in enumerate(
+            (
+                "January",
+                "February",
+                "March",
+                "April",
+                "May",
+                "June",
+                "July",
+                "August",
+                "September",
+                "October",
+                "November",
+                "December",
+            ),
+            start=1,
+        )
+    }
+)
 
 _WHAT: str = "an EODHD fundamentals payload"
 
@@ -164,18 +209,29 @@ def _row(statement: Statement, entry: dict[str, object], where: str) -> Reported
             if amount is not None:
                 figures[figure] = amount
                 break
-    liabilities_and_equity: Decimal | None = None
-    if statement is Statement.BALANCE_SHEET:
-        liabilities_and_equity = _amount(
-            entry.get(_LIABILITIES_AND_EQUITY), f"{where} {_LIABILITIES_AND_EQUITY}"
-        )
+    other: dict[Other, Decimal] = {}
+    for each in OTHERS[statement]:
+        field = _OTHER_FIELDS[each]
+        amount = _amount(entry.get(field), f"{where} {field}")
+        if amount is not None:
+            other[each] = amount
     return ReportedRow(
         statement=statement,
         period_end=_date(entry.get("date"), f"{where} date"),
         currency=_text(entry.get("currency_symbol"), f"{where} currency_symbol"),
         figures=MappingProxyType(figures),
-        liabilities_and_equity=liabilities_and_equity,
+        other=MappingProxyType(other),
     )
+
+
+def _month(value: object, where: str) -> int | None:
+    """Read the month a fiscal year ends in, written as its English name."""
+    name = _text(value, where)
+    if name is None:
+        return None
+    if name not in _MONTHS:
+        raise ProviderError(f"{where} is not the name of a month: {name[:20]!r}")
+    return _MONTHS[name]
 
 
 def _list(
@@ -222,14 +278,16 @@ def read_statements(body: bytes, source: str) -> ReportedStatements:
         source: What to call it in a message, such as its file name.
 
     Returns:
-        The payload's ISIN, each statement's own currency label, and every
-        yearly and every interim row of the three statements, each ordered
-        by statement and date. A payload without statements gives no rows.
+        The payload's ISIN, the month its fiscal year ends in, each
+        statement's own currency label, and every yearly and every interim
+        row of the three statements, each ordered by statement and date. A
+        payload without statements gives no rows.
 
     Raises:
         ProviderError: If the payload is not JSON, or a section, an entry, a
-            date, a currency label or an amount is not of its expected kind,
-            or a list of a statement has two rows for one date.
+            date, a currency label, an amount or the month of the fiscal year
+            end is not of its expected kind, or a list of a statement has two
+            rows for one date.
     """
     try:
         # Every fraction as an exact decimal: an amount must never pass
@@ -241,6 +299,7 @@ def read_statements(body: bytes, source: str) -> ReportedStatements:
     payload = _object(document, f"{source} is not {_WHAT}: the payload")
     general = _object(payload.get("General"), f"{source}: General")
     isin = _text(general.get("ISIN"), f"{source}: General.ISIN")
+    fiscal_year_end_month = _month(general.get("FiscalYearEnd"), f"{source}: General.FiscalYearEnd")
 
     statement_currency: dict[Statement, str | None] = dict.fromkeys(Statement)
     yearly: list[ReportedRow] = []
@@ -263,4 +322,5 @@ def read_statements(body: bytes, source: str) -> ReportedStatements:
         statement_currency=MappingProxyType(statement_currency),
         yearly=tuple(yearly),
         interim=tuple(interim),
+        fiscal_year_end_month=fiscal_year_end_month,
     )

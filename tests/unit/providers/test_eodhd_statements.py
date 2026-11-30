@@ -17,7 +17,7 @@ from hypothesis import strategies as st
 
 from pyvalue.providers import ProviderError
 from pyvalue.providers.eodhd_statements import read_statements
-from pyvalue.providers.statements import FIGURES, Figure, ReportedRow, Statement
+from pyvalue.providers.statements import FIGURES, Figure, Other, ReportedRow, Statement
 
 # Every field the reader takes, with the figure it becomes. Income tax and
 # the provider's total of liabilities and equity are tested on their own.
@@ -159,8 +159,70 @@ def test_the_providers_total_of_liabilities_and_equity_is_read_on_the_balance_sh
 
     row = _only_row(body)
 
-    assert row.liabilities_and_equity == Decimal(10)
+    assert row.other == {Other.LIABILITIES_AND_EQUITY: Decimal(10)}
     assert set(row.figures) == {Figure.TOTAL_ASSETS}
+
+
+@pytest.mark.parametrize(
+    ("section", "field", "other"),
+    [
+        ("Balance_Sheet", "liabilitiesAndStockholdersEquity", Other.LIABILITIES_AND_EQUITY),
+        ("Balance_Sheet", "shortLongTermDebt", Other.SHORT_TERM_BORROWINGS),
+        ("Balance_Sheet", "currentDeferredRevenue", Other.CURRENT_DEFERRED_REVENUE),
+        ("Income_Statement", "ebit", Other.EBIT),
+        ("Income_Statement", "totalOperatingExpenses", Other.OPERATING_EXPENSES),
+    ],
+)
+def test_every_other_figure_is_read_from_its_field_and_never_as_a_figure(
+    section: str, field: str, other: Other
+) -> None:
+    """The figures read for a check or a rule (ADR 0035) stay out of the stored figures."""
+    body = _payload(**{section: {"2025-12-31": _entry("2025-12-31", **{field: "7.00"})}})
+
+    row = _only_row(body)
+
+    assert row.other == {other: Decimal(7)}
+    assert not row.figures
+
+
+def test_an_other_figure_of_another_statement_is_not_read() -> None:
+    """EBIT is an income figure: a balance sheet that carried the field would not give it."""
+    body = _payload(Balance_Sheet={"2025-12-31": _entry("2025-12-31", ebit="7.00")})
+
+    assert not _only_row(body).other
+
+
+def test_an_other_figure_that_is_not_an_amount_stops_the_payload() -> None:
+    """The reader is as strict about these fields as about the stored ones."""
+    body = _payload(Income_Statement={"2025-12-31": _entry("2025-12-31", ebit="seven")})
+
+    with pytest.raises(ProviderError, match="ebit is not an amount"):
+        read_statements(body, "the payload")
+
+
+@pytest.mark.parametrize(
+    ("given", "month"),
+    [("December", 12), ("January", 1), ("June", 6), (None, None), ("", None)],
+)
+def test_the_month_of_the_fiscal_year_end_is_read_from_its_name(
+    given: str | None, month: int | None
+) -> None:
+    """``General.FiscalYearEnd`` names the month; an empty one says nothing (ADR 0035)."""
+    body = json.dumps(
+        {"General": {"ISIN": None, "FiscalYearEnd": given}, "Financials": {}}
+    ).encode()
+
+    assert read_statements(body, "the payload").fiscal_year_end_month == month
+
+
+def test_a_fiscal_year_end_that_is_not_a_month_stops_the_payload() -> None:
+    """Every saved payload names a month or nothing, so anything else is a change of shape."""
+    body = json.dumps(
+        {"General": {"ISIN": None, "FiscalYearEnd": "Dec"}, "Financials": {}}
+    ).encode()
+
+    with pytest.raises(ProviderError, match="FiscalYearEnd is not the name of a month"):
+        read_statements(body, "the payload")
 
 
 def test_a_figure_given_as_null_or_empty_text_is_absent() -> None:

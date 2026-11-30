@@ -21,6 +21,7 @@ from pyvalue.fundamentals.statements import CompanyStatements, Payload, company_
 from pyvalue.providers.statements import (
     FIGURES,
     Figure,
+    Other,
     ReportedRow,
     ReportedStatements,
     Statement,
@@ -43,8 +44,10 @@ def _row(
         period_end=date.fromisoformat(day),
         currency=currency,
         figures={Figure(name): Decimal(value) for name, value in figures.items()},
-        liabilities_and_equity=(
-            None if liabilities_and_equity is None else Decimal(liabilities_and_equity)
+        other=(
+            {}
+            if liabilities_and_equity is None
+            else {Other.LIABILITIES_AND_EQUITY: Decimal(liabilities_and_equity)}
         ),
     )
 
