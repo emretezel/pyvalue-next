@@ -1,4 +1,4 @@
-"""Tests for ``pyvalue.providers.eodhd_statements``: the yearly rows of a payload.
+"""Tests for ``pyvalue.providers.eodhd_statements``: the yearly and interim rows of a payload.
 
 The payloads are made up in the shape EODHD gives (ADR 0028); none was
 downloaded.
@@ -81,7 +81,7 @@ def _payload(
 
 def _only_row(body: bytes) -> ReportedRow:
     """Return the one row a payload gives."""
-    (row,) = read_statements(body, "the payload").rows
+    (row,) = read_statements(body, "the payload").yearly
     return row
 
 
@@ -98,7 +98,7 @@ def test_every_figure_is_read_from_its_field() -> None:
         }
     )
 
-    rows = {row.statement: row for row in read_statements(body, "the payload").rows}
+    rows = {row.statement: row for row in read_statements(body, "the payload").yearly}
 
     for number, (figure, (section, _)) in enumerate(_FIELD_OF.items(), start=1):
         assert rows[_SECTION_OF[section]].figures[figure] == Decimal(number)
@@ -258,7 +258,7 @@ def test_each_statements_own_label_is_read() -> None:
         Statement.CASH_FLOW: None,
         Statement.BALANCE_SHEET: None,
     }
-    assert read.rows == ()
+    assert read.yearly == ()
 
 
 @pytest.mark.parametrize("isin", ["US0000000001", None, ""])
@@ -277,7 +277,7 @@ def test_the_rows_are_ordered_by_statement_and_date_whatever_the_order_of_the_pa
     }
     body = _payload(Balance_Sheet=entries, Income_Statement=entries)
 
-    rows = read_statements(body, "the payload").rows
+    rows = read_statements(body, "the payload").yearly
 
     assert [(row.statement, row.period_end.year) for row in rows] == [
         (Statement.INCOME, 2023),
@@ -289,17 +289,64 @@ def test_the_rows_are_ordered_by_statement_and_date_whatever_the_order_of_the_pa
     ]
 
 
-def test_the_interim_rows_are_not_read() -> None:
-    """Only the yearly lists are read in this step (ADR 0029)."""
+def test_the_interim_rows_are_read_apart_from_the_yearly_ones() -> None:
+    """The ``quarterly`` list is read with the same fields, oldest first (ADR 0034)."""
     financials = {
         "Income_Statement": {
             "currency_symbol": "USD",
-            "quarterly": {"2026-09-30": _entry("2026-09-30", totalRevenue="5.00")},
-            "yearly": {},
+            "quarterly": {
+                "2026-09-30": _entry("2026-09-30", totalRevenue="5.00"),
+                "2026-06-30": _entry("2026-06-30", None, totalRevenue="4.00"),
+            },
+            "yearly": {"2025-12-31": _entry("2025-12-31", totalRevenue="16.00")},
+        },
+        "Balance_Sheet": {
+            "currency_symbol": "USD",
+            "quarterly": {"2026-09-30": _entry("2026-09-30", cash="3.00")},
+        },
+    }
+
+    read = read_statements(_payload(financials=financials), "the payload")
+
+    assert [(row.statement, row.period_end, row.currency) for row in read.yearly] == [
+        (Statement.INCOME, date(2025, 12, 31), "USD")
+    ]
+    assert [
+        (row.statement, row.period_end, row.currency, dict(row.figures)) for row in read.interim
+    ] == [
+        (Statement.INCOME, date(2026, 6, 30), None, {Figure.REVENUE: Decimal(4)}),
+        (Statement.INCOME, date(2026, 9, 30), "USD", {Figure.REVENUE: Decimal(5)}),
+        (Statement.BALANCE_SHEET, date(2026, 9, 30), "USD", {Figure.CASH: Decimal(3)}),
+    ]
+
+
+def test_an_interim_row_with_a_bad_value_stops_the_payload_and_names_the_list() -> None:
+    """The interim lists are read as strictly as the yearly ones."""
+    financials = {
+        "Cash_Flow": {
+            "quarterly": {"2026-09-30": _entry("2026-09-30", capitalExpenditures="lots")},
         }
     }
 
-    assert read_statements(_payload(financials=financials), "the payload").rows == ()
+    with pytest.raises(ProviderError, match="Cash_Flow.quarterly 2026-09-30 capitalExpenditures"):
+        read_statements(_payload(financials=financials), "the payload")
+
+
+def test_two_interim_rows_of_one_statement_for_one_date_stop_the_payload() -> None:
+    """Which of the two is the statement could not be told, as for the yearly list."""
+    financials = {
+        "Income_Statement": {
+            "quarterly": {
+                "2026-09-30": _entry("2026-09-30", netIncome="1.00"),
+                "2026-09-30 again": _entry("2026-09-30", netIncome="2.00"),
+            },
+        }
+    }
+
+    with pytest.raises(
+        ProviderError, match="Income_Statement.quarterly has two rows for 2026-09-30"
+    ):
+        read_statements(_payload(financials=financials), "the payload")
 
 
 def test_a_row_without_any_figure_is_still_a_row() -> None:
@@ -314,7 +361,7 @@ def test_a_row_without_any_figure_is_still_a_row() -> None:
 @pytest.mark.parametrize("financials", [{}, {"Income_Statement": None}])
 def test_a_payload_without_statements_gives_no_rows(financials: dict[str, object]) -> None:
     """As for the Egyptian payloads, whose yearly lists are empty."""
-    assert read_statements(_payload(financials=financials), "the payload").rows == ()
+    assert read_statements(_payload(financials=financials), "the payload").yearly == ()
 
 
 def test_a_section_without_a_yearly_list_gives_no_rows() -> None:
@@ -323,14 +370,14 @@ def test_a_section_without_a_yearly_list_gives_no_rows() -> None:
 
     read = read_statements(_payload(financials=financials), "the payload")
 
-    assert (read.rows, read.statement_currency[Statement.BALANCE_SHEET]) == ((), "SEK")
+    assert (read.yearly, read.statement_currency[Statement.BALANCE_SHEET]) == ((), "SEK")
 
 
 def test_a_payload_without_financials_gives_no_rows() -> None:
     """A section that is not there is not a change of shape: there is nothing to read."""
     body = json.dumps({"General": {"ISIN": None}}).encode()
 
-    assert read_statements(body, "the payload").rows == ()
+    assert read_statements(body, "the payload").yearly == ()
 
 
 def test_two_rows_of_one_statement_for_one_date_stop_the_payload() -> None:
@@ -362,6 +409,10 @@ def test_two_rows_of_one_statement_for_one_date_stop_the_payload() -> None:
             b'{"General": {}, "Financials": {"Cash_Flow": {"yearly": {"2025-12-31": 5}}}}',
             "Cash_Flow.yearly 2025-12-31 is not an object",
         ),
+        (
+            b'{"General": {}, "Financials": {"Cash_Flow": {"quarterly": []}}}',
+            "Cash_Flow.quarterly is not an object",
+        ),
         (b'{"General": {"ISIN": 5}}', "General.ISIN is not a text"),
     ],
 )
@@ -381,4 +432,4 @@ def test_every_sample_payload_is_read(fundamentals_samples: Path, sample: str) -
     """The checked-in samples are in the shape the reader takes."""
     read = read_statements((fundamentals_samples / sample).read_bytes(), sample)
 
-    assert read.rows
+    assert read.yearly

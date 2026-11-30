@@ -172,7 +172,7 @@ def _rounded(row: ReportedRow) -> dict[Figure, int]:
 
 def _fiscal_year_count(reported: ReportedStatements) -> int:
     """Return how many fiscal years a payload holds, without the window."""
-    dates = {row.period_end for row in reported.rows}
+    dates = {row.period_end for row in reported.yearly}
     return len(fiscal_years(dates, window=len(dates)).years)
 
 
@@ -196,7 +196,7 @@ class _Reader:
         self._isin = payload.isin
         self._reported = payload.reported
         self._rows: dict[date, dict[Statement, ReportedRow]] = {}
-        for row in payload.reported.rows:
+        for row in payload.reported.yearly:
             self._rows.setdefault(row.period_end, {})[row.statement] = row
         self.findings: list[Finding] = []
         # The rows left out as off in scale. They are no neighbour for the
@@ -484,7 +484,7 @@ class _Reader:
 def _compared(reported: ReportedStatements) -> dict[date, dict[tuple[Statement, Figure], int]]:
     """Return the figures two payloads are compared on, by date."""
     values: dict[date, dict[tuple[Statement, Figure], int]] = {}
-    for row in reported.rows:
+    for row in reported.yearly:
         for statement, figure in _COMPARED:
             amount = row.figures.get(figure)
             if row.statement is statement and amount is not None:
@@ -548,7 +548,7 @@ def company_statements(payloads: Sequence[Payload]) -> CompanyStatements:
                     isin=payload.isin, check=Check.OTHER_ISIN, detail=f"the payload names {named}"
                 )
             )
-        if payload.reported.rows:
+        if payload.reported.yearly:
             candidates.append(payload)
         else:
             findings.append(

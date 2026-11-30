@@ -72,7 +72,7 @@ def _payload(
         reported=ReportedStatements(
             isin=named,
             statement_currency=headers or dict.fromkeys(Statement),
-            rows=tuple(
+            yearly=tuple(
                 sorted(rows, key=lambda row: (list(Statement).index(row.statement), row.period_end))
             ),
         ),

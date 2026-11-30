@@ -1,17 +1,20 @@
-"""EODHD's financial statements: the yearly rows of a saved fundamentals payload.
+"""EODHD's financial statements: the yearly and interim rows of a saved fundamentals payload.
 
 A payload holds a company's statements under ``Financials``: one section per
 statement (``Income_Statement``, ``Cash_Flow``, ``Balance_Sheet``), each with
 a ``currency_symbol`` and the lists ``yearly`` and ``quarterly``. A list is
 an object keyed by the period's end date; one entry holds ``date``,
 ``filing_date``, ``currency_symbol`` and the figures, written as decimal
-text (``"331839000000.00"``).
+text (``"331839000000.00"``). Despite its name, the ``quarterly`` list holds
+whatever interim rows EODHD has: quarters, half-years or year-to-date rows,
+which it does not tell apart.
 
-This module turns the yearly lists into the common shape of
+This module turns both lists into the common shape of
 ``pyvalue.providers.statements``, and it alone knows EODHD's field names.
 It reports what the payload says and decides nothing: which rows are a
-company's fiscal years, in which currency, and what is wrong with them is
-decided by ``pyvalue.fundamentals`` (ADR 0029, ADR 0030).
+company's fiscal years, how long an interim row is, in which currency, and
+what is wrong with them is decided by ``pyvalue.fundamentals`` (ADR 0029,
+ADR 0030, ADR 0034).
 
 The reader is strict about the shape, as the readers of the lists are
 (ADR 0027): a value that is not what it should be stops the payload with a
@@ -19,7 +22,8 @@ message that names the field, instead of becoming a row that silently lacks
 a figure. What is absent is simply absent: EODHD writes ``null`` for a
 figure it does not have, an empty text for a missing currency label, and an
 empty ``yearly`` list for a company it has no statements for. The shape was
-checked against all 8,309 payloads saved on 2026-11-27.
+checked against all 8,309 payloads saved on 2026-11-27, and the ``quarterly``
+lists against all 8,374 payloads on 2026-11-30.
 
 Author: Emre Tezel
 """
@@ -150,7 +154,7 @@ def _object(value: object, where: str) -> dict[str, object]:
 
 
 def _row(statement: Statement, entry: dict[str, object], where: str) -> ReportedRow:
-    """Read one entry of a yearly list."""
+    """Read one entry of a yearly or interim list."""
     figures: dict[Figure, Decimal] = {}
     for figure in FIGURES[statement]:
         # Income tax has no single field: the first of its two that is given.
@@ -174,8 +178,44 @@ def _row(statement: Statement, entry: dict[str, object], where: str) -> Reported
     )
 
 
+def _list(
+    statement: Statement, section: dict[str, object], key: str, where: str
+) -> list[ReportedRow]:
+    """Read one list of a statement's section, ``yearly`` or ``quarterly``, oldest first.
+
+    Args:
+        statement: The statement the section is of.
+        section: The section.
+        key: Which list to read.
+        where: The section's place, for a message.
+
+    Returns:
+        The list's rows, by date. A list that is not there gives none.
+
+    Raises:
+        ProviderError: If the list or an entry is not an object, a value is
+            not of its kind, or two entries have the same date.
+    """
+    entries = section.get(key)
+    if entries is None:
+        return []
+    entries = _object(entries, f"{where}.{key}")
+    read = sorted(
+        (
+            _row(statement, _object(entry, place), place)
+            for name, entry in entries.items()
+            for place in (f"{where}.{key} {name}",)
+        ),
+        key=lambda row: row.period_end,
+    )
+    for earlier, later in zip(read, read[1:], strict=False):
+        if earlier.period_end == later.period_end:
+            raise ProviderError(f"{where}.{key} has two rows for {later.period_end.isoformat()}")
+    return read
+
+
 def read_statements(body: bytes, source: str) -> ReportedStatements:
-    """Read the yearly statements of one saved fundamentals payload.
+    """Read the statements of one saved fundamentals payload.
 
     Args:
         body: The payload as it was saved, unpacked.
@@ -183,13 +223,13 @@ def read_statements(body: bytes, source: str) -> ReportedStatements:
 
     Returns:
         The payload's ISIN, each statement's own currency label, and every
-        yearly row of the three statements, ordered by statement and date.
-        A payload without statements gives no rows.
+        yearly and every interim row of the three statements, each ordered
+        by statement and date. A payload without statements gives no rows.
 
     Raises:
         ProviderError: If the payload is not JSON, or a section, an entry, a
             date, a currency label or an amount is not of its expected kind,
-            or a statement has two rows for one date.
+            or a list of a statement has two rows for one date.
     """
     try:
         # Every fraction as an exact decimal: an amount must never pass
@@ -203,35 +243,24 @@ def read_statements(body: bytes, source: str) -> ReportedStatements:
     isin = _text(general.get("ISIN"), f"{source}: General.ISIN")
 
     statement_currency: dict[Statement, str | None] = dict.fromkeys(Statement)
-    rows: list[ReportedRow] = []
+    yearly: list[ReportedRow] = []
+    interim: list[ReportedRow] = []
     financials = payload.get("Financials")
     if financials is not None:
         financials = _object(financials, f"{source}: Financials")
         for statement, name in _SECTIONS.items():
             if financials.get(name) is None:
                 continue
-            section = _object(financials[name], f"{source}: {name}")
+            where = f"{source}: {name}"
+            section = _object(financials[name], where)
             statement_currency[statement] = _text(
-                section.get("currency_symbol"), f"{source}: {name}.currency_symbol"
+                section.get("currency_symbol"), f"{where}.currency_symbol"
             )
-            yearly = section.get("yearly")
-            if yearly is None:
-                continue
-            entries = _object(yearly, f"{source}: {name}.yearly")
-            read = sorted(
-                (
-                    _row(statement, _object(entry, where), where)
-                    for key, entry in entries.items()
-                    for where in (f"{source}: {name}.yearly {key}",)
-                ),
-                key=lambda row: row.period_end,
-            )
-            for earlier, later in zip(read, read[1:], strict=False):
-                if earlier.period_end == later.period_end:
-                    raise ProviderError(
-                        f"{source}: {name}.yearly has two rows for {later.period_end.isoformat()}"
-                    )
-            rows.extend(read)
+            yearly.extend(_list(statement, section, "yearly", where))
+            interim.extend(_list(statement, section, "quarterly", where))
     return ReportedStatements(
-        isin=isin, statement_currency=MappingProxyType(statement_currency), rows=tuple(rows)
+        isin=isin,
+        statement_currency=MappingProxyType(statement_currency),
+        yearly=tuple(yearly),
+        interim=tuple(interim),
     )

@@ -112,7 +112,11 @@ FIGURES: Mapping[Statement, tuple[Figure, ...]] = MappingProxyType(
 
 @dataclass(frozen=True, slots=True)
 class ReportedRow:
-    """One yearly row of one statement, as a provider reports it.
+    """One row of one statement, as a provider reports it: yearly or interim.
+
+    The row does not say how many months it covers: a provider does not, and
+    working it out is the business of ``pyvalue.fundamentals`` (ADR 0029,
+    ADR 0034).
 
     Attributes:
         statement: Which statement the row is of.
@@ -136,16 +140,21 @@ class ReportedRow:
 
 @dataclass(frozen=True, slots=True)
 class ReportedStatements:
-    """The yearly rows of one payload, as a provider reports them.
+    """The statements of one payload, as a provider reports them.
 
     Attributes:
         isin: The ISIN the payload names for its security, or ``None``.
         statement_currency: The currency label the provider puts on each
             statement as a whole, as given, or ``None``. It is the last
-            resort for a period whose rows carry no label (ADR 0029).
-        rows: The yearly rows, ordered by statement and then by date.
+            resort for a fiscal year whose rows carry no label (ADR 0029).
+        yearly: The rows of the provider's yearly lists, ordered by statement
+            and then by date.
+        interim: The rows of its interim lists (quarters, half-years and
+            year-to-date rows, which the provider does not tell apart),
+            ordered the same way. Empty when it gives none.
     """
 
     isin: str | None
     statement_currency: Mapping[Statement, str | None]
-    rows: tuple[ReportedRow, ...]
+    yearly: tuple[ReportedRow, ...]
+    interim: tuple[ReportedRow, ...] = ()
