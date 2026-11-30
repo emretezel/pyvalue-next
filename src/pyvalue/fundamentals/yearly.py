@@ -15,6 +15,12 @@ currency, and checks every yearly row (ADR 0029, ADR 0030):
    years around it in the same currency, and every row then goes through the
    checks of ``rows``.
 
+The corrections file (ADR 0036) has already set or emptied the figures it
+corrects (``corrected.correct_yearly``), so every test here reads them. This
+module applies the rest of it: a row it leaves out is not stored, a row it
+keeps is stored although its length is not proven or its scale is off, and
+no check empties a figure it corrected.
+
 What it settles is also what the interim rows are read against
 (``interim``): the years, their currencies, and which yearly rows are stored.
 The module reads no file, no database and no clock.
@@ -28,6 +34,14 @@ from datetime import date
 from types import MappingProxyType
 
 from pyvalue.fundamentals.checks import Check, Finding, is_scale_outlier, is_scale_step
+from pyvalue.fundamentals.corrected import (
+    NO_CORRECTIONS,
+    NOTHING_TO_KEEP,
+    Corrections,
+    corrected,
+    fixed_figures,
+    not_applied,
+)
 from pyvalue.fundamentals.fiscal_years import FiscalYear, fiscal_years
 from pyvalue.fundamentals.rows import (
     FLOWS,
@@ -52,6 +66,15 @@ from pyvalue.providers.statements import Figure, Other, ReportedRow, ReportedSta
 _SCALE_FIGURE: Mapping[Statement, Figure] = MappingProxyType(
     {Statement.INCOME: Figure.REVENUE, Statement.BALANCE_SHEET: Figure.TOTAL_ASSETS}
 )
+
+
+# What ``length_not_proven`` finds.
+_NOT_PROVEN: str = "no fiscal year ends 350 to 380 days before it"
+
+
+def _months(statement: Statement) -> int | None:
+    """Return the length a fiscal year's row of a statement is stored with."""
+    return YEAR_MONTHS if statement in FLOWS else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,17 +109,23 @@ class _Reader:
     the steps run; it is used once and thrown away.
     """
 
-    def __init__(self, isin: str, reported: ReportedStatements) -> None:
+    def __init__(self, isin: str, reported: ReportedStatements, corrections: Corrections) -> None:
         """Index the payload's yearly rows by date and statement."""
         self._isin = isin
         self._reported = reported
+        self._corrections = corrections
         self._rows: dict[date, dict[Statement, ReportedRow]] = {}
         for row in reported.yearly:
             self._rows.setdefault(row.period_end, {})[row.statement] = row
         self.findings: list[Finding] = []
-        # The rows left out as off in scale. They are no neighbour for the
-        # year after: the step back from a bad year is not news.
-        self._outliers: set[tuple[Statement, date]] = set()
+        # The rows that are no neighbour in the scale test: those left out as
+        # off in scale, since the step back from a bad year is not news, and
+        # those a correction leaves out, known from the start.
+        self._not_neighbours: set[tuple[Statement, date]] = {
+            (row.statement, row.period_end)
+            for row in reported.yearly
+            if corrections.leaves_out((row.statement, row.period_end, _months(row.statement)))
+        }
 
     def _find(
         self,
@@ -200,7 +229,7 @@ class _Reader:
             row = self._rows[day].get(statement)
             if (
                 row is None
-                or (statement, day) in self._outliers
+                or (statement, day) in self._not_neighbours
                 or currency.get(day) != currency[years[index].period_end]
             ):
                 return None
@@ -260,15 +289,21 @@ class _Reader:
             row = self._rows[day].get(statement)
             if row is None:
                 continue
-            if statement in FLOWS and not year.proven:
-                # The length is the thing not known, so the finding names none.
-                self._find(
-                    Check.LENGTH_NOT_PROVEN,
-                    "no fiscal year ends 350 to 380 days before it",
-                    statement,
-                    day,
-                )
+            key = (statement, day, _months(statement))
+            left_out = self._corrections.leaves_out(key)
+            if left_out is not None:
+                self.findings.append(corrected(left_out))
                 continue
+            keep = self._corrections.keeps(key)
+            # What a ``keep`` overrode, in the words of the checks.
+            overridden: list[str] = []
+            if statement in FLOWS and not year.proven:
+                if keep is None:
+                    # The length is the thing not known, so the finding names none.
+                    self._find(Check.LENGTH_NOT_PROVEN, _NOT_PROVEN, statement, day)
+                    continue
+                # The company's report shows the year is twelve months long.
+                overridden.append(_NOT_PROVEN)
             if statement in FLOWS and year.twelve_months_by_rule:
                 self.findings.append(
                     Finding(
@@ -282,28 +317,35 @@ class _Reader:
                         "read as twelve months",
                     )
                 )
-            place = Place(
-                isin=self._isin,
-                statement=statement,
-                period_end=day,
-                months=YEAR_MONTHS if statement in FLOWS else None,
-            )
+            place = Place(isin=self._isin, statement=statement, period_end=day, months=key[2])
             before: int | None = None
             if statement in _SCALE_FIGURE:
                 before, value, after = self._scale(statement, index, years, currency)
                 if is_scale_outlier(before, value, after):
-                    self.findings.append(
-                        place.finding(
-                            Check.SCALE_OUTLIER,
-                            f"{_SCALE_FIGURE[statement].value} {value} between {before} "
-                            f"the year before and {after} the year after",
-                            _SCALE_FIGURE[statement],
-                        )
+                    off = (
+                        f"{_SCALE_FIGURE[statement].value} {value} between {before} "
+                        f"the year before and {after} the year after"
                     )
-                    self._outliers.add((statement, day))
-                    continue
-            figures, found = clean_figures(place, rounded(row))
+                    if keep is None:
+                        self.findings.append(
+                            place.finding(Check.SCALE_OUTLIER, off, _SCALE_FIGURE[statement])
+                        )
+                        self._not_neighbours.add((statement, day))
+                        continue
+                    overridden.append(off)
+            if keep is not None:
+                self.findings.append(
+                    corrected(keep, "; and ".join(overridden))
+                    if overridden
+                    else not_applied(keep, NOTHING_TO_KEEP)
+                )
+            figures, found = clean_figures(
+                place, rounded(row), fixed_figures(self._corrections, key)
+            )
             self.findings.extend(found)
+            self.findings.extend(
+                corrected(each) for each in self._corrections.figures_of(key).values()
+            )
             if not figures:
                 self.findings.append(
                     place.finding(
@@ -352,15 +394,23 @@ class _Reader:
             self.findings.append(sub_unit)
 
 
-def read_yearly(isin: str, reported: ReportedStatements) -> YearlyStatements:
+def read_yearly(
+    isin: str, reported: ReportedStatements, corrections: Corrections = NO_CORRECTIONS
+) -> YearlyStatements:
     """Work out what is stored for a payload's fiscal years, and what was found.
 
     Args:
         isin: The security the payload was downloaded for.
-        reported: What the payload reports. Only its yearly rows are read.
+        reported: What the payload reports, with the rules of ADR 0035 and
+            the corrections of its fiscal years' figures applied. Only its
+            yearly rows are read.
+        corrections: The rows of the corrections file about this payload
+            that still stand: a figure they set or empty is not undone by a
+            check, and they leave rows out or keep them (ADR 0036).
 
     Returns:
         The fiscal years, their currencies, the periods and rows to store,
-        and the findings.
+        and the findings, a finding for each row of the file applied among
+        them.
     """
-    return _Reader(isin, reported).read()
+    return _Reader(isin, reported, corrections).read()

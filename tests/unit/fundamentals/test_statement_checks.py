@@ -35,7 +35,7 @@ from pyvalue.providers.statements import Figure
 
 
 def test_every_check_has_the_outcome_of_adr_0030_and_adr_0034() -> None:
-    """Nine leave out, four empty a figure, the rest warn."""
+    """Nine leave out, three empty a figure, rules and corrections change, the rest warn."""
     by_outcome = {
         outcome: {check.value for check in Check if OUTCOME_OF[check] is outcome}
         for outcome in Outcome
@@ -57,10 +57,14 @@ def test_every_check_has_the_outcome_of_adr_0030_and_adr_0034() -> None:
         "absurd_value",
         "placeholder_capex",
     }
-    assert len(by_outcome[Outcome.WARNING]) == 12
+    assert len(by_outcome[Outcome.WARNING]) == 13
     assert "interim_does_not_add_up" in by_outcome[Outcome.WARNING]
     # Emptied until ADR 0035, which keeps the zero with a warning.
     assert "zero_interest_with_debt" in by_outcome[Outcome.WARNING]
+    # A row of the corrections file not applied leaves what the load reads
+    # (ADR 0036); one applied has an outcome of its own.
+    assert "correction_not_applied" in by_outcome[Outcome.WARNING]
+    assert by_outcome[Outcome.CORRECTED] == {"corrected"}
 
 
 def test_a_finding_knows_its_outcome() -> None:

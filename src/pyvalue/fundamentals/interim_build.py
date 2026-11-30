@@ -170,19 +170,22 @@ class Reading:
 
     A build reads the values as reported, each with the length of its
     position (``build_reading``). A rule of ADR 0035 reads them its own way:
-    it may store a value with another length, leave one out, or set one.
+    it may store a value with another length, leave one out, or set one. A
+    correction of ADR 0036 then sets or empties a value of a given length.
 
     Attributes:
         stored: For each interim row, oldest first, the months and the value
             stored, or ``None`` where nothing is stored. The running year may
             have fewer rows than a year.
-        set_by_rule: The positions whose value a rule set against what the
-            provider reports: a sign it restored, or a zero for a quarter in
-            which nothing was paid. A check does not empty them (ADR 0035).
+        fixed: The positions whose value a rule or a correction set against
+            what the provider reports: a sign a rule restored, a zero for a
+            quarter in which nothing was paid, a value read in the company's
+            report. A check never undoes a rule or a correction (ADR 0035,
+            ADR 0036), so it does not empty them.
     """
 
     stored: tuple[tuple[int, int] | None, ...]
-    set_by_rule: frozenset[int] = frozenset()
+    fixed: frozenset[int] = frozenset()
 
 
 def build_reading(cadence: Cadence, build: Build, values: Sequence[int | None]) -> Reading:

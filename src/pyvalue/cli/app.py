@@ -378,6 +378,7 @@ _OUTCOME_WORDS: Mapping[Outcome, str] = MappingProxyType(
         Outcome.FIGURE_LEFT_EMPTY: "A figure left empty",
         Outcome.WARNING: "Stored with a warning",
         Outcome.CHANGED_BY_RULE: "Changed by a rule",
+        Outcome.CORRECTED: "Corrected",
     }
 )
 

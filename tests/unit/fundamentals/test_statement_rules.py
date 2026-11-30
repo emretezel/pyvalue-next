@@ -553,7 +553,7 @@ def test_empty_quarters_whose_given_values_add_up_were_quarters_with_none_paid()
     """They are stored as zero, which a rule set, every quarter as three months."""
     assert _ruled(Figure.NET_SHARE_SALES, -70, [-30, None, -40, None], "US") == (
         Check.NONE_PAID_IN_EMPTY_QUARTERS,
-        Reading(stored=((3, -30), (3, 0), (3, -40), (3, 0)), set_by_rule=frozenset({1, 3})),
+        Reading(stored=((3, -30), (3, 0), (3, -40), (3, 0)), fixed=frozenset({1, 3})),
     )
 
 
@@ -602,7 +602,7 @@ def test_a_chinese_capex_quarter_whose_sign_makes_the_year_add_up_is_negative() 
     """The year to date was revised down; the rule set the sign, so no check empties it."""
     assert _ruled(Figure.CAPITAL_EXPENDITURE, 80, [30, 20, 10, 40]) == (
         Check.CHINESE_CAPEX_QUARTER_NEGATIVE,
-        Reading(stored=((3, 30), (3, 20), (3, -10), (3, 40)), set_by_rule=frozenset({2})),
+        Reading(stored=((3, 30), (3, 20), (3, -10), (3, 40)), fixed=frozenset({2})),
     )
 
 

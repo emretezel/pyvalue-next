@@ -432,7 +432,7 @@ def _none_paid_in_empty_quarters(
     empty = frozenset(index for index, each in enumerate(values) if each is None)
     return Reading(
         stored=tuple((_QUARTER, 0 if each is None else each) for each in values),
-        set_by_rule=empty,
+        fixed=empty,
     )
 
 
@@ -485,7 +485,7 @@ def _chinese_capex_quarter_negative(
         stored=tuple(
             (_QUARTER, -each if index == flip else each) for index, each in enumerate(known)
         ),
-        set_by_rule=frozenset({flip}),
+        fixed=frozenset({flip}),
     )
 
 

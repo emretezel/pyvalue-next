@@ -2,9 +2,9 @@
 
 ``pyvalue fundamentals load`` reads every saved fundamentals payload of the
 listings, works out each company's fiscal years, reads the interim rows
-against them (ADR 0034), checks every row, and replaces the four statement
-tables as a whole. Everything it found is written to
-``data/fundamentals/findings.csv``.
+against them (ADR 0034), applies the rules (ADR 0035) and the corrections
+file (ADR 0036), checks every row, and replaces the four statement tables as
+a whole. Everything it found is written to ``data/fundamentals/findings.csv``.
 
 The load reads files and the database only: it never contacts the provider.
 It is plain code with no clock in it, so the same payloads give the same
@@ -34,6 +34,8 @@ from pyvalue.db import (
     UnitOfWork,
 )
 from pyvalue.fundamentals.checks import Check, Finding, is_stale
+from pyvalue.fundamentals.corrected import NO_PAYLOAD, not_applied
+from pyvalue.fundamentals.corrections import Correction, packaged_corrections
 from pyvalue.fundamentals.errors import FundamentalsError
 from pyvalue.fundamentals.findings import Security, write_findings
 from pyvalue.fundamentals.report import DEFAULT_REPORT_DIR
@@ -283,6 +285,7 @@ def load_statements(
     payloads_dir: Path = DEFAULT_PAYLOADS_DIR,
     report_dir: Path = DEFAULT_REPORT_DIR,
     *,
+    corrections: Sequence[Correction] | None = None,
     progress: Progress | None = None,
 ) -> StatementsLoad:
     """Replace the statement tables with what the saved payloads hold.
@@ -291,24 +294,42 @@ def load_statements(
         database: The database, at the latest schema version.
         payloads_dir: Where the payloads are saved (ADR 0028).
         report_dir: Where the findings are written.
+        corrections: The rows of the corrections file; ``None`` reads the
+            file shipped with the package (ADR 0036).
         progress: Told after each company how many are done out of how many.
 
     Returns:
         What was stored and found.
 
     Raises:
-        FundamentalsError: If fewer than half of the listings have a saved
-            payload, or the report cannot be written. The tables are then as
-            they were.
+        FundamentalsError: If the corrections file is invalid, fewer than
+            half of the listings have a saved payload, or the report cannot
+            be written. The tables are then as they were.
         DatabaseError: If the database is missing or not at the latest
             schema version, or refuses a row.
     """
+    # Read before anything is changed: an invalid file stops the load.
+    rows = packaged_corrections() if corrections is None else tuple(corrections)
     companies = _companies(database, payloads_dir)
     _require_payloads(companies, payloads_dir)
     securities = {
         each.security.isin: each.security for listed in companies.values() for each in listed
     }
+    by_isin: dict[str, list[Correction]] = {}
+    for row in rows:
+        by_isin.setdefault(row.isin, []).append(row)
     findings: list[Finding] = []
+    # A row about a security with no listing, such as one no fund holds any
+    # more: it stays in the file, and the report names it with the file's
+    # company name, since the database has no line for it.
+    for isin in sorted(by_isin.keys() - securities.keys()):
+        securities[isin] = Security(
+            isin=isin,
+            company=by_isin[isin][0].company,
+            provider_exchange_code="",
+            provider_symbol="",
+        )
+        findings.extend(not_applied(row, NO_PAYLOAD) for row in by_isin[isin])
     fiscal: Counter[Statement] = Counter()
     interim: Counter[Statement] = Counter()
     # The end of each stored company's latest fiscal year, by the ISIN whose
@@ -330,7 +351,10 @@ def load_statements(
                     findings.append(read)
                 else:
                     payloads.append(read)
-            statements = company_statements(payloads)
+            statements = company_statements(
+                payloads,
+                [row for each in listed for row in by_isin.get(each.security.isin, ())],
+            )
             findings.extend(statements.findings)
             fiscal_rows, interim_rows = _store(work, company_id, statements)
             fiscal.update(fiscal_rows)

@@ -27,8 +27,13 @@ year a row belongs to. So the interim rows are read after the fiscal years
    wrong, and corrections come later (ADR 0033).
 5. **The running year.** Its dates must go on with the latest year's cadence,
    and each figure is read the way it was built in the latest year.
-6. **The checks.** Every value that is stored goes through the same checks
-   as a yearly row (``rows``). A row left with no figure is not stored.
+6. **The corrections** of the file (ADR 0036). A value is corrected once its
+   length is known: a row of the file names the value stored on a date with
+   a length. A figure's year whose corrected values add up to the year loses
+   its warning. A row of the file can also leave an interim row out.
+7. **The checks.** Every value that is stored goes through the same checks
+   as a yearly row (``rows``), and none empties a value a rule or a
+   correction set. A row left with no figure is not stored.
 
 A balance sheet needs no length: its interim dates are stored on the same
 date rule, and a year end keeps its yearly balance sheet. The module reads
@@ -43,6 +48,15 @@ from datetime import date
 from types import MappingProxyType
 
 from pyvalue.fundamentals.checks import Check, Finding
+from pyvalue.fundamentals.corrected import (
+    NO_CORRECTIONS,
+    NOTHING_TO_KEEP,
+    Corrections,
+    corrected,
+    not_applied,
+    out_of_date,
+)
+from pyvalue.fundamentals.corrections import Correction
 from pyvalue.fundamentals.fiscal_years import FiscalYear
 from pyvalue.fundamentals.interim_build import (
     Build,
@@ -50,6 +64,7 @@ from pyvalue.fundamentals.interim_build import (
     build_reading,
     fitting_builds,
     statement_build,
+    stored_months,
 )
 from pyvalue.fundamentals.interim_grid import Cadence, Grid, running_grid, within, year_grid
 from pyvalue.fundamentals.rows import (
@@ -147,12 +162,18 @@ class _Reader:
     """
 
     def __init__(
-        self, isin: str, reported: ReportedStatements, yearly: YearlyStatements, country: str
+        self,
+        isin: str,
+        reported: ReportedStatements,
+        yearly: YearlyStatements,
+        country: str,
+        corrections: Corrections,
     ) -> None:
         """Index the payload's rows by statement and date."""
         self._isin = isin
         self._yearly = yearly
         self._country = country
+        self._corrections = corrections
         # An empty row is no row: the provider writes such rows on the quarter
         # ends between a half-year reporter's halves (BHP), and counting their
         # dates would make the halves irregular.
@@ -168,9 +189,11 @@ class _Reader:
         self.findings: list[Finding] = []
         # The values to store, by row; and the currency of each date.
         self._values: dict[_Key, dict[Figure, int]] = {}
-        # The figures of each row whose value a rule set, which no check
-        # empties (ADR 0035).
-        self._set_by_rule: dict[_Key, set[Figure]] = {}
+        # The figures of each row whose value a rule or a correction set,
+        # which no check empties (ADR 0035, ADR 0036).
+        self._fixed: dict[_Key, set[Figure]] = {}
+        # The rows of the corrections file applied, by the row they correct.
+        self._applied: list[Correction] = []
         self._currency: dict[date, str] = {}
         # The reported rows something was read from, for the sub-unit warning.
         self._read: set[tuple[Statement, date]] = set()
@@ -254,19 +277,84 @@ class _Reader:
             length, value = stored
             key = (statement, day, length)
             self._values.setdefault(key, {})[figure] = value
-            if position in reading.set_by_rule:
-                self._set_by_rule.setdefault(key, set()).add(figure)
+            if position in reading.fixed:
+                self._fixed.setdefault(key, set()).add(figure)
             self._currency[day] = currency
             self._read.add((statement, day))
 
     def _place_balance_sheets(
         self, dates: Sequence[date], currency: str, rows: Sequence[Mapping[Figure, int]]
     ) -> None:
-        """Put whole balance sheets into the rows to store: a snapshot has no length."""
+        """Put whole balance sheets into the rows to store, corrected: a snapshot has no length."""
         for day, row in zip(dates, rows, strict=True):
-            self._values[(Statement.BALANCE_SHEET, day, None)] = dict(row)
+            key: _Key = (Statement.BALANCE_SHEET, day, None)
+            values = dict(row)
+            for figure, correction in self._corrections.figures_of(key).items():
+                if not self._applies(correction, values.get(figure)):
+                    continue
+                if correction.value is None:
+                    values.pop(figure, None)
+                else:
+                    values[figure] = correction.value
+                self._fixed.setdefault(key, set()).add(figure)
+            self._values[key] = values
             self._currency[day] = currency
             self._read.add((Statement.BALANCE_SHEET, day))
+
+    def _applies(self, correction: Correction, read: int | None) -> bool:
+        """Say whether a row of the corrections file applies to the value the load reads.
+
+        It applies when the load reads the value it replaces. Otherwise it is
+        reported out of date, and the value read is kept (ADR 0036).
+        """
+        if correction.replaces != read:
+            self.findings.append(out_of_date(correction, read))
+            return False
+        self._applied.append(correction)
+        return True
+
+    def _correct(
+        self,
+        statement: Statement,
+        dates: Sequence[date],
+        figure: Figure,
+        reading: Reading,
+        lengths: Sequence[int | None],
+    ) -> tuple[Reading, frozenset[int]]:
+        """Apply the corrections file to one figure's reading of a year (ADR 0036).
+
+        A row of the file names a value by its date and length, so it can be
+        applied only once the reading has given each value its length.
+
+        Args:
+            statement: The statement.
+            dates: The year's interim dates, oldest first.
+            figure: The figure.
+            reading: How its values are stored, by a build or a rule.
+            lengths: The length each position is stored with when it has a
+                value: a build's for every position, so that a row of the
+                file can fill a value the provider lacks; a rule's only where
+                it stores one.
+
+        Returns:
+            The reading with the corrections applied, and the positions they
+            changed. A position a correction set is fixed: no check empties it.
+        """
+        stored = list(reading.stored)
+        fixed = set(reading.fixed)
+        changed: set[int] = set()
+        for position, (day, length) in enumerate(zip(dates, lengths, strict=False)):
+            if length is None:
+                continue
+            correction = self._corrections.figure((statement, day, length), figure)
+            now = stored[position]
+            if correction is None or not self._applies(correction, None if now is None else now[1]):
+                continue
+            value = correction.value
+            stored[position] = None if value is None else (length, value)
+            fixed.add(position)
+            changed.add(position)
+        return Reading(stored=tuple(stored), fixed=frozenset(fixed)), frozenset(changed)
 
     def _finished(self, statement: Statement, year: FiscalYear) -> _Reading | None:
         """Read a statement's interim rows of one finished year that has some.
@@ -352,9 +440,10 @@ class _Reader:
         """Return how a figure's values of a finished year are stored, and report it.
 
         A figure that fits no build is offered to the rules of ADR 0035 first;
-        a rule that reads it replaces the warning with its own finding. A
-        figure stored by a build it does not fit gets the warning of
-        ADR 0034.
+        a rule that reads it replaces the warning with its own finding. The
+        corrections file is applied next, on the values whose length is then
+        known (ADR 0036). A figure stored by a build its values do not fit,
+        corrected, gets the warning of ADR 0034.
 
         Args:
             statement: The statement.
@@ -376,12 +465,27 @@ class _Reader:
                 day,
                 figure,
             )
-            return reading
-        if build not in fit:
+            # A rule gives the length of the values it stores, and only those.
+            lengths = tuple(None if each is None else each[0] for each in reading.stored)
+            return self._correct(statement, grid.dates, figure, reading, lengths)[0]
+        reading, changed = self._correct(
+            statement,
+            grid.dates,
+            figure,
+            build_reading(grid.cadence, build, values),
+            stored_months(grid.cadence, build),
+        )
+        # The values with the corrections in them: a figure they make add up
+        # has nothing left to warn about.
+        now = list(values)
+        for position in changed:
+            stored = reading.stored[position]
+            now[position] = None if stored is None else stored[1]
+        if build not in (fitting_builds(grid.cadence, year, now) if changed else fit):
             self._find(
                 Check.INTERIM_DOES_NOT_ADD_UP, _mismatch(values, year), statement, day, figure
             )
-        return build_reading(grid.cadence, build, values)
+        return reading
 
     def _running(self, statement: Statement, latest: FiscalYear, reading: _Reading | None) -> None:
         """Read a statement's interim rows after the latest fiscal year, when it has some.
@@ -421,9 +525,14 @@ class _Reader:
             if any(figure in row for row in rows):
                 build = reading.builds.get(figure, reading.build)
                 values = [row.get(figure) for row in rows]
-                self._place_flow(
-                    statement, grid, currency, figure, build_reading(reading.cadence, build, values)
+                corrected_reading, _ = self._correct(
+                    statement,
+                    grid.dates,
+                    figure,
+                    build_reading(reading.cadence, build, values),
+                    stored_months(reading.cadence, build),
                 )
+                self._place_flow(statement, grid, currency, figure, corrected_reading)
 
     def _statement(self, statement: Statement) -> None:
         """Read every year's interim rows of one statement, then the running year's."""
@@ -458,9 +567,18 @@ class _Reader:
         rows: list[StatementRow] = []
         stored: set[date] = set()
         for (statement, day, months), values in self._values.items():
+            key: _Key = (statement, day, months)
+            left_out = self._corrections.leaves_out(key)
+            if left_out is not None:
+                self.findings.append(corrected(left_out))
+                continue
+            kept = self._corrections.keeps(key)
+            if kept is not None:
+                # No check leaves out an interim row on its own (ADR 0036).
+                self.findings.append(not_applied(kept, NOTHING_TO_KEEP))
             place = Place(isin=self._isin, statement=statement, period_end=day, months=months)
-            set_by_rule = frozenset(self._set_by_rule.get((statement, day, months), ()))
-            figures, found = clean_figures(place, values, set_by_rule)
+            fixed = frozenset(self._fixed.get(key, ()))
+            figures, found = clean_figures(place, values, fixed)
             self.findings.extend(found)
             if not figures:
                 # The findings that emptied it are its report.
@@ -478,6 +596,9 @@ class _Reader:
                     FlowRow(statement=statement, period_end=day, months=months, figures=frozen)
                 )
             stored.add(day)
+        # A row of the file applied is reported whether or not its row is
+        # stored: a row it emptied of its last figure is not.
+        self.findings.extend(corrected(each) for each in self._applied)
         for statement, day in sorted(
             self._read, key=lambda each: (each[1], list(Statement).index(each[0]))
         ):
@@ -498,20 +619,30 @@ class _Reader:
 
 
 def read_interim(
-    isin: str, reported: ReportedStatements, yearly: YearlyStatements, country: str
+    isin: str,
+    reported: ReportedStatements,
+    yearly: YearlyStatements,
+    country: str,
+    corrections: Corrections = NO_CORRECTIONS,
 ) -> InterimStatements:
     """Work out what is stored for a payload's interim rows, and what was found.
 
     Args:
         isin: The security the payload was downloaded for.
         reported: What the payload reports, with the rules on reported
-            figures applied. Its interim rows are read, and its yearly rows
-            are what they are proven against.
+            figures and the corrections of the fiscal years' figures applied.
+            Its interim rows are read, and its yearly rows are what they are
+            proven against.
         yearly: What was settled for the payload's fiscal years.
         country: The country of the exchange the security's listing trades
             on (ISO 3166). Some rules of ADR 0035 hold in one market only.
+        corrections: The rows of the corrections file about this payload
+            that still stand. Those about an interim value are applied once
+            its length is known, and those about an interim row may leave it
+            out (ADR 0036).
 
     Returns:
-        The interim periods and rows to store, and the findings.
+        The interim periods and rows to store, and the findings, a finding
+        for each row of the file applied or found out of date among them.
     """
-    return _Reader(isin, reported, yearly, country).read()
+    return _Reader(isin, reported, yearly, country, corrections).read()

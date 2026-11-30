@@ -5,7 +5,7 @@ the common shape of ``pyvalue.providers.statements``. It returns the rows to
 store and everything it found on the way. It touches no file and no
 database, reads no clock, and gives the same answer for the same payloads.
 
-What it does, in order (ADR 0029, ADR 0030, ADR 0034, ADR 0035):
+What it does, in order (ADR 0029, ADR 0030, ADR 0034, ADR 0035, ADR 0036):
 
 1. **Which payload.** A company with several listed securities has a payload
    for each. One is read: a common share's before a preferred share's, then
@@ -13,10 +13,16 @@ What it does, in order (ADR 0029, ADR 0030, ADR 0034, ADR 0035):
    others are only compared with it, on their fiscal years.
 2. **The rules on reported figures** of ADR 0035 fix the provider's known
    patterns in that payload (``rules``), before anything reads it.
-3. **The fiscal years** of that payload: ``yearly`` works out the chain,
+3. **The corrections file** sets or empties the figures of fiscal years it
+   corrects (``corrected``), so that nothing after it reads the provider's.
+   Its rows about another security of the company are not applied: the
+   company is read from this payload.
+4. **The fiscal years** of that payload: ``yearly`` works out the chain,
    settles each year's currency and checks every yearly row.
-4. **The interim rows**: ``interim`` reads the quarters, half-years and
+5. **The interim rows**: ``interim`` reads the quarters, half-years and
    year-to-date rows against those years, and the running year after them.
+   Both readers apply the rest of the corrections file, and every row of it
+   ends in one finding: a row no reader reached is reported as not applied.
 
 Everything about choosing and comparing payloads reads the yearly rows only:
 a payload with more quarters must not win, and two payloads are compared on
@@ -30,6 +36,8 @@ from dataclasses import dataclass
 from datetime import date
 
 from pyvalue.fundamentals.checks import Check, Finding, differ
+from pyvalue.fundamentals.corrected import correct_yearly, split_by_payload, unsettled
+from pyvalue.fundamentals.corrections import Correction
 from pyvalue.fundamentals.fiscal_years import fiscal_years
 from pyvalue.fundamentals.interim import read_interim
 from pyvalue.fundamentals.rows import Period, StatementRow, row_order, whole
@@ -152,18 +160,22 @@ def _disagreements(chosen: Payload, other: Payload) -> list[Finding]:
     return found
 
 
-def company_statements(payloads: Sequence[Payload]) -> CompanyStatements:
+def company_statements(
+    payloads: Sequence[Payload], corrections: Sequence[Correction] = ()
+) -> CompanyStatements:
     """Work out what is stored for one company, from its payloads.
 
     Args:
         payloads: Every readable payload of the company, one per listed
             security.
+        corrections: The rows of the corrections file about the company's
+            securities (ADR 0036).
 
     Returns:
         The periods and rows to store, and the findings. A company none of
         whose payloads has a yearly row gets no rows, whatever interim rows
         they have: without a fiscal year an interim row's length cannot be
-        known.
+        known. Each row of the corrections file ends in one finding.
     """
     findings: list[Finding] = []
     candidates: list[Payload] = []
@@ -185,17 +197,27 @@ def company_statements(payloads: Sequence[Payload]) -> CompanyStatements:
                     detail="the payload has no yearly row",
                 )
             )
-    if not candidates:
+    chosen = _chosen(candidates) if candidates else None
+    mine, elsewhere = split_by_payload(
+        corrections,
+        None if chosen is None else chosen.isin,
+        (each.isin for each in candidates),
+    )
+    findings.extend(elsewhere)
+    if chosen is None:
         return CompanyStatements(isin=None, periods=(), rows=(), findings=tuple(findings))
-    chosen = _chosen(candidates)
     # The rules on reported figures come first, so every reader and every
-    # check sees the fixed figure (ADR 0035).
+    # check sees the fixed figure (ADR 0035). The corrections come after
+    # them, so that no rule undoes a correction (ADR 0036).
     ruled, changed = apply_to_reported(chosen.isin, chosen.reported, chosen.country)
-    yearly = read_yearly(chosen.isin, ruled)
-    interim = read_interim(chosen.isin, ruled, yearly, chosen.country)
+    corrected, standing, out_of_date = correct_yearly(ruled, mine)
+    yearly = read_yearly(chosen.isin, corrected, standing)
+    interim = read_interim(chosen.isin, corrected, yearly, chosen.country, standing)
     findings.extend(changed)
+    findings.extend(out_of_date)
     findings.extend(yearly.findings)
     findings.extend(interim.findings)
+    findings.extend(unsettled(standing, (*yearly.findings, *interim.findings)))
     for other in candidates:
         if other is not chosen:
             findings.extend(_disagreements(chosen, other))

@@ -1343,9 +1343,9 @@ def _series_value(case: _SeriesCase) -> int | None:
     if ruled is None or ruled[0].value != rule:
         return None
     reading = ruled[1]
-    if reading.set_by_rule:
+    if reading.fixed:
         # The value the rule set: the sign it restored, or a zero for none paid.
-        position = min(reading.set_by_rule)
+        position = min(reading.fixed)
         stored = reading.stored[position]
     else:
         # The half-year it stores on the second quarter's date.

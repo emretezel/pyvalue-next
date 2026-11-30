@@ -157,17 +157,18 @@ def holds_nothing(row: ReportedRow) -> bool:
 
 
 def clean_figures(
-    place: Place, figures: Mapping[Figure, int], set_by_rule: frozenset[Figure] = frozenset()
+    place: Place, figures: Mapping[Figure, int], fixed: frozenset[Figure] = frozenset()
 ) -> tuple[dict[Figure, int], list[Finding]]:
     """Empty the figures of a row that cannot be true, and report each (ADR 0030).
 
     Args:
         place: The row.
         figures: Its figures, in whole units.
-        set_by_rule: The figures whose value a rule set against what the
-            provider reports, such as a sign it restored. A check never
-            undoes a rule (ADR 0035), so these are not emptied; the schema
-            allows every value a rule sets.
+        fixed: The figures whose value a rule or a correction set against
+            what the provider reports, such as a sign a rule restored or a
+            value read in the company's report. A check never undoes a rule
+            or a correction (ADR 0035, ADR 0036), so these are not emptied;
+            the schema allows every value a rule or a correction sets.
 
     Returns:
         The figures that are kept, and a finding for each that is not.
@@ -175,7 +176,7 @@ def clean_figures(
     kept: dict[Figure, int] = {}
     found: list[Finding] = []
     for figure, amount in figures.items():
-        if figure in set_by_rule:
+        if figure in fixed:
             kept[figure] = amount
         elif is_absurd(amount):
             found.append(place.finding(Check.ABSURD_VALUE, str(amount), figure))
@@ -185,7 +186,7 @@ def clean_figures(
             kept[figure] = amount
     if (
         place.statement is Statement.CASH_FLOW
-        and Figure.CAPITAL_EXPENDITURE not in set_by_rule
+        and Figure.CAPITAL_EXPENDITURE not in fixed
         and is_placeholder_capex(kept)
     ):
         del kept[Figure.CAPITAL_EXPENDITURE]

@@ -17,6 +17,7 @@ import pytest
 
 from pyvalue.cli import main
 from pyvalue.db import Database, Exchange, Provider, ProviderExchange, ProviderListing
+from pyvalue.fundamentals.corrections import read_corrections
 from pyvalue.fundamentals.saved_payloads import pack, payload_file
 
 # Two listings: our exchange, EODHD's code for it, EODHD's symbol, the ISIN
@@ -98,6 +99,7 @@ def test_load_says_what_it_stored_and_found_by_outcome(
         "  Changed by a rule: 5",
         "    short_term_debt_beside_deferred_revenue: 1",
         "    first_year_twelve_months: 4",
+        "  Corrected: 0",
         f"The findings are listed in {Path('data') / 'fundamentals' / 'findings.csv'}",
     ]
     assert (workspace / "data" / "fundamentals" / "findings.csv").is_file()
@@ -118,6 +120,32 @@ def test_a_load_from_a_folder_set_aside_stops_with_one_line_and_status_1(
     assert output.out == ""
     assert output.err.startswith("pyvalue: error: only 0 of 2 listings have a saved payload")
     assert output.err.count("\n") == 1
+
+
+def test_an_invalid_corrections_file_stops_the_load_with_one_line_and_status_1(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The file is read before anything is changed, and the message names its row."""
+    path = workspace / "correction.csv"
+    path.write_text(
+        "isin,statement,period_end,months,action,figure,value,replaces,company,decided_on,"
+        "decided_by,evidence\n"
+        "US00000B0013,income_statement,2024-12-31,12,fix,,,,Beta Inc,2026-12-28,agent,x\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "pyvalue.fundamentals.load.packaged_corrections", lambda: read_corrections(path)
+    )
+    capsys.readouterr()
+
+    status = main(["fundamentals", "load"])
+
+    output = capsys.readouterr()
+    assert status == 1
+    assert output.out == ""
+    assert output.err.startswith(f"pyvalue: error: {path} row 2: the action must be one of")
+    assert output.err.count("\n") == 1
+    assert not (workspace / "data" / "fundamentals" / "findings.csv").exists()
 
 
 def test_load_without_a_database_says_how_to_create_one(

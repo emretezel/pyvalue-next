@@ -30,14 +30,16 @@ class Outcome(Enum):
     WARNING = "warning"
     # A rule fixed one of the provider's known patterns (ADR 0035).
     CHANGED_BY_RULE = "changed_by_rule"
+    # A row of the corrections file was applied (ADR 0036).
+    CORRECTED = "corrected"
 
 
 class Check(Enum):
-    """One check of ADR 0030, of ADR 0034 for interim rows, or a rule of ADR 0035.
+    """One check of ADR 0030, of ADR 0034 for interim rows, a rule of ADR 0035, or a correction.
 
-    The value is its name in the report. A rule is listed with the checks
-    because the report names both in one column: what the load found, and
-    what it did about it.
+    The value is its name in the report. A rule and a row of the corrections
+    file (ADR 0036) are listed with the checks because the report names all
+    of them in one column: what the load found, and what it did about it.
     """
 
     # Left out.
@@ -69,6 +71,9 @@ class Check(Enum):
     NO_PAYLOAD = "no_payload"
     NO_FISCAL_YEAR = "no_fiscal_year"
     INTERIM_DOES_NOT_ADD_UP = "interim_does_not_add_up"
+    # A row of the corrections file that is not applied: the tables hold
+    # what the load reads (ADR 0036).
+    CORRECTION_NOT_APPLIED = "correction_not_applied"
     # Changed by a rule (ADR 0035). On the figures as reported:
     KOREAN_OPERATING_INCOME = "korean_operating_income"
     CHINESE_INTEREST_YEAR = "chinese_interest_year"
@@ -81,6 +86,8 @@ class Check(Enum):
     NONE_PAID_IN_EMPTY_QUARTERS = "none_paid_in_empty_quarters"
     CHINESE_DEPRECIATION_HALF_YEAR = "chinese_depreciation_half_year"
     CHINESE_CAPEX_QUARTER_NEGATIVE = "chinese_capex_quarter_negative"
+    # Corrected by the corrections file (ADR 0036).
+    CORRECTED = "corrected"
 
 
 _LEFT_OUT: frozenset[Check] = frozenset(
@@ -128,6 +135,8 @@ OUTCOME_OF: Mapping[Check, Outcome] = MappingProxyType(
             if check in _FIGURE_LEFT_EMPTY
             else Outcome.CHANGED_BY_RULE
             if check in _CHANGED_BY_RULE
+            else Outcome.CORRECTED
+            if check is Check.CORRECTED
             else Outcome.WARNING
         )
         for check in Check
