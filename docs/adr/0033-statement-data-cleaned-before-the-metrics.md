@@ -1,6 +1,6 @@
 # ADR 0033: The statement data is cleaned before the metrics, by rules first and corrections after
 
-- Status: Accepted. On 2026-11-29 the author decided that build step 8, the interim rows, comes before step 1. The patterns are then sampled over fiscal-year and interim rows together, and step 3 reads a company's annual and interim gaps in one visit. The order is: step 8, steps 1 and 2, the refresh, step 3, the metrics.
+- Status: Accepted. On 2026-11-29 the author decided that build step 8, the interim rows, comes before step 1. The patterns are then sampled over fiscal-year and interim rows together, and step 3 reads a company's annual and interim gaps in one visit. The order is: step 8, steps 1 and 2, the refresh, step 3, the metrics. ADR 0034 keeps an interim figure that does not add up to its year, with the warning `interim_does_not_add_up`: step 1 samples the patterns among those warnings too, the explained ones become rules in step 2, and the rest go to the corrections of step 3.
 - Date: 2026-11-29
 - Settles: the open point of ADR 0030, the file an approved correction is kept in and how the load applies it.
 
