@@ -1,4 +1,4 @@
-"""Tests for the four statement tables of migrations 0008 and 0009 (ADR 0029, ADR 0034).
+"""Tests for the four statement tables of migrations 0008 to 0010 (ADR 0029, ADR 0034, ADR 0035).
 
 The tests pin which rows the database accepts, which it refuses and by which
 constraint, that the schema's figures that cannot be negative are exactly the
@@ -191,6 +191,18 @@ def test_the_schema_refuses_exactly_the_values_the_load_empties(
     seeded.execute(_insert(statement.value, **{column: lowest + 1}))
 
 
+@pytest.mark.parametrize("months", [3, 6, 9])
+def test_an_interim_capital_expenditure_may_be_negative(
+    seeded: sqlite3.Connection, months: int
+) -> None:
+    """A quarter whose year to date was revised down is negative (ADR 0035)."""
+    seeded.execute(_insert("cash_flow_statement", months=months, capital_expenditure=-1))
+
+    assert seeded.execute(
+        "SELECT months, capital_expenditure FROM cash_flow_statement"
+    ).fetchall() == [(months, -1)]
+
+
 def test_a_period_with_statements_and_a_company_with_periods_cannot_be_deleted(
     seeded: sqlite3.Connection,
 ) -> None:
@@ -286,6 +298,58 @@ def test_migration_0009_marks_every_stored_period_as_a_fiscal_year_end(tmp_path:
         # The foreign keys are enforced again on the rebuilt table.
         with pytest.raises(sqlite3.IntegrityError, match=_FOREIGN_KEY):
             connection.execute("DELETE FROM reporting_period WHERE period_end = '2026-06-30'")
+    finally:
+        connection.close()
+
+
+def test_migration_0010_keeps_every_cash_flow_and_allows_a_negative_interim_capex(
+    tmp_path: Path,
+) -> None:
+    """The table is built again (ADR 0035); its rows and its foreign key stay as they were."""
+    path = tmp_path / "pyvalue.db"
+    migrate(path, packaged_migrations()[:9])
+    connection = connect(path)
+    try:
+        connection.execute("INSERT INTO company (name) VALUES ('Microsoft Corp')")
+        connection.execute(
+            "INSERT INTO reporting_period VALUES (1, '2026-06-30', 'USD', 'fiscal_year_end'), "
+            "(1, '2026-03-31', 'USD', 'interim')"
+        )
+        connection.execute(
+            "INSERT INTO cash_flow_statement VALUES (1, '2026-06-30', 12, 10, 4, 3, 2, -1), "
+            "(1, '2026-03-31', 3, 5, 1, NULL, NULL, NULL)"
+        )
+        before = connection.execute("SELECT * FROM cash_flow_statement ORDER BY 2").fetchall()
+        with pytest.raises(sqlite3.IntegrityError, match=_CHECK):
+            connection.execute(
+                "UPDATE cash_flow_statement SET capital_expenditure = -1 WHERE months = 3"
+            )
+    finally:
+        connection.close()
+
+    report = migrate(path, packaged_migrations()[:10])
+
+    assert [migration.label for migration in report.applied] == [
+        "0010_interim_capex_may_be_negative"
+    ]
+    connection = connect(path)
+    try:
+        assert (
+            connection.execute("SELECT * FROM cash_flow_statement ORDER BY 2").fetchall() == before
+        )
+        parents = {
+            str(row[2])
+            for row in connection.execute("PRAGMA foreign_key_list(cash_flow_statement)")
+        }
+        assert parents == {"reporting_period"}
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+        connection.execute(
+            "UPDATE cash_flow_statement SET capital_expenditure = -1 WHERE months = 3"
+        )
+        with pytest.raises(sqlite3.IntegrityError, match=_CHECK):
+            connection.execute(
+                "UPDATE cash_flow_statement SET capital_expenditure = -1 WHERE months = 12"
+            )
     finally:
         connection.close()
 

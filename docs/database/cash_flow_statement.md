@@ -1,6 +1,6 @@
 # `cash_flow_statement`
 
-One row per company, period end and length: a company's cash-flow statement for one period, a fiscal year or an interim one. Decided in ADR 0029; the interim rows in ADR 0034. Created by migration `0008_statements`. Filled by `pyvalue fundamentals load`, which replaces it as a whole on every run.
+One row per company, period end and length: a company's cash-flow statement for one period, a fiscal year or an interim one. Decided in ADR 0029; the interim rows in ADR 0034; a negative interim capital expenditure in ADR 0035. Created by migration `0008_statements`, and built again by `0010_interim_capex_may_be_negative`. Filled by `pyvalue fundamentals load`, which replaces it as a whole on every run.
 
 ## Columns
 
@@ -12,7 +12,7 @@ Every figure is a whole number in the main unit of the period's currency, or emp
 | `period_end` | TEXT | PK, FK | yes | `date` | As above | The last day of the period |
 | `months` | INTEGER | PK | yes | | 3, 6, 9 or 12 | How many months the row covers. 12 is a fiscal year |
 | `operating_cash_flow` | INTEGER | | no | `totalCashFromOperatingActivities` | | Cash from operations |
-| `capital_expenditure` | INTEGER | | no | `capitalExpenditures` | Not negative | Cash paid for property, plant and equipment |
+| `capital_expenditure` | INTEGER | | no | `capitalExpenditures` | Not negative when `months` is 12 | Cash paid for property, plant and equipment. Negative only on an interim row whose year to date the company revised down |
 | `depreciation_amortization` | INTEGER | | no | `depreciation` | Not negative | Depreciation and amortisation added back |
 | `dividends_paid` | INTEGER | | no | `dividendsPaid` | Not negative | Cash dividends paid |
 | `net_share_sales` | INTEGER | | no | `salePurchaseOfStock` | | Shares sold minus shares bought back. Negative when the company bought back more than it sold |
@@ -31,6 +31,7 @@ Microsoft, `2026-06-30`, 12 months, in millions:
 
 - **A row with `months` 12 is a proven fiscal year, and one of 3, 6 or 9 months an interim row,** as for [`income_statement`](income_statement.md). Cash flows are the statement most often reported year to date: a company's 6- and 9-month rows sit on its second and third quarter ends.
 - **A zero capital expenditure in a row without operating cash flow is not stored.** It is a placeholder of the provider's, and the load reports it (ADR 0030).
+- **An interim capital expenditure can be negative.** A Chinese company reports its cash flows year to date only, and a quarter is one year-to-date figure minus the one before. When the company revises the year to date down, the quarter is negative: a correction of the quarters before, not cash received. The provider drops the sign, and the load's rule `chinese_capex_quarter_negative` restores it, so that the four quarters add up to the year (ADR 0035). A negative capital expenditure the provider gives on its own is still left empty, and a fiscal year's never is negative.
 
 ## Relationships
 
