@@ -731,7 +731,7 @@ A script then applied each candidate as a rule to every case read for it, in eit
 - **Korean operating income is a rule** by the bar the plan set: every change right, 19 quarters.
 - **Seven candidates hold in every case read, with 7 to 13 changes each.** They are the Q1 = Q2 dividends, empty quarters meaning none paid, the half-year shape, Chinese D&A halves, the Chinese capex sign, negative short-term debt, and the twelve-month first year.
   - That is below the 15 the plan set as the bar.
-  - The author can accept them on this evidence. Or a third round of 5 to 8 readings each, about 45 cases, would bring each to 15.
+  - The author accepted them on this evidence on 2026-11-30, without a third round. Step 2's ADR proposes them with the Korean rule, and the cases read become its regression tests.
 - **Chinese interest from 2019 has one known miss in 19.**
   - The rule gives the report's figure in 18 of 19 cases.
   - EODHD's year, which the agreed fallback for a TTM would use, is wrong in all 19.
