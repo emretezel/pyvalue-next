@@ -98,6 +98,16 @@ def _body(
     return json.dumps(document).encode()
 
 
+@pytest.fixture(autouse=True)
+def _no_shipped_corrections(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Load the made-up companies of these tests without the shipped corrections file.
+
+    The file is about real companies, so its rows would only be reported as
+    not applied here. The corrections are tested on their own (ADR 0036).
+    """
+    monkeypatch.setattr("pyvalue.fundamentals.load.packaged_corrections", tuple)
+
+
 @pytest.fixture
 def market(database: Database) -> Database:
     """Return a database with New York, EODHD's code for it, and a fund."""
