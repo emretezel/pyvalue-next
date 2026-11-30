@@ -11,7 +11,8 @@ year a row belongs to. So the interim rows are read after the fiscal years
 2. **The dates.** A finished year's interim dates must be four quarters or
    two halves ending on the year end (``interim_grid``). A year without any
    is a statement reported yearly only; any other shape is left out. A row
-   that holds no figure is not counted: it has nothing to read.
+   that holds no figure, or none but the provider's placeholder capital
+   expenditure, is not counted: it has nothing to read.
 3. **The currency.** A row without a label takes its fiscal year's; a row
    labelled otherwise leaves the year's rows of the statement out.
 4. **The length.** For an income or cash-flow statement, each figure is
@@ -37,7 +38,7 @@ from dataclasses import dataclass
 from datetime import date
 from types import MappingProxyType
 
-from pyvalue.fundamentals.checks import Check, Finding
+from pyvalue.fundamentals.checks import Check, Finding, is_placeholder_capex
 from pyvalue.fundamentals.fiscal_years import FiscalYear
 from pyvalue.fundamentals.interim_build import (
     Build,
@@ -116,6 +117,20 @@ def _mismatch(values: Sequence[int | None], year: int | None) -> str:
     return f"{told}; the year {'gives none' if year is None else f'is {year}'}"
 
 
+def _empty(row: ReportedRow) -> bool:
+    """Say whether a reported interim row holds nothing to read.
+
+    It holds nothing when it has no figure, or none but a capital expenditure
+    of zero beside no operating cash flow: the provider's placeholder of
+    ADR 0030. The provider fills the quarter ends between BHP's halves with
+    such rows.
+    """
+    figures = rounded(row)
+    if row.statement is Statement.CASH_FLOW and is_placeholder_capex(figures):
+        del figures[Figure.CAPITAL_EXPENDITURE]
+    return not figures
+
+
 class _Reader:
     """The interim rows of one payload, worked through once.
 
@@ -128,12 +143,12 @@ class _Reader:
         """Index the payload's rows by statement and date."""
         self._isin = isin
         self._yearly = yearly
-        # A row without any figure is no row: the provider writes such rows on
-        # the quarter ends between a half-year reporter's halves (BHP), and
-        # counting their dates would make the halves irregular.
+        # An empty row is no row: the provider writes such rows on the quarter
+        # ends between a half-year reporter's halves (BHP), and counting their
+        # dates would make the halves irregular.
         self._interim: dict[Statement, dict[date, ReportedRow]] = {each: {} for each in Statement}
         for row in reported.interim:
-            if row.figures:
+            if not _empty(row):
                 self._interim[row.statement][row.period_end] = row
         self._reported_yearly: dict[Statement, dict[date, ReportedRow]] = {
             each: {} for each in Statement

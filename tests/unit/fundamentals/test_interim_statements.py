@@ -230,6 +230,21 @@ def test_rows_without_a_figure_between_a_half_year_reporters_halves_are_not_date
     assert _interim_findings(result) == []
 
 
+def test_rows_with_nothing_but_a_placeholder_capex_are_not_dates_either() -> None:
+    """BHP's cash flow: the rows between its halves hold a capital expenditure of 0 only."""
+    interim = [
+        _row(_CASH, "2025-03-31", capital_expenditure=0),
+        _row(_CASH, "2025-06-30", operating_cash_flow=90, capital_expenditure=4),
+        _row(_CASH, "2025-09-30", capital_expenditure=0),
+        _row(_CASH, "2025-12-31", operating_cash_flow=110, capital_expenditure=5),
+    ]
+
+    result = _read(_years(), interim)
+
+    assert [row[1:3] for row in _interim_rows(result)] == [("2025-06-30", 6), ("2025-12-31", 6)]
+    assert [each.check for each in _interim_findings(result)] == [Check.INTERIM_DOES_NOT_ADD_UP]
+
+
 def test_halves_inside_quarters_are_stored_as_two_half_years() -> None:
     """BAMNB.AS: the first and third rows are made up and are not stored."""
     yearly = _years(income_2025={"revenue": 6270, "net_income": 100})
