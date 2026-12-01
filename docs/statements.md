@@ -1201,3 +1201,81 @@ What the file can do for the yearly gaps, by kind, among the 1,587 companies (on
 | `currencies_differ`, `no_currency` | 58 | Cannot: the file has no currency column |
 
 **Misdated years are outside the file too.** Massimo's years, dated on 30 September while its year ends in December, were to be "fixed by a correction" (ADR 0035; above, "What building the rules showed"). The corrections file cannot move a date, so such a year needs a decision of its own when a passer shows one.
+
+## Step 3's run (ADR 0037), 2026-11-30 to 2026-12-01
+
+Step 3 read the yearly core of the first work list (ADR 0036) in 36 batches, unattended, with each reader's answer accepted or refused by code (ADR 0037). One blind reader per company read the company's own reports. They came from the SEC, cninfo and MOPS where code could fetch them, and otherwise from the company's or the exchange's own site. The corrections file grew from 2 rows to 977. Nothing was requested from EODHD: the run read the payloads saved on 2026-11-27.
+
+### In short
+
+- **697 companies were read, with 1,526 gaps between them.** That is the yearly core of 795, less the 98 whose only gaps the file cannot fix.
+- **965 gaps are closed, by 975 rows in 467 companies.** The checks accepted 968, and three were taken back afterwards (below). Every row of the file comes out `corrected` in the load, and none `correction_not_applied`.
+- **561 gaps are still open,** each with the check that refused it.
+- **The audit found no error.** A second blind reader re-read 18 of the companies with accepted rows: 33 rows in all. 32 were confirmed within 1%, and one could not be re-read (Compass Group's 2019 report refused automated access). There was no small error and no error of an order of magnitude.
+- **The checks accepted 63% of the gaps.** By batch, after the reload, the share ran from 26% to 84%, with a median of 63%. The lowest was batch 36, the last, with 19 gaps, where the reload took back six years of one company.
+- **The cost was 715 reader runs** (18 of them audits, a few of them reruns). They used about 42 million tokens written (40.2 million cache writes and 1.9 million output) and 361 million cache reads, about 400,000 tokens per reader in all. The run took about 21 hours, from 2026-11-30 21:55 to 2026-12-01 18:33 UTC, with two pauses for usage limits.
+
+### The rows
+
+| Action | Rows | What they are |
+|---|---|---|
+| `set` | 312 | Mostly Chinese balance sheets of 2025, whose non-current and total liabilities the provider gave as negative copies of another figure (112 and 107). Also depreciation 20, cash 18, short-term debt 15, and cash and short-term investments 15 |
+| `empty` | 337 | A negative the report does not print at all: short-term investments 136, short-term debt 73, cost of revenue 46, cash 35, cash and short-term investments 28 |
+| `keep` | 326 | 313 fiscal years whose report proves twelve months (`length_not_proven`), and 13 scale outliers that are the report's own figure |
+
+By statement: 565 rows are balance sheets, 214 income statements and 196 cash-flow statements.
+
+### The gaps
+
+| Check | Gaps | Accepted | Open |
+|---|---|---|---|
+| `impossible_negative` | 754 | 631 | 123 |
+| `length_not_proven` | 641 | 313 | 328 |
+| `no_figure` | 50 | 6 | 44 |
+| `placeholder_capex` | 47 | 5 | 42 |
+| `scale_outlier` | 32 | 13 | 19 |
+| `absurd_value` | 2 | 0 | 2 |
+| **All** | **1,526** | **968** | **558** |
+
+Why the 561 open gaps stayed open (the 558 above and the three taken back):
+
+| Reason | Gaps |
+|---|---|
+| Length: the report's heading shows another period than twelve months, or does not prove it | 179 |
+| No period read: the reader found no heading for the year | 146 |
+| Anchor: no figure of the same statement and year within 1% of the payload | 128 |
+| No answer: no report found that prints the year, or the reader answered NA | 49 |
+| Taken back at the reload: the row added a warning | 23 |
+| Neighbours: a factor of 50 or more from the year before or after | 11 |
+| Scale: the report gives another figure than the outlier | 10 |
+| Tables: a value the tables refuse | 7 |
+| Shares: the provider adjusts them for splits, so they are not read | 5 |
+| Taken back after the commit: the depreciation line included impairment | 3 |
+
+`length_not_proven` has the most gaps left open. Of the 179 refused for their length, 137 print another period than twelve months for the year, from 1 to 15 months. The other 42 have no figure of the year within 1% of the payload.
+
+### What the run fixed in its own tools
+
+The checks were made stricter four times during the run, and never looser:
+- **Income tax's sign.** "Income tax benefit (expense) 5,049" was stored as an expense. The sign is now taken from pretax income minus tax equalling net income, and a tax is set only when both are read. The one row it touched was fixed (Star Holdings).
+- **Depreciation that includes impairment.** Range Resources' 2019 figure was 2.5 times its depreciation. A depreciation part whose line names an impairment or write-down is now refused. Three committed rows were taken out (`data/fundamentals/step3/retracted.csv`).
+- **Two gaps asking for one figure.** A placeholder capex and a missing operating cash flow of the same year gave the same row twice, in batches 21 and 24. The load refused the file and changed nothing, and nothing was committed. Identical rows are now kept once, and rows that disagree are all left open. This was the one load failure of the run: it came from the checks' script, not from a reader's answer.
+- **Template numbers in the blind check.** The template's own example numbers are no longer mistaken for payload values.
+
+Three readers did not leave their answer where the prompt said:
+- One answer of batch 21 was moved into the batch before it was checked.
+- Kuangda's answer of batch 09 arrived after the batch had closed its two gaps as unanswered. It was checked and applied on its own, as batch 37.
+- One reader of batch 29 wrote no file and was run again.
+
+### Where the work is kept
+
+Everything is in `data/fundamentals/step3/`, local and not committed: the ledger, the audit, the retracted rows, every batch's prompts, answers, decisions and rows (`batch_01` to `batch_37`), and the tools with their runbook (`tools/`). The tools are not in the repository (ADR 0033).
+
+### What comes next
+
+- **The refresh before 2026-12-27.** A row whose `replaces` no longer matches comes back as `correction_not_applied`, and is read again.
+- **The 561 open gaps** stay in the findings report as they are.
+- **The rest of the gaps wait:**
+  - the 792 companies whose only gap is a negative cash or short-term investment wait for the screen's cash decision;
+  - the 98 the file cannot fix need decisions of their own;
+  - interim gaps are left to the rules and the fallback to the fiscal year.

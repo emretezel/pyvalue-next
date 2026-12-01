@@ -1,6 +1,6 @@
 # ADR 0037: Step 3 runs unattended, with readers' answers accepted by code
 
-- Status: Accepted
+- Status: Accepted. Run from 2026-11-30 to 2026-12-01: 697 companies read, 965 of 1,526 gaps closed by 975 rows, and an audit of 33 rows in 18 companies with no error found; see `docs/statements.md`, "Step 3's run".
 - Date: 2026-11-30
 - Settles: how step 3 of ADR 0033 is run on its first work list (ADR 0036). Replaces, for step 3, three details of ADR 0033 and ADR 0036: step 3 starts before the refresh, on the payloads saved on 2026-11-27; a batch is not shown to the author for approval; and there is no pilot for the author to size the batches from. The rest of step 3 stands: one blind reader per company, the corrections file, the work list.
 
