@@ -6,7 +6,7 @@ Only what has been agreed is described as designed. Everything else is listed as
 
 ## Direction
 
-On 2026-12-06 the author decided to stop using EODHD ([ADR 0038](adr/0038-official-sources-adapters-and-api-agents.md)). The same day the new universe was decided ([ADR 0039](adr/0039-universe-from-the-ishares-world-fund-and-a-hand-kept-list.md)), and what is collected for it first ([ADR 0040](adr/0040-ten-fiscal-years-of-yearly-statements-first.md)). Nothing of the new design is built yet, so everything below this section still describes the code as it is.
+On 2026-12-06 the author decided to stop using EODHD ([ADR 0038](adr/0038-official-sources-adapters-and-api-agents.md)). The same day the new universe was decided ([ADR 0039](adr/0039-universe-from-the-ishares-world-fund-and-a-hand-kept-list.md)), what is collected for it first ([ADR 0040](adr/0040-ten-fiscal-years-of-yearly-statements-first.md)), and the tables of the new design ([ADR 0041](adr/0041-sources-documents-and-reported-facts.md), [ADR 0042](adr/0042-no-listing-until-prices-and-migrations-start-again.md)). Nothing of the new design is built yet, so everything below this section still describes the code as it is.
 
 | Today | Where it is going |
 |---|---|
@@ -16,9 +16,14 @@ On 2026-12-06 the author decided to stop using EODHD ([ADR 0038](adr/0038-offici
 | Statements from one paid provider's payloads | Statements from official sources, in this order: the regulator's tagged data, the filed report in an official document store, the company's own website |
 | One provider, one reader | One adapter per source behind one interface |
 | The payload, then the statement tables | Three layers: the documents as downloaded, the figures as each document states them, the statement tables. Each is rebuilt from the one before |
+| Four provider tables | Five tables: `source`, `company_source` (the identifier a source knows a company by), `document` (one downloaded file), `reported_fact` (one figure as a document states it) and `figure_source` (which facts a stored figure rests on). The four statement tables keep their shape |
+| A download that fills nothing but files, and loads that read them | The same, for every source: the downloaded files are the lasting layer, kept under the source's own numbers, and a load fills the tables from them |
+| `exchange` and `listing`: where a security trades and under which ticker | No listing until the source of prices is known. A ticker is asked from OpenFIGI when a source needs one to find a company, and is not stored |
+| `fund` and `holding` carry the fund's scope, the trading country, a SEDOL and a ticker | They lose those five columns: the new fund's filing gives none of them |
+| Ten migrations | One file that creates the tables that are left, written when the EODHD code is removed; numbered files after it as before |
 | Rules and a corrections file repair the provider's figures; the agent is a session of Claude Code | Code does what a rule can do. Agents written against the Claude API find a document, read an untagged one and look into a finding; code checks every answer before it is stored |
 
-The listings, the provider tables and the EODHD client go; the database package, the universe load, the statement tables and their checks stay. The order of work is in the record. No further request is made to EODHD.
+The listings, `exchange` and `listing`, the provider tables and the EODHD client go; the database package, the universe load, the statement tables and their checks stay. The order of work is in the record. No further request is made to EODHD.
 
 ## Components
 

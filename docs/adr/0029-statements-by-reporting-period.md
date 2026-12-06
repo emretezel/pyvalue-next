@@ -1,6 +1,6 @@
 # ADR 0029: A company's financial statements are stored by reporting period
 
-- Status: Accepted. ADR 0034 settles the interim rows: a statement's interim rows of a year are stored when their length is proven against the year, a figure that does not add up is kept with a warning, and the running year's rows take the latest year's build. It widens the window from 12 fiscal years to 13, and adds `reporting_period.kind`.
+- Status: Accepted. ADR 0034 settles the interim rows: a statement's interim rows of a year are stored when their length is proven against the year, a figure that does not add up is kept with a warning, and the running year's rows take the latest year's build. It widens the window from 12 fiscal years to 13, and adds `reporting_period.kind`. ADR 0041 keeps the four tables as they are and changes where their rows come from: the figures official documents state, with the table `figure_source` saying which of them each figure rests on. What this record says about a provider's payloads no longer applies (ADR 0038).
 - Date: 2026-11-27
 - Settles: the first point ADR 0028 left open, how payloads are read into tables. What is checked while they are read is ADR 0030.
 

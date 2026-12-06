@@ -1,6 +1,6 @@
 # ADR 0003: An instrument table between company and listing
 
-- Status: Accepted
+- Status: Accepted. ADR 0042 supersedes the `listing` table: it goes when the EODHD code is removed, and where a security trades is designed again with prices. `instrument` stands.
 - Date: 2026-11-20
 - Supersedes: the `listing` table of ADR 0001. The `exchange` and `company` tables of ADR 0001 stand, and so does all of ADR 0002.
 

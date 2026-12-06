@@ -1,6 +1,6 @@
 # ADR 0011: A decision on a legal-entity identifier chooses only among the identifiers the funds filed
 
-- Status: Accepted
+- Status: Accepted. ADR 0042 confirms it after the look ADR 0038 asked for: `company.lei` stays what the fund filed, and an identifier a source keeps a company under is a row of `company_source` (ADR 0041).
 - Date: 2026-11-21
 
 ## Decision
