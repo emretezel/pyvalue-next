@@ -12,6 +12,8 @@ An instrument exists as soon as a holdings source names it. Where it trades is n
 | `company_id` | INTEGER | FK → `company.company_id` | yes | The company must exist | The company that issued the security |
 | `isin` | TEXT | UNIQUE | yes | 12 characters: two letters, nine letters or digits, one digit | The security's ISO 6166 identifier |
 
+The table is `STRICT`: a value of the wrong kind is refused, not stored as it came (ADR 0043).
+
 ## Example rows
 
 | `instrument_id` | `company_id` | `isin` |

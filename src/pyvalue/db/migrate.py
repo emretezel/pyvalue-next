@@ -22,7 +22,8 @@ from pyvalue.db.errors import DatabaseError
 
 # The one piece of schema that is not in a migration file: it has to exist
 # before migration 1 can be recorded. Keep it identical to the appendix of
-# ADR 0007 and to docs/database/schema_migration.md.
+# ADR 0007 and to docs/database/schema_migration.md. Strict, like every table
+# (ADR 0043).
 _HISTORY_TABLE_SQL: str = """
 CREATE TABLE IF NOT EXISTS schema_migration (
     version    INTEGER NOT NULL PRIMARY KEY CHECK (version > 0),
@@ -31,7 +32,7 @@ CREATE TABLE IF NOT EXISTS schema_migration (
     applied_at TEXT NOT NULL CHECK (
       applied_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z'
     )
-)
+) STRICT
 """
 
 # NNNN_lower_snake_name.sql

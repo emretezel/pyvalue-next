@@ -24,6 +24,8 @@ A row records what the fund's documents say about the line. The only thing in it
 | `trading_country` | TEXT | | yes | Adapter | Two upper-case letters | The ISO 3166 code of the country the line trades in |
 | `currency` | TEXT | | yes | SEC | Three upper-case letters | The ISO 4217 code of the currency the fund holds the line in |
 
+The table is `STRICT`: a value of the wrong kind is refused, not stored as it came (ADR 0043).
+
 ## Example rows
 
 Columns that are empty in both rows are left out.

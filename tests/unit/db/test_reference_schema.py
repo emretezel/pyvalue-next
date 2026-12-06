@@ -27,6 +27,7 @@ _SEED: tuple[str, ...] = (
 
 _CHECK = "CHECK constraint failed"
 _FOREIGN_KEY = "FOREIGN KEY constraint failed"
+_STRICT = "cannot store"
 
 
 @pytest.fixture
@@ -61,6 +62,33 @@ def test_schema_has_exactly_the_agreed_tables(migrated_db: sqlite3.Connection) -
         ("table", "reporting_period"),
         ("table", "schema_migration"),
     ]
+
+
+def test_every_table_is_strict(migrated_db: sqlite3.Connection) -> None:
+    """No table stores a value of the wrong kind as it came (ADR 0043).
+
+    The history table is among them: the migration run creates it, not a
+    migration file.
+    """
+    tables = migrated_db.execute(
+        "SELECT name, strict FROM pragma_table_list "
+        "WHERE schema = 'main' AND type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+    ).fetchall()
+
+    assert len(tables) == 9
+    assert [name for name, strict in tables if not strict] == []
+
+
+def test_a_whole_number_written_as_a_fraction_is_stored_as_a_whole_number(
+    seeded: sqlite3.Connection,
+) -> None:
+    """Strict refuses a loss, not a spelling: 1.0 is the company with id 1."""
+    seeded.execute("INSERT INTO instrument (company_id, isin) VALUES (1.0, 'US0846701086')")
+
+    row = seeded.execute(
+        "SELECT typeof(company_id), company_id FROM instrument WHERE isin = 'US0846701086'"
+    ).fetchone()
+    assert row == ("integer", 1)
 
 
 def _company(values: str) -> str:
@@ -122,6 +150,9 @@ _REFUSED: list[tuple[str, str, str]] = [
     ("instrument: lower-case ISIN", _instrument("1, 'us0846701086'"), _CHECK),
     ("instrument: ISIN with a space", _instrument("1, 'US08467 01086'"), _CHECK),
     ("instrument: unknown company", _instrument("99, 'US0846701086'"), _FOREIGN_KEY),
+    ("instrument: company in words", _instrument("'one', 'US0846701086'"), _STRICT),
+    ("instrument: company with a fraction", _instrument("1.5, 'US0846701086'"), _STRICT),
+    ("company: name as bytes", _company("x'4142', NULL"), _STRICT),
     (
         "instrument: no ISIN",
         "INSERT INTO instrument (company_id) VALUES (1)",

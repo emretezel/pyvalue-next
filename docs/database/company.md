@@ -10,6 +10,8 @@ One row per legal entity that issues securities. Decided in ADR 0001. Created by
 | `name` | TEXT | | yes | Not empty, no leading or trailing spaces | The company's name |
 | `lei` | TEXT | UNIQUE | no | 20 upper-case letters or digits, the last two being digits | The company's ISO 17442 legal-entity identifier, where it has one |
 
+The table is `STRICT`: a value of the wrong kind is refused, not stored as it came (ADR 0043).
+
 ## Example rows
 
 | `company_id` | `name` | `lei` |

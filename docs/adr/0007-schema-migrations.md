@@ -1,6 +1,6 @@
 # ADR 0007: Schema changes are numbered SQL files, recorded in a history table
 
-- Status: Accepted. On 2026-12-06 the ten files of the first schema were replaced by one, `0001_universe_and_statements.sql`, when the EODHD code was removed (ADR 0042). It is the one time applied files were replaced; the rule that an applied migration is never changed holds from that file on.
+- Status: Accepted. On 2026-12-06 the ten files of the first schema were replaced by one, `0001_universe_and_statements.sql`, when the EODHD code was removed (ADR 0042). It is the one time applied files were replaced; the rule that an applied migration is never changed holds from that file on, as ADR 0043 left it the same day: with every table strict, the history table among them.
 - Date: 2026-11-20
 
 ## Decision

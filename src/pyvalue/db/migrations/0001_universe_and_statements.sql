@@ -1,13 +1,17 @@
 -- Migration 0001: the universe and the statement tables.
 --
 -- The first file of the migrations that start again (ADR 0042). It creates
--- the eight tables that were left when the EODHD code was removed, each
--- exactly as the ten earlier files had left it:
+-- the eight tables that were left when the EODHD code was removed, each with
+-- the columns, keys and constraints the ten earlier files had left it:
 --   company                             ADR 0001
 --   instrument                          ADR 0003
 --   fund, holding                       ADR 0017, ADR 0021, ADR 0022
 --   reporting_period, income_statement,
 --   cash_flow_statement, balance_sheet  ADR 0029, ADR 0034
+--
+-- Every table is STRICT (ADR 0043): a value that cannot be stored as the
+-- column's type without loss is refused, not stored as it came. The four
+-- statement tables always were; the first four became so in this file.
 --
 -- A database made by the ten earlier files is not migrated: the migration run
 -- refuses it, and a new database is created and loaded (ADR 0042).
@@ -22,7 +26,7 @@ CREATE TABLE company (
     name       TEXT NOT NULL CHECK (name <> '' AND name = trim(name)),
     lei        TEXT UNIQUE
                CHECK (length(lei) = 20 AND lei NOT GLOB '*[^A-Z0-9]*' AND substr(lei, 19) GLOB '[0-9][0-9]')
-);
+) STRICT;
 
 -- One security of a company, identified by its ISIN. It exists as soon as a
 -- holdings source names it. Where it trades is not stored (ADR 0042).
@@ -31,7 +35,7 @@ CREATE TABLE instrument (
     company_id    INTEGER NOT NULL REFERENCES company (company_id) ON DELETE RESTRICT,
     isin          TEXT NOT NULL UNIQUE
                   CHECK (length(isin) = 12 AND isin NOT GLOB '*[^A-Z0-9]*' AND isin GLOB '[A-Z][A-Z]*[0-9]')
-);
+) STRICT;
 
 -- Serves "list a company's instruments" and the foreign-key check when a
 -- company is deleted.
@@ -55,7 +59,7 @@ CREATE TABLE fund (
     -- NULL does not fail a CHECK.
     holdings_date     TEXT NOT NULL CHECK (holdings_date IS date(holdings_date)),
     sponsor_file_date TEXT CHECK (sponsor_file_date IS NULL OR sponsor_file_date IS date(sponsor_file_date))
-);
+) STRICT;
 
 -- One share line of a fund's loaded filing that became, or met, a security.
 -- The line's own identity is the fund and its position in the filing.
@@ -76,7 +80,7 @@ CREATE TABLE holding (
     trading_country TEXT NOT NULL CHECK (trading_country GLOB '[A-Z][A-Z]'),
     currency        TEXT NOT NULL CHECK (currency GLOB '[A-Z][A-Z][A-Z]'),
     PRIMARY KEY (fund_code, line_number)
-);
+) STRICT;
 
 -- Serves "the holding lines of a security" and the foreign-key check when an
 -- instrument is deleted.
@@ -90,7 +94,7 @@ CREATE INDEX holding_instrument_id ON holding (instrument_id);
 -- snapshot has no length. Only the figures the QARP screen reads get a
 -- column.
 --
--- The four tables are STRICT: an amount is a whole number, and a
+-- The tables are STRICT, so an amount is a whole number, and a
 -- floating-point one is refused rather than stored. An empty cell means "not
 -- reported". The figures that cannot be negative are the same list as in
 -- `pyvalue.statements.checks` (ADR 0030), and a test holds the two together.

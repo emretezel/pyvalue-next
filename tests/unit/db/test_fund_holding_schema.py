@@ -16,6 +16,7 @@ _CHECK = "CHECK constraint failed"
 _FOREIGN_KEY = "FOREIGN KEY constraint failed"
 _UNIQUE = "UNIQUE constraint failed"
 _NOT_NULL = "NOT NULL constraint failed"
+_STRICT = "cannot store"
 
 # Valid rows. Ids are assigned in insertion order:
 #   company    1 SK Hynix, 2 Qfin Holdings
@@ -119,6 +120,9 @@ def test_the_helpers_build_valid_rows(seeded: sqlite3.Connection) -> None:
         pytest.param(_fund(code="'V TI'"), _CHECK, id="space in the code"),
         pytest.param(_fund(code="NULL"), _NOT_NULL, id="no code"),
         pytest.param(_fund(code="'VTI'"), _UNIQUE, id="a code that is taken"),
+        # Bytes that spell a valid code pass the check on its shape; the strict
+        # table refuses them (ADR 0043).
+        pytest.param(_fund(code="x'4E4557'"), _STRICT, id="a code as bytes"),
         pytest.param(_fund(name="''"), _CHECK, id="empty name"),
         pytest.param(_fund(name="' A fund'"), _CHECK, id="padded name"),
         pytest.param(_fund(scope="'WORLD'"), _CHECK, id="unknown scope"),
@@ -153,6 +157,14 @@ def test_fund_refuses_a_row_that_breaks_a_rule(
         pytest.param(_holding(fund="'NOPE'"), _FOREIGN_KEY, id="a fund that does not exist"),
         pytest.param(_holding(line="4"), _UNIQUE, id="the same line twice"),
         pytest.param(_holding(line="0"), _CHECK, id="line zero"),
+        # The check alone lets a text through: SQLite orders any text above any
+        # number. The strict table refuses it (ADR 0043).
+        pytest.param(_holding(line="'nine'"), _STRICT, id="a line number in words"),
+        pytest.param(_holding(line="9.5"), _STRICT, id="a line number with a fraction"),
+        pytest.param(_holding(line="x'09'"), _STRICT, id="a line number as bytes"),
+        pytest.param(_holding(instrument="'one'"), _STRICT, id="an instrument in words"),
+        # Bytes that spell a valid code pass the check on their shape.
+        pytest.param(_holding(country="x'4B52'"), _STRICT, id="a country as bytes"),
         pytest.param(_holding(instrument="99"), _FOREIGN_KEY, id="an instrument that is not there"),
         pytest.param(_holding(instrument="NULL"), _NOT_NULL, id="a line that was not loaded"),
         pytest.param(_holding(isin="NULL"), _NOT_NULL, id="no ISIN"),

@@ -13,13 +13,15 @@ This table describes the database, not the data in it. No other table refers to 
 | `checksum` | TEXT | | yes | Exactly 64 lower-case hexadecimal characters | The SHA-256 fingerprint of the file as it was applied |
 | `applied_at` | TEXT | | yes | The form `YYYY-MM-DDTHH:MM:SSZ` | When the migration was applied, in UTC |
 
+The table is `STRICT`: a value of the wrong kind is refused, not stored as it came (ADR 0043).
+
 ## Example row
 
 | `version` | `name` | `checksum` | `applied_at` |
 |---|---|---|---|
-| 1 | `reference_schema` | `4adba757…` (64 characters) | `2026-11-20T19:49:24Z` |
+| 1 | `universe_and_statements` | `545bc06d…` (64 characters) | `2026-12-06T17:55:31Z` |
 
-The file for this row is `src/pyvalue/db/migrations/0001_reference_schema.sql`.
+The file for this row is `src/pyvalue/db/migrations/0001_universe_and_statements.sql`.
 
 ## Notes
 

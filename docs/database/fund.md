@@ -16,6 +16,8 @@ The funds themselves are chosen in ADR 0016. The row says which of a fund's docu
 | `holdings_date` | TEXT | | yes | A date written as `YYYY-MM-DD` | The day that filing states the holdings for |
 | `sponsor_file_date` | TEXT | | no | A date written as `YYYY-MM-DD` | The day the sponsor's own file states the holdings for. Empty for a sponsor that has no such file |
 
+The table is `STRICT`: a value of the wrong kind is refused, not stored as it came (ADR 0043).
+
 ## Example rows
 
 | `fund_code` | `name` | `scope` | `sec_series_id` | `sec_filing_number` | `holdings_date` | `sponsor_file_date` |

@@ -112,6 +112,7 @@ erDiagram
 | Rule | What it means |
 |---|---|
 | Foreign keys are enforced | Every connection is opened with `PRAGMA foreign_keys = ON`. |
+| Every table is strict | A value that cannot be stored as the column's type without loss is refused, not stored as it came (ADR 0043). |
 | Nothing is deleted implicitly | A row that another row points at cannot be deleted. |
 | Ids are never reused | A deleted row's id is never given to a new row. |
 | A corrected code follows through | Changing a fund's `fund_code` updates every row that points at it. |

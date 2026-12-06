@@ -121,7 +121,7 @@ Keep the database out of folders that a sync service copies while files are open
 ## The database
 
 - **Schema.** Defined by the migration files. The tables are documented one per file under [`docs/database/`](database/).
-- **Migrations.** `pyvalue db migrate` creates the database if it is missing and applies every migration it has not yet received, each in its own transaction. Applied migrations are recorded in the `schema_migration` table and are never edited afterwards. To change the schema, add the next numbered file to `src/pyvalue/db/migrations/`, update the table's file under `docs/database/`, and say in the commit message what the migration does to a local database. There is one file today: the ten files of the first schema were replaced by it when the EODHD code was removed, the one time applied files were replaced (ADR 0042). A database made by the old files is refused; it is set aside and a new one is created.
+- **Migrations.** `pyvalue db migrate` creates the database if it is missing and applies every migration it has not yet received, each in its own transaction. Applied migrations are recorded in the `schema_migration` table and are never edited afterwards. To change the schema, add the next numbered file to `src/pyvalue/db/migrations/`, update the table's file under `docs/database/`, and say in the commit message what the migration does to a local database. There is one file today: the ten files of the first schema were replaced by it when the EODHD code was removed, the one time applied files were replaced (ADR 0042). Every table it creates is strict (ADR 0043). A database made by the old files is refused; it is set aside and a new one is created.
 
 ### How a component uses the database
 
