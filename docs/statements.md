@@ -1271,7 +1271,7 @@ Three readers did not leave their answer where the prompt said:
 
 ### Where the work is kept
 
-Everything is in `data/fundamentals/step3/`, local and not committed: the ledger, the audit, the retracted rows, every batch's prompts, answers, decisions and rows (`batch_01` to `batch_37`), and the tools with their runbook (`tools/`). The tools are not in the repository (ADR 0033).
+Everything was in `data/fundamentals/step3/`, local and not committed, until 2026-12-06; since that day it is in the second archive on the author's backup drive, under the same path: the ledger, the audit, the retracted rows, every batch's prompts, answers, decisions and rows (`batch_01` to `batch_37`), and the tools with their runbook (`tools/`). The tools are not in the repository (ADR 0033).
 
 ### What comes next
 
