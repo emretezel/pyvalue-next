@@ -1,6 +1,6 @@
 # ADR 0021: `holding` stores only the lines that were loaded
 
-- Status: Accepted
+- Status: Accepted. ADR 0045 moves the file this record names to `data/reports/universe/lines_not_loaded.csv`.
 - Date: 2026-11-26
 - Supersedes: the part of ADR 0017 that stores a line that was not loaded, with an empty `instrument_id` and a `not_loaded_reason`. Everything else in ADR 0017 stands.
 

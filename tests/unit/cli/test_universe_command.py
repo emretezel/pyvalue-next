@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from pyvalue.cli import main
-from pyvalue.universe import FUNDS, Exclusion
+from pyvalue.universe import DEFAULT_FILINGS_DIR, DEFAULT_OUTPUT_DIR, FUNDS, Exclusion
 from pyvalue.universe.additions import read_additions
 
 
@@ -23,7 +23,7 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, nport_samples: Pa
     """Return a temporary working folder with a migrated database and the sample filing.
 
     It mirrors a checkout after ``pyvalue db migrate`` and one earlier download:
-    ``data/pyvalue.db`` and ``data/sec/``. There is no ``private/config.toml``.
+    ``data/pyvalue.db`` and ``data/sources/sec/funds/``. There is no ``private/config.toml``.
 
     The package's own hand-kept list is about real companies, and it acts
     whatever the filing holds. The sample list stands in for it, so that the
@@ -31,8 +31,8 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, nport_samples: Pa
     """
     monkeypatch.chdir(tmp_path)
     assert main(["db", "migrate"]) == 0
-    filings = tmp_path / "data" / "sec"
-    filings.mkdir()
+    filings = tmp_path / DEFAULT_FILINGS_DIR
+    filings.mkdir(parents=True)
     for fund in FUNDS:
         shutil.copyfile(nport_samples / f"{fund.code}.xml", filings / fund.filing_file_name)
     sample_list = read_additions(nport_samples / "decisions" / "added.csv")
@@ -72,11 +72,11 @@ def test_load_fills_the_database_and_says_what_it_did(
         "The database now holds 15 companies and 17 instruments",
         "Holding lines stored: 20, 15 with a SEDOL",
         "Instruments neither held by a fund nor on the hand-kept list: 0",
-        f"Lines not loaded are listed in {Path('data') / 'universe' / 'lines_not_loaded.csv'}",
-        f"Cases for the agent: 2, listed in {Path('data') / 'universe' / 'cases_for_agent.csv'}",
+        f"Lines not loaded are listed in {DEFAULT_OUTPUT_DIR / 'lines_not_loaded.csv'}",
+        f"Cases for the agent: 2, listed in {DEFAULT_OUTPUT_DIR / 'cases_for_agent.csv'}",
     ]
-    assert (workspace / "data" / "universe" / "lines_not_loaded.csv").is_file()
-    assert (workspace / "data" / "universe" / "cases_for_agent.csv").is_file()
+    assert (workspace / DEFAULT_OUTPUT_DIR / "lines_not_loaded.csv").is_file()
+    assert (workspace / DEFAULT_OUTPUT_DIR / "cases_for_agent.csv").is_file()
 
 
 def test_a_second_load_adds_nothing(workspace: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -131,7 +131,7 @@ def test_a_database_that_holds_an_excluded_security_gives_one_line_and_status_on
 def test_the_database_option_points_the_load_elsewhere(
     workspace: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """--db works as it does for ``db migrate``; the filings stay under data/sec."""
+    """--db works as it does for ``db migrate``; the filings stay where they are."""
     other = workspace / "elsewhere" / "other.db"
     assert main(["db", "migrate", "--db", str(other)]) == 0
     capsys.readouterr()
@@ -163,7 +163,7 @@ def test_a_missing_filing_without_the_contact_line_stops_before_any_download(
     workspace: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """ADR 0009: no contact line, no request; the message names the line to add."""
-    (workspace / "data" / "sec" / FUNDS[0].filing_file_name).unlink()
+    (workspace / DEFAULT_FILINGS_DIR / FUNDS[0].filing_file_name).unlink()
     capsys.readouterr()
 
     status = main(["universe", "load"])
@@ -177,15 +177,15 @@ def test_a_missing_filing_without_the_contact_line_stops_before_any_download(
     )
     assert len(output.err.splitlines()) == 1
     # Nothing was fetched, and nothing was loaded.
-    assert not (workspace / "data" / "sec" / FUNDS[0].filing_file_name).exists()
-    assert not (workspace / "data" / "universe").exists()
+    assert not (workspace / DEFAULT_FILINGS_DIR / FUNDS[0].filing_file_name).exists()
+    assert not (workspace / DEFAULT_OUTPUT_DIR).exists()
 
 
 def test_a_damaged_filing_gives_one_line_and_status_one(
     workspace: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A file that is not the pinned filing is named, and the database stays empty."""
-    (workspace / "data" / "sec" / FUNDS[0].filing_file_name).write_text("<html></html>")
+    (workspace / DEFAULT_FILINGS_DIR / FUNDS[0].filing_file_name).write_text("<html></html>")
     capsys.readouterr()
 
     status = main(["universe", "load"])
@@ -201,7 +201,7 @@ def test_a_filing_whose_identifiers_are_no_sedols_gives_one_line_and_status_one(
     workspace: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """ADR 0044: the adapter's guard reaches the user as one line; nothing is loaded."""
-    path = workspace / "data" / "sec" / FUNDS[0].filing_file_name
+    path = workspace / DEFAULT_FILINGS_DIR / FUNDS[0].filing_file_name
     # Every SEDOL of the sample starts with B000. With a vowel it is none.
     path.write_text(
         path.read_text(encoding="utf-8").replace('value="B000', 'value="A000'), encoding="utf-8"
@@ -218,7 +218,7 @@ def test_a_filing_whose_identifiers_are_no_sedols_gives_one_line_and_status_one(
         "SEDOL as their internal identifier, fewer than 98 in a hundred; the identifier in "
         "this filing may no longer be a SEDOL"
     ]
-    assert not (workspace / "data" / "universe").exists()
+    assert not (workspace / DEFAULT_OUTPUT_DIR).exists()
 
 
 @pytest.mark.parametrize("arguments", [["universe"], ["universe", "nonsense"]])

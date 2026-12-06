@@ -21,6 +21,8 @@ import pytest
 
 from pyvalue.db import Database
 from pyvalue.universe import (
+    DEFAULT_FILINGS_DIR,
+    DEFAULT_OUTPUT_DIR,
     FUNDS,
     Addition,
     Exclusion,
@@ -43,6 +45,18 @@ def _never_asked() -> str:
 def _never_fetched(url: str, user_agent: str) -> bytes:
     """Stand in for the network; fails the test if anything is fetched."""
     pytest.fail(f"{url} was fetched although the filing was already there")
+
+
+def test_the_two_default_folders_sit_in_the_two_halves_of_the_data_folder() -> None:
+    """ADR 0045: a download goes under ``sources``, what a run writes under ``reports``.
+
+    Both are relative, like the database path: they belong to the folder
+    pyvalue is run from.
+    """
+    assert Path("data") / "sources" / "sec" / "funds" == DEFAULT_FILINGS_DIR
+    assert Path("data") / "reports" / "universe" == DEFAULT_OUTPUT_DIR
+    assert not DEFAULT_FILINGS_DIR.is_absolute()
+    assert not DEFAULT_OUTPUT_DIR.is_absolute()
 
 
 def test_a_filing_that_is_there_is_used_without_asking_for_anything(

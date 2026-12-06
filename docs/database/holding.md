@@ -56,7 +56,7 @@ The fund's adapter keeps the value only when it is a valid SEDOL, check digit in
 | A line without a valid ISIN | No |
 | A line the filing classifies as debt or as a derivative | No |
 
-Every line that gets no row is listed with its reason in `data/universe/lines_not_loaded.csv`, which each load writes (ADR 0009).
+Every line that gets no row is listed with its reason in `data/reports/universe/lines_not_loaded.csv`, which each load writes (ADR 0009).
 
 A security the author added by hand (`added.csv`, ADR 0039) is not a line of any filing. It has a company and an instrument and no row here.
 

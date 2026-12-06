@@ -23,9 +23,12 @@ from pyvalue.universe.output import OutputFiles, write_output
 from pyvalue.universe.sec import Fetch, download_filing, fetch_from_sec
 
 # Relative on purpose, like the database path: both folders belong to the
-# folder pyvalue is run from, under `data/`, which is never committed.
-DEFAULT_FILINGS_DIR: Path = Path("data") / "sec"
-DEFAULT_OUTPUT_DIR: Path = Path("data") / "universe"
+# folder pyvalue is run from, under `data/`, which is never committed. They
+# sit in its two halves (ADR 0045): the filing under `sources/`, with
+# everything else that was downloaded, and the output under `reports/`, with
+# everything else a run writes for a person to read.
+DEFAULT_FILINGS_DIR: Path = Path("data") / "sources" / "sec" / "funds"
+DEFAULT_OUTPUT_DIR: Path = Path("data") / "reports" / "universe"
 
 # The adapter of each fund sponsor (ADR 0016, ADR 0044). An adapter reads
 # nothing but the lines it is handed, so there is nothing to set up from the

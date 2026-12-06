@@ -165,4 +165,4 @@ pyvalue db migrate
 pyvalue universe load
 ```
 
-On a new database the two commands give the counts above; the load prints them. Nothing is downloaded when the filing is already under `data/sec/`. The tables by currency and by ISIN come from `holding` and `instrument`.
+On a new database the two commands give the counts above; the load prints them. Nothing is downloaded when the filing is already under `data/sources/sec/funds/`. The tables by currency and by ISIN come from `holding` and `instrument`.

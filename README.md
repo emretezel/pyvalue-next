@@ -36,13 +36,13 @@ Fill the stock universe with the companies and securities held by one broad inde
 pyvalue universe load
 ```
 
-The first run downloads the fund's holdings filing from the SEC into `data/sec/`. The SEC asks automated clients to identify themselves, so put your contact details into `private/config.toml` first; they are sent to the SEC only:
+The first run downloads the fund's holdings filing from the SEC into `data/sources/sec/funds/`. The SEC asks automated clients to identify themselves, so put your contact details into `private/config.toml` first; they are sent to the SEC only:
 
 ```toml
 [sec]
 user_agent = "Your Name your@email.address"
 ```
 
-The command lists what it did not load in `data/universe/`. Running it again adds nothing.
+The command lists what it did not load in `data/reports/universe/`. Running it again adds nothing.
 
 The design is described in [`docs/architecture.md`](docs/architecture.md), the tables in [`docs/database/`](docs/database/README.md), and the decisions behind both in [`docs/adr/`](docs/adr/).

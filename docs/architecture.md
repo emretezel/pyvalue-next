@@ -116,8 +116,8 @@ The figures that were read in companies' own reports while the statements came f
 | Thing | Place | Committed |
 |---|---|---|
 | The database | `data/pyvalue.db`, relative to the folder pyvalue is run from. `--db PATH` points a command elsewhere | No |
-| The downloaded SEC filing | `data/sec/`, one file per filing, named by the fund's code and the filing number | No |
-| The load output | `data/universe/lines_not_loaded.csv` and `data/universe/cases_for_agent.csv`, rewritten by every load | No |
+| The downloaded SEC filing | `data/sources/sec/funds/`, one file per filing, named by the fund's code and the filing number (ADR 0045) | No |
+| The load output | `data/reports/universe/lines_not_loaded.csv` and `data/reports/universe/cases_for_agent.csv`, rewritten by every load (ADR 0045) | No |
 | Migrations | `src/pyvalue/db/migrations/`, one numbered SQL file each (ADR 0007, ADR 0042) | Yes |
 | Securities added by hand | `src/pyvalue/universe/decisions/added.csv`, one row per security no fund holds, shipped inside the package. A row states the company's name and its legal-entity identifier itself (ADR 0039, ADR 0044) | Yes |
 | Decisions on legal-entity identifiers | `src/pyvalue/universe/decisions/lei.csv`, one row per security, shipped inside the package (ADR 0010). A row names only an identifier a fund filed (ADR 0011) | Yes |
