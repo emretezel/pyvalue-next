@@ -244,7 +244,7 @@ The whole codebase must be clean — "the file I touched is clean" is not enough
 - **`README.md` stays short.** The repo-root `README.md` covers project purpose, installation instructions, and the two or three most common usage examples — nothing else. Promote longer material to `docs/` rather than letting `README.md` grow. Update `README.md` when the project's purpose, install steps, or headline examples change.
 - **Substantive documentation lives under `docs/`.** Keep the tree organised; create a subdirectory whenever a topic area grows beyond two or three files.
 - **Architecture: `docs/architecture.md`.** High-level design, component map, and the canonical test layout.
-- **Architecture decisions: `docs/adr/`.** One decision per file. An accepted record is not edited in substance; a new record supersedes it.
+- **Architecture decisions: `docs/adr/`.** One decision per file. An accepted record is not edited in substance; a new record supersedes it. The numbers have gaps: the 14 records that described the EODHD code (ADR 0002, 0005, 0018, 0019, 0024 to 0028, 0032, 0033, 0035 to 0037) were removed with it on 2026-12-06, as ADR 0038 decided. A record that stays may still name one of them; read it in the repository's history at commit `7f8a640`.
 - **Database documentation: `docs/database/`.** One Markdown file per table, showing all fields, types, constraints (PK, FK, UNIQUE, CHECK, NOT NULL), indexes, and any views that reference the table.
 - **Keep documentation in sync with the code.** When you change behaviour, update the relevant doc file in the same commit (and the per-table file under `docs/database/` for any schema change). For each change, explicitly decide whether docs need an update and locate the canonical file in `docs/` to edit.
 

@@ -1,6 +1,6 @@
 # ADR 0001: Core reference schema for exchanges, companies and listings
 
-- Status: Accepted. The `listing` table is superseded by ADR 0003. ADR 0042 supersedes the `exchange` table: it goes when the EODHD code is removed, and where a security trades is designed again with prices. `company` stands.
+- Status: Accepted. The `listing` table is superseded by ADR 0003. ADR 0042 supersedes the `exchange` table: it went with the EODHD code on 2026-12-06, and where a security trades is designed again with prices. `company` stands.
 - Date: 2026-11-20
 
 ## Decision

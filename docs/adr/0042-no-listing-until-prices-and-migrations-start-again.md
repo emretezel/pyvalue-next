@@ -1,6 +1,6 @@
 # ADR 0042: No listing until prices, a slimmer `fund` and `holding`, and migrations that start again
 
-- Status: Accepted. Nothing of it is built yet: the tables change when the EODHD code is removed (step 4 of ADR 0038) and when the universe load is changed after that (ADR 0039).
+- Status: Accepted. Built in part on 2026-12-06 (commit `531508e`): `exchange` and `listing` went with the EODHD code, the ten migration files were replaced by `0001_universe_and_statements.sql`, and the database that existed was set aside as `data/pyvalue-eodhd-2026-12-06.db`. The point left to the plan of that step is settled: the first new file has `fund` and `holding` with all their columns, because the universe load still fills them. Not built yet: the five columns go by a second migration file when the universe load is changed (ADR 0039).
 - Date: 2026-12-06
 - Supersedes: the `exchange` table of ADR 0001 and the `listing` table of ADR 0003, and the row of ADR 0038 that kept both in a simpler form. In ADR 0017, the columns `scope` and `sponsor_file_date` of `fund` and `trading_country`, `sedol` and `ticker` of `holding`. For one occasion, the rule of ADR 0007 that an applied migration is never changed.
 - Settles: what replaces the trading country and the fund's scope, which ADR 0039 left to the data model; whether the migrations start again, which ADR 0038 left open; and the look at ADR 0011 that ADR 0038 asked for.

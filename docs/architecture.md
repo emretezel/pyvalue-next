@@ -8,7 +8,7 @@ Only what has been agreed is described as designed. Everything else is listed as
 
 On 2026-12-06 the author decided to stop using EODHD ([ADR 0038](adr/0038-official-sources-adapters-and-api-agents.md)). The same day the new universe was decided ([ADR 0039](adr/0039-universe-from-the-ishares-world-fund-and-a-hand-kept-list.md)), what is collected for it first ([ADR 0040](adr/0040-ten-fiscal-years-of-yearly-statements-first.md)), and the tables of the new design ([ADR 0041](adr/0041-sources-documents-and-reported-facts.md), [ADR 0042](adr/0042-no-listing-until-prices-and-migrations-start-again.md)).
 
-The EODHD code was removed the same day: the listings, the download and the load of the provider's payloads, its client and six tables. They are in the repository's history up to commit `7f8a640`. What is built today is the database, the universe load and a few pieces the new design keeps. Nothing of the new design is built yet.
+The EODHD code was removed the same day: the listings, the download and the load of the provider's payloads, its client, six tables, and the 14 records that described them. All of it is in the repository's history at commit `7f8a640`. What is built today is the database, the universe load and a few pieces the new design keeps. Nothing of the new design is built yet.
 
 | Today | Where it is going |
 |---|---|
