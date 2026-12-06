@@ -1,8 +1,9 @@
 """Fetch one document over HTTPS from one named host, and from nowhere else.
 
 pyvalue downloads from a few places: the SEC, which is sent a contact string
-that names a person, and other official sources of filings, one of which is
-sent an API key (ADR 0041). All go through this one function, which is strict
+that names a person, other official sources of filings, one of which is sent
+an API key (ADR 0041), and a lookup service that is sent a question in the
+body of the request (ADR 0045). All go through this one function, which is strict
 about where a request may go: only the host the caller names, only over
 HTTPS, and never along a redirect. So whatever a caller sends stays with the
 host it was meant for.
@@ -85,6 +86,7 @@ def fetch_https(
     *,
     secret_query: Mapping[str, str] | None = None,
     not_found: type[PyvalueError] | None = None,
+    body: bytes | None = None,
 ) -> bytes:
     """Fetch one document from one host over HTTPS.
 
@@ -101,6 +103,10 @@ def fetch_https(
         not_found: The error to raise when the host answers that it has no
             document at the address. Without it, that is a failed download
             like any other.
+        body: What to send with the request. With a body the request is a
+            POST, which is how a lookup service takes its question; the
+            caller says what the body is in ``headers``. Without one it is
+            a plain GET. A body appears in no message.
 
     Returns:
         The document's bytes, decompressed.
@@ -122,13 +128,17 @@ def fetch_https(
         # request goes.
         joiner = "&" if address.query else "?"
         target = f"{url}{joiner}{urllib.parse.urlencode(secrets)}"
-    request = urllib.request.Request(target, headers={**headers, "Accept-Encoding": "gzip"})
+    # urllib sends a POST exactly when there is data, so the body alone
+    # decides the kind of request.
+    request = urllib.request.Request(
+        target, data=body, headers={**headers, "Accept-Encoding": "gzip"}
+    )
     opener = urllib.request.build_opener(_NoRedirect)
     try:
         with opener.open(request, timeout=_TIMEOUT_SECONDS) as response:
-            body: bytes = response.read()
+            answer: bytes = response.read()
             if response.headers.get("Content-Encoding") == "gzip":
-                body = gzip.decompress(body)
+                answer = gzip.decompress(answer)
     except (OSError, EOFError, zlib.error, http.client.HTTPException) as failure:
         # urllib's own errors derive from OSError; EOFError and zlib.error are
         # what a cut-off or damaged compressed body raises; HTTPException is
@@ -148,4 +158,4 @@ def fetch_https(
             # print it.
             raise kind(message) from None
         raise kind(message) from failure
-    return body
+    return answer

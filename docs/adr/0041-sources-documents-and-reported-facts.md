@@ -1,6 +1,6 @@
 # ADR 0041: A source, its documents and the figures they state are stored in five tables
 
-- Status: Accepted. Nothing of it is built yet: each table is created with the code that first fills it (steps 5 to 7 of ADR 0038).
+- Status: Accepted. Nothing of it is built yet: each table is created with the code that first fills it (steps 5 to 7 of ADR 0038). ADR 0045 settles three points this record left to the first adapter: how saved files are named, what the download saves about each file, and which of the SEC's services lists a company's filings. It differs from this record in two points: what the download knows about a file is kept inside the filing's zip, not beside the file; and the period a report covers is read from the file by the load, not saved by the download. The download of the SEC's yearly reports was built on 2026-12-06; it writes none of these tables.
 - Date: 2026-12-06
 - Settles: the open point of ADR 0038 on the tables of the three layers, and two points ADR 0039 left to the data model: where a security's ticker comes from, and that nothing collected is lost when the fund moves. What the universe tables lose, what happens to `exchange` and `listing`, and that the migrations start again are ADR 0042.
 - Builds on: ADR 0029, whose four statement tables keep their shape. It ends what ADR 0034 says on proving the length of a period. ADR 0011 stands.

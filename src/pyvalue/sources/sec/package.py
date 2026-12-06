@@ -1,0 +1,243 @@
+"""The zip that holds everything saved for one filing (ADR 0045).
+
+One filing is one file: an ordinary zip named by the SEC's number for the
+filing, in the folder of the SEC's number for the company. Inside are a short
+description of the download (``manifest.json``), the SEC's own listing of the
+filing's folder (``index.json``), and the tagged files under the SEC's names.
+
+The description is inside the zip, not beside it, so the two are whole or
+absent together. A filing without tagged data still gets its zip, with the
+description and the listing only: the gap is then on record, and a later run
+does not ask again.
+
+Author: Emre Tezel
+"""
+
+import hashlib
+import io
+import json
+import zipfile
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+from pyvalue.sources.errors import SourceError
+from pyvalue.sources.sec.folder import LISTING_NAME, Kind, folder_address
+from pyvalue.sources.sec.index import YearlyFiling
+from pyvalue.sources.sec.source import SOURCE_CODE
+
+# The name of the description inside a zip.
+MANIFEST_NAME: str = "manifest.json"
+
+# The number of this layout of a zip. A reader refuses a number it does not
+# know, so a later layout can be told from this one.
+FORMAT: int = 1
+
+# The date every file inside a zip carries: the earliest a zip can state. A
+# real one would make two builds of the same download differ.
+_FIXED_DATE: tuple[int, int, int, int, int, int] = (1980, 1, 1, 0, 0, 0)
+
+# Deflate at its densest. It is what every program that opens a zip can read.
+_COMPRESSION_LEVEL: int = 9
+
+
+@dataclass(frozen=True, slots=True)
+class Member:
+    """One file to put into a zip.
+
+    Attributes:
+        name: Its name at the SEC.
+        kind: What it is.
+        body: Its bytes as the SEC served them.
+    """
+
+    name: str
+    kind: Kind
+    body: bytes
+
+
+@dataclass(frozen=True, slots=True)
+class ManifestFile:
+    """What a description says of one file in its zip.
+
+    Attributes:
+        name: The file's name at the SEC.
+        kind: What it is.
+        size: How many bytes it has, as served.
+        sha256: The SHA-256 checksum of those bytes.
+    """
+
+    name: str
+    kind: Kind
+    size: int
+    sha256: str
+
+
+@dataclass(frozen=True, slots=True)
+class Manifest:
+    """What the download knows about one saved filing.
+
+    Attributes:
+        filer: The SEC's number for the company, ten digits.
+        filing: The SEC's number for the filing, with its dashes.
+        form: The form of the report.
+        filed_on: The day it was filed.
+        fetched_on: The day it was downloaded.
+        folder: The address of the filing's folder at the SEC.
+        files: The files in the zip beside the description itself.
+    """
+
+    filer: str
+    filing: str
+    form: str
+    filed_on: date
+    fetched_on: date
+    folder: str
+    files: tuple[ManifestFile, ...]
+
+    def count(self, kind: Kind) -> int:
+        """Return how many files of one kind the zip holds."""
+        return sum(1 for each in self.files if each.kind is kind)
+
+    @property
+    def tagged_files(self) -> int:
+        """How many tagged files the zip holds: everything but the listing."""
+        return len(self.files) - self.count(Kind.LISTING)
+
+
+def _manifest_text(manifest: Manifest) -> bytes:
+    """Write a description as the JSON that goes into the zip."""
+    content = {
+        "format": FORMAT,
+        "source": SOURCE_CODE,
+        "filer": manifest.filer,
+        "filing": manifest.filing,
+        "form": manifest.form,
+        "filed_on": manifest.filed_on.isoformat(),
+        "fetched_on": manifest.fetched_on.isoformat(),
+        "folder": manifest.folder,
+        "files": [
+            {"name": each.name, "kind": each.kind.value, "bytes": each.size, "sha256": each.sha256}
+            for each in manifest.files
+        ],
+    }
+    return (json.dumps(content, indent=2) + "\n").encode("utf-8")
+
+
+def build_package(
+    filing: YearlyFiling, fetched_on: date, listing: bytes, members: Sequence[Member]
+) -> bytes:
+    """Build the zip of one filing.
+
+    The same filing, day and files always give the same bytes on one machine:
+    the files go in a fixed order and carry a fixed date. The checksums in
+    the description are of each file's own bytes, never of the zip, whose
+    bytes depend on the version of the compression library.
+
+    Args:
+        filing: The filing, as the index names it.
+        fetched_on: The day of the download.
+        listing: The SEC's listing of the filing's folder, as served.
+        members: The tagged files, in the order they are to be kept. None
+            for a filing without tagged data.
+
+    Returns:
+        The bytes of the zip.
+    """
+    everything = (Member(name=LISTING_NAME, kind=Kind.LISTING, body=listing), *members)
+    manifest = Manifest(
+        filer=filing.cik,
+        filing=filing.accession,
+        form=filing.form,
+        filed_on=filing.filed_on,
+        fetched_on=fetched_on,
+        folder=folder_address(filing.cik, filing.accession),
+        files=tuple(
+            ManifestFile(
+                name=each.name,
+                kind=each.kind,
+                size=len(each.body),
+                sha256=hashlib.sha256(each.body).hexdigest(),
+            )
+            for each in everything
+        ),
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, body in (
+            (MANIFEST_NAME, _manifest_text(manifest)),
+            *((m.name, m.body) for m in everything),
+        ):
+            entry = zipfile.ZipInfo(name, date_time=_FIXED_DATE)
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            # Stated outright, because the defaults differ from one operating
+            # system to the next: made on Unix, an ordinary readable file.
+            entry.create_system = 3
+            entry.external_attr = 0o644 << 16
+            archive.writestr(entry, body, compresslevel=_COMPRESSION_LEVEL)
+    return buffer.getvalue()
+
+
+def _text(content: dict[str, object], key: str, where: str) -> str:
+    """Return one text value of a description, or refuse the description."""
+    value = content.get(key)
+    if not isinstance(value, str) or not value:
+        raise SourceError(f"{where}: the description has no '{key}'")
+    return value
+
+
+def read_manifest(path: Path) -> Manifest:
+    """Read the description out of a saved zip.
+
+    Args:
+        path: The zip of one filing.
+
+    Raises:
+        SourceError: If the file cannot be read, is not a zip, has no
+            description, or the description is not of the layout this code
+            knows.
+    """
+    try:
+        with zipfile.ZipFile(path) as archive:
+            raw = archive.read(MANIFEST_NAME)
+    except (OSError, KeyError, zipfile.BadZipFile) as failure:
+        raise SourceError(f"cannot read the saved filing {path}: {failure}") from failure
+    try:
+        content = json.loads(raw)
+    except ValueError as failure:
+        raise SourceError(f"{path}: the description is not JSON: {failure}") from failure
+    if not isinstance(content, dict) or content.get("format") != FORMAT:
+        raise SourceError(f"{path}: the description is not of layout {FORMAT}")
+    where = str(path)
+    listed = content.get("files")
+    if not isinstance(listed, list):
+        raise SourceError(f"{where}: the description lists no files")
+    files: list[ManifestFile] = []
+    try:
+        for each in listed:
+            if not isinstance(each, dict):
+                raise SourceError(f"{where}: the description lists something that is no file")
+            size = each.get("bytes")
+            if not isinstance(size, int):
+                raise SourceError(f"{where}: the description gives a file no size")
+            files.append(
+                ManifestFile(
+                    name=_text(each, "name", where),
+                    kind=Kind(_text(each, "kind", where)),
+                    size=size,
+                    sha256=_text(each, "sha256", where),
+                )
+            )
+        return Manifest(
+            filer=_text(content, "filer", where),
+            filing=_text(content, "filing", where),
+            form=_text(content, "form", where),
+            filed_on=date.fromisoformat(_text(content, "filed_on", where)),
+            fetched_on=date.fromisoformat(_text(content, "fetched_on", where)),
+            folder=_text(content, "folder", where),
+            files=tuple(files),
+        )
+    except ValueError as failure:
+        # A kind this code does not know, or a day that is not a date.
+        raise SourceError(f"{where}: the description cannot be read: {failure}") from failure

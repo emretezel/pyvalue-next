@@ -9,3 +9,4 @@ tests/fixtures/** text eol=lf
 # The decision files are read row by row and shipped inside the package; keep them
 # the same on every platform too.
 src/pyvalue/universe/decisions/*.csv text eol=lf
+src/pyvalue/sources/decisions/*.csv text eol=lf

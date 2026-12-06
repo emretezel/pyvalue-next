@@ -19,8 +19,10 @@ import pytest
 
 from pyvalue.errors import PyvalueError
 from pyvalue.http import _NoRedirect, fetch_https
+from pyvalue.sec_site import SEC_HOST
+from pyvalue.sec_site import fetch_from_sec as fetch_from_sec_site
 from pyvalue.universe import FilingError, UniverseError
-from pyvalue.universe.sec import SEC_HOST, fetch_from_sec
+from pyvalue.universe.sec import fetch_from_sec
 
 _CONTACT: str = "Sample Person sample@example.org"
 _HOST: str = "data.example.org"
@@ -371,6 +373,45 @@ def test_not_found_is_an_ordinary_failure_for_a_caller_that_does_not_ask(
         fetch_https(_URL, _HOST, {}, UniverseError)
 
 
+# --- A request with a body -------------------------------------------------------------------
+
+
+def test_a_body_makes_the_request_a_post(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ADR 0045: a lookup service takes its question in the body."""
+    opener = _install(monkeypatch, _Response(b"[]", None))
+
+    answer = fetch_https(
+        _URL, _HOST, {"Content-Type": "application/json"}, UniverseError, body=b'[{"q": 1}]'
+    )
+
+    (request,) = opener.requests
+    assert answer == b"[]"
+    assert request.get_method() == "POST"
+    assert request.data == b'[{"q": 1}]'
+    assert request.get_header("Content-type") == "application/json"
+
+
+def test_without_a_body_the_request_is_a_get(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every download that sends nothing stays what it was."""
+    opener = _install(monkeypatch, _Response(b"{}", None))
+
+    fetch_https(_URL, _HOST, {}, UniverseError)
+
+    (request,) = opener.requests
+    assert request.get_method() == "GET"
+    assert request.data is None
+
+
+def test_a_body_is_in_no_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A failed request names the address and the cause, not what was sent."""
+    _install(monkeypatch, urllib.error.URLError("no route to host"))
+
+    with pytest.raises(UniverseError) as raised:
+        fetch_https(_URL, _HOST, {}, UniverseError, body=b"what-was-asked")
+
+    assert "what-was-asked" not in str(raised.value)
+
+
 # --- The SEC ---------------------------------------------------------------------------------
 
 
@@ -426,3 +467,37 @@ def test_a_failed_sec_download_is_a_filing_error_without_the_contact_string(
         fetch_from_sec(_SEC_URL, _CONTACT)
 
     assert _CONTACT not in str(raised.value)
+
+
+def test_the_shared_sec_fetch_raises_the_callers_own_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each component that asks the SEC names its own error, and none sees the contact."""
+    _install(monkeypatch, urllib.error.URLError("no route to host"))
+
+    with pytest.raises(_RequestError, match="cannot download https://www.sec.gov/") as raised:
+        fetch_from_sec_site(_SEC_URL, _CONTACT, _RequestError)
+
+    assert _CONTACT not in str(raised.value)
+
+
+def test_the_shared_sec_fetch_tells_a_missing_document_apart(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The download of yearly reports needs to know "not there" from "failed"."""
+    _install(monkeypatch, _answered(404))
+
+    with pytest.raises(_NothingThereError):
+        fetch_from_sec_site(_SEC_URL, _CONTACT, _RequestError, not_found=_NothingThereError)
+
+
+def test_the_shared_sec_fetch_sends_the_contact_string_to_the_sec_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The same guard, whoever asks."""
+    opener = _install(monkeypatch, _Response(b"", None))
+
+    with pytest.raises(_RequestError, match="refusing to fetch"):
+        fetch_from_sec_site("https://data.sec.gov/submissions/1.json", _CONTACT, _RequestError)
+
+    assert opener.requests == []

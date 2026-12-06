@@ -1,9 +1,9 @@
 """Download a pinned filing from the SEC.
 
-The SEC asks automated clients to identify themselves with a contact string in
-the ``User-Agent`` header. That string names a person, so this module is
-careful with it: it goes to ``www.sec.gov`` over HTTPS and nowhere else, it is
-never followed along a redirect, and it never appears in a message.
+The request itself is made by ``pyvalue.sec_site``, the one place that sends
+the contact string the SEC asks for. This module adds what the universe load
+needs around it: its own error, and a filing that is kept only if it is the
+pinned one.
 
 Author: Emre Tezel
 """
@@ -12,12 +12,9 @@ import contextlib
 from collections.abc import Callable
 from pathlib import Path
 
-from pyvalue.http import fetch_https
+from pyvalue import sec_site
 from pyvalue.universe.errors import FilingError
 from pyvalue.universe.funds import FundDefinition, read_pinned_filing
-
-# The one host a contact string may be sent to.
-SEC_HOST: str = "www.sec.gov"
 
 # What fetches a URL: (url, contact string) -> the bytes of the response. A
 # parameter of this type lets tests stand in for the network.
@@ -38,9 +35,7 @@ def fetch_from_sec(url: str, user_agent: str) -> bytes:
         FilingError: If the address is not on ``www.sec.gov`` over HTTPS, or
             the download fails.
     """
-    # The shared fetch refuses every other host and every redirect, which is
-    # what keeps the contact string where it belongs.
-    return fetch_https(url, SEC_HOST, {"User-Agent": user_agent}, FilingError)
+    return sec_site.fetch_from_sec(url, user_agent, FilingError)
 
 
 def download_filing(

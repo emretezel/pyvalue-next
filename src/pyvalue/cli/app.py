@@ -12,9 +12,16 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from pyvalue import __version__
+from pyvalue.cli.progress import SuccessiveBars
 from pyvalue.config import sec_user_agent
 from pyvalue.db import DEFAULT_DATABASE_PATH, Database, migrate
 from pyvalue.errors import PyvalueError
+from pyvalue.sources import (
+    DEFAULT_REPORTS_DIR,
+    DEFAULT_SOURCES_DIR,
+    FilingStatus,
+    download_sec,
+)
 from pyvalue.universe import (
     DEFAULT_FILINGS_DIR,
     DEFAULT_OUTPUT_DIR,
@@ -114,6 +121,74 @@ def _universe_load(arguments: argparse.Namespace) -> int:
     return 0
 
 
+def _sources_download(arguments: argparse.Namespace) -> int:
+    """Download the yearly reports of the universe's companies and say what was done."""
+    database = Database(arguments.db)
+    # Two bars, one after the other: how many filings there are is known only
+    # when the lists are in (ADR 0045).
+    bars = SuccessiveBars(sys.stderr)
+    try:
+        outcome = download_sec(
+            database,
+            sources_dir=DEFAULT_SOURCES_DIR,
+            reports_dir=DEFAULT_REPORTS_DIR,
+            # Passed as a function, as for the universe load: the download
+            # reads the settings itself, and only once the universe is read.
+            user_agent=sec_user_agent,
+            limit=arguments.limit,
+            lists_progress=bars.bar("Lists  "),
+            filings_progress=bars.bar("Filings"),
+        )
+    finally:
+        bars.finish()
+
+    print(f"Database: {database.path}")
+    print(f"Securities of the universe: {outcome.securities:,} in {outcome.companies:,} companies")
+    print(f"Quarterly indexes: {outcome.indexes:,}, fetched this run: {outcome.indexes_fetched:,}")
+    print(f"Securities asked of OpenFIGI this run: {outcome.asked_of_openfigi:,}")
+    print(
+        f"Securities found at the SEC: {outcome.securities_found:,}, "
+        f"of them {outcome.securities_found_by_decision:,} by a decision alone"
+    )
+    print(
+        f"Companies found at the SEC: {outcome.companies_found:,}, "
+        f"under {outcome.numbers:,} of the SEC's numbers"
+    )
+    print(f"Yearly filings listed: {len(outcome.outcomes):,}")
+    print(f"Filings this run was to have: {outcome.chosen:,}")
+    print(f"Downloaded in this run: {outcome.downloaded:,}")
+    print(f"Saved with a data file: {outcome.count(FilingStatus.SAVED):,}")
+    print(f"Saved without a data file: {outcome.count(FilingStatus.NO_DATA_FILE):,}")
+    print(f"Saved without tagged data: {outcome.count(FilingStatus.NO_TAGGED_DATA):,}")
+    print(f"Failed in this run: {outcome.count(FilingStatus.FAILED):,}")
+    print(f"Not downloaded yet: {outcome.count(FilingStatus.NOT_DOWNLOADED):,}")
+    print(f"How each security was found: {outcome.reports.securities}")
+    print(f"Every yearly filing: {outcome.reports.filings}")
+
+    if outcome.stopped_early:
+        print(
+            "pyvalue: error: the run stopped because too many filings in a row could not be "
+            "downloaded; the SEC may be refusing this client for a while. Run the command "
+            "again later: it fetches what is missing",
+            file=sys.stderr,
+        )
+        return 1
+    # A run that left a filing behind has not done what it was asked, even
+    # though the next run will try it again.
+    return 1 if outcome.count(FilingStatus.FAILED) else 0
+
+
+def _company_count(text: str) -> int:
+    """Read the number of companies of a trial run, which must be at least one."""
+    try:
+        count = int(text)
+    except ValueError:
+        count = 0
+    if count < 1:
+        raise argparse.ArgumentTypeError(f"'{text}' is not a number of companies (1 or more)")
+    return count
+
+
 def _add_database_option(command: argparse.ArgumentParser) -> None:
     """Give a command the ``--db`` option every database command shares."""
     command.add_argument(
@@ -158,6 +233,32 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_database_option(universe_load)
     universe_load.set_defaults(run=_universe_load)
+
+    sources = groups.add_parser("sources", help="download companies' filings from their sources")
+    sources_commands = sources.add_subparsers(dest="command", required=True, metavar="ACTION")
+    sources_download = sources_commands.add_parser(
+        "download",
+        help="download the yearly reports of the universe's companies from the SEC",
+        description=(
+            "Find each company of the universe at the SEC, list its yearly reports filed "
+            "since 2016, and save the tagged data of each one as a zip under "
+            f"{DEFAULT_SOURCES_DIR}. Nothing is written to the database. How each security "
+            f"was found, and what is saved for each filing, is written to {DEFAULT_REPORTS_DIR}. "
+            "Running it again fetches only what is missing."
+        ),
+    )
+    _add_database_option(sources_download)
+    sources_download.add_argument(
+        "--limit",
+        type=_company_count,
+        default=None,
+        metavar="N",
+        help=(
+            "download the filings of N companies only, spread evenly over those found, for a "
+            "trial run; the lists are still brought up to date in full"
+        ),
+    )
+    sources_download.set_defaults(run=_sources_download)
     return parser
 
 

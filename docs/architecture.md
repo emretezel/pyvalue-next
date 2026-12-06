@@ -6,34 +6,34 @@ Only what has been agreed is described as designed. Everything else is listed as
 
 ## Direction
 
-On 2026-12-06 the author decided to stop using EODHD ([ADR 0038](adr/0038-official-sources-adapters-and-api-agents.md)). The same day the new universe was decided ([ADR 0039](adr/0039-universe-from-the-ishares-world-fund-and-a-hand-kept-list.md)), what is collected for it first ([ADR 0040](adr/0040-ten-fiscal-years-of-yearly-statements-first.md)), and the tables of the new design ([ADR 0041](adr/0041-sources-documents-and-reported-facts.md), [ADR 0042](adr/0042-no-listing-until-prices-and-migrations-start-again.md), [ADR 0044](adr/0044-the-ishares-filing-alone-and-the-sedol-stays.md)).
+On 2026-12-06 the author decided to stop using EODHD ([ADR 0038](adr/0038-official-sources-adapters-and-api-agents.md)). The same day the new universe was decided ([ADR 0039](adr/0039-universe-from-the-ishares-world-fund-and-a-hand-kept-list.md)), what is collected for it first ([ADR 0040](adr/0040-ten-fiscal-years-of-yearly-statements-first.md)), and the tables of the new design ([ADR 0041](adr/0041-sources-documents-and-reported-facts.md), [ADR 0042](adr/0042-no-listing-until-prices-and-migrations-start-again.md), [ADR 0044](adr/0044-the-ishares-filing-alone-and-the-sedol-stays.md)), and how the first source is started and where downloads are kept ([ADR 0045](adr/0045-downloads-under-sources-one-zip-per-filing.md)).
 
-The EODHD code was removed the same day: the listings, the download and the load of the provider's payloads, its client, six tables, and the 14 records that described them. All of it is in the repository's history at commit `7f8a640`. The universe load was then changed to the new fund. What is built today is the database, that load and a few pieces the new design keeps. The sources of statements, and everything after them, are not built yet.
+The EODHD code was removed the same day: the listings, the download and the load of the provider's payloads, its client, six tables, and the 14 records that described them. All of it is in the repository's history at commit `7f8a640`. The universe load was then changed to the new fund. What is built today is the database, that load, the download of the SEC's yearly reports, and a few pieces the new design keeps. Nothing reads the downloaded reports yet.
 
 | Today | Where it is going |
 |---|---|
 | 1,078 large and mid-sized companies of the developed markets: the iShares MSCI World fund (URTH) without funds, property trusts, banks, insurers and other lenders, plus SK hynix from a list kept by hand (ADR 0039) | The same. The fund moves to its newest filing once a quarter |
 | No statements: the four statement tables are empty | Ten fiscal years of yearly statements first; interim periods later. Companies with no tagged source are read last |
-| No source of statements | Official sources, in this order: the regulator's tagged data, the filed report in an official document store, the company's own website. One adapter per source behind one interface |
+| One source, saved and not yet read: the yearly reports of the companies that file at the SEC, one zip of tagged data per filing (ADR 0045) | Official sources, in this order: the regulator's tagged data, the filed report in an official document store, the company's own website. One adapter per source behind one interface |
 | The statement tables alone | Three layers: the documents as downloaded, the figures as each document states them, the statement tables. Each is rebuilt from the one before |
 | Eight tables | Five more: `source`, `company_source` (the identifier a source knows a company by), `document` (one downloaded file), `reported_fact` (one figure as a document states it) and `figure_source` (which facts a stored figure rests on). Each is added with the code that first fills it |
-| One download, of the fund's filing | The same pattern for every source: the downloaded files are the lasting layer, kept under the source's own numbers, and a load fills the tables from them |
+| Downloads under `data/sources/`, by who served them and under the source's own numbers: the fund's filing and the SEC's yearly reports | The same shape for every source. The downloaded files are the lasting layer, and a load fills the tables from them |
 | A holding line says in which currency the fund holds a share, and by its SEDOL on which market (ADR 0044). Nothing else says where a security trades | No listing until the source of prices is known. A ticker is asked from OpenFIGI when a source needs one to find a company, and is not stored |
 | Two migration files | Numbered files after them, as before |
 | No agents | Agents written against the Claude API find a document, read an untagged one and look into a finding; code checks every answer before it is stored |
 
-The order of work is in ADR 0038. Next is the first source, the SEC. No request is made to EODHD.
+The order of work is in ADR 0038. Its step 5, the SEC, is done in three parts (ADR 0045): save the filings, analyse them, then write the rules and the reports. The first part is built. No request is made to EODHD.
 
 ## Components
 
 | Component | Package | What it does | Status |
 |---|---|---|---|
 | Database | `pyvalue.db` | Opens the SQLite file, applies migrations, owns every SQL statement | Built: connections, migrations, the unit of work, and a repository for every table: `company`, `instrument`, `fund`, `holding`, and the four statement tables of ADR 0029: `reporting_period`, `income_statement`, `cash_flow_statement` and `balance_sheet`. A repository gets a method when a component first needs it |
-| Command line | `pyvalue.cli` | Thin commands that call the components | Built: `pyvalue db migrate`, `pyvalue universe load`. A command that runs for a while shows one progress bar, redrawn in place (`pyvalue.cli.progress`); no command needs it at present |
+| Command line | `pyvalue.cli` | Thin commands that call the components | Built: `pyvalue db migrate`, `pyvalue universe load`, `pyvalue sources download`. A command that runs for a while shows a progress bar, redrawn in place (`pyvalue.cli.progress`). The download shows two, one after the other: one for the lists, one for the filings |
 | Universe load | `pyvalue.universe` | Downloads the SEC holdings filing of the iShares MSCI World fund, reads it through the sponsor's adapter, records the fund and the share lines that were loaded in `fund` and `holding`, and fills `company` and `instrument`, applying the decisions files on securities kept out, on securities added by hand, on legal-entity identifiers, on company names and on receipts read as their ordinary share (ADR 0039, ADR 0044, ADR 0017, ADR 0021, ADR 0022, ADR 0006, ADR 0009 to ADR 0015, ADR 0023) | Built |
 | Settings | `pyvalue.config` | Reads `private/config.toml` | Built: the SEC contact line |
 | Statements | `pyvalue.statements` | pyvalue's own view of a company's statements: the 28 figures under pyvalue's names, each a column of the statement tables (ADR 0029), and the checks that judge a figure by itself, such as an impossible value, a jump in scale, or the two sides of a balance sheet (ADR 0030) | Built: the names and the checks. Nothing calls the checks until the load of the first source is built |
-| Sources | | One adapter per source: find the company, list its filings, download them, read the tagged facts (ADR 0038, ADR 0041) | Designed, not built |
+| Sources | `pyvalue.sources` | One adapter per source: find the company, list its filings, download them, read the tagged facts (ADR 0038, ADR 0041) | Built in part: the SEC's yearly reports are found, listed and downloaded (ADR 0045). Not built: reading the tagged facts, the other sources, and the interface they share, which is written when a second source gives it a second case |
 | Agents | | Find a document, read an untagged document, look into a finding; each a call to the Claude API whose answer code accepts or refuses (ADR 0038) | Designed, not built |
 | Prices, metrics, screens | | | Not designed yet |
 
@@ -44,17 +44,25 @@ flowchart LR
     cli["Command line<br/>pyvalue.cli"]
     universe["Universe load<br/>pyvalue.universe"]
     db["Database<br/>pyvalue.db"]
+    sources["Sources<br/>pyvalue.sources"]
     file[("data/pyvalue.db")]
+    saved[("data/sources/")]
     sec(("sec.gov"))
+    figi(("openfigi.com"))
 
     cli --> db
     cli --> universe
+    cli --> sources
     universe --> db
     universe --> sec
+    sources --> db
+    sources --> sec
+    sources --> figi
+    sources --> saved
     db --> file
 ```
 
-An arrow means "calls". Nothing calls back up the arrows. `pyvalue.statements` is not in the picture: nothing calls it yet. Seven small modules are left out because everything may use them: `pyvalue.errors`, the base of pyvalue's own errors; `pyvalue.config`, the settings; `pyvalue.http`, the one function every download goes through; `pyvalue.identifiers`, the checks of an ISIN, of a legal-entity identifier and of a SEDOL; `pyvalue.csv_file`, the reader every committed file starts with and the writer of every generated one; `pyvalue.saved_file`, which keeps a downloaded answer as a file that is whole or absent, and which the downloads of the new sources will save with; and `pyvalue.decision_file`, what the decisions files share.
+An arrow means "calls". Nothing calls back up the arrows. `pyvalue.statements` is not in the picture: nothing calls it yet. The sources component reads the universe from the database and writes nothing to it. Eight small modules are left out because everything may use them: `pyvalue.errors`, the base of pyvalue's own errors; `pyvalue.config`, the settings; `pyvalue.http`, the one function every download goes through; `pyvalue.sec_site`, the one function that asks the SEC, with the contact string; `pyvalue.identifiers`, the checks of an ISIN, of a legal-entity identifier and of a SEDOL; `pyvalue.csv_file`, the reader every committed file starts with and the writer of every generated one; `pyvalue.saved_file`, which keeps a downloaded answer as a file that is whole or absent, and which every download saves with; and `pyvalue.decision_file`, what the decisions files share.
 
 The pattern for database access is Repository with Unit of Work (ADR 0008). The working rules, with what to flag in review, are in the **Database Access** section of [`CLAUDE.md`](../CLAUDE.md).
 
@@ -99,15 +107,34 @@ The rows of `excluded.csv` that the fund does not meet were written for the Vang
 
 The records are ADR 0039 and ADR 0044 for the fund and how its filing is read, and ADR 0006, ADR 0009 to ADR 0015, ADR 0017, ADR 0021, ADR 0022 and ADR 0023 for the rules. ADR 0016's two Vanguard funds, and ADR 0020's reading of Vanguard's own name for a security, are superseded.
 
+## The download of the SEC's yearly reports, as built
+
+`pyvalue sources download` saves files and writes no table (ADR 0045). It can be run again at any time and fetches only what is missing.
+
+| Step | What happens |
+|---|---|
+| The universe | The securities and their companies are read from the database |
+| The lists | The SEC's quarterly indexes since 2016 say who filed what. A finished quarter's index is fetched once; the current quarter's on every run, until its own header states the quarter's last day. The SEC's list of tickers is fetched on every run |
+| The ticker | OpenFIGI is asked for each security's US ticker, once. It is sent ISINs and nothing else |
+| The company | The ticker gives the SEC's number. A number counts only when the indexes show a yearly report under it. A row of `identifier.csv` adds a number code cannot find, and never takes one away |
+| The filings | Forms 10-K, 10-KT, 20-F and 40-F and the amended form of each, filed since 1 January 2016 |
+| One filing | The SEC's listing of the folder is fetched, then the tagged files it names: the data file, the company's schema, four companion files. Each is checked to be what its name says. All of it is saved as one zip, whole or not at all |
+| A filing without tagged data | It gets a zip with the description and the listing only, so the gap is on record and is not asked about again |
+| A failure | A request is tried three times. A filing that still fails is listed and tried again by the next run. Ten failed filings in a row stop the run |
+| The reports | How each security was found, and what is saved for each yearly report |
+
+The requests to the SEC are spaced to five a second, half of what it allows, and those to OpenFIGI to one every 2.6 seconds.
+
 ## Statements, as designed
 
-Nothing is built. The design is in three records:
+Of the statements only the download of the first source is built (see above). The design is in four records:
 
 | Topic | Decision | Record |
 |---|---|---|
 | Where statements come from | Official sources, each read through an adapter; agents for what code cannot read | ADR 0038 |
 | What is collected first | Ten fiscal years of yearly statements, tagged sources before documents | ADR 0040 |
 | How it is stored | The downloaded files; the tables `source`, `company_source`, `document`, `reported_fact` and `figure_source`; the four statement tables as they are | ADR 0041 |
+| Where downloads are kept, and how the first source is started | `data/sources/`, one zip per filing under the source's own numbers; the SEC in three parts: save, analyse, then rules and reports | ADR 0045 |
 
 The figures that were read in companies' own reports while the statements came from EODHD are kept as test cases for the new sources: [`docs/readings/`](readings/README.md) and [`docs/statements.md`](statements.md).
 
@@ -118,6 +145,11 @@ The figures that were read in companies' own reports while the statements came f
 | The database | `data/pyvalue.db`, relative to the folder pyvalue is run from. `--db PATH` points a command elsewhere | No |
 | The downloaded SEC filing | `data/sources/sec/funds/`, one file per filing, named by the fund's code and the filing number (ADR 0045) | No |
 | The load output | `data/reports/universe/lines_not_loaded.csv` and `data/reports/universe/cases_for_agent.csv`, rewritten by every load (ADR 0045) | No |
+| The SEC's lists | `data/sources/sec/lists/`: one quarterly index per quarter since 2016, as the SEC served it, and its list of tickers | No |
+| The yearly reports | `data/sources/sec/filings/<the SEC's company number>/<its filing number>.zip`: the tagged data of one filing, with a description of the download and the SEC's listing of the folder inside (ADR 0045) | No |
+| OpenFIGI's answers | `data/sources/openfigi/tickers/US/`, one file per security | No |
+| The download's reports | `data/reports/sources/sec/securities.csv` (how each security was found at the SEC) and `filings.csv` (what is saved for each yearly report), rewritten by every run | No |
+| Identifiers code cannot find | `src/pyvalue/sources/decisions/identifier.csv`, one row per security, shipped inside the package: the identifier a source knows the company by (ADR 0041, ADR 0045) | Yes |
 | Migrations | `src/pyvalue/db/migrations/`, one numbered SQL file each (ADR 0007, ADR 0042) | Yes |
 | Securities added by hand | `src/pyvalue/universe/decisions/added.csv`, one row per security no fund holds, shipped inside the package. A row states the company's name and its legal-entity identifier itself (ADR 0039, ADR 0044) | Yes |
 | Decisions on legal-entity identifiers | `src/pyvalue/universe/decisions/lei.csv`, one row per security, shipped inside the package (ADR 0010). A row names only an identifier a fund filed (ADR 0011) | Yes |

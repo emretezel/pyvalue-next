@@ -45,4 +45,12 @@ user_agent = "Your Name your@email.address"
 
 The command lists what it did not load in `data/reports/universe/`. Running it again adds nothing.
 
+Download the yearly reports those companies filed with the SEC since 2016:
+
+```bash
+pyvalue sources download
+```
+
+Each report's tagged data is saved as one zip under `data/sources/sec/filings/`, in a folder named by the SEC's number for the company. Nothing is written to the database. The first run takes hours; `--limit 20` tries it on 20 companies. Running it again fetches only what is missing.
+
 The design is described in [`docs/architecture.md`](docs/architecture.md), the tables in [`docs/database/`](docs/database/README.md), and the decisions behind both in [`docs/adr/`](docs/adr/).

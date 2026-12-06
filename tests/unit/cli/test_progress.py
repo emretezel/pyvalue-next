@@ -11,7 +11,7 @@ import io
 from hypothesis import given
 from hypothesis import strategies as st
 
-from pyvalue.cli.progress import ProgressBar, progress_line
+from pyvalue.cli.progress import ProgressBar, SuccessiveBars, progress_line
 
 
 class _Screen(io.StringIO):
@@ -154,5 +154,75 @@ def test_a_run_of_nothing_draws_nothing() -> None:
     bar = ProgressBar(screen, _Clock())
 
     bar.update(0, 0)
+
+    assert screen.getvalue() == ""
+
+
+def test_a_label_stands_in_front_of_the_bar() -> None:
+    """A command with several bars says what each one counts."""
+    screen = _Screen(terminal=True)
+    bar = ProgressBar(screen, _Clock(), label="Filings")
+
+    bar.update(1, 4)
+
+    assert screen.getvalue() == "\rFilings [#######.......................] 1 of 4  25%"
+
+
+def test_bars_follow_each_other_each_on_a_line_of_its_own() -> None:
+    """ADR 0045: one bar per phase, the next one starting where the last ended."""
+    screen = _Screen(terminal=True)
+    bars = SuccessiveBars(screen, _Clock())
+    lists, filings = bars.bar("Lists"), bars.bar("Filings")
+
+    lists(1, 2)
+    lists(2, 2)
+    filings(1, 1)
+    bars.finish()
+
+    assert screen.getvalue() == (
+        "\rLists [###############...............] 1 of 2  50%"
+        "\rLists [##############################] 2 of 2  100%"
+        "\n"
+        "\rFilings [##############################] 1 of 1  100%"
+        "\n"
+    )
+
+
+def test_the_clock_of_a_bar_starts_with_its_phase() -> None:
+    """The time left of a later phase must not count the time of an earlier one."""
+    screen = _Screen(terminal=True)
+    clock = _Clock()
+    bars = SuccessiveBars(screen, clock)
+    lists, filings = bars.bar("Lists"), bars.bar("Filings")
+
+    lists(1, 1)
+    # The lists took an hour. The filings then go at one a minute.
+    clock.now = 3600.0
+    filings(0, 10)
+    clock.now = 3660.0
+    filings(1, 10)
+
+    assert screen.getvalue().endswith("1 of 10  10%  about 9 min left")
+
+
+def test_successive_bars_that_were_never_drawn_leave_nothing() -> None:
+    """A run that fails before its first step prints no empty line."""
+    screen = _Screen(terminal=True)
+    bars = SuccessiveBars(screen, _Clock())
+    bars.bar("Lists")
+
+    bars.finish()
+    bars.finish()
+
+    assert screen.getvalue() == ""
+
+
+def test_successive_bars_draw_nothing_into_a_file() -> None:
+    """As for one bar: nothing unless the output is a terminal."""
+    screen = _Screen(terminal=False)
+    bars = SuccessiveBars(screen, _Clock())
+
+    bars.bar("Lists")(1, 2)
+    bars.finish()
 
     assert screen.getvalue() == ""

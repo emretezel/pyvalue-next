@@ -59,16 +59,24 @@ class ProgressBar:
     work is over, whatever the outcome.
     """
 
-    def __init__(self, stream: TextIO, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        stream: TextIO,
+        clock: Callable[[], float] = time.monotonic,
+        label: str = "",
+    ) -> None:
         """Prepare a bar on one stream.
 
         Args:
             stream: Where to draw. Nothing is drawn unless it is a terminal.
             clock: What returns the seconds that have passed. Tests pass
                 their own.
+            label: A word or two in front of the bar that say what it
+                counts. A command with one bar needs none.
         """
         self._stream = stream
         self._clock = clock
+        self._label = label
         self._shown = stream.isatty()
         self._started = clock()
         # The length of the line that is on the screen, so that a shorter
@@ -85,6 +93,8 @@ class ProgressBar:
         if not self._shown or total <= 0:
             return
         line = progress_line(done, total, self._clock() - self._started)
+        if self._label:
+            line = f"{self._label} {line}"
         # The carriage return goes back to the start of the line without
         # starting a new one. The padding wipes what a longer line left.
         self._stream.write(f"\r{line.ljust(self._drawn)}")
@@ -97,3 +107,51 @@ class ProgressBar:
             self._stream.write("\n")
             self._stream.flush()
             self._drawn = 0
+
+
+class SuccessiveBars:
+    """Several bars, one after the other, each on a line of its own.
+
+    A command whose work has phases cannot show one bar over all of them when
+    the size of a later phase is known only after an earlier one: the time
+    left would be a guess. It shows one bar per phase instead. The bar of a
+    phase is made at the phase's first step, so its clock starts with the
+    phase, and the bar before it is ended there.
+    """
+
+    def __init__(self, stream: TextIO, clock: Callable[[], float] = time.monotonic) -> None:
+        """Prepare the bars on one stream.
+
+        Args:
+            stream: Where to draw. Nothing is drawn unless it is a terminal.
+            clock: What returns the seconds that have passed. Tests pass
+                their own.
+        """
+        self._stream = stream
+        self._clock = clock
+        # The bar on the screen now, and the phase it belongs to.
+        self._bar: ProgressBar | None = None
+        self._phase: str | None = None
+
+    def bar(self, label: str) -> Callable[[int, int], None]:
+        """Return the progress function of one phase.
+
+        Args:
+            label: What the phase is called in front of its bar.
+        """
+
+        def update(done: int, total: int) -> None:
+            if self._bar is None or self._phase != label:
+                self.finish()
+                self._bar = ProgressBar(self._stream, self._clock, label)
+                self._phase = label
+            self._bar.update(done, total)
+
+        return update
+
+    def finish(self) -> None:
+        """End the line of the bar that is on the screen, if there is one."""
+        if self._bar is not None:
+            self._bar.finish()
+            self._bar = None
+            self._phase = None

@@ -1,0 +1,189 @@
+"""Tests for ``pyvalue.sources.sec.folder``: which files of a filing are kept.
+
+Author: Emre Tezel
+"""
+
+import json
+
+import pytest
+
+from pyvalue.sources import SourceError
+from pyvalue.sources.sec.folder import (
+    LISTING_NAME,
+    Kind,
+    folder_address,
+    is_kind,
+    read_listing,
+    tagged_files,
+)
+
+
+def test_the_folder_of_a_filing_has_the_secs_own_address() -> None:
+    """The company's number without its zeros, the filing's without its dashes."""
+    assert (
+        folder_address("0000320193", "0000320193-26-000026")
+        == "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/"
+    )
+    assert LISTING_NAME == "index.json"
+
+
+def test_the_listing_gives_the_names_of_the_files() -> None:
+    """As the SEC serves it."""
+    body = json.dumps(
+        {
+            "directory": {
+                "item": [
+                    {"name": "aapl-20260926_htm.xml", "size": "1634000", "type": "text.gif"},
+                    {"name": "R1.htm", "size": "", "type": "text.gif"},
+                    {"size": "1"},
+                    "not an item",
+                ],
+                "name": "/Archives/edgar/data/320193/000032019326000026",
+            }
+        }
+    ).encode()
+
+    assert read_listing(body, "the listing") == ("aapl-20260926_htm.xml", "R1.htm")
+
+
+@pytest.mark.parametrize(
+    "body", [b"<html>", b"[]", b"{}", b'{"directory": {}}', b'{"directory": {"item": "x"}}']
+)
+def test_bytes_that_are_no_listing_are_refused(body: bytes) -> None:
+    """An error page must not read as a filing without tagged data."""
+    with pytest.raises(SourceError, match="the listing"):
+        read_listing(body, "the listing")
+
+
+def test_a_report_tagged_inside_its_page_gives_the_extracted_data_file() -> None:
+    """Since about 2019: a name ending _htm.xml that cannot be foreseen."""
+    names = [
+        "0000320193-26-000026-index.html",
+        "0000320193-26-000026-xbrl.zip",
+        "0000320193-26-000026.txt",
+        "aapl-20260926.htm",
+        "aapl-20260926.xsd",
+        "aapl-20260926_cal.xml",
+        "aapl-20260926_def.xml",
+        "aapl-20260926_g1.jpg",
+        "aapl-20260926_htm.xml",
+        "aapl-20260926_lab.xml",
+        "aapl-20260926_pre.xml",
+        "FilingSummary.xml",
+        "Financial_Report.xlsx",
+        "R1.htm",
+        "report.css",
+    ]
+
+    assert tagged_files(names) == (
+        ("aapl-20260926_htm.xml", Kind.INSTANCE),
+        ("aapl-20260926.xsd", Kind.SCHEMA),
+        ("aapl-20260926_cal.xml", Kind.CALCULATION),
+        ("aapl-20260926_def.xml", Kind.DEFINITION),
+        ("aapl-20260926_lab.xml", Kind.LABEL),
+        ("aapl-20260926_pre.xml", Kind.PRESENTATION),
+    )
+
+
+def test_an_older_report_gives_the_data_file_named_like_its_schema() -> None:
+    """Until about 2019 the data file was filed as such."""
+    names = [
+        "aapl-20160924.xml",
+        "aapl-20160924.xsd",
+        "aapl-20160924_cal.xml",
+        "aapl-20160924_def.xml",
+        "aapl-20160924_lab.xml",
+        "aapl-20160924_pre.xml",
+        "FilingSummary.xml",
+        "R2.xml",
+    ]
+
+    chosen = tagged_files(names)
+
+    assert chosen[0] == ("aapl-20160924.xml", Kind.INSTANCE)
+    assert [kind for _, kind in chosen] == [
+        Kind.INSTANCE,
+        Kind.SCHEMA,
+        Kind.CALCULATION,
+        Kind.DEFINITION,
+        Kind.LABEL,
+        Kind.PRESENTATION,
+    ]
+    # The summary and a rendered page are named like nothing that is kept.
+    assert all(name not in ("FilingSummary.xml", "R2.xml") for name, _ in chosen)
+
+
+def test_a_schema_that_holds_the_companion_files_stands_alone_with_the_data_file() -> None:
+    """Toyota, Berkshire Hathaway and Thomson Reuters file it so."""
+    assert tagged_files(["d101983d20f_htm.xml", "tm-20260331.xsd", "d101983d20f.htm"]) == (
+        ("d101983d20f_htm.xml", Kind.INSTANCE),
+        ("tm-20260331.xsd", Kind.SCHEMA),
+    )
+
+
+def test_a_yearly_form_with_several_tagged_pages_gives_every_data_file() -> None:
+    """A Canadian form can carry its statements in an exhibit of its own."""
+    chosen = tagged_files(["a_40f_htm.xml", "a_ex99-2_htm.xml", "abc-20251231.xsd"])
+
+    assert [name for name, kind in chosen if kind is Kind.INSTANCE] == [
+        "a_40f_htm.xml",
+        "a_ex99-2_htm.xml",
+    ]
+
+
+def test_a_filing_without_tagged_data_gives_nothing() -> None:
+    """Canadian National's 40-F of 2017: a page, its exhibits and two images."""
+    names = ["a17-3171_140f.htm", "a17-3171_1ex99d3.htm", "g31711bei001.gif", "x.txt"]
+
+    assert tagged_files(names) == ()
+
+
+def test_names_are_compared_in_lower_case_and_kept_as_they_are() -> None:
+    """The SEC's own spelling is what goes into the zip."""
+    assert tagged_files(["ABC-20161231.XML", "ABC-20161231.XSD", "ABC-20161231_LAB.XML"]) == (
+        ("ABC-20161231.XML", Kind.INSTANCE),
+        ("ABC-20161231.XSD", Kind.SCHEMA),
+        ("ABC-20161231_LAB.XML", Kind.LABEL),
+    )
+
+
+@pytest.mark.parametrize(
+    "name", ["../evil_htm.xml", "a/b_htm.xml", "with space_htm.xml", "", ".hidden_htm.xml"]
+)
+def test_a_name_that_is_not_plainly_a_file_name_is_passed_over(name: str) -> None:
+    """A name out of a listing becomes part of an address and of a zip."""
+    assert tagged_files([name, "abc.xsd"]) == (("abc.xsd", Kind.SCHEMA),)
+
+
+@pytest.mark.parametrize(
+    ("body", "kind"),
+    [
+        (b'<?xml version="1.0"?><xbrl xmlns="http://www.xbrl.org/2003/instance"/>', Kind.INSTANCE),
+        (
+            b'<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance"><a/></xbrli:xbrl>',
+            Kind.INSTANCE,
+        ),
+        (b'<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>', Kind.SCHEMA),
+        (b'<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase"/>', Kind.CALCULATION),
+        (b'<linkbase xmlns="http://www.xbrl.org/2003/linkbase"/>', Kind.LABEL),
+    ],
+)
+def test_a_file_that_starts_as_its_kind_does_is_taken(body: bytes, kind: Kind) -> None:
+    """Only the first element is read, with or without a prefix."""
+    assert is_kind(body, kind)
+
+
+@pytest.mark.parametrize(
+    ("body", "kind"),
+    [
+        pytest.param(b"<html><body>Too many requests</body></html>", Kind.INSTANCE, id="a page"),
+        pytest.param(b"Request Rate Threshold Exceeded", Kind.INSTANCE, id="plain text"),
+        pytest.param(b"", Kind.SCHEMA, id="nothing"),
+        pytest.param(b"<xbrl/>", Kind.SCHEMA, id="a data file under a schema's name"),
+        pytest.param(b"<schema/>", Kind.LABEL, id="a schema under a companion's name"),
+        pytest.param(b"<xbrl><unclosed></xbrl>", Kind.LABEL, id="another kind, damaged"),
+    ],
+)
+def test_a_file_that_is_not_what_its_name_says_is_told(body: bytes, kind: Kind) -> None:
+    """A server in trouble answers with a page of text under any name."""
+    assert not is_kind(body, kind)
