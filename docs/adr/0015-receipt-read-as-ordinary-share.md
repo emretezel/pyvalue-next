@@ -1,6 +1,6 @@
 # ADR 0015: A depositary receipt can be read as its ordinary share by a file the load applies
 
-- Status: Accepted
+- Status: Accepted. ADR 0044 sets its use aside for the iShares fund: the receipts that fund holds stay as their company's security, the seven rows of `ordinary_share.csv` are removed, and pairing a receipt with its ordinary share is decided again with prices. The file and the mechanism stay.
 - Date: 2026-11-21
 
 ## Decision

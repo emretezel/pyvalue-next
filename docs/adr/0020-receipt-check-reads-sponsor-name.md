@@ -1,6 +1,6 @@
 # ADR 0020: The receipt check also reads the sponsor's own name for a security
 
-- Status: Accepted. The point left open below, the receipts that are their company's only line, was settled by the author on 2026-11-26: they stay.
+- Status: Accepted. The point left open below, the receipts that are their company's only line, was settled by the author on 2026-11-26: they stay. Superseded by ADR 0044 in what it added: no sponsor's own file is read any more, so the receipt check reads the filing's label and wording alone. The decision that such receipts stay holds.
 - Date: 2026-11-26
 - Changes: the receipt check of ADR 0006, which gains a fourth thing to read, and the common holding line of ADR 0016, which gains the sponsor's name. Everything else in both records stands.
 
