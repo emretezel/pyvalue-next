@@ -1,6 +1,6 @@
 # ADR 0012: A company's name can be decided in a file the load applies
 
-- Status: Accepted. One of the 47 names was withdrawn the same day: ADR 0013 keeps Pony AI's security out of the universe, so the file holds 46.
+- Status: Accepted. One of the 47 names was withdrawn the same day: ADR 0013 keeps Pony AI's security out of the universe, so the file holds 46. Since 2026-12-06 the file holds its header only (ADR 0044): its rows repaired placeholder names in Vanguard's filings, and the iShares fund files none. The mechanism stays.
 - Date: 2026-11-21
 
 ## Decision

@@ -140,10 +140,15 @@ def test_a_missing_file_is_refused(tmp_path: Path) -> None:
 
 
 def test_the_pairs_shipped_with_the_package_are_valid() -> None:
-    """The real file is read with the same checks on every test run."""
+    """The real file is read with the same checks on every test run.
+
+    It holds its header only since ADR 0044: the receipts the fund holds stay
+    as their company's security, and pairing a receipt with its ordinary
+    share is decided again with prices. The checks stand for the day a row
+    is added.
+    """
     decisions = packaged_ordinary_shares()
 
-    assert decisions, "the shipped file of ordinary shares holds no decision"
     assert all(is_valid_isin(decision.isin) for decision in decisions)
     assert all(is_valid_isin(decision.ordinary_isin) for decision in decisions)
     assert len({decision.isin for decision in decisions}) == len(decisions)

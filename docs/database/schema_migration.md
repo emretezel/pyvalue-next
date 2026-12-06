@@ -15,13 +15,14 @@ This table describes the database, not the data in it. No other table refers to 
 
 The table is `STRICT`: a value of the wrong kind is refused, not stored as it came (ADR 0043).
 
-## Example row
+## Example rows
 
 | `version` | `name` | `checksum` | `applied_at` |
 |---|---|---|---|
-| 1 | `universe_and_statements` | `545bc06d…` (64 characters) | `2026-12-06T17:55:31Z` |
+| 1 | `universe_and_statements` | `545bc06d…` (64 characters) | `2026-12-06T18:01:09Z` |
+| 2 | `fund_and_holding_without_sponsor_columns` | `7b3d8c53…` (64 characters) | `2026-12-06T19:59:22Z` |
 
-The file for this row is `src/pyvalue/db/migrations/0001_universe_and_statements.sql`.
+The file for a row is `src/pyvalue/db/migrations/` followed by the version in four digits, the name and `.sql`: `0001_universe_and_statements.sql`.
 
 ## Notes
 

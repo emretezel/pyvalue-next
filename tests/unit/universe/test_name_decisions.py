@@ -134,10 +134,14 @@ def test_a_missing_file_is_refused(tmp_path: Path) -> None:
 
 
 def test_the_names_shipped_with_the_package_are_valid() -> None:
-    """The real file is read with the same checks on every test run."""
+    """The real file is read with the same checks on every test run.
+
+    It holds its header only since ADR 0044: its 47 rows repaired placeholder
+    names in Vanguard's filings, and iShares files none. The checks stand
+    for the day a row is added.
+    """
     decisions = packaged_name_decisions()
 
-    assert decisions, "the shipped names file holds no decision"
     assert all(is_valid_isin(decision.isin) for decision in decisions)
     assert len({decision.isin for decision in decisions}) == len(decisions)
 

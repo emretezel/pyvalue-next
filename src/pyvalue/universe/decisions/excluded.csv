@@ -496,3 +496,159 @@ US55025L3069,Lument Finance Trust Inc,2026-11-29,"A property trust (REIT), not a
 US81761L2016,Service Properties Trust,2026-11-29,"A property trust (REIT), not a company pyvalue analyses: OpenFIGI classes it as a REIT. Its earlier ISIN US81761L1026 is already kept out. Kept out with the funds and property trusts (ADR 0023)"
 US09175M8617,Hyperscale Data Inc,2026-11-29,"An unlisted Class B line, not a listed share: VTI titles it ""HYPERSCALE DATA INC- CL B"". Vanguard gives no ticker, OpenFIGI has no entry for it, and the fund marks the line as having no market price and values 109,279 shares at 1 dollar. The company stays through its share US09175M8799"
 US6299995901,Meta Materials Inc,2026-11-29,"An unlisted company filed under Meta Materials' name: VTI titles the line ""NEXT BRIDGE HYDROCARBONS"". Vanguard gives no ticker and calls the company's other line private equity, OpenFIGI has no entry for it, and the fund marks the line as having no market price and values the position at 17 dollars. It is the only Meta Materials line with an ISIN, so the company stays out of the universe"
+AT0000606306,Raiffeisen Bank International AG,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+AT0000652011,Erste Group Bank AG,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+AT0000BAWAG2,BAWAG Group AG,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+AU000000ANZ3,ANZ GROUP HOLDINGS LIMITED,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+AU000000CBA7,COMMONWEALTH BANK OF AUSTRALIA,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+AU000000IAG3,INSURANCE AUSTRALIA GROUP LIMITED,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Property & Casualty Insurance (ADR 0039)
+AU000000MPL3,MEDIBANK PRIVATE LIMITED,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Life & Health Insurance (ADR 0039)
+AU000000NAB4,NATIONAL AUSTRALIA BANK LIMITED,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+AU000000QBE9,QBE INSURANCE GROUP LIMITED,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Property & Casualty Insurance (ADR 0039)
+AU000000SUN6,SUNCORP GROUP LIMITED,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Property & Casualty Insurance (ADR 0039)
+AU000000WBC1,WESTPAC BANKING CORPORATION,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+BE0003565737,KBC GROEP NV,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+BE0974264930,AGEAS SA,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Multi-line Insurance (ADR 0039)
+BMG0112X1056,AEGON LTD.,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Multi-line Insurance (ADR 0039)
+BMG0450A1053,ARCH CAPITAL GROUP LTD.,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Property & Casualty Insurance (ADR 0039)
+BMG3223R1088,Everest Group Ltd,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Reinsurance (ADR 0039)
+CA0636711016,BANK OF MONTREAL,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+CA0641491075,THE BANK OF NOVA SCOTIA,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+CA1360691010,CANADIAN IMPERIAL BANK OF COMMERCE,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+CA3039011026,FAIRFAX FINANCIAL HOLDINGS LIMITED,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Property & Casualty Insurance (ADR 0039)
+CA39138C1068,GREAT-WEST LIFECO INC.,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Life & Health Insurance (ADR 0039)
+CA45075E1043,iA Financial Corporation Inc.,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Multi-line Insurance (ADR 0039)
+CA45823T1066,Intact Financial Corporation,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Property & Casualty Insurance (ADR 0039)
+CA56501R1064,MANULIFE FINANCIAL CORPORATION,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Life & Health Insurance (ADR 0039)
+CA6330671034,NATIONAL BANK OF CANADA,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+CA7392391016,POWER CORPORATION OF CANADA,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Life & Health Insurance (ADR 0039)
+CA7800871021,ROYAL BANK OF CANADA,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+CA8667961053,SUN LIFE FINANCIAL INC,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Multi-line Insurance (ADR 0039)
+CA8911605092,THE TORONTO-DOMINION BANK,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+CH0011075394,Zurich Insurance Group AG,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Multi-line Insurance (ADR 0039)
+CH0014852781,Swiss Life Holding AG,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Multi-line Insurance (ADR 0039)
+CH0044328745,Chubb Limited,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Property & Casualty Insurance (ADR 0039)
+CH0126881561,Swiss Re AG,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Reinsurance (ADR 0039)
+CH0244767585,UBS Group AG,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+CH0466642201,Helvetia Baloise Holding AG,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Multi-line Insurance (ADR 0039)
+CH0531751755,Banque Cantonale Vaudoise,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+DE0005140008,Deutsche Bank Aktiengesellschaft,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+DE0008402215,Hannover Rueck SE,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Reinsurance (ADR 0039)
+DE0008404005,Allianz SE,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Multi-line Insurance (ADR 0039)
+DE0008430026,Muenchener Rueckversicherungs-Gesellschaft Aktiengesellschaft in Muenchen,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Reinsurance (ADR 0039)
+DE000CBK1001,COMMERZBANK Aktiengesellschaft.,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+DE000TLX1005,Talanx Aktiengesellschaft,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Multi-line Insurance (ADR 0039)
+DK0010274414,DANSKE BANK A/S,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+DK0060636678,TRYG A/S,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Property & Casualty Insurance (ADR 0039)
+ES0113211835,"Banco Bilbao Vizcaya Argentaria, S.A.",2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+ES0113679I37,"BANKINTER, S.A.",2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+ES0113860A34,"Banco de Sabadell, S.A.",2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+ES0113900J37,"Banco Santander, S.A.",2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+ES0124244E34,"MAPFRE, S.A.",2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Multi-line Insurance (ADR 0039)
+ES0140609019,"CaixaBank, S.A.",2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+FI4000297767,Nordea Bank Abp,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+FI4000552500,Sampo Oyj,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Multi-line Insurance (ADR 0039)
+FR0000045072,CREDIT AGRICOLE SA,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+FR0000120628,AXA SA,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Multi-line Insurance (ADR 0039)
+FR0000130809,SOCIETE GENERALE SA,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+FR0000131104,BNP PARIBAS SA,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+GB0004082847,STANDARD CHARTERED PLC,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+GB0005405286,HSBC HOLDINGS PLC,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+GB0005603997,LEGAL & GENERAL GROUP PLC,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Life & Health Insurance (ADR 0039)
+GB0007099541,PRUDENTIAL PUBLIC LIMITED COMPANY,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Life & Health Insurance (ADR 0039)
+GB0008706128,LLOYDS BANKING GROUP PLC,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+GB0031348658,BARCLAYS PLC,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+GB00B02J6398,ADMIRAL GROUP PLC,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Property & Casualty Insurance (ADR 0039)
+GB00BGXQNP29,STANDARD LIFE PLC,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Life & Health Insurance (ADR 0039)
+GB00BM8PJY71,NATWEST GROUP PLC,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+GB00BPQY8M80,AVIVA PLC,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Multi-line Insurance (ADR 0039)
+HK0000069689,AIA Group Limited,2026-12-06,"An insurer: its annual report for 2025 calls it the largest independent publicly listed pan-Asian life insurance group (aia.com, seen in a search result on 2026-12-06; the report itself was not opened). No industry class was saved for it, so ADR 0039 classed it by name"
+HK2388011192,BOC HONG KONG (HOLDINGS) LIMITED,2026-12-06,"A bank: its subsidiary Bank of China (Hong Kong) Limited is a licensed bank in the Hong Kong Monetary Authority's register of authorized institutions, https://vpr.hkma.gov.hk/eng/regulatory-resources/registers/register-of-ais-and-lros/info/100072. No industry class was saved for it, so ADR 0039 classed it by name"
+IE00BD1RP616,BANK OF IRELAND GROUP PUBLIC LIMITED COMPANY,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+IE00BF0L3536,AIB GROUP PUBLIC LIMITED COMPANY,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+IL0005850180,HAREL INSURANCE INVESTMENTS & FINANCIAL SERVICES LTD,2026-12-06,"An insurer: the holding company of Harel Insurance Company. Israel's Capital Market, Insurance and Savings Authority lists it among the insurers on its portal harb.cma.gov.il (seen in a search result on 2026-12-06; the page refused a direct request). No industry class was saved for it, so ADR 0039 classed it by name"
+IL0006046119,BANK LEUMI LE ISRAEL B.M.,2026-12-06,"A bank: one of the banks in the tables of the Bank of Israel's survey of the banking system for 2024, https://www.boi.org.il/media/ms2bdzvf/israels-banking-system-annual-survey-2024.pdf. No industry class was saved for it, so ADR 0039 classed it by name"
+IL0006625771,BANK HAPOALIM B.M.,2026-12-06,"A bank: one of the banks in the tables of the Bank of Israel's survey of the banking system for 2024, https://www.boi.org.il/media/ms2bdzvf/israels-banking-system-annual-survey-2024.pdf. No industry class was saved for it, so ADR 0039 classed it by name"
+IL0006912120,ISRAEL DISCOUNT BANK LIMITED,2026-12-06,"A bank: one of the banks in the tables of the Bank of Israel's survey of the banking system for 2024, https://www.boi.org.il/media/ms2bdzvf/israels-banking-system-annual-survey-2024.pdf. No industry class was saved for it, so ADR 0039 classed it by name"
+IL0006954379,MIZRAHI TEFAHOT BANK LTD,2026-12-06,"A bank: one of the banks in the tables of the Bank of Israel's survey of the banking system for 2024, https://www.boi.org.il/media/ms2bdzvf/israels-banking-system-annual-survey-2024.pdf. No industry class was saved for it, so ADR 0039 classed it by name"
+IL0007670123,PHOENIX FINANCIAL LTD,2026-12-06,"An insurer: the holding company of The Phoenix Insurance Company. Israel's Capital Market, Insurance and Savings Authority lists it among the insurers on its portal harb.cma.gov.il (seen in a search result on 2026-12-06; the page refused a direct request). Its results for 2025 put the core income of its asset management beside that of its insurance, so it is a border case. No industry class was saved for it, so ADR 0039 classed it by name"
+IT0000062072,ASSICURAZIONI GENERALI SOCIETA PER AZIONI,2026-12-06,"An insurer: on the list of insurance companies supervised by IVASS, the Italian insurance supervisor (updated 3 December 2026), https://www.ivass.it/consumatori/siti-imprese-intermediari/lista_siti_compagnie_vigilate_da_ivass.pdf. No industry class was saved for it, so ADR 0039 classed it by name"
+IT0000066123,BPER BANCA S.P.A.,2026-12-06,"A bank: on the European Central Bank's list of supervised entities as a significant institution of Italy (cut-off 1 March 2026), https://www.bankingsupervision.europa.eu/ecb/pub/pdf/ssm.listofsupervisedentities202604.en.pdf. No industry class was saved for it, so ADR 0039 classed it by name"
+IT0000072170,FINECOBANK BANCA FINECO S.P.A.,2026-12-06,"A bank: on the European Central Bank's list of supervised entities as a significant institution of Italy (cut-off 1 March 2026), https://www.bankingsupervision.europa.eu/ecb/pub/pdf/ssm.listofsupervisedentities202604.en.pdf. No industry class was saved for it, so ADR 0039 classed it by name"
+IT0000072618,INTESA SANPAOLO SPA,2026-12-06,"A bank: on the European Central Bank's list of supervised entities as a significant institution of Italy (cut-off 1 March 2026), https://www.bankingsupervision.europa.eu/ecb/pub/pdf/ssm.listofsupervisedentities202604.en.pdf. No industry class was saved for it, so ADR 0039 classed it by name"
+IT0003796171,POSTE ITALIANE - SOCIETA PER AZIONI,2026-12-06,"A lender and insurer by business: of its revenues of EUR 13,121 million in 2025, financial services gave EUR 5,682 million and insurance services EUR 1,825 million (https://www.posteitaliane.it/en/business-areas.html), and its insurer Poste Vita S.p.A. is on the list of insurance companies supervised by IVASS. A border case, kept out with the plan of 2026-12-06 (ADR 0044). No industry class was saved for it, so ADR 0039 classed it by name"
+IT0004776628,BANCA MEDIOLANUM SPA,2026-12-06,"A bank: on the European Central Bank's list of supervised entities as a significant institution of Italy (cut-off 1 March 2026), https://www.bankingsupervision.europa.eu/ecb/pub/pdf/ssm.listofsupervisedentities202604.en.pdf. No industry class was saved for it, so ADR 0039 classed it by name"
+IT0004810054,UNIPOL ASSICURAZIONI S.P.A.,2026-12-06,"An insurer: on the list of insurance companies supervised by IVASS, the Italian insurance supervisor (updated 3 December 2026), https://www.ivass.it/consumatori/siti-imprese-intermediari/lista_siti_compagnie_vigilate_da_ivass.pdf. No industry class was saved for it, so ADR 0039 classed it by name"
+IT0005218380,BANCO BPM SOCIETA PER AZIONI,2026-12-06,"A bank: on the European Central Bank's list of supervised entities as a significant institution of Italy (cut-off 1 March 2026), https://www.bankingsupervision.europa.eu/ecb/pub/pdf/ssm.listofsupervisedentities202604.en.pdf. No industry class was saved for it, so ADR 0039 classed it by name"
+IT0005239360,"UNICREDIT, SOCIETA PER AZIONI",2026-12-06,"A bank: on the European Central Bank's list of supervised entities as a significant institution of Italy (cut-off 1 March 2026), https://www.bankingsupervision.europa.eu/ecb/pub/pdf/ssm.listofsupervisedentities202604.en.pdf. No industry class was saved for it, so ADR 0039 classed it by name"
+IT0005508921,BANCA MONTE DEI PASCHI DI SIENA S.P.A.,2026-12-06,"A bank: on the European Central Bank's list of supervised entities as a significant institution of Italy (cut-off 1 March 2026), https://www.bankingsupervision.europa.eu/ecb/pub/pdf/ssm.listofsupervisedentities202604.en.pdf. No industry class was saved for it, so ADR 0039 classed it by name"
+JP3165000005,"Sompo Holdings, Inc.",2026-12-06,An insurer: EDINET's own industry for the filer E23924 is 保険業 (insurance) (ADR 0039)
+JP3200450009,ORIX CORPORATION,2026-12-06,"A lender: EDINET's own industry for the filer E04762 is その他金融業 (other financing business); a leasing and financing company, kept out as specialised finance (ADR 0039)"
+JP3233250004,"JAPAN POST INSURANCE Co.,Ltd.",2026-12-06,An insurer: EDINET's own industry for the filer E31755 is 保険業 (insurance) (ADR 0039)
+JP3305990008,"Yokohama Financial Group, Inc.",2026-12-06,A bank: EDINET's own industry for the filer E32022 is 銀行業 (banks) (ADR 0039)
+JP3476480003,"Daiichi Life Group, Inc.",2026-12-06,An insurer: EDINET's own industry for the filer E06141 is 保険業 (insurance) (ADR 0039)
+JP3499800005,Mitsubishi HC Capital Inc.,2026-12-06,"A lender: EDINET's own industry for the filer E04788 is その他金融業 (other financing business); a leasing and financing company, kept out as specialised finance (ADR 0039)"
+JP3500610005,"Resona Holdings, Inc.",2026-12-06,A bank: EDINET's own industry for the filer E03610 is 銀行業 (banks) (ADR 0039)
+JP3511800009,"The Chiba Bank, Ltd.",2026-12-06,A bank: EDINET's own industry for the filer E03556 is 銀行業 (banks) (ADR 0039)
+JP3539220008,"T&D Holdings, Inc.",2026-12-06,An insurer: EDINET's own industry for the filer E03851 is 保険業 (insurance) (ADR 0039)
+JP3885780001,"Mizuho Financial Group, Inc.",2026-12-06,A bank: EDINET's own industry for the filer E03615 is 銀行業 (banks) (ADR 0039)
+JP3890310000,"MS&AD Insurance Group Holdings, Inc.",2026-12-06,An insurer: EDINET's own industry for the filer E03854 is 保険業 (insurance) (ADR 0039)
+JP3890350006,"Sumitomo Mitsui Financial Group, Inc.",2026-12-06,A bank: EDINET's own industry for the filer E03614 is 銀行業 (banks) (ADR 0039)
+JP3892100003,"Sumitomo Mitsui Trust Group, Inc.",2026-12-06,A bank: EDINET's own industry for the filer E03611 is 銀行業 (banks) (ADR 0039)
+JP3902900004,"Mitsubishi UFJ Financial Group, Inc.",2026-12-06,A bank: EDINET's own industry for the filer E03606 is 銀行業 (banks) (ADR 0039)
+JP3910660004,"Tokio Marine Holdings, Inc.",2026-12-06,An insurer: EDINET's own industry for the filer E03847 is 保険業 (insurance) (ADR 0039)
+JP3946750001,"JAPAN POST BANK Co.,Ltd.",2026-12-06,A bank: EDINET's own industry for the filer E31775 is 銀行業 (banks) (ADR 0039)
+NL0010773842,NN Group N.V.,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Life & Health Insurance (ADR 0039)
+NL0011540547,ABN AMRO Bank N.V.,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+NL0011821202,ING Groep N.V.,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+NL0011872643,ASR Nederland N.V.,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Multi-line Insurance (ADR 0039)
+NO0010161896,DNB BANK ASA,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+NO0010582521,GJENSIDIGE FORSIKRING ASA,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Property & Casualty Insurance (ADR 0039)
+PTBCP0AM0015,"Banco Comercial Portugues, S.A.",2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+SE0000148884,Skandinaviska Enskilda Banken AB,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+SE0000242455,Swedbank AB,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+SE0007100599,Svenska Handelsbanken AB,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+SG1L01001701,DBS GROUP HOLDINGS LTD,2026-12-06,"A bank: its bank, DBS Bank Ltd., is one of the six local banks in the Monetary Authority of Singapore's directory of financial institutions (updated 4 December 2026), https://eservices.mas.gov.sg/fid/institution?category=Local+Bank. No industry class was saved for it, so ADR 0039 classed it by name"
+SG1M31001969,UNITED OVERSEAS BANK LIMITED,2026-12-06,"A bank: one of the six local banks in the Monetary Authority of Singapore's directory of financial institutions (updated 4 December 2026), https://eservices.mas.gov.sg/fid/institution?category=Local+Bank. No industry class was saved for it, so ADR 0039 classed it by name"
+SG1S04926220,OVERSEA-CHINESE BANKING CORPORATION LIMITED,2026-12-06,"A bank: one of the six local banks in the Monetary Authority of Singapore's directory of financial institutions (updated 4 December 2026), https://eservices.mas.gov.sg/fid/institution?category=Local+Bank. No industry class was saved for it, so ADR 0039 classed it by name"
+US0010551028,AFLAC INCORPORATED,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Life & Health Insurance (ADR 0039)
+US0200021014,THE ALLSTATE CORPORATION,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Property & Casualty Insurance (ADR 0039)
+US0258161092,AMERICAN EXPRESS COMPANY,2026-12-06,A lender: the industry class in the EODHD file saved in November 2026 is Consumer Finance (ADR 0039)
+US0268747849,"AMERICAN INTERNATIONAL GROUP, INC.",2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Multi-line Insurance (ADR 0039)
+US0605051046,BANK OF AMERICA CORPORATION,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+US0640581007,The Bank of New York Mellon Corporation,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039). A custody bank; the author kept it out on 2026-12-06 (ADR 0044)
+US0844231029,W. R. BERKLEY CORPORATION,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Property & Casualty Insurance (ADR 0039)
+US14040H1059,CAPITAL ONE FINANCIAL CORPORATION,2026-12-06,A lender: the industry class in the EODHD file saved in November 2026 is Consumer Finance (ADR 0039)
+US1720621010,CINCINNATI FINANCIAL CORPORATION,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Property & Casualty Insurance (ADR 0039)
+US1729674242,CITIGROUP INC.,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+US1746101054,"CITIZENS FINANCIAL GROUP, INC.",2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+US21871X1090,"COREBRIDGE FINANCIAL, INC.",2026-12-06,"An insurer: the SEC's industry code for the company is 6311, life insurance (https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=1889539&type=10-K). The industry class in the saved EODHD file is Diversified Financial Services, which is wrong for it; the author kept it out on 2026-12-06 (ADR 0044)"
+US29530P1021,ERIE INDEMNITY COMPANY,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Property & Casualty Insurance (ADR 0039)
+US31620R3030,"FIDELITY NATIONAL FINANCIAL, INC",2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Property & Casualty Insurance (ADR 0039)
+US3167731005,FIFTH THIRD BANCORP,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+US31946M1036,"FIRST CITIZENS BANCSHARES, INC.",2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+US4165151048,"THE HARTFORD INSURANCE GROUP, INC.",2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Multi-line Insurance (ADR 0039)
+US4461501045,HUNTINGTON BANCSHARES INCORPORATED,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+US46625H1005,JPMORGAN CHASE & CO.,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+US4932671088,KEYCORP,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+US5404241086,LOEWS CORPORATION,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Multi-line Insurance (ADR 0039)
+US55261F1049,M&T BANK CORPORATION,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+US5705351048,Markel Group Inc.,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Property & Casualty Insurance (ADR 0039)
+US59156R1086,"METLIFE, INC.",2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Life & Health Insurance (ADR 0039)
+US6934751057,"THE PNC FINANCIAL SERVICES GROUP, INC.",2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+US72348N1090,"Pinnacle Financial Partners, Inc.",2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+US74251V1026,"PRINCIPAL FINANCIAL GROUP, INC.",2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Life & Health Insurance (ADR 0039)
+US7433151039,THE PROGRESSIVE CORPORATION,2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Property & Casualty Insurance (ADR 0039)
+US7443201022,"PRUDENTIAL FINANCIAL, INC.",2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Life & Health Insurance (ADR 0039)
+US7591EP1005,REGIONS FINANCIAL CORPORATION,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+US77311W1018,"ROCKET COMPANIES, INC.",2026-12-06,A lender: the industry class in the EODHD file saved in November 2026 is Commercial & Residential Mortgage Finance (ADR 0039)
+US83406F1021,"SOFI TECHNOLOGIES, INC.",2026-12-06,A lender: the industry class in the EODHD file saved in November 2026 is Consumer Finance (ADR 0039)
+US87165B1035,SYNCHRONY FINANCIAL,2026-12-06,A lender: the industry class in the EODHD file saved in November 2026 is Consumer Finance (ADR 0039)
+US89417E1091,"The Travelers Companies, Inc.",2026-12-06,An insurer: the industry class in the EODHD file saved in November 2026 is Property & Casualty Insurance (ADR 0039)
+US89832Q1094,Truist Financial Corporation,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Regional Banks (ADR 0039)
+US9029733048,U.S. BANCORP,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+US9497461015,WELLS FARGO & COMPANY,2026-12-06,A bank: the industry class in the EODHD file saved in November 2026 is Diversified Banks (ADR 0039)
+US0669224778,BlackRock Funds III: BlackRock Cash Funds: Treasury; SL Agency Shares,2026-12-06,"Not a company: a cash fund of the fund's sponsor, which the filing puts in the category of short-term investment vehicles (STIV) (ADR 0039)"
+US0669225197,BlackRock Funds III: BlackRock Cash Funds: Institutional; SL Agency Shares,2026-12-06,"Not a company: a cash fund of the fund's sponsor, which the filing puts in the category of short-term investment vehicles (STIV) (ADR 0039)"
+US436CVR0216,HOLOGIC INC CVR,2026-12-06,"Not a share: a contingent value right, which the filing names HOLOGIC INC CVR and files as a common share (ADR 0039)"
+HK0000093390,HKT Trust and HKT Limited,2026-12-06,"Stapled units of a trust and a company, which the filing labels UNITS. Kept out by the author's decision of 2026-12-06: ""hkt removed"" (ADR 0039)"
