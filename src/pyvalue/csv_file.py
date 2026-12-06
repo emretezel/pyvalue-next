@@ -1,9 +1,9 @@
 """Read a committed comma-separated file, and write a generated one.
 
 pyvalue keeps what people decide and maintain in small comma-separated files
-under version control: the decisions that correct what a rule works out, our
-list of exchanges, a provider's exchange codes. They share one shape, a header
-row and then rows with as many cells as the header has. A file has no
+under version control: the decisions that correct what a rule works out.
+They share one shape, a header row and then rows with as many cells as the
+header has. A file has no
 constraints of its own, so every reader starts with the two checks made here;
 what a row means is for the reader of its kind to check.
 

@@ -26,7 +26,7 @@ def test_the_bytes_are_kept_under_the_final_name(tmp_path: Path) -> None:
 
 def test_the_folder_is_created_when_it_is_missing(tmp_path: Path) -> None:
     """A first download has no folder to write into yet."""
-    destination = tmp_path / "eodhd" / "fundamentals" / "US" / "ALFA.json.gz"
+    destination = tmp_path / "sec" / "0000320193" / "report.xml"
 
     save_whole(b"payload", destination, _FileError)
 
@@ -52,7 +52,7 @@ def test_no_temporary_file_stays_behind(tmp_path: Path) -> None:
 
 def test_a_file_that_cannot_be_written_is_the_callers_own_error(tmp_path: Path) -> None:
     """The message names the file; the error is of the class the caller gave."""
-    blocker = tmp_path / "eodhd"
+    blocker = tmp_path / "sec"
     blocker.write_text("a file where the folder should be", encoding="utf-8")
 
     with pytest.raises(_FileError, match=r"cannot save .*answer\.json"):

@@ -63,7 +63,7 @@ def test_packaged_migrations_are_found_and_well_formed() -> None:
     migrations = packaged_migrations()
 
     assert migrations, "the package ships no migration"
-    assert migrations[0].label == "0001_reference_schema"
+    assert migrations[0].label == "0001_universe_and_statements"
     assert [migration.version for migration in migrations] == list(range(1, len(migrations) + 1))
     for migration in migrations:
         assert re.fullmatch(r"[0-9a-f]{64}", migration.checksum)
@@ -277,7 +277,7 @@ def test_database_not_created_by_pyvalue_is_refused(tmp_path: Path) -> None:
     """A mistyped path to another database must not be changed at all."""
     path = tmp_path / "somebody_elses.db"
     connection = sqlite3.connect(path)
-    connection.execute("CREATE TABLE listing (listing_id INTEGER PRIMARY KEY)")
+    connection.execute("CREATE TABLE stranger (stranger_id INTEGER PRIMARY KEY)")
     connection.commit()
     connection.close()
 
@@ -285,7 +285,7 @@ def test_database_not_created_by_pyvalue_is_refused(tmp_path: Path) -> None:
         migrate(path)
 
     # Not even the history table was added.
-    assert _tables(path) == {"listing"}
+    assert _tables(path) == {"stranger"}
 
 
 def test_database_with_broken_references_is_refused(tmp_path: Path, database_path: Path) -> None:

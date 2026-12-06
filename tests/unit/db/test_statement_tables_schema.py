@@ -1,9 +1,9 @@
-"""Tests for the four statement tables of migrations 0008 to 0010 (ADR 0029, ADR 0034, ADR 0035).
+"""Tests for the four statement tables (ADR 0029, ADR 0034).
 
 The tests pin which rows the database accepts, which it refuses and by which
 constraint, that the schema's figures that cannot be negative are exactly the
-load's list (ADR 0030), that each record is its table, which index a lookup
-uses, and what the migration does to a database that already has rows.
+list of ``pyvalue.statements.checks`` (ADR 0030), that each record is its
+table, and which index a lookup uses.
 
 Author: Emre Tezel
 """
@@ -11,21 +11,12 @@ Author: Emre Tezel
 import sqlite3
 from collections.abc import Iterator
 from dataclasses import fields
-from pathlib import Path
 
 import pytest
 
-from pyvalue.db import (
-    BalanceSheet,
-    CashFlowStatement,
-    IncomeStatement,
-    ReportingPeriod,
-    migrate,
-    packaged_migrations,
-)
-from pyvalue.db.connection import connect
-from pyvalue.fundamentals.checks import ABOVE_ZERO, NOT_NEGATIVE
-from pyvalue.providers.statements import FIGURES, Figure, Statement
+from pyvalue.db import BalanceSheet, CashFlowStatement, IncomeStatement, ReportingPeriod
+from pyvalue.statements.checks import ABOVE_ZERO, NOT_NEGATIVE
+from pyvalue.statements.figures import FIGURES, Figure, Statement
 
 _CHECK = "CHECK constraint failed"
 _FOREIGN_KEY = "FOREIGN KEY constraint failed"
@@ -90,7 +81,7 @@ def test_each_record_is_its_table_column_for_column(
 def test_each_figure_of_pyvalue_has_its_column_and_nothing_else_does(
     migrated_db: sqlite3.Connection, statement: Statement
 ) -> None:
-    """The figures read from a provider (``FIGURES``) are the table's columns after the key."""
+    """The figures pyvalue keeps (``FIGURES``) are the table's columns after the key."""
     expected = [*_KEYS[statement], *(figure.value for figure in FIGURES[statement])]
 
     assert _columns(migrated_db, statement.value) == expected
@@ -177,10 +168,10 @@ def test_a_statement_twice_for_one_period_and_length_is_refused(
     [(statement, figure) for statement, figures in FIGURES.items() for figure in figures],
     ids=lambda each: str(each.value),
 )
-def test_the_schema_refuses_exactly_the_values_the_load_empties(
+def test_the_schema_refuses_exactly_the_values_the_checks_call_impossible(
     seeded: sqlite3.Connection, statement: Statement, figure: Figure
 ) -> None:
-    """One list in two places: a row the schema refused would stop the whole load (ADR 0030)."""
+    """One list in two places: a row the schema refused would stop a whole load (ADR 0030)."""
     column = figure.value
     lowest = 0 if figure in ABOVE_ZERO else -1 if figure in NOT_NEGATIVE else None
     if lowest is None:
@@ -195,7 +186,7 @@ def test_the_schema_refuses_exactly_the_values_the_load_empties(
 def test_an_interim_capital_expenditure_may_be_negative(
     seeded: sqlite3.Connection, months: int
 ) -> None:
-    """A quarter whose year to date was revised down is negative (ADR 0035)."""
+    """A quarter whose year to date was revised down is negative."""
     seeded.execute(_insert("cash_flow_statement", months=months, capital_expenditure=-1))
 
     assert seeded.execute(
@@ -225,133 +216,6 @@ def test_the_statements_of_one_company_are_found_through_the_primary_key(
     ).fetchall()
 
     assert "USING INDEX sqlite_autoindex" in str(plan) or "USING PRIMARY KEY" in str(plan)
-
-
-def test_migration_0008_adds_four_empty_tables_and_changes_nothing_else(tmp_path: Path) -> None:
-    """A database built before it keeps its rows; the load fills the new tables."""
-    path = tmp_path / "pyvalue.db"
-    migrate(path, packaged_migrations()[:7])
-    connection = connect(path)
-    try:
-        connection.execute("INSERT INTO company (name) VALUES ('Microsoft Corp')")
-        before = connection.execute("SELECT company_id, name, lei FROM company").fetchall()
-    finally:
-        connection.close()
-
-    report = migrate(path, packaged_migrations()[:8])
-
-    assert [migration.label for migration in report.applied] == ["0008_statements"]
-    connection = connect(path)
-    try:
-        assert connection.execute("SELECT company_id, name, lei FROM company").fetchall() == before
-        for table in ("reporting_period", "income_statement", "cash_flow_statement"):
-            assert connection.execute(f"SELECT count(*) FROM {table}").fetchone() == (0,)
-        assert connection.execute("SELECT count(*) FROM balance_sheet").fetchone() == (0,)
-        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
-    finally:
-        connection.close()
-
-
-def test_migration_0009_marks_every_stored_period_as_a_fiscal_year_end(tmp_path: Path) -> None:
-    """The rows are kept, the statements still point at the periods, and nothing breaks.
-
-    The table is built again (ADR 0034). The statement tables refer to it by
-    name, so their foreign keys must still name ``reporting_period`` after it.
-    """
-    path = tmp_path / "pyvalue.db"
-    migrate(path, packaged_migrations()[:8])
-    connection = connect(path)
-    try:
-        connection.execute("INSERT INTO company (name) VALUES ('Microsoft Corp')")
-        connection.execute(
-            "INSERT INTO reporting_period VALUES (1, '2026-06-30', 'USD'), (1, '2025-06-30', 'USD')"
-        )
-        connection.execute(
-            "INSERT INTO income_statement (company_id, period_end, months, revenue) "
-            "VALUES (1, '2026-06-30', 12, 5)"
-        )
-        connection.execute(
-            "INSERT INTO balance_sheet (company_id, period_end, cash) VALUES (1, '2025-06-30', 7)"
-        )
-    finally:
-        connection.close()
-
-    report = migrate(path, packaged_migrations()[:9])
-
-    assert [migration.label for migration in report.applied] == ["0009_reporting_period_kind"]
-    connection = connect(path)
-    try:
-        assert connection.execute(
-            "SELECT company_id, period_end, currency, kind FROM reporting_period ORDER BY 2"
-        ).fetchall() == [
-            (1, "2025-06-30", "USD", "fiscal_year_end"),
-            (1, "2026-06-30", "USD", "fiscal_year_end"),
-        ]
-        assert connection.execute("SELECT count(*) FROM income_statement").fetchone() == (1,)
-        assert connection.execute("SELECT count(*) FROM balance_sheet").fetchone() == (1,)
-        for table in ("income_statement", "cash_flow_statement", "balance_sheet"):
-            parents = {
-                str(row[2]) for row in connection.execute(f"PRAGMA foreign_key_list({table})")
-            }
-            assert parents == {"reporting_period"}, table
-        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
-        # The foreign keys are enforced again on the rebuilt table.
-        with pytest.raises(sqlite3.IntegrityError, match=_FOREIGN_KEY):
-            connection.execute("DELETE FROM reporting_period WHERE period_end = '2026-06-30'")
-    finally:
-        connection.close()
-
-
-def test_migration_0010_keeps_every_cash_flow_and_allows_a_negative_interim_capex(
-    tmp_path: Path,
-) -> None:
-    """The table is built again (ADR 0035); its rows and its foreign key stay as they were."""
-    path = tmp_path / "pyvalue.db"
-    migrate(path, packaged_migrations()[:9])
-    connection = connect(path)
-    try:
-        connection.execute("INSERT INTO company (name) VALUES ('Microsoft Corp')")
-        connection.execute(
-            "INSERT INTO reporting_period VALUES (1, '2026-06-30', 'USD', 'fiscal_year_end'), "
-            "(1, '2026-03-31', 'USD', 'interim')"
-        )
-        connection.execute(
-            "INSERT INTO cash_flow_statement VALUES (1, '2026-06-30', 12, 10, 4, 3, 2, -1), "
-            "(1, '2026-03-31', 3, 5, 1, NULL, NULL, NULL)"
-        )
-        before = connection.execute("SELECT * FROM cash_flow_statement ORDER BY 2").fetchall()
-        with pytest.raises(sqlite3.IntegrityError, match=_CHECK):
-            connection.execute(
-                "UPDATE cash_flow_statement SET capital_expenditure = -1 WHERE months = 3"
-            )
-    finally:
-        connection.close()
-
-    report = migrate(path, packaged_migrations()[:10])
-
-    assert [migration.label for migration in report.applied] == [
-        "0010_interim_capex_may_be_negative"
-    ]
-    connection = connect(path)
-    try:
-        assert (
-            connection.execute("SELECT * FROM cash_flow_statement ORDER BY 2").fetchall() == before
-        )
-        parents = {
-            str(row[2])
-            for row in connection.execute("PRAGMA foreign_key_list(cash_flow_statement)")
-        }
-        assert parents == {"reporting_period"}
-        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
-        connection.execute(
-            "UPDATE cash_flow_statement SET capital_expenditure = -1 WHERE months = 3"
-        )
-        with pytest.raises(sqlite3.IntegrityError, match=_CHECK):
-            connection.execute(
-                "UPDATE cash_flow_statement SET capital_expenditure = -1 WHERE months = 12"
-            )
-    finally:
-        connection.close()
 
 
 def test_the_kind_has_no_default(migrated_db: sqlite3.Connection) -> None:

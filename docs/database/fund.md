@@ -1,6 +1,6 @@
 # `fund`
 
-One row per fund whose holdings are loaded. Decided in ADR 0017. Created by migration `0002_fund_and_holding`.
+One row per fund whose holdings are loaded. Decided in ADR 0017. Created by migration `0001_universe_and_statements`.
 
 The funds themselves are chosen in ADR 0016. The row says which of a fund's documents the rows of [`holding`](holding.md) come from.
 
@@ -28,7 +28,7 @@ The funds themselves are chosen in ADR 0016. The row says which of a fund's docu
 - **`fund_code` is the primary key.** pyvalue assigns it, so it is stable and meaningful and no numeric id is needed.
 - **One filing per fund.** The table says which filing is loaded now, not which were loaded before.
 - **A fund keeps its row from load to load.** When a newer filing is loaded the row is updated in place; its holding lines are replaced.
-- **`scope` is read by the listing rule** (ADR 0019) to find depositary receipts: a US-coded ISIN held by a `NON_US` fund.
+- **Nothing reads `scope` any more.** The listing rule read it to find depositary receipts: a US-coded ISIN held by a `NON_US` fund. The rule went with the EODHD code, and the column goes when the universe load is changed (ADR 0042), together with `sponsor_file_date`.
 
 ## Relationships
 

@@ -1,24 +1,16 @@
-"""Tests for the ``fund`` and ``holding`` tables.
+"""Tests for the ``fund`` and ``holding`` tables (ADR 0017, ADR 0021, ADR 0022).
 
-Migration 0002 creates them (ADR 0017). Migration 0003 rebuilds ``holding`` so
-that it keeps only the lines that were loaded (ADR 0021), and migration 0004
-takes the filer's label and the issuer type out of it (ADR 0022). The tests
-pin which rows the database accepts, which it refuses and by which constraint,
-what happens to holding lines when a fund or an instrument changes, which
-index the listing rule's lookup uses, and what the two later migrations do to
-rows that are already there.
+The tests pin which rows the database accepts, which it refuses and by which
+constraint, what happens to holding lines when a fund or an instrument
+changes, and which index a lookup uses.
 
 Author: Emre Tezel
 """
 
 import sqlite3
 from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
-
-from pyvalue.db import migrate, packaged_migrations
-from pyvalue.db.connection import connect
 
 _CHECK = "CHECK constraint failed"
 _FOREIGN_KEY = "FOREIGN KEY constraint failed"
@@ -245,7 +237,7 @@ def test_a_fund_can_be_deleted_once_its_lines_are_gone(seeded: sqlite3.Connectio
 
 
 def test_the_lines_of_a_security_are_found_through_the_index(seeded: sqlite3.Connection) -> None:
-    """The lookup the listing rule makes for every instrument does not scan the table."""
+    """The holding lines of one security are found without scanning the table."""
     plan = seeded.execute(
         "EXPLAIN QUERY PLAN SELECT fund_code, line_number FROM holding WHERE instrument_id = 1"
     ).fetchall()
@@ -266,7 +258,7 @@ def test_the_lines_of_a_fund_are_found_through_the_primary_key(seeded: sqlite3.C
     assert "(fund_code=?)" in plan[0][3]
 
 
-# --- The table after migrations 0003 and 0004 (ADR 0021, ADR 0022) ------------------------------
+# --- The columns (ADR 0021, ADR 0022) -----------------------------------------------------------
 
 _HOLDING_COLUMNS: list[str] = [
     "fund_code",
@@ -283,41 +275,6 @@ _HOLDING_COLUMNS: list[str] = [
     "trading_country",
     "currency",
 ]
-# The columns migration 0003 left, before migration 0004 took two away.
-_HOLDING_COLUMNS_AT_3: list[str] = [
-    *_HOLDING_COLUMNS[:11],
-    "asset_category_label",
-    "issuer_type",
-    *_HOLDING_COLUMNS[11:],
-]
-
-
-def _rebuilt(path: Path, columns: list[str]) -> tuple[list[tuple[str | int | None, ...]], bool]:
-    """Read ``holding`` after a migration that rebuilt it.
-
-    Returns:
-        Its rows in the given columns, and whether the rebuild left the table
-        sound: its index is there again, no reference is broken, and the two
-        funds are untouched.
-    """
-    connection = connect(path)
-    try:
-        rows = connection.execute(
-            f"SELECT {', '.join(columns)} FROM holding ORDER BY fund_code, line_number"
-        ).fetchall()
-        objects = connection.execute(
-            "SELECT type, name FROM sqlite_schema WHERE name LIKE 'holding%' ORDER BY type, name"
-        ).fetchall()
-        broken = connection.execute("PRAGMA foreign_key_check").fetchall()
-        funds = connection.execute("SELECT COUNT(*) FROM fund").fetchone()
-    finally:
-        connection.close()
-    sound = (
-        objects == [("index", "holding_instrument_id"), ("table", "holding")]
-        and broken == []
-        and funds == (2,)
-    )
-    return rows, sound
 
 
 def test_holding_has_the_columns_of_its_record_and_requires_the_instrument(
@@ -328,142 +285,3 @@ def test_holding_has_the_columns_of_its_record_and_requires_the_instrument(
 
     assert [column[1] for column in columns] == _HOLDING_COLUMNS
     assert {column[1]: column[3] for column in columns}["instrument_id"] == 1
-
-
-def test_migration_0003_keeps_loaded_lines_and_drops_the_others(tmp_path: Path) -> None:
-    """A database loaded under ADR 0017 keeps every line that points at an instrument, as it is."""
-    path = tmp_path / "pyvalue.db"
-    migrate(path, packaged_migrations()[:2])
-    connection = connect(path)
-    try:
-        for statement in _SEED[:3]:
-            connection.execute(statement)
-        # Rows as migration 0002 stored them: two loaded, one of each kind that was not.
-        connection.execute(
-            "INSERT INTO holding (fund_code, line_number, instrument_id, not_loaded_reason, isin, "
-            "issuer_name, title, lei, cusip, sedol, ticker, asset_category, asset_category_label, "
-            "issuer_type, trading_country, currency) VALUES "
-            "('VXUS', 4, 1, NULL, 'KR7000660001', 'SK hynix Inc', 'SK HYNIX INC', "
-            "'988400XAIK6XISWQV045', NULL, '6450267', '000660', 'EC', NULL, 'CORP', 'KR', 'KRW'), "
-            "('VXUS', 5, 2, NULL, 'US88557W1018', 'Qfin Holdings Inc', NULL, NULL, NULL, NULL, "
-            "NULL, 'OTHER', 'ADR', 'CORP', 'US', 'USD'), "
-            "('VXUS', 6, NULL, 'excluded_by_decision', 'US9220428588', "
-            "'Vanguard FTSE Emerging Markets ETF', NULL, NULL, '922042858', NULL, NULL, 'EC', "
-            "NULL, 'RF', 'US', 'USD'), "
-            "('VXUS', 7, NULL, 'receipt_company_already_loaded', 'US7223041028', "
-            "'PDD Holdings Inc', NULL, NULL, NULL, NULL, 'PDD', 'EC', NULL, 'CORP', 'US', 'USD')"
-        )
-    finally:
-        connection.close()
-
-    report = migrate(path, packaged_migrations()[:3])
-
-    assert [migration.label for migration in report.applied] == ["0003_holding_loaded_lines_only"]
-    rows, sound = _rebuilt(path, _HOLDING_COLUMNS_AT_3)
-    assert rows == [
-        (
-            "VXUS",
-            4,
-            1,
-            "KR7000660001",
-            "SK hynix Inc",
-            "SK HYNIX INC",
-            "988400XAIK6XISWQV045",
-            None,
-            "6450267",
-            "000660",
-            "EC",
-            None,
-            "CORP",
-            "KR",
-            "KRW",
-        ),
-        (
-            "VXUS",
-            5,
-            2,
-            "US88557W1018",
-            "Qfin Holdings Inc",
-            None,
-            None,
-            None,
-            None,
-            None,
-            "OTHER",
-            "ADR",
-            "CORP",
-            "US",
-            "USD",
-        ),
-    ]
-    assert sound
-
-
-def test_migration_0004_keeps_every_row_and_drops_the_two_columns(tmp_path: Path) -> None:
-    """A database at version 3 keeps all its holding lines; only the two columns go."""
-    path = tmp_path / "pyvalue.db"
-    migrate(path, packaged_migrations()[:3])
-    connection = connect(path)
-    try:
-        for statement in _SEED[:3]:
-            connection.execute(statement)
-        # Rows as migration 0003 left them. The second carries a label and an
-        # issuer type of its own, which no row of the real filings does: the
-        # row must be kept all the same.
-        connection.execute(
-            "INSERT INTO holding (fund_code, line_number, instrument_id, isin, issuer_name, "
-            "title, lei, cusip, sedol, ticker, asset_category, asset_category_label, issuer_type, "
-            "trading_country, currency) VALUES "
-            "('VXUS', 4, 1, 'KR7000660001', 'SK hynix Inc', 'SK HYNIX INC', "
-            "'988400XAIK6XISWQV045', NULL, '6450267', '000660', 'EC', NULL, 'CORP', 'KR', 'KRW'), "
-            "('VXUS', 5, 2, 'US88557W1018', 'Qfin Holdings Inc', NULL, NULL, '88557W101', NULL, "
-            "NULL, 'OTHER', 'ADR', 'RF', 'US', 'USD')"
-        )
-    finally:
-        connection.close()
-
-    report = migrate(path, packaged_migrations()[:4])
-
-    assert [migration.label for migration in report.applied] == [
-        "0004_holding_drop_label_and_issuer_type"
-    ]
-    connection = connect(path)
-    try:
-        columns = [row[1] for row in connection.execute("PRAGMA table_info(holding)")]
-    finally:
-        connection.close()
-    assert columns == _HOLDING_COLUMNS
-    rows, sound = _rebuilt(path, _HOLDING_COLUMNS)
-    assert rows == [
-        (
-            "VXUS",
-            4,
-            1,
-            "KR7000660001",
-            "SK hynix Inc",
-            "SK HYNIX INC",
-            "988400XAIK6XISWQV045",
-            None,
-            "6450267",
-            "000660",
-            "EC",
-            "KR",
-            "KRW",
-        ),
-        (
-            "VXUS",
-            5,
-            2,
-            "US88557W1018",
-            "Qfin Holdings Inc",
-            None,
-            None,
-            "88557W101",
-            None,
-            None,
-            "OTHER",
-            "US",
-            "USD",
-        ),
-    ]
-    assert sound

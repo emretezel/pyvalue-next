@@ -150,7 +150,7 @@ def test_every_repository_owns_one_existing_table(migrated_db: sqlite3.Connectio
 
 
 def test_a_repository_is_named_after_its_table() -> None:
-    """The class for ``provider_listing`` would be ``ProviderListingRepository``."""
+    """The class for ``reporting_period`` is ``ReportingPeriodRepository``."""
     for repository in Repository.__subclasses__():
         expected = "".join(part.capitalize() for part in repository.table.split("_")) + "Repository"
 

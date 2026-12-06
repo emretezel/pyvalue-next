@@ -2,7 +2,7 @@
 
 A value-investing toolkit with a curated global stock universe, data-quality checks on fundamentals, and quality-at-a-reasonable-price screening.
 
-> **Status: under construction.** This repository (`pyvalue-next`) is the ground-up successor to the original pyvalue (0.1.0). So far it can create its database, load the companies and securities of its stock universe, keep a data provider's exchange and symbol lists, give each security its exchange listing from those lists (8,309 of its 11,704 securities have one, `docs/listings.md`), download the provider's fundamentals for each listing: all 8,309 have a saved payload (`docs/fundamentals.md`), and read each company's fiscal years from them into statement tables, checking every row. Interim figures, the QARP metrics and prices come next. It takes over the `pyvalue` name once its first phase is complete.
+> **Status: under construction.** This repository (`pyvalue-next`) is the ground-up successor to the original pyvalue (0.1.0). So far it can create its database and load the companies and securities of its stock universe. Financial statements come next: they are read from official public sources, such as the regulators' own filings, one source at a time, and checked before they are stored (`docs/adr/0038-official-sources-adapters-and-api-agents.md`). The QARP metrics and prices follow. It takes over the `pyvalue` name once its first phase is complete.
 
 ## Disclaimer
 

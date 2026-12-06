@@ -1,15 +1,15 @@
 """Fetch one document over HTTPS from one named host, and from nowhere else.
 
 pyvalue downloads from a few places: the SEC, which is sent a contact string
-that names a person; a fund sponsor's website; and a data provider, which is
-sent an API key. All go through this one function, which is strict about
-where a request may go: only the host the caller names, only over HTTPS, and
-never along a redirect. So whatever a caller sends stays with the host it was
-meant for.
+that names a person; a fund sponsor's website; and other official sources of
+filings, one of which is sent an API key (ADR 0041). All go through this one
+function, which is strict about where a request may go: only the host the
+caller names, only over HTTPS, and never along a redirect. So whatever a
+caller sends stays with the host it was meant for.
 
 It is as strict about what it says. A message names the address and the cause
 and nothing that was sent: no header, and none of the secret parts of an
-address (a provider's API key travels in the address itself).
+address (a source that takes an API key in the address itself gets it there).
 
 The module lives outside every component, like ``pyvalue.errors``, so that
 each component can download without depending on another.
@@ -94,10 +94,10 @@ def fetch_https(
         headers: The request headers. ``Accept-Encoding: gzip`` is added, and
             a compressed answer is unpacked.
         error: The error to raise. Each caller has its own, so that a failed
-            filing download and a failed provider request read as what they
+            filing download and a failed sponsor download read as what they
             are.
         secret_query: Query parts that are added to the address for the
-            request and appear in no message, such as a provider's API key.
+            request and appear in no message, such as a source's API key.
         not_found: The error to raise when the host answers that it has no
             document at the address. Without it, that is a failed download
             like any other.

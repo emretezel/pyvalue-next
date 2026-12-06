@@ -6,52 +6,34 @@ The pyvalue database is one SQLite file, `data/pyvalue.db` by default. Its schem
 
 | Table | One row is | Decided in |
 |---|---|---|
-| [`exchange`](exchange.md) | A market on which companies list | ADR 0001 |
 | [`company`](company.md) | A legal entity that issues securities | ADR 0001 |
 | [`instrument`](instrument.md) | One security of a company, identified by its ISIN | ADR 0003 |
-| [`listing`](listing.md) | The primary exchange line of an instrument | ADR 0003 |
 | [`fund`](fund.md) | A fund whose holdings are loaded | ADR 0017 |
 | [`holding`](holding.md) | One loaded share line of a fund's filing | ADR 0017, ADR 0021, ADR 0022 |
-| [`provider`](provider.md) | A data provider, such as EODHD | ADR 0002 |
-| [`provider_exchange`](provider_exchange.md) | The code one provider uses for one of our exchanges | ADR 0002 |
-| [`provider_listing`](provider_listing.md) | The symbol one provider uses for one of our listings | ADR 0002 |
-| [`provider_symbol`](provider_symbol.md) | One share line of a provider's symbol list | ADR 0018, ADR 0025 |
-| [`reporting_period`](reporting_period.md) | A date a company's statements are drawn up to, with their currency | ADR 0029 |
+| [`reporting_period`](reporting_period.md) | A date a company's statements are drawn up to, with their currency | ADR 0029, ADR 0034 |
 | [`income_statement`](income_statement.md) | A company's income statement for one period | ADR 0029 |
 | [`cash_flow_statement`](cash_flow_statement.md) | A company's cash-flow statement for one period | ADR 0029 |
 | [`balance_sheet`](balance_sheet.md) | A company's balance sheet on one date | ADR 0029 |
 | [`schema_migration`](schema_migration.md) | A migration that has been applied to this database | ADR 0007 |
 
+All of them are created by one migration file, `0001_universe_and_statements.sql` (ADR 0042). The tables `exchange` and `listing` and the four provider tables went with the EODHD code: where a security trades is designed again with prices. The five tables of ADR 0041 are added with the code that first fills them.
+
 ## Views
 
-| View | Gives | Described in |
-|---|---|---|
-| `provider_listing_address` | The two parts a provider needs to address a listing | [`provider_listing`](provider_listing.md#view-provider_listing_address) |
+None.
 
 ## Diagram
 
 ```mermaid
 erDiagram
     company ||--o{ instrument : "issues"
-    instrument ||--o| listing : "has at most one"
     fund ||--o{ holding : "reports"
     instrument ||--o{ holding : "was loaded from"
-    exchange ||--o{ listing : "lists"
-    provider ||--o{ provider_exchange : "has a code for"
-    exchange ||--o{ provider_exchange : "is coded by"
-    provider ||--o{ provider_listing : "has a symbol for"
-    provider_exchange ||--o{ provider_symbol : "lists"
-    listing ||--o{ provider_listing : "is named by"
     company ||--o{ reporting_period : "reports to"
     reporting_period ||--o{ income_statement : "has"
     reporting_period ||--o{ cash_flow_statement : "has"
     reporting_period ||--o| balance_sheet : "has"
 
-    exchange {
-        TEXT mic PK "ISO 10383 market code"
-        TEXT name "required"
-        TEXT country "required, ISO 3166 two letters"
-    }
     company {
         INTEGER company_id PK "assigned by the database"
         TEXT name "required"
@@ -61,13 +43,6 @@ erDiagram
         INTEGER instrument_id PK "assigned by the database"
         INTEGER company_id FK "required"
         TEXT isin UK "required, ISO 6166"
-    }
-    listing {
-        INTEGER listing_id PK "assigned by the database"
-        INTEGER instrument_id FK, UK "required, at most one listing per instrument"
-        TEXT mic FK "required"
-        TEXT ticker "required, unique together with mic"
-        TEXT currency "required, ISO 4217"
     }
     fund {
         TEXT fund_code PK "our code for the fund"
@@ -93,33 +68,11 @@ erDiagram
         TEXT trading_country "required"
         TEXT currency "required"
     }
-    provider {
-        TEXT provider_code PK "our code for the provider"
-        TEXT name "required"
-    }
-    provider_exchange {
-        TEXT mic PK, FK "our exchange"
-        TEXT provider_code PK, FK "the provider"
-        TEXT provider_exchange_code "required, the provider's own code"
-    }
-    provider_listing {
-        INTEGER listing_id PK, FK "our listing"
-        TEXT provider_code PK, FK "the provider"
-        TEXT provider_symbol "required, the provider's own symbol"
-    }
-    provider_symbol {
-        TEXT provider_code PK, FK "the provider"
-        TEXT provider_exchange_code PK, FK "the provider's exchange code"
-        TEXT provider_symbol PK "the provider's own symbol"
-        TEXT mic FK "required, our exchange the line is on"
-        TEXT provider_name "optional"
-        TEXT provider_currency "required, as the provider gives it"
-        TEXT isin "optional, the ISIN the provider gives"
-    }
     reporting_period {
         INTEGER company_id PK, FK "the company"
         TEXT period_end PK "the date the statements are drawn up to"
         TEXT currency "required, ISO 4217"
+        TEXT kind "required, fiscal_year_end or interim"
     }
     income_statement {
         INTEGER company_id PK, FK "with period_end, the period"
@@ -161,9 +114,9 @@ erDiagram
 | Foreign keys are enforced | Every connection is opened with `PRAGMA foreign_keys = ON`. |
 | Nothing is deleted implicitly | A row that another row points at cannot be deleted. |
 | Ids are never reused | A deleted row's id is never given to a new row. |
-| A corrected code follows through | Changing an exchange's `mic`, a provider's `provider_code` or a fund's `fund_code` updates every row that points at it. |
+| A corrected code follows through | Changing a fund's `fund_code` updates every row that points at it. |
 | Check digits are validated in code | The database enforces the shape of an ISIN and a legal-entity identifier. Their check digits are validated by the code that writes the row. |
 
 ## Changing the schema
 
-Add the next numbered file under `src/pyvalue/db/migrations/`, update the table's file here in the same commit, and run `pyvalue db migrate`. A migration that has been applied is never edited.
+Add the next numbered file under `src/pyvalue/db/migrations/`, update the table's file here in the same commit, and run `pyvalue db migrate`. A migration that has been applied is never edited. The ten files of the first schema were replaced once, by the one file of ADR 0042; the rule holds from that file on.

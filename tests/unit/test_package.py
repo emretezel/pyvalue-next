@@ -33,10 +33,10 @@ def test_installed_version_matches_this_checkout() -> None:
 def test_every_data_file_of_the_package_is_shipped() -> None:
     """A committed file the code reads at run time is named in ``package-data``.
 
-    The migrations, the decision files and the exchange files are read from
-    inside the installed package. A new folder of such files that is not
-    named in ``pyproject.toml`` works in this checkout and is missing from an
-    installed copy, where nothing would say so until the file is read.
+    The migrations and the decision files are read from inside the installed
+    package. A new folder of such files that is not named in
+    ``pyproject.toml`` works in this checkout and is missing from an installed
+    copy, where nothing would say so until the file is read.
     """
     with (_REPO_ROOT / "pyproject.toml").open("rb") as handle:
         patterns = tomllib.load(handle)["tool"]["setuptools"]["package-data"]["pyvalue"]

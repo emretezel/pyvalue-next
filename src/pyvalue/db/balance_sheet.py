@@ -28,11 +28,11 @@ class BalanceSheet:
             subsidiaries.
         cash: Cash. Never negative.
         short_term_investments: Short-term investments. Never negative.
-        cash_and_short_term_investments: The provider's own total of the two.
+        cash_and_short_term_investments: The stated total of the two.
             Never negative.
         short_term_debt: Borrowings due within a year. Never negative.
         long_term_debt: Borrowings due later. Never negative.
-        total_debt_stated: The provider's own total of debt, which is not the
+        total_debt_stated: The stated total of debt, which is not the
             sum of the two before it. Never negative.
         lease_obligations: Lease liabilities. Never negative.
         current_assets: Current assets. Never negative.

@@ -22,7 +22,6 @@ from pyvalue.db import migrate
 from pyvalue.db.connection import connect
 
 # The documented shapes, written independently of the SQL.
-_MIC: re.Pattern[str] = re.compile(r"[A-Z0-9]{4}")
 _COUNTRY: re.Pattern[str] = re.compile(r"[A-Z]{2}")
 _CURRENCY: re.Pattern[str] = re.compile(r"[A-Z]{3}")
 _ISIN: re.Pattern[str] = re.compile(r"[A-Z]{2}[A-Z0-9]{9}[0-9]")
@@ -58,10 +57,14 @@ def shapes_db(tmp_path_factory: pytest.TempPathFactory) -> Iterator[sqlite3.Conn
     migrate(path)
     connection = connect(path)
     # Parents for the rows the examples try to insert.
-    connection.execute("INSERT INTO exchange (mic, name, country) VALUES ('XNYS', 'NYSE', 'US')")
     connection.execute("INSERT INTO company (company_id, name) VALUES (1, 'Parent Co')")
     connection.execute(
         "INSERT INTO instrument (instrument_id, company_id, isin) VALUES (1, 1, 'US0846707026')"
+    )
+    connection.execute(
+        "INSERT INTO fund (fund_code, name, scope, sec_series_id, sec_filing_number, "
+        "holdings_date) VALUES ('PROBE', 'Probe Fund', 'US', 'S000002848', "
+        "'0000036405-26-000480', '2026-06-30')"
     )
     try:
         yield connection
@@ -82,29 +85,24 @@ def _accepted(connection: sqlite3.Connection, statement: str, value: str) -> boo
         connection.execute("ROLLBACK")
 
 
-@given(value=_candidates(_MIC, 4))
-def test_market_code_shape(shapes_db: sqlite3.Connection, value: str) -> None:
-    """Exactly four upper-case letters or digits (ADR 0001)."""
-    statement = "INSERT INTO exchange (mic, name, country) VALUES (?, 'Probe', 'US')"
-
-    # 'XNYS' is taken by the fixture row, so it is refused for being a repeat.
-    expected = bool(_MIC.fullmatch(value)) and value != "XNYS"
-    assert _accepted(shapes_db, statement, value) == expected
-
-
 @given(value=_candidates(_COUNTRY, 2))
 def test_country_shape(shapes_db: sqlite3.Connection, value: str) -> None:
-    """Exactly two upper-case letters (ADR 0001)."""
-    statement = "INSERT INTO exchange (mic, name, country) VALUES ('XPRB', 'Probe', ?)"
+    """Exactly two upper-case letters (ADR 0017)."""
+    statement = (
+        "INSERT INTO holding (fund_code, line_number, instrument_id, isin, issuer_name, "
+        "asset_category, trading_country, currency) "
+        "VALUES ('PROBE', 1, 1, 'US0846707026', 'Parent Co', 'EC', ?, 'USD')"
+    )
 
     assert _accepted(shapes_db, statement, value) == bool(_COUNTRY.fullmatch(value))
 
 
 @given(value=_candidates(_CURRENCY, 3))
 def test_currency_shape(shapes_db: sqlite3.Connection, value: str) -> None:
-    """Exactly three upper-case letters (ADR 0003)."""
+    """Exactly three upper-case letters (ADR 0029)."""
     statement = (
-        "INSERT INTO listing (instrument_id, mic, ticker, currency) VALUES (1, 'XNYS', 'PROBE', ?)"
+        "INSERT INTO reporting_period (company_id, period_end, currency, kind) "
+        "VALUES (1, '2026-06-30', ?, 'fiscal_year_end')"
     )
 
     assert _accepted(shapes_db, statement, value) == bool(_CURRENCY.fullmatch(value))

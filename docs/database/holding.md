@@ -1,6 +1,6 @@
 # `holding`
 
-One row per line of a fund's loaded filing that became a security of the universe, or met one already there. A line that was not loaded has no row. Decided in ADR 0017, ADR 0021 and ADR 0022. Created by migration `0002_fund_and_holding` and rebuilt twice: by migration `0003_holding_loaded_lines_only`, which removed the rows of lines that were not loaded, and by migration `0004_holding_drop_label_and_issuer_type`, which removed two columns that carried no information.
+One row per line of a fund's loaded filing that became a security of the universe, or met one already there. A line that was not loaded has no row. Decided in ADR 0017, ADR 0021 and ADR 0022. Created by migration `0001_universe_and_statements`. The columns `trading_country`, `sedol` and `ticker` go when the universe load is changed: the new fund's filing gives none of them, and the listing rule that read the trading country went with the EODHD code (ADR 0042).
 
 A row records what the fund's documents say about the line. The only thing in it that pyvalue decided is which instrument the line was loaded as.
 
@@ -73,7 +73,7 @@ The number of shares, the value and the share of the fund are not stored for any
 | Index | Created by | Query it serves |
 |---|---|---|
 | `holding (fund_code, line_number)` | The primary key | Read or replace the lines of one fund; the foreign-key check when a fund is deleted |
-| `holding (instrument_id)` | `holding_instrument_id` | The holding lines of a security, read by the listing rule of ADR 0019; the foreign-key check when an instrument is deleted |
+| `holding (instrument_id)` | `holding_instrument_id` | The holding lines of a security; the foreign-key check when an instrument is deleted |
 
 No index on `isin`: nothing looks a line up by its filed ISIN.
 

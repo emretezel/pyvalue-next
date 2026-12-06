@@ -1,6 +1,6 @@
 # `company`
 
-One row per legal entity that issues securities. Decided in ADR 0001. Created by migration `0001_reference_schema`.
+One row per legal entity that issues securities. Decided in ADR 0001. Created by migration `0001_universe_and_statements`.
 
 ## Columns
 

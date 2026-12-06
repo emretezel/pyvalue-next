@@ -1,7 +1,8 @@
 """Keep downloaded bytes as a file that is whole or absent.
 
-A subscription is bought for a month at a time, so a saved answer may be the
-only copy there is. A run that is interrupted while it writes must therefore
+A source does not keep a document for ever, so a saved answer may be the
+only copy there is, and the downloaded files are what every table is built
+from (ADR 0041). A run that is interrupted while it writes must therefore
 never leave half a file under a name that later code trusts. The one function
 here writes under a temporary name and gives the file its final name in one
 step.

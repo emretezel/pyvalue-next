@@ -1,8 +1,8 @@
 # `instrument`
 
-One row per security of a company, identified by its ISIN. Decided in ADR 0003. Created by migration `0001_reference_schema`.
+One row per security of a company, identified by its ISIN. Decided in ADR 0003. Created by migration `0001_universe_and_statements`.
 
-An instrument exists as soon as a holdings source names it. Where it trades is recorded separately, in [`listing`](listing.md), and may not be known.
+An instrument exists as soon as a holdings source names it. Where it trades is not stored: the table `listing` went with the EODHD code, and a listing is designed again when the source of prices is known (ADR 0042).
 
 ## Columns
 
@@ -27,14 +27,12 @@ An instrument exists as soon as a holdings source names it. Where it trades is r
 - **Several instruments per company.** A company has one row per security: Alphabet's two share classes above, a common and a preferred share, or a Chinese company's mainland and Hong Kong shares.
 - **`instrument_id` is a surrogate key.** The ISIN is unique but can change after a corporate action. When it changes, the row is updated and `instrument_id` stays the same.
 - **`isin` is unique**, so the same security can never be entered twice, however many exchanges it trades on.
-- **An instrument without a listing** is a normal state: its listing has not been found, its home market is not served by any provider, or it was decided that it gets none (ADR 0005).
 
 ## Relationships
 
 | Direction | Table | Through | On delete |
 |---|---|---|---|
 | References | [`company`](company.md) | `instrument.company_id` | A company with instruments cannot be deleted |
-| Referenced by | [`listing`](listing.md) | `listing.instrument_id` | Refused while the instrument has a listing |
 | Referenced by | [`holding`](holding.md) | `holding.instrument_id` | Refused while a holding line points at the instrument |
 
 ## Indexes
