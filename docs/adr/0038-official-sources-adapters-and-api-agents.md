@@ -1,6 +1,6 @@
 # ADR 0038: Statements come from official sources through adapters, and Claude API agents do what code cannot
 
-- Status: Accepted. Nothing of it is built yet. The code of the records it ends stays in the repository until it is removed, together with those records.
+- Status: Accepted. Nothing of it is built yet. The code of the records it ends stays in the repository until it is removed, together with those records. ADR 0039 settles the universe, and ADR 0040 how many years are collected first.
 - Date: 2026-12-06
 - Supersedes: ADR 0002, ADR 0018, ADR 0019, ADR 0024 to ADR 0028, ADR 0032, ADR 0033 and ADR 0035 to ADR 0037. It also ends one point of ADR 0033 and ADR 0037 that no later record changed: that there is no agent code in the repository. The records on the database (ADR 0007, ADR 0008) and on loading a fund's holdings (ADR 0006, ADR 0009 to ADR 0015, ADR 0017, ADR 0020 to ADR 0023) stand. ADR 0016 stands until the record on the new universe. The statement tables and their checks (ADR 0029, ADR 0030, ADR 0031, ADR 0034) stand until the record on the new data model; what they say about a provider's payloads no longer applies.
 

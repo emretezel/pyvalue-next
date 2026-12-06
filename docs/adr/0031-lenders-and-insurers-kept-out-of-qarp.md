@@ -1,6 +1,6 @@
 # ADR 0031: Banks, insurers and other lenders are kept out of the QARP screen
 
-- Status: Accepted
+- Status: Superseded by ADR 0039, which keeps these companies out of the universe, each by a row of `excluded.csv`, so the column below is never built. The list of businesses and the reasons below stand.
 - Date: 2026-11-27
 
 ## Decision

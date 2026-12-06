@@ -6,11 +6,13 @@ Only what has been agreed is described as designed. Everything else is listed as
 
 ## Direction
 
-On 2026-12-06 the author decided to stop using EODHD ([ADR 0038](adr/0038-official-sources-adapters-and-api-agents.md)). Nothing of the new design is built yet, so everything below this section still describes the code as it is.
+On 2026-12-06 the author decided to stop using EODHD ([ADR 0038](adr/0038-official-sources-adapters-and-api-agents.md)). The same day the new universe was decided ([ADR 0039](adr/0039-universe-from-the-ishares-world-fund-and-a-hand-kept-list.md)), and what is collected for it first ([ADR 0040](adr/0040-ten-fiscal-years-of-yearly-statements-first.md)). Nothing of the new design is built yet, so everything below this section still describes the code as it is.
 
 | Today | Where it is going |
 |---|---|
-| About 11,500 companies of every size, from two Vanguard funds | About 1,300 large and mid-sized companies of the developed markets, from one index fund, plus a short list kept by hand |
+| About 11,500 companies of every size, from two Vanguard funds | 1,078 large and mid-sized companies of the developed markets: the iShares MSCI World fund (URTH) without banks, insurers and other lenders, plus SK hynix from a list kept by hand. The fund moves to its newest filing once a quarter |
+| Lenders and insurers in the universe, kept out of the QARP screen | Lenders and insurers out of the universe, like funds and property trusts |
+| 13 fiscal years, with interim rows | Ten fiscal years of yearly statements first; interim periods later. Companies with no tagged source are read last |
 | Statements from one paid provider's payloads | Statements from official sources, in this order: the regulator's tagged data, the filed report in an official document store, the company's own website |
 | One provider, one reader | One adapter per source behind one interface |
 | The payload, then the statement tables | Three layers: the documents as downloaded, the figures as each document states them, the statement tables. Each is rebuilt from the one before |
