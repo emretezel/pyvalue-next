@@ -1,22 +1,167 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- A made-up sample in the shape of an SEC N-PORT filing. The series id and
-     the holdings date are those of the pinned filing; every company, identifier
-     and amount is made up. See tests/fixtures/nport/README.md. -->
+<!-- A made-up sample in the shape of an SEC N-PORT filing as iShares files
+     it. The series id and the holdings date are those of the pinned filing;
+     every company, identifier and amount is made up. See
+     tests/fixtures/nport/README.md. -->
 <edgarSubmission xmlns="http://www.sec.gov/edgar/nport" xmlns:com="http://www.sec.gov/edgar/common">
   <headerData>
     <submissionType>NPORT-P</submissionType>
   </headerData>
   <formData>
     <genInfo>
-      <regName>SAMPLE STAR FUNDS</regName>
-      <seriesName>SAMPLE TOTAL INTERNATIONAL STOCK FUND</seriesName>
-      <seriesId>S000002932</seriesId>
-      <repPdDate>2026-07-31</repPdDate>
+      <regName>SAMPLE FUNDS, INC.</regName>
+      <seriesName>SAMPLE WORLD STOCK FUND</seriesName>
+      <seriesId>S000035395</seriesId>
+      <repPdDate>2026-08-31</repPdDate>
     </genInfo>
     <fundInfo>
       <netAssets>1000000.00</netAssets>
     </fundInfo>
     <invstOrSecs>
+      <invstOrSec>
+        <name>ALPHA CORP</name>
+        <lei>549300ALPHA000000003</lei>
+        <title>ALPHA CORP</title>
+        <cusip>000000000</cusip>
+        <identifiers>
+          <isin value="US00000A0014"/>
+          <other otherDesc="Internal" value="00000A001"/>
+        </identifiers>
+        <balance>1000.00000000</balance>
+        <units>NS</units>
+        <curCd>USD</curCd>
+        <valUSD>25000.00</valUSD>
+        <pctVal>0.010000000000</pctVal>
+        <payoffProfile>Long</payoffProfile>
+        <assetCat>EC</assetCat>
+        <issuerCat>CORP</issuerCat>
+        <invCountry>US</invCountry>
+      </invstOrSec>
+      <invstOrSec>
+        <name>ALPHA CORP</name>
+        <lei>549300ALPHA000000003</lei>
+        <title>ALPHA CORP PFD SER A</title>
+        <cusip>000000000</cusip>
+        <identifiers>
+          <isin value="US00000A0022"/>
+          <other otherDesc="Internal" value="00000A002"/>
+        </identifiers>
+        <balance>1000.00000000</balance>
+        <units>NS</units>
+        <curCd>USD</curCd>
+        <valUSD>25000.00</valUSD>
+        <pctVal>0.010000000000</pctVal>
+        <payoffProfile>Long</payoffProfile>
+        <assetCat>EP</assetCat>
+        <issuerCat>CORP</issuerCat>
+        <invCountry>US</invCountry>
+      </invstOrSec>
+      <invstOrSec>
+        <name>BETA INC</name>
+        <lei>N/A</lei>
+        <title>BETA INC</title>
+        <cusip>000000000</cusip>
+        <identifiers>
+          <isin value="US00000B0013"/>
+          <other otherDesc="Internal" value="00000B001"/>
+        </identifiers>
+        <balance>1000.00000000</balance>
+        <units>NS</units>
+        <curCd>USD</curCd>
+        <valUSD>25000.00</valUSD>
+        <pctVal>0.010000000000</pctVal>
+        <payoffProfile>Long</payoffProfile>
+        <assetCat>EC</assetCat>
+        <issuerCat>CORP</issuerCat>
+        <invCountry>US</invCountry>
+      </invstOrSec>
+      <invstOrSec>
+        <name>Beta  Inc</name>
+        <lei>N/A</lei>
+        <title>BETA INC CL B</title>
+        <cusip>000000000</cusip>
+        <identifiers>
+          <isin value="US00000B0021"/>
+          <other otherDesc="Internal" value="00000B002"/>
+        </identifiers>
+        <balance>1000.00000000</balance>
+        <units>NS</units>
+        <curCd>USD</curCd>
+        <valUSD>25000.00</valUSD>
+        <pctVal>0.010000000000</pctVal>
+        <payoffProfile>Long</payoffProfile>
+        <assetCat>EC</assetCat>
+        <issuerCat>CORP</issuerCat>
+        <invCountry>US</invCountry>
+      </invstOrSec>
+      <invstOrSec>
+        <name>GAMMA THERAPEUTICS INC</name>
+        <lei>N/A</lei>
+        <title>GAMMA THERAPEUTICS INC CVR</title>
+        <cusip>000000000</cusip>
+        <identifiers>
+          <other otherDesc="Internal" value="GAMMA-CVR"/>
+        </identifiers>
+        <balance>1000.00000000</balance>
+        <units>NS</units>
+        <curCd>USD</curCd>
+        <valUSD>25000.00</valUSD>
+        <pctVal>0.010000000000</pctVal>
+        <payoffProfile>Long</payoffProfile>
+        <assetCat>EC</assetCat>
+        <issuerCat>CORP</issuerCat>
+        <invCountry>US</invCountry>
+      </invstOrSec>
+      <invstOrSec>
+        <name>CHICAGO MERCANTILE EXCHANGE</name>
+        <lei>N/A</lei>
+        <title>E-MINI S&amp;P 500 FUTURE</title>
+        <cusip>000000000</cusip>
+        <identifiers>
+          <ticker value="ESU6"/>
+          <other otherDesc="Internal" value="ESU6"/>
+        </identifiers>
+        <balance>1000.00000000</balance>
+        <units>NS</units>
+        <curCd>USD</curCd>
+        <valUSD>25000.00</valUSD>
+        <pctVal>0.010000000000</pctVal>
+        <payoffProfile>Long</payoffProfile>
+        <assetCat>DE</assetCat>
+        <issuerCat>CORP</issuerCat>
+        <invCountry>US</invCountry>
+        <derivativeInfo>
+          <futrDeriv derivCat="FUT">
+            <descRefInstrmnt>
+              <otherRefInst>
+                <issuerName>SAMPLE INDEX CONSTITUENT</issuerName>
+                <issueTitle>SAMPLE INDEX CONSTITUENT</issueTitle>
+                <identifiers>
+                  <other otherDesc="Internal" value="B000991"/>
+                </identifiers>
+              </otherRefInst>
+            </descRefInstrmnt>
+          </futrDeriv>
+        </derivativeInfo>
+      </invstOrSec>
+      <invstOrSec>
+        <name>SAMPLE CASH MANAGEMENT FUND</name>
+        <lei>N/A</lei>
+        <title>SAMPLE CASH MANAGEMENT FUND</title>
+        <cusip>000000000</cusip>
+        <identifiers>
+          <other otherDesc="Internal" value="CASH-1"/>
+        </identifiers>
+        <balance>1000.00000000</balance>
+        <units>NS</units>
+        <curCd>USD</curCd>
+        <valUSD>25000.00</valUSD>
+        <pctVal>0.010000000000</pctVal>
+        <payoffProfile>Long</payoffProfile>
+        <assetCat>STIV</assetCat>
+        <issuerCat>CORP</issuerCat>
+        <invCountry>US</invCountry>
+      </invstOrSec>
       <invstOrSec>
         <name>DELTA PLC</name>
         <lei>549300DELTA000000010</lei>
@@ -24,6 +169,7 @@
         <cusip>000000000</cusip>
         <identifiers>
           <isin value="GB00000D0016"/>
+          <other otherDesc="Internal" value="B000010"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -42,6 +188,7 @@
         <cusip>000000000</cusip>
         <identifiers>
           <isin value="FR00000E0013"/>
+          <other otherDesc="Internal" value="B000021"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -60,6 +207,7 @@
         <cusip>000000000</cusip>
         <identifiers>
           <isin value="US00000Z0015"/>
+          <other otherDesc="Internal" value="00000Z001"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -78,6 +226,7 @@
         <cusip>000000000</cusip>
         <identifiers>
           <isin value="KYG0000Z0015"/>
+          <other otherDesc="Internal" value="B000032"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -96,6 +245,7 @@
         <cusip>000000000</cusip>
         <identifiers>
           <isin value="US00000H0017"/>
+          <other otherDesc="Internal" value="00000H001"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -114,6 +264,7 @@
         <cusip>000000000</cusip>
         <identifiers>
           <isin value="US00000T0013"/>
+          <other otherDesc="Internal" value="00000T001"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -150,6 +301,7 @@
         <cusip>000000000</cusip>
         <identifiers>
           <isin value="DE00000T0019"/>
+          <other otherDesc="Internal" value="B000043"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -168,6 +320,7 @@
         <cusip>000000000</cusip>
         <identifiers>
           <isin value="JP300000I006"/>
+          <other otherDesc="Internal" value="B000054"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -186,6 +339,7 @@
         <cusip>000000000</cusip>
         <identifiers>
           <isin value="MYL0000L0012"/>
+          <other otherDesc="Internal" value="B000065"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -203,7 +357,8 @@
         <title>Delta plc</title>
         <cusip>000000000</cusip>
         <identifiers>
-          <isin value="GB00000D0016"/> <other otherDesc="Internal" value="D1"/>
+          <isin value="GB00000D0016"/>
+          <other otherDesc="Internal" value="B000076"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -221,7 +376,8 @@
         <title>Epsilon S.A.</title>
         <cusip>000000000</cusip>
         <identifiers>
-          <isin value="FR00000E0013"/> <other otherDesc="Internal" value="E1"/>
+          <isin value="FR00000E0013"/>
+          <other otherDesc="Internal" value="B000087"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -239,7 +395,8 @@
         <title>Epsilon SA</title>
         <cusip>000000000</cusip>
         <identifiers>
-          <isin value="FR00000E0021"/> <other otherDesc="Internal" value="E2"/>
+          <isin value="FR00000E0021"/>
+          <other otherDesc="Internal" value="B000098"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -257,7 +414,8 @@
         <title>Theta AG</title>
         <cusip>000000000</cusip>
         <identifiers>
-          <isin value="DE00000T0019"/> <other otherDesc="Internal" value="T1"/>
+          <isin value="DE00000T0019"/>
+          <other otherDesc="Internal" value="B000106"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -275,7 +433,8 @@
         <title>Iota KK</title>
         <cusip>000000000</cusip>
         <identifiers>
-          <isin value="JP300000I006"/> <other otherDesc="Internal" value="I1"/>
+          <isin value="JP300000I006"/>
+          <other otherDesc="Internal" value="B000117"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -293,7 +452,8 @@
         <title>Kappa Co Ltd</title>
         <cusip>000000000</cusip>
         <identifiers>
-          <isin value="US00000K0012"/> <other otherDesc="Internal" value="K1"/>
+          <isin value="US00000K0012"/>
+          <other otherDesc="Internal" value="00000K001"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -311,7 +471,8 @@
         <title>Kappa Co Ltd</title>
         <cusip>000000000</cusip>
         <identifiers>
-          <isin value="KR70000K0000"/> <other otherDesc="Internal" value="K2"/>
+          <isin value="KR70000K0000"/>
+          <other otherDesc="INTERNAL" value="B000128"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -329,7 +490,8 @@
         <title>Lambda Bhd</title>
         <cusip>000000000</cusip>
         <identifiers>
-          <isin value="US00000L0011"/> <other otherDesc="Internal" value="L1"/>
+          <isin value="US00000L0011"/>
+          <other otherDesc="Internal" value="00000L001"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -347,7 +509,8 @@
         <title>Mu Property Trust</title>
         <cusip>000000000</cusip>
         <identifiers>
-          <isin value="AU00000M0018"/> <other otherDesc="Internal" value="M1"/>
+          <isin value="AU00000M0018"/>
+          <other otherDesc="Internal" value="B000139"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -365,7 +528,8 @@
         <title>Nu Corp</title>
         <cusip>000000000</cusip>
         <identifiers>
-          <isin value="TW00000N0013"/> <other otherDesc="Internal" value="N1"/>
+          <isin value="TW00000N0013"/>
+          <other otherDesc="Internal" value="B000140"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -383,6 +547,7 @@
         <title>U.S. Dollar</title>
         <cusip>000000000</cusip>
         <identifiers>
+          <isin value="N/A"/>
           <other otherDesc="Internal" value="USD"/>
         </identifiers>
         <balance>1000.00000000</balance>
@@ -401,7 +566,8 @@
         <title>Zeta Ltd</title>
         <cusip>000000000</cusip>
         <identifiers>
-          <isin value="US00000Z0015"/> <other otherDesc="Internal" value="Z1"/>
+          <isin value="US00000Z0015"/>
+          <other otherDesc="Internal" value="00000Z001"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -419,7 +585,8 @@
         <title>Xi Corp</title>
         <cusip>000000000</cusip>
         <identifiers>
-          <isin value="US00000X0018"/> <other otherDesc="Internal" value="X1"/>
+          <isin value="US00000X0018"/>
+          <other otherDesc="Internal" value="00000X001"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>
@@ -437,7 +604,8 @@
         <title>Omicron Ltd</title>
         <cusip>000000000</cusip>
         <identifiers>
-          <isin value="US00000O0018"/> <other otherDesc="Internal" value="O1"/>
+          <isin value="US00000O0018"/>
+          <other otherDesc="Internal" value="B000151"/>
         </identifiers>
         <balance>1000.00000000</balance>
         <units>NS</units>

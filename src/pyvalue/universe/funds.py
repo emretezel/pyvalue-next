@@ -1,10 +1,10 @@
-"""The funds the universe is built from, and the filing each is read from.
+"""The fund the universe is built from, and the filing it is read from.
 
-The funds are fixed by ADR 0016 and the exact filings are pinned here by their
-SEC filing numbers (ADR 0009). To load newer holdings, change the filing
-numbers and dates here: each fund moves to its newest filing once per
-subscription month (ADR 0032). To use another fund company, add its funds here
-and give the company an adapter.
+The fund is fixed by ADR 0039 and the exact filing is pinned here by its SEC
+filing number (ADR 0009). To load newer holdings, change the filing number
+and the date here: the fund moves to its newest filing once a quarter, by the
+steps in ``CLAUDE.md``. To use another fund company, add its funds here and
+give the company an adapter.
 
 Author: Emre Tezel
 """
@@ -18,26 +18,14 @@ from pyvalue.universe.errors import FilingError
 from pyvalue.universe.nport import FiledLine, read_filing
 
 
-class Scope(StrEnum):
-    """Whether a fund is expected to hold US-coded ISINs.
-
-    The listing rule reads it to find depositary receipts: a US-coded ISIN in
-    a fund of non-US companies (ADR 0019). The values are what the ``fund``
-    table stores.
-    """
-
-    US = "US"
-    NON_US = "NON_US"
-
-
 class Sponsor(StrEnum):
-    """The company that runs a fund, which decides how its documents are read.
+    """The company that runs a fund, which decides how its filing is read.
 
-    Each sponsor has one adapter that turns its documents into the common
-    holding line (ADR 0016).
+    Each sponsor has one adapter that turns the lines of its filings into
+    the common holding line (ADR 0016, ADR 0044).
     """
 
-    VANGUARD = "vanguard"
+    ISHARES = "ishares"
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,7 +36,6 @@ class FundDefinition:
         code: pyvalue's own code for the fund: its ticker. It names the fund
             in files, in output and in the ``fund`` table.
         name: The fund's name.
-        scope: Whether the fund holds US or non-US companies.
         sponsor: The company that runs the fund.
         series_id: The SEC's id of the fund. A filing states it, which is how
             a downloaded file is checked against this definition.
@@ -61,7 +48,6 @@ class FundDefinition:
 
     code: str
     name: str
-    scope: Scope
     sponsor: Sponsor
     series_id: str
     registrant_cik: int
@@ -76,32 +62,23 @@ class FundDefinition:
 
     @property
     def filing_file_name(self) -> str:
-        """The name the filing is kept under locally, such as ``VTI_<number>.xml``."""
+        """The name the filing is kept under locally, such as ``URTH_<number>.xml``."""
         return f"{self.code}_{self.filing_number}.xml"
 
 
-# The order is the order of loading, and it matters: the first fund that names
-# a company decides how its name is spelled in the database (ADR 0006).
+# One fund today (ADR 0039). It stays a list, because the load reads any
+# number of funds: the order is the order of loading, and the first fund that
+# names a company decides how its name is spelled in the database (ADR 0006).
 FUNDS: tuple[FundDefinition, ...] = (
     FundDefinition(
-        code="VTI",
-        name="Vanguard Total Stock Market Index Fund",
-        scope=Scope.US,
-        sponsor=Sponsor.VANGUARD,
-        series_id="S000002848",
-        registrant_cik=36405,
-        filing_number="0000036405-26-000663",
-        holdings_date=date(2026, 9, 30),
-    ),
-    FundDefinition(
-        code="VXUS",
-        name="Vanguard Total International Stock Index Fund",
-        scope=Scope.NON_US,
-        sponsor=Sponsor.VANGUARD,
-        series_id="S000002932",
-        registrant_cik=736054,
-        filing_number="0000736054-26-000275",
-        holdings_date=date(2026, 7, 31),
+        code="URTH",
+        name="iShares MSCI World ETF",
+        sponsor=Sponsor.ISHARES,
+        series_id="S000035395",
+        # The registrant is iShares, Inc.
+        registrant_cik=930667,
+        filing_number="0001004726-26-010092",
+        holdings_date=date(2026, 8, 31),
     ),
 )
 

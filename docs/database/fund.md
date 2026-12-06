@@ -1,8 +1,8 @@
 # `fund`
 
-One row per fund whose holdings are loaded. Decided in ADR 0017. Created by migration `0001_universe_and_statements`.
+One row per fund whose holdings are loaded. Decided in ADR 0017 and ADR 0044. Created by migration `0001_universe_and_statements`; migration `0002_fund_and_holding_without_sponsor_columns` took off `scope` and `sponsor_file_date`.
 
-The funds themselves are chosen in ADR 0016. The row says which of a fund's documents the rows of [`holding`](holding.md) come from.
+The fund itself is chosen in ADR 0039: one fund today. The row says which filing the rows of [`holding`](holding.md) come from.
 
 ## Columns
 
@@ -10,27 +10,25 @@ The funds themselves are chosen in ADR 0016. The row says which of a fund's docu
 |---|---|---|---|---|---|
 | `fund_code` | TEXT | PK | yes | Upper-case letters and digits only | pyvalue's own code for the fund: its ticker |
 | `name` | TEXT | | yes | Not empty, no leading or trailing spaces | The fund's name |
-| `scope` | TEXT | | yes | `US` or `NON_US` | Whether the fund is expected to hold US-coded ISINs |
 | `sec_series_id` | TEXT | UNIQUE | yes | `S` followed by nine digits | The SEC's id for the fund |
 | `sec_filing_number` | TEXT | UNIQUE | yes | Ten digits, two digits, six digits, joined by hyphens | The filing whose lines are in `holding` now |
 | `holdings_date` | TEXT | | yes | A date written as `YYYY-MM-DD` | The day that filing states the holdings for |
-| `sponsor_file_date` | TEXT | | no | A date written as `YYYY-MM-DD` | The day the sponsor's own file states the holdings for. Empty for a sponsor that has no such file |
 
 The table is `STRICT`: a value of the wrong kind is refused, not stored as it came (ADR 0043).
 
-## Example rows
+## Example row
 
-| `fund_code` | `name` | `scope` | `sec_series_id` | `sec_filing_number` | `holdings_date` | `sponsor_file_date` |
-|---|---|---|---|---|---|---|
-| `VTI` | Vanguard Total Stock Market Index Fund | `US` | `S000002848` | `0000036405-26-000663` | `2026-09-30` | `2026-10-31` |
-| `VXUS` | Vanguard Total International Stock Index Fund | `NON_US` | `S000002932` | `0000736054-26-000275` | `2026-07-31` | `2026-10-31` |
+| `fund_code` | `name` | `sec_series_id` | `sec_filing_number` | `holdings_date` |
+|---|---|---|---|---|
+| `URTH` | iShares MSCI World ETF | `S000035395` | `0001004726-26-010092` | `2026-08-31` |
 
 ## Notes
 
 - **`fund_code` is the primary key.** pyvalue assigns it, so it is stable and meaningful and no numeric id is needed.
 - **One filing per fund.** The table says which filing is loaded now, not which were loaded before.
 - **A fund keeps its row from load to load.** When a newer filing is loaded the row is updated in place; its holding lines are replaced.
-- **Nothing reads `scope` any more.** The listing rule read it to find depositary receipts: a US-coded ISIN held by a `NON_US` fund. The rule went with the EODHD code, and the column goes when the universe load is changed (ADR 0042), together with `sponsor_file_date`.
+- **The filing number begins with the number of whoever sent the filing in.** For this fund that is a filing agent, not the fund's registrant.
+- **Two columns went with ADR 0044.** `scope` said whether a fund held US or non-US shares, for a rule that is gone. `sponsor_file_date` was the day of a sponsor's own holdings file; the fund is read from its SEC filing alone.
 
 ## Relationships
 

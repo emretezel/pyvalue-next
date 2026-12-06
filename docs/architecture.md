@@ -6,25 +6,23 @@ Only what has been agreed is described as designed. Everything else is listed as
 
 ## Direction
 
-On 2026-12-06 the author decided to stop using EODHD ([ADR 0038](adr/0038-official-sources-adapters-and-api-agents.md)). The same day the new universe was decided ([ADR 0039](adr/0039-universe-from-the-ishares-world-fund-and-a-hand-kept-list.md)), what is collected for it first ([ADR 0040](adr/0040-ten-fiscal-years-of-yearly-statements-first.md)), and the tables of the new design ([ADR 0041](adr/0041-sources-documents-and-reported-facts.md), [ADR 0042](adr/0042-no-listing-until-prices-and-migrations-start-again.md)).
+On 2026-12-06 the author decided to stop using EODHD ([ADR 0038](adr/0038-official-sources-adapters-and-api-agents.md)). The same day the new universe was decided ([ADR 0039](adr/0039-universe-from-the-ishares-world-fund-and-a-hand-kept-list.md)), what is collected for it first ([ADR 0040](adr/0040-ten-fiscal-years-of-yearly-statements-first.md)), and the tables of the new design ([ADR 0041](adr/0041-sources-documents-and-reported-facts.md), [ADR 0042](adr/0042-no-listing-until-prices-and-migrations-start-again.md), [ADR 0044](adr/0044-the-ishares-filing-alone-and-the-sedol-stays.md)).
 
-The EODHD code was removed the same day: the listings, the download and the load of the provider's payloads, its client, six tables, and the 14 records that described them. All of it is in the repository's history at commit `7f8a640`. What is built today is the database, the universe load and a few pieces the new design keeps. Nothing of the new design is built yet.
+The EODHD code was removed the same day: the listings, the download and the load of the provider's payloads, its client, six tables, and the 14 records that described them. All of it is in the repository's history at commit `7f8a640`. The universe load was then changed to the new fund. What is built today is the database, that load and a few pieces the new design keeps. The sources of statements, and everything after them, are not built yet.
 
 | Today | Where it is going |
 |---|---|
-| About 11,500 companies of every size, from two Vanguard funds | 1,078 large and mid-sized companies of the developed markets: the iShares MSCI World fund (URTH) without banks, insurers and other lenders, plus SK hynix from a list kept by hand. The fund moves to its newest filing once a quarter |
-| Lenders and insurers in the universe | Lenders and insurers out of the universe, like funds and property trusts |
+| The load reads the iShares MSCI World fund (URTH): large and mid-sized companies of the developed markets, without funds and property trusts. Banks, insurers and other lenders are still in | 1,078 companies: the same fund without banks, insurers and other lenders, plus SK hynix from a list kept by hand (ADR 0039). The rows that do it are added next. The fund moves to its newest filing once a quarter |
 | No statements: the four statement tables are empty | Ten fiscal years of yearly statements first; interim periods later. Companies with no tagged source are read last |
 | No source of statements | Official sources, in this order: the regulator's tagged data, the filed report in an official document store, the company's own website. One adapter per source behind one interface |
 | The statement tables alone | Three layers: the documents as downloaded, the figures as each document states them, the statement tables. Each is rebuilt from the one before |
 | Eight tables | Five more: `source`, `company_source` (the identifier a source knows a company by), `document` (one downloaded file), `reported_fact` (one figure as a document states it) and `figure_source` (which facts a stored figure rests on). Each is added with the code that first fills it |
-| One download, of the funds' filings | The same pattern for every source: the downloaded files are the lasting layer, kept under the source's own numbers, and a load fills the tables from them |
-| Nothing says where a security trades | No listing until the source of prices is known. A ticker is asked from OpenFIGI when a source needs one to find a company, and is not stored |
-| `fund` and `holding` carry the fund's scope, the trading country, a SEDOL and a ticker | They lose those five columns when the load is changed: the new fund's filing gives none of them |
-| One migration file | Numbered files after it, as before |
+| One download, of the fund's filing | The same pattern for every source: the downloaded files are the lasting layer, kept under the source's own numbers, and a load fills the tables from them |
+| A holding line says in which currency the fund holds a share, and by its SEDOL on which market (ADR 0044). Nothing else says where a security trades | No listing until the source of prices is known. A ticker is asked from OpenFIGI when a source needs one to find a company, and is not stored |
+| Two migration files | Numbered files after them, as before |
 | No agents | Agents written against the Claude API find a document, read an untagged one and look into a finding; code checks every answer before it is stored |
 
-The order of work is in ADR 0038. Next is the universe load, which moves to the new fund; then the first source, the SEC. No request is made to EODHD.
+The order of work is in ADR 0038. Next is the first source, the SEC. No request is made to EODHD.
 
 ## Components
 
@@ -32,7 +30,7 @@ The order of work is in ADR 0038. Next is the universe load, which moves to the 
 |---|---|---|---|
 | Database | `pyvalue.db` | Opens the SQLite file, applies migrations, owns every SQL statement | Built: connections, migrations, the unit of work, and a repository for every table: `company`, `instrument`, `fund`, `holding`, and the four statement tables of ADR 0029: `reporting_period`, `income_statement`, `cash_flow_statement` and `balance_sheet`. A repository gets a method when a component first needs it |
 | Command line | `pyvalue.cli` | Thin commands that call the components | Built: `pyvalue db migrate`, `pyvalue universe load`. A command that runs for a while shows one progress bar, redrawn in place (`pyvalue.cli.progress`); no command needs it at present |
-| Universe load | `pyvalue.universe` | Downloads the SEC holdings filings of VTI and VXUS and Vanguard's own holdings files, reads each fund through its sponsor's adapter, records the funds and the share lines that were loaded in `fund` and `holding`, and fills `company` and `instrument`, applying the decisions files on legal-entity identifiers, on company names, on securities kept out and on receipts read as their ordinary share (ADR 0016, ADR 0017, ADR 0021, ADR 0022, ADR 0006, ADR 0009 to ADR 0015, ADR 0023) | Built. It moves to the fund of ADR 0039 next |
+| Universe load | `pyvalue.universe` | Downloads the SEC holdings filing of the iShares MSCI World fund, reads it through the sponsor's adapter, records the fund and the share lines that were loaded in `fund` and `holding`, and fills `company` and `instrument`, applying the decisions files on securities kept out, on securities added by hand, on legal-entity identifiers, on company names and on receipts read as their ordinary share (ADR 0039, ADR 0044, ADR 0017, ADR 0021, ADR 0022, ADR 0006, ADR 0009 to ADR 0015, ADR 0023) | Built |
 | Settings | `pyvalue.config` | Reads `private/config.toml` | Built: the SEC contact line |
 | Statements | `pyvalue.statements` | pyvalue's own view of a company's statements: the 28 figures under pyvalue's names, each a column of the statement tables (ADR 0029), and the checks that judge a figure by itself, such as an impossible value, a jump in scale, or the two sides of a balance sheet (ADR 0030) | Built: the names and the checks. Nothing calls the checks until the load of the first source is built |
 | Sources | | One adapter per source: find the company, list its filings, download them, read the tagged facts (ADR 0038, ADR 0041) | Designed, not built |
@@ -48,17 +46,15 @@ flowchart LR
     db["Database<br/>pyvalue.db"]
     file[("data/pyvalue.db")]
     sec(("sec.gov"))
-    sponsor(("investor.vanguard.com"))
 
     cli --> db
     cli --> universe
     universe --> db
     universe --> sec
-    universe --> sponsor
     db --> file
 ```
 
-An arrow means "calls". Nothing calls back up the arrows. `pyvalue.statements` is not in the picture: nothing calls it yet. Seven small modules are left out because everything may use them: `pyvalue.errors`, the base of pyvalue's own errors; `pyvalue.config`, the settings; `pyvalue.http`, the one function every download goes through; `pyvalue.identifiers`, the checks of an ISIN and of a legal-entity identifier; `pyvalue.csv_file`, the reader every committed file starts with and the writer of every generated one; `pyvalue.saved_file`, which keeps a downloaded answer as a file that is whole or absent, and which the downloads of the new sources will save with; and `pyvalue.decision_file`, what the decisions files share.
+An arrow means "calls". Nothing calls back up the arrows. `pyvalue.statements` is not in the picture: nothing calls it yet. Seven small modules are left out because everything may use them: `pyvalue.errors`, the base of pyvalue's own errors; `pyvalue.config`, the settings; `pyvalue.http`, the one function every download goes through; `pyvalue.identifiers`, the checks of an ISIN, of a legal-entity identifier and of a SEDOL; `pyvalue.csv_file`, the reader every committed file starts with and the writer of every generated one; `pyvalue.saved_file`, which keeps a downloaded answer as a file that is whole or absent, and which the downloads of the new sources will save with; and `pyvalue.decision_file`, what the decisions files share.
 
 The pattern for database access is Repository with Unit of Work (ADR 0008). The working rules, with what to flag in review, are in the **Database Access** section of [`CLAUDE.md`](../CLAUDE.md).
 
@@ -78,11 +74,28 @@ The pattern for database access is Repository with Unit of Work (ADR 0008). The 
 
 ## The universe, as built
 
-The load reads the SEC holdings filings of VTI and VXUS through a sponsor adapter, which adds ticker, SEDOL and Vanguard's own name for the security from Vanguard's own holdings file. That name is one of the things the receipt check reads. The lines fill `company` and `instrument`; the funds, and each line that was loaded, are recorded in `fund` and `holding`. A line that was not loaded is listed in an output file instead.
+The load reads the SEC holdings filing of one fund, the iShares MSCI World fund, through the sponsor's adapter. Nothing else is read: no file of the sponsor's own.
 
-Four decisions files correct what the rules work out. Where a fund files a placeholder instead of a company name, one gives the name. A second lists securities that are kept out of the universe, among them every fund and property trust (ADR 0023). A third reads a depositary receipt as its ordinary share. The fourth chooses between legal-entity identifiers; it stays for the day two sponsors disagree.
+| Step | What happens |
+|---|---|
+| The filing | Downloaded once from the SEC and kept as a file; every later run reads the file |
+| The adapter | Turns the filing's lines into the lines the load reads. It knows what iShares puts into the fields the form leaves open: the identifier labelled "Internal" is the SEDOL of a line that is not a US one. It stops the load if that stops being so |
+| The lines | A share line fills `company` and `instrument`. Debt, derivatives and lines without a valid ISIN are left out |
+| A depositary receipt | Recognised by the filer's label or by wording. It is left out when the company's own share is in the fund, and stands for the company when it is the company's only line |
+| The record | The fund, and each line that was loaded, are stored in `fund` and `holding`. A line that was not loaded is listed in an output file instead |
+| The hand-kept list | A security no fund holds gets a company and an instrument after the fund's lines, by the same joins, and no holding line |
 
-The records are ADR 0016, ADR 0017, ADR 0021, ADR 0022, ADR 0006, ADR 0009 to ADR 0015, ADR 0020 and ADR 0023. ADR 0039 replaces the two funds by one, and ADR 0042 takes five columns off `fund` and `holding`; neither is built yet.
+Five decisions files correct what the rules work out:
+
+| File | What a row does |
+|---|---|
+| `excluded.csv` | Keeps a security out: funds and property trusts (ADR 0023), banks, insurers and other lenders (ADR 0039), and what is not a share |
+| `added.csv` | Adds a security no fund holds (ADR 0039) |
+| `lei.csv` | Chooses between legal-entity identifiers two funds file. It holds no row while one fund is read |
+| `name.csv` | Gives a company its name where a fund files a placeholder |
+| `ordinary_share.csv` | Reads a depositary receipt as its ordinary share |
+
+The records are ADR 0039 and ADR 0044 for the fund and how its filing is read, and ADR 0006, ADR 0009 to ADR 0015, ADR 0017, ADR 0021, ADR 0022 and ADR 0023 for the rules. ADR 0016's two Vanguard funds, and ADR 0020's reading of Vanguard's own name for a security, are superseded.
 
 ## Statements, as designed
 
@@ -101,17 +114,18 @@ The figures that were read in companies' own reports while the statements came f
 | Thing | Place | Committed |
 |---|---|---|
 | The database | `data/pyvalue.db`, relative to the folder pyvalue is run from. `--db PATH` points a command elsewhere | No |
-| Downloaded SEC filings | `data/sec/`, one file per filing, named by ticker and filing number | No |
-| Vanguard's own holdings files | `data/vanguard/`, one file per fund, named by fund code (ADR 0016) | No |
+| The downloaded SEC filing | `data/sec/`, one file per filing, named by the fund's code and the filing number | No |
 | The load output | `data/universe/lines_not_loaded.csv` and `data/universe/cases_for_agent.csv`, rewritten by every load | No |
 | Migrations | `src/pyvalue/db/migrations/`, one numbered SQL file each (ADR 0007, ADR 0042) | Yes |
+| Securities added by hand | `src/pyvalue/universe/decisions/added.csv`, one row per security no fund holds, shipped inside the package. A row states the company's name and its legal-entity identifier itself (ADR 0039, ADR 0044) | Yes |
 | Decisions on legal-entity identifiers | `src/pyvalue/universe/decisions/lei.csv`, one row per security, shipped inside the package (ADR 0010). A row names only an identifier a fund filed (ADR 0011) | Yes |
 | Decisions on company names | `src/pyvalue/universe/decisions/name.csv`, one row per security, shipped inside the package. For a company whose filed name is a vendor placeholder (ADR 0012) | Yes |
-| Securities kept out of the universe | `src/pyvalue/universe/decisions/excluded.csv`, one row per security, shipped inside the package. The load does not load them; a database that already holds one has to be rebuilt (ADR 0013). Funds and property trusts are kept out this way (ADR 0023) | Yes |
+| Securities kept out of the universe | `src/pyvalue/universe/decisions/excluded.csv`, one row per security, shipped inside the package. The load does not load them; a database that already holds one has to be rebuilt (ADR 0013). Funds and property trusts are kept out this way (ADR 0023), and so are banks, insurers and other lenders (ADR 0039) | Yes |
 | Receipts read as their ordinary share | `src/pyvalue/universe/decisions/ordinary_share.csv`, one row per receipt, shipped inside the package. The load reads the receipt's lines under the ordinary share's ISIN; a database that already holds the receipt has to be rebuilt (ADR 0015) | Yes |
 | Readings from companies' own reports | `docs/readings/corrections.csv`: 977 figures and rows read in companies' reports, kept as test cases for the new sources (ADR 0038). `docs/readings/README.md` says what the columns mean | Yes |
 | The record of the EODHD statements load | `docs/statements.md`: what the load that was removed stored and found, and the 365 blind readings of companies' reports. A record, not regenerated by a command | Yes |
 | What EODHD's code left behind | `data/eodhd/` (the lists and the payloads), `data/listings/`, `data/fundamentals/` and the database copies beside `data/pyvalue.db`. Nothing reads them; they stay as files (ADR 0038, ADR 0042) | No |
+| What the Vanguard universe left behind | The Vanguard filings under `data/sec/` and Vanguard's own holdings files under `data/vanguard/`. Nothing reads them; they stay as files | No |
 | Credentials and the SEC contact line | `private/config.toml` | No |
 | Table documentation | `docs/database/`, one file per table | Yes |
 | What the universe holds | `docs/universe.md`: the counts, the companies by country, how that compares with what is listed, and what the review of 2026-11-26 found. A record of 2026-11-26, not regenerated by a command | Yes |
@@ -121,7 +135,7 @@ Keep the database out of folders that a sync service copies while files are open
 ## The database
 
 - **Schema.** Defined by the migration files. The tables are documented one per file under [`docs/database/`](database/).
-- **Migrations.** `pyvalue db migrate` creates the database if it is missing and applies every migration it has not yet received, each in its own transaction. Applied migrations are recorded in the `schema_migration` table and are never edited afterwards. To change the schema, add the next numbered file to `src/pyvalue/db/migrations/`, update the table's file under `docs/database/`, and say in the commit message what the migration does to a local database. There is one file today: the ten files of the first schema were replaced by it when the EODHD code was removed, the one time applied files were replaced (ADR 0042). Every table it creates is strict (ADR 0043). A database made by the old files is refused; it is set aside and a new one is created.
+- **Migrations.** `pyvalue db migrate` creates the database if it is missing and applies every migration it has not yet received, each in its own transaction. Applied migrations are recorded in the `schema_migration` table and are never edited afterwards. To change the schema, add the next numbered file to `src/pyvalue/db/migrations/`, update the table's file under `docs/database/`, and say in the commit message what the migration does to a local database. There are two files today. The first replaced the ten files of the first schema when the EODHD code was removed, the one time applied files were replaced (ADR 0042); every table it creates is strict (ADR 0043). The second takes four columns off `fund` and `holding` (ADR 0044). A database made by the old ten files is refused; it is set aside and a new one is created.
 
 ### How a component uses the database
 
@@ -148,7 +162,7 @@ with database.unit_of_work() as work:
 | `tests/unit/` | Tests of single functions and modules. Its tree mirrors `src/pyvalue/`: `tests/unit/db/` tests `pyvalue.db` |
 | `tests/regression/` | One test per fixed bug, marked `regression`. Empty at present: the tests it held pinned rules of the EODHD load and went with it |
 | `tests/integration/` | End-to-end runs on a small checked-in dataset, marked `integration` |
-| `tests/fixtures/` | Checked-in sample data, such as two small made-up holdings filings |
+| `tests/fixtures/` | Checked-in sample data: one small made-up holdings filing, with sample decisions and the output files it should give |
 | `tests/conftest.py` | Shared fixtures, such as a temporary database at the latest schema version |
 
 No test touches `data/pyvalue.db`. Every test that needs a database builds a temporary one.

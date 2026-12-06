@@ -7,7 +7,8 @@ category, so that the load can account for each one.
 
 Every US-registered fund files this form, so the reader is shared by all fund
 sponsors. What a sponsor means by a field that the form leaves open, such as
-the country, is the business of that sponsor's adapter (ADR 0016).
+a line's "other" identifier, is the business of that sponsor's adapter
+(ADR 0016, ADR 0044).
 
 Author: Emre Tezel
 """
@@ -23,9 +24,9 @@ from pyvalue.universe.errors import FilingError
 _NS: str = "{http://www.sec.gov/edgar/nport}"
 
 # The category a filer uses when none of the form's own categories fits. It
-# comes with a free-text label, and sponsors use it differently: Dimensional
-# files depositary receipts, units and rights here, Vanguard does not use it
-# for shares at all (ADR 0006).
+# comes with a free-text label, and sponsors use it differently: iShares files
+# depositary receipts, units and its currency balances here, another sponsor
+# does not use it for shares at all (ADR 0006).
 CONDITIONAL_CATEGORY: str = "OTHER"
 
 # What a filer writes into a field that the form requires and that does not
@@ -57,10 +58,10 @@ class FiledLine:
             category.
         category_label: The filer's own label for a line in the conditional
             category, such as ``ADR``; ``None`` for every other line.
-        country: The ISO 3166 country code the filing gives for the line;
-            ``None`` when it gives the form's ``N/A``, as derivative lines
-            do. Whether it is where the security trades or where the issuer
-            is registered is the filer's habit.
+        other_identifier: The identifier the form calls "other": whatever
+            the filer names the security by besides its ISIN, exactly as
+            filed; ``None`` when the line gives none. What it is, is the
+            filer's habit: iShares files a SEDOL or repeats the CUSIP.
         currency: The ISO 4217 code of the currency the fund holds the line
             in.
     """
@@ -73,7 +74,7 @@ class FiledLine:
     cusip: str | None
     category: str
     category_label: str | None
-    country: str | None
+    other_identifier: str | None
     currency: str
 
 
@@ -114,6 +115,19 @@ def _isin(holding: ET.Element) -> str | None:
     number alone has none.
     """
     element = holding.find(f"{_NS}identifiers/{_NS}isin")
+    if element is None:
+        return None
+    return element.get("value", "").strip() or None
+
+
+def _other_identifier(holding: ET.Element) -> str | None:
+    """Return the line's own "other" identifier, or ``None``.
+
+    Only the identifiers of the line itself are looked at. A derivative line
+    carries a second set further down, which names the security the
+    derivative is written on: that one is not this line's.
+    """
+    element = holding.find(f"{_NS}identifiers/{_NS}other")
     if element is None:
         return None
     return element.get("value", "").strip() or None
@@ -168,8 +182,8 @@ def _line(holding: ET.Element, number: int, path: Path) -> FiledLine:
     if issuer_name is None:
         raise FilingError(f"{path}: line {number} has no issuer name")
 
-    # The form also states an issuer type (a company, a registered fund). It
-    # is not read: nothing uses it (ADR 0022).
+    # The form also states an issuer type (a company, a registered fund) and
+    # a country. Neither is read: nothing uses them (ADR 0022, ADR 0044).
     category, category_label = _category(holding, number, path)
     cusip = _applicable(holding, "cusip")
 
@@ -182,7 +196,7 @@ def _line(holding: ET.Element, number: int, path: Path) -> FiledLine:
         cusip=None if cusip == _NO_CUSIP else cusip,
         category=category,
         category_label=category_label,
-        country=_applicable(holding, "invCountry"),
+        other_identifier=_other_identifier(holding),
         currency=_currency(holding, number, path),
     )
 

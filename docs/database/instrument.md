@@ -2,7 +2,7 @@
 
 One row per security of a company, identified by its ISIN. Decided in ADR 0003. Created by migration `0001_universe_and_statements`.
 
-An instrument exists as soon as a holdings source names it. Where it trades is not stored: the table `listing` went with the EODHD code, and a listing is designed again when the source of prices is known (ADR 0042).
+An instrument exists as soon as a holdings source names it, or the hand-kept list of ADR 0039 adds it. Where it trades is not stored: the table `listing` went with the EODHD code, and a listing is designed again when the source of prices is known (ADR 0042).
 
 ## Columns
 

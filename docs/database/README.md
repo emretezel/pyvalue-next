@@ -8,15 +8,15 @@ The pyvalue database is one SQLite file, `data/pyvalue.db` by default. Its schem
 |---|---|---|
 | [`company`](company.md) | A legal entity that issues securities | ADR 0001 |
 | [`instrument`](instrument.md) | One security of a company, identified by its ISIN | ADR 0003 |
-| [`fund`](fund.md) | A fund whose holdings are loaded | ADR 0017 |
-| [`holding`](holding.md) | One loaded share line of a fund's filing | ADR 0017, ADR 0021, ADR 0022 |
+| [`fund`](fund.md) | A fund whose holdings are loaded | ADR 0017, ADR 0044 |
+| [`holding`](holding.md) | One loaded share line of a fund's filing | ADR 0017, ADR 0021, ADR 0022, ADR 0044 |
 | [`reporting_period`](reporting_period.md) | A date a company's statements are drawn up to, with their currency | ADR 0029, ADR 0034 |
 | [`income_statement`](income_statement.md) | A company's income statement for one period | ADR 0029 |
 | [`cash_flow_statement`](cash_flow_statement.md) | A company's cash-flow statement for one period | ADR 0029 |
 | [`balance_sheet`](balance_sheet.md) | A company's balance sheet on one date | ADR 0029 |
 | [`schema_migration`](schema_migration.md) | A migration that has been applied to this database | ADR 0007 |
 
-All of them are created by one migration file, `0001_universe_and_statements.sql` (ADR 0042). The tables `exchange` and `listing` and the four provider tables went with the EODHD code: where a security trades is designed again with prices. The five tables of ADR 0041 are added with the code that first fills them.
+The eight data tables are created by the first migration file, `0001_universe_and_statements.sql` (ADR 0042). The second, `0002_fund_and_holding_without_sponsor_columns.sql`, takes four columns off `fund` and `holding` (ADR 0044). The tables `exchange` and `listing` and the four provider tables went with the EODHD code: where a security trades is designed again with prices. The five tables of ADR 0041 are added with the code that first fills them.
 
 ## Views
 
@@ -47,11 +47,9 @@ erDiagram
     fund {
         TEXT fund_code PK "our code for the fund"
         TEXT name "required"
-        TEXT scope "required, US or NON_US"
         TEXT sec_series_id UK "required"
         TEXT sec_filing_number UK "required, the filing loaded now"
         TEXT holdings_date "required"
-        TEXT sponsor_file_date "optional"
     }
     holding {
         TEXT fund_code PK, FK "the fund"
@@ -62,11 +60,9 @@ erDiagram
         TEXT title "optional"
         TEXT lei "optional"
         TEXT cusip "optional"
-        TEXT sedol "optional, from the sponsor's file"
-        TEXT ticker "optional, from the sponsor's file"
-        TEXT asset_category "required, common or preferred share"
-        TEXT trading_country "required"
-        TEXT currency "required"
+        TEXT sedol "optional, from the filing's own identifier"
+        TEXT asset_category "required, the form's category"
+        TEXT currency "required, the currency the fund holds the line in"
     }
     reporting_period {
         INTEGER company_id PK, FK "the company"
@@ -116,8 +112,8 @@ erDiagram
 | Nothing is deleted implicitly | A row that another row points at cannot be deleted. |
 | Ids are never reused | A deleted row's id is never given to a new row. |
 | A corrected code follows through | Changing a fund's `fund_code` updates every row that points at it. |
-| Check digits are validated in code | The database enforces the shape of an ISIN and a legal-entity identifier. Their check digits are validated by the code that writes the row. |
+| Check digits are validated in code | The database enforces the shape of an ISIN, a legal-entity identifier and a SEDOL. Their check digits are validated by the code that writes the row. |
 
 ## Changing the schema
 
-Add the next numbered file under `src/pyvalue/db/migrations/`, update the table's file here in the same commit, and run `pyvalue db migrate`. A migration that has been applied is never edited. The ten files of the first schema were replaced once, by the one file of ADR 0042; the rule holds from that file on.
+Add the next numbered file under `src/pyvalue/db/migrations/`, update the table's file here in the same commit, and run `pyvalue db migrate`. A migration that has been applied is never edited. The ten files of the first schema were replaced once, by the first file of ADR 0042; the rule holds from that file on.

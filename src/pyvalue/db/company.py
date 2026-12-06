@@ -17,7 +17,8 @@ class Company:
     Attributes:
         company_id: The row's id.
         name: The company's name: the spelling of the first fund that named
-            it, or the name a decision gave it (ADR 0012).
+            it, the name a decision gave it (ADR 0012), or, for a company no
+            fund holds, the name the hand-kept list states (ADR 0039).
         lei: The legal-entity identifier, or ``None`` when none is known.
     """
 

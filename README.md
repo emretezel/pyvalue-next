@@ -30,13 +30,13 @@ pyvalue db migrate
 
 The database is `data/pyvalue.db` in the folder you run the command from. `--db PATH` points it elsewhere. Running the command again is harmless: it applies only what is missing.
 
-Fill the stock universe with the companies and securities held by two broad index funds (VTI and VXUS):
+Fill the stock universe with the companies and securities held by one broad index fund, the iShares MSCI World ETF (URTH):
 
 ```bash
 pyvalue universe load
 ```
 
-The first run downloads the funds' holdings filings from the SEC into `data/sec/`, and Vanguard's own holdings files, which add a ticker to each holding, into `data/vanguard/`. The SEC asks automated clients to identify themselves, so put your contact details into `private/config.toml` first; they are sent to the SEC only:
+The first run downloads the fund's holdings filing from the SEC into `data/sec/`. The SEC asks automated clients to identify themselves, so put your contact details into `private/config.toml` first; they are sent to the SEC only:
 
 ```toml
 [sec]

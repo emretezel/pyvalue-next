@@ -19,6 +19,7 @@ from hypothesis import strategies as st
 
 from pyvalue.db import Company, ConstraintError, Database, DatabaseError, Instrument, migrate
 from pyvalue.universe import (
+    Addition,
     AgentCaseReason,
     Exclusion,
     FundDefinition,
@@ -29,7 +30,6 @@ from pyvalue.universe import (
     NameDecision,
     NotLoadedReason,
     OrdinaryShare,
-    Scope,
     Sponsor,
     UniverseError,
     load_holdings,
@@ -58,7 +58,6 @@ def _line(
     title: str | None = None,
     category: str = "EC",
     label: str | None = None,
-    sponsor_name: str | None = None,
 ) -> HoldingLine:
     """Build a holdings line; ``_fund`` numbers it. The title defaults to the name."""
     return HoldingLine(
@@ -70,11 +69,8 @@ def _line(
         cusip=None,
         category=category,
         category_label=label,
-        trading_country="US",
         currency="USD",
-        ticker=None,
         sedol=None,
-        sponsor_name=sponsor_name,
     )
 
 
@@ -90,8 +86,7 @@ def _definition(code: str) -> FundDefinition:
     return FundDefinition(
         code=code,
         name=f"Sample {code} Fund",
-        scope=Scope.US if code == "VTI" else Scope.NON_US,
-        sponsor=Sponsor.VANGUARD,
+        sponsor=Sponsor.ISHARES,
         series_id=f"S{number % 10**9:09d}",
         registrant_cik=1,
         filing_number=f"{number % 10**10:010d}-26-{number % 10**6:06d}",
@@ -103,7 +98,6 @@ def _fund(code: str, *lines: HoldingLine) -> FundHoldings:
     """Build a fund from lines, numbering them from 1 as a filing does."""
     return FundHoldings(
         fund=_definition(code),
-        sponsor_file_date=None,
         lines=tuple(replace(line, number=number) for number, line in enumerate(lines, start=1)),
     )
 
@@ -166,7 +160,7 @@ def _not_loaded(result: LoadResult) -> list[tuple[str, int, NotLoadedReason]]:
 
 def test_a_line_adds_its_company_and_its_instrument(database: Database) -> None:
     """The simplest load: one line, one company, one instrument."""
-    result = load_holdings(database, [_fund("VTI", _line("ALPHA CORP", _ISIN_1, lei=_ALPHA_LEI))])
+    result = load_holdings(database, [_fund("NORTH", _line("ALPHA CORP", _ISIN_1, lei=_ALPHA_LEI))])
 
     assert _companies(database) == (Company(1, "ALPHA CORP", _ALPHA_LEI),)
     assert _instruments(database) == (Instrument(1, 1, _ISIN_1),)
@@ -180,7 +174,7 @@ def test_a_second_security_joins_its_company_by_identifier(database: Database) -
         database,
         [
             _fund(
-                "VTI",
+                "NORTH",
                 _line("ALPHA CORP", _ISIN_1, lei=_ALPHA_LEI),
                 _line("Alpha Corporation", _ISIN_2, lei=_ALPHA_LEI),
             )
@@ -196,7 +190,7 @@ def test_a_line_without_identifier_joins_the_company_of_the_same_name(database: 
     """Upper and lower case and spacing are ignored when names are compared."""
     result = load_holdings(
         database,
-        [_fund("VTI", _line("BETA INC", _ISIN_1), _line("  Beta   Inc ", _ISIN_2))],
+        [_fund("NORTH", _line("BETA INC", _ISIN_1), _line("  Beta   Inc ", _ISIN_2))],
     )
 
     assert _companies(database) == (Company(1, "BETA INC", None),)
@@ -209,8 +203,8 @@ def test_punctuation_keeps_two_names_apart(database: Database) -> None:
     load_holdings(
         database,
         [
-            _fund("VXUS", _line("JHSF PARTICIPACOES S.A.", _ISIN_1)),
-            _fund("DFAX", _line("JHSF PARTICIPACOES SA", _ISIN_2)),
+            _fund("WEST", _line("JHSF PARTICIPACOES S.A.", _ISIN_1)),
+            _fund("EAST", _line("JHSF PARTICIPACOES SA", _ISIN_2)),
         ],
     )
 
@@ -226,7 +220,7 @@ def test_a_name_is_not_matched_to_a_company_that_has_an_identifier(database: Dat
         database,
         [
             _fund(
-                "VTI",
+                "NORTH",
                 _line("ALPHA CORP", _ISIN_1, lei=_ALPHA_LEI),
                 _line("ALPHA CORP", _ISIN_2),
             )
@@ -245,7 +239,7 @@ def test_a_line_with_an_identifier_does_not_join_by_name(database: Database) -> 
         database,
         [
             _fund(
-                "VTI",
+                "NORTH",
                 _line("ALPHA CORP", _ISIN_1),
                 _line("ALPHA CORP", _ISIN_2, lei=_ALPHA_LEI),
             )
@@ -272,7 +266,7 @@ def test_an_invalid_identifier_counts_as_none(database: Database, filed: str) ->
         database,
         [
             _fund(
-                "VTI",
+                "NORTH",
                 _line("BETA INC", _ISIN_1, lei=filed),
                 _line("BETA INC", _ISIN_2, lei=filed),
             )
@@ -288,8 +282,8 @@ def test_the_first_fund_decides_how_a_name_is_stored(database: Database) -> None
     load_holdings(
         database,
         [
-            _fund("VXUS", _line("DELTA PLC", _ISIN_3, lei=_DELTA_LEI)),
-            _fund("DFAX", _line("Delta plc", _ISIN_4, lei=_DELTA_LEI)),
+            _fund("WEST", _line("DELTA PLC", _ISIN_3, lei=_DELTA_LEI)),
+            _fund("EAST", _line("Delta plc", _ISIN_4, lei=_DELTA_LEI)),
         ],
     )
 
@@ -298,7 +292,7 @@ def test_the_first_fund_decides_how_a_name_is_stored(database: Database) -> None
 
 def test_runs_of_spaces_in_a_stored_name_are_reduced_to_one(database: Database) -> None:
     """The stored name is the filing's spelling, tidied only in its spacing."""
-    load_holdings(database, [_fund("VTI", _line("  ALPHA    Corp ", _ISIN_1))])
+    load_holdings(database, [_fund("NORTH", _line("  ALPHA    Corp ", _ISIN_1))])
 
     assert _companies(database) == (Company(1, "ALPHA Corp", None),)
 
@@ -311,8 +305,8 @@ def test_a_known_isin_with_the_same_identifier_changes_nothing(database: Databas
     result = load_holdings(
         database,
         [
-            _fund("VXUS", _line("DELTA PLC", _ISIN_3, lei=_DELTA_LEI)),
-            _fund("DFAX", _line("Delta Public Limited Co", _ISIN_3, lei=_DELTA_LEI)),
+            _fund("WEST", _line("DELTA PLC", _ISIN_3, lei=_DELTA_LEI)),
+            _fund("EAST", _line("Delta Public Limited Co", _ISIN_3, lei=_DELTA_LEI)),
         ],
     )
 
@@ -327,8 +321,8 @@ def test_a_known_isin_without_identifier_changes_nothing(database: Database) -> 
     result = load_holdings(
         database,
         [
-            _fund("VXUS", _line("DELTA PLC", _ISIN_3, lei=_DELTA_LEI)),
-            _fund("DFAX", _line("Delta plc", _ISIN_3, lei="N/A")),
+            _fund("WEST", _line("DELTA PLC", _ISIN_3, lei=_DELTA_LEI)),
+            _fund("EAST", _line("Delta plc", _ISIN_3, lei="N/A")),
         ],
     )
 
@@ -342,8 +336,8 @@ def test_a_known_isin_fills_in_a_missing_identifier(database: Database) -> None:
     result = load_holdings(
         database,
         [
-            _fund("VXUS", _line("EPSILON SA", _ISIN_4)),
-            _fund("DFAX", _line("Epsilon S.A.", _ISIN_4, lei=_ALPHA_LEI)),
+            _fund("WEST", _line("EPSILON SA", _ISIN_4)),
+            _fund("EAST", _line("Epsilon S.A.", _ISIN_4, lei=_ALPHA_LEI)),
         ],
     )
 
@@ -359,9 +353,9 @@ def test_a_company_whose_identifier_was_filled_in_is_no_longer_found_by_name(
     load_holdings(
         database,
         [
-            _fund("VXUS", _line("EPSILON SA", _ISIN_4)),
+            _fund("WEST", _line("EPSILON SA", _ISIN_4)),
             _fund(
-                "DFAX",
+                "EAST",
                 _line("Epsilon S.A.", _ISIN_4, lei=_ALPHA_LEI),
                 _line("EPSILON SA", _ISIN_5),
                 _line("Epsilon Holding", _ISIN_1, lei=_ALPHA_LEI),
@@ -388,11 +382,11 @@ def test_an_identifier_that_belongs_to_another_company_goes_to_the_agent(
         database,
         [
             _fund(
-                "VXUS",
+                "WEST",
                 _line("DELTA PLC", _ISIN_3, lei=_DELTA_LEI),
                 _line("IOTA KK", _ISIN_5),
             ),
-            _fund("DFAX", _line("Iota KK", _ISIN_5, lei=_DELTA_LEI)),
+            _fund("EAST", _line("Iota KK", _ISIN_5, lei=_DELTA_LEI)),
         ],
     )
 
@@ -401,7 +395,7 @@ def test_an_identifier_that_belongs_to_another_company_goes_to_the_agent(
         Company(2, "IOTA KK", None),
     )
     (case,) = result.agent_cases
-    assert (case.fund, case.line.number) == ("DFAX", 1)
+    assert (case.fund, case.line.number) == ("EAST", 1)
     assert case.reason is AgentCaseReason.LEI_BELONGS_TO_ANOTHER_COMPANY
     assert case.company == Company(2, "IOTA KK", None)
     assert case.lei_owner == Company(1, "DELTA PLC", _DELTA_LEI)
@@ -413,8 +407,8 @@ def test_a_different_identifier_on_a_known_isin_goes_to_the_agent(database: Data
     result = load_holdings(
         database,
         [
-            _fund("VXUS", _line("THETA AG", _ISIN_5, lei=_THETA_LEI)),
-            _fund("DFAX", _line("Theta AG", _ISIN_5, lei=_ALPHA_LEI)),
+            _fund("WEST", _line("THETA AG", _ISIN_5, lei=_THETA_LEI)),
+            _fund("EAST", _line("Theta AG", _ISIN_5, lei=_ALPHA_LEI)),
         ],
     )
 
@@ -431,11 +425,11 @@ def test_a_different_identifier_names_the_company_that_has_it(database: Database
         database,
         [
             _fund(
-                "VXUS",
+                "WEST",
                 _line("THETA AG", _ISIN_5, lei=_THETA_LEI),
                 _line("DELTA PLC", _ISIN_3, lei=_DELTA_LEI),
             ),
-            _fund("DFAX", _line("Theta AG", _ISIN_5, lei=_DELTA_LEI)),
+            _fund("EAST", _line("Theta AG", _ISIN_5, lei=_DELTA_LEI)),
         ],
     )
 
@@ -453,11 +447,11 @@ def test_debt_and_derivatives_are_not_loaded_even_with_an_isin(
 ) -> None:
     """ADR 0006: the filing's own classification keeps these out of the universe."""
     result = load_holdings(
-        database, [_fund("VXUS", _line("SAMPLE TREASURY", _ISIN_1, category=category))]
+        database, [_fund("WEST", _line("SAMPLE TREASURY", _ISIN_1, category=category))]
     )
 
     assert _companies(database) == ()
-    assert _not_loaded(result) == [("VXUS", 1, NotLoadedReason.DEBT_OR_DERIVATIVE)]
+    assert _not_loaded(result) == [("WEST", 1, NotLoadedReason.DEBT_OR_DERIVATIVE)]
     assert result.securities == 0
 
 
@@ -474,10 +468,10 @@ def test_a_line_without_a_valid_isin_is_listed_and_not_loaded(
     database: Database, isin: str | None
 ) -> None:
     """It cannot become an instrument, and it must not vanish silently either."""
-    result = load_holdings(database, [_fund("VTI", _line("GAMMA INC", isin))])
+    result = load_holdings(database, [_fund("NORTH", _line("GAMMA INC", isin))])
 
     assert _companies(database) == ()
-    assert _not_loaded(result) == [("VTI", 1, NotLoadedReason.NO_VALID_ISIN)]
+    assert _not_loaded(result) == [("NORTH", 1, NotLoadedReason.NO_VALID_ISIN)]
 
 
 @pytest.mark.parametrize(
@@ -496,7 +490,7 @@ def test_every_other_known_category_is_loaded(
 ) -> None:
     """Nothing is left behind (ADR 0006): a valid ISIN outside debt and derivatives is loaded."""
     result = load_holdings(
-        database, [_fund("DFAX", _line("MU TRUST", _ISIN_1, category=category, label=label))]
+        database, [_fund("EAST", _line("MU TRUST", _ISIN_1, category=category, label=label))]
     )
 
     assert _instruments(database) == (Instrument(1, 1, _ISIN_1),)
@@ -507,13 +501,13 @@ def test_a_category_the_load_has_no_rule_for_stops_it(database: Database) -> Non
     """ADR 0009: loading it would be a guess, so nothing at all is written."""
     funds = [
         _fund(
-            "VXUS",
+            "WEST",
             _line("ALPHA CORP", _ISIN_1),
             _line("SAMPLE MORTGAGE TRUST", _ISIN_2, category="ABS-MBS"),
         )
     ]
 
-    with pytest.raises(UniverseError, match="VXUS line 2 .*category 'ABS-MBS'"):
+    with pytest.raises(UniverseError, match="WEST line 2 .*category 'ABS-MBS'"):
         load_holdings(database, funds)
 
     assert _companies(database) == ()
@@ -530,7 +524,7 @@ def test_a_receipt_is_not_loaded_when_its_company_is_there_by_identifier(
         database,
         [
             _fund(
-                "VXUS",
+                "WEST",
                 _line("ZETA LTD", _RECEIPT_ISIN, lei=_ALPHA_LEI, title="ZETA LTD ADR"),
                 _line("Zeta Limited", _ISIN_3, lei=_ALPHA_LEI),
             )
@@ -539,7 +533,7 @@ def test_a_receipt_is_not_loaded_when_its_company_is_there_by_identifier(
 
     assert _companies(database) == (Company(1, "Zeta Limited", _ALPHA_LEI),)
     assert _instruments(database) == (Instrument(1, 1, _ISIN_3),)
-    assert _not_loaded(result) == [("VXUS", 1, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED)]
+    assert _not_loaded(result) == [("WEST", 1, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED)]
     assert (result.receipts_recognised, result.receipts_kept, result.receipts_not_loaded) == (
         1,
         0,
@@ -553,7 +547,7 @@ def test_a_receipt_is_not_loaded_when_its_company_is_there_by_name(database: Dat
         database,
         [
             _fund(
-                "DFAX",
+                "EAST",
                 _line("Lambda Bhd", _RECEIPT_ISIN, category="OTHER", label="DEPOSITORY RECEIPT"),
                 _line("LAMBDA BHD", _ISIN_3, lei=_ALPHA_LEI),
             )
@@ -561,7 +555,7 @@ def test_a_receipt_is_not_loaded_when_its_company_is_there_by_name(database: Dat
     )
 
     assert _instruments(database) == (Instrument(1, 1, _ISIN_3),)
-    assert _not_loaded(result) == [("DFAX", 1, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED)]
+    assert _not_loaded(result) == [("EAST", 1, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED)]
 
 
 def test_a_receipt_is_matched_by_the_name_its_own_fund_files_for_the_share(
@@ -577,9 +571,9 @@ def test_a_receipt_is_matched_by_the_name_its_own_fund_files_for_the_share(
     result = load_holdings(
         database,
         [
-            _fund("VXUS", _line("Woori Financial Group Inc", _ISIN_3)),
+            _fund("WEST", _line("Woori Financial Group Inc", _ISIN_3)),
             _fund(
-                "DFAX",
+                "EAST",
                 _line("Woori Financial Group Inc.", _ISIN_3),
                 _line("Woori Financial Group Inc.", _RECEIPT_ISIN, category="OTHER", label="ADR"),
             ),
@@ -589,7 +583,7 @@ def test_a_receipt_is_matched_by_the_name_its_own_fund_files_for_the_share(
     # The stored name is still the first fund's spelling.
     assert _companies(database) == (Company(1, "Woori Financial Group Inc", None),)
     assert _instruments(database) == (Instrument(1, 1, _ISIN_3),)
-    assert _not_loaded(result) == [("DFAX", 2, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED)]
+    assert _not_loaded(result) == [("EAST", 2, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED)]
     assert (result.receipts_kept, result.receipts_not_loaded) == (0, 1)
 
 
@@ -605,9 +599,9 @@ def test_a_fund_s_own_spelling_counts_even_when_it_names_another_legal_form(
     result = load_holdings(
         database,
         [
-            _fund("VXUS", _line("BeOne Medicines Ltd", _ISIN_3, lei=_ALPHA_LEI)),
+            _fund("WEST", _line("BeOne Medicines Ltd", _ISIN_3, lei=_ALPHA_LEI)),
             _fund(
-                "DFAX",
+                "EAST",
                 _line("BeOne Medicines AG", _ISIN_3),
                 _line("BeOne Medicines AG", _RECEIPT_ISIN, category="OTHER", label="ADR"),
             ),
@@ -616,7 +610,7 @@ def test_a_fund_s_own_spelling_counts_even_when_it_names_another_legal_form(
 
     assert _companies(database) == (Company(1, "BeOne Medicines Ltd", _ALPHA_LEI),)
     assert _instruments(database) == (Instrument(1, 1, _ISIN_3),)
-    assert _not_loaded(result) == [("DFAX", 2, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED)]
+    assert _not_loaded(result) == [("EAST", 2, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED)]
 
 
 def test_a_receipt_whose_name_no_ordinary_line_carries_is_still_loaded(
@@ -630,9 +624,9 @@ def test_a_receipt_whose_name_no_ordinary_line_carries_is_still_loaded(
     result = load_holdings(
         database,
         [
-            _fund("VXUS", _line("Woori Financial Group Inc", _ISIN_3)),
+            _fund("WEST", _line("Woori Financial Group Inc", _ISIN_3)),
             _fund(
-                "DFAX",
+                "EAST",
                 _line("Woori Financial Group Inc.", _RECEIPT_ISIN, category="OTHER", label="ADR"),
             ),
         ],
@@ -645,41 +639,20 @@ def test_a_receipt_whose_name_no_ordinary_line_carries_is_still_loaded(
     assert (result.receipts_kept, result.receipts_not_loaded) == (1, 0)
 
 
-def test_a_receipt_only_the_sponsors_name_shows_is_not_loaded_beside_the_home_share(
+def test_a_receipt_that_nothing_in_the_filing_marks_is_loaded_as_a_second_security(
     database: Database,
 ) -> None:
-    """ADR 0020: Vanguard's title is cut before "ADR"; its own file names the receipt."""
+    """Neither a label nor wording says that the second line is a receipt.
+
+    ADR 0020 once read a sponsor's own file to recognise such a line. No such
+    file is read any more (ADR 0044), so a filer that cuts its titles short
+    gets a second security, to be dealt with by a decision.
+    """
     result = load_holdings(
         database,
         [
             _fund(
-                "VXUS",
-                _line("Latam Airlines Group SA", _ISIN_3, lei=_DELTA_LEI, title="LATAM AIRLINES"),
-                _line(
-                    "Latam Airlines Group SA",
-                    _RECEIPT_ISIN,
-                    lei=_DELTA_LEI,
-                    title="LATAM AIRLINES G",
-                    sponsor_name="Latam Airlines Group SA ADR",
-                ),
-            )
-        ],
-    )
-
-    assert _instruments(database) == (Instrument(1, 1, _ISIN_3),)
-    assert _not_loaded(result) == [("VXUS", 2, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED)]
-    assert (result.receipts_recognised, result.receipts_not_loaded) == (1, 1)
-
-
-def test_the_same_line_without_the_sponsors_name_is_loaded_as_a_second_security(
-    database: Database,
-) -> None:
-    """What happened before ADR 0020: nothing in the filing says that the line is a receipt."""
-    result = load_holdings(
-        database,
-        [
-            _fund(
-                "VXUS",
+                "WEST",
                 _line("Latam Airlines Group SA", _ISIN_3, lei=_DELTA_LEI, title="LATAM AIRLINES"),
                 _line(
                     "Latam Airlines Group SA",
@@ -695,36 +668,13 @@ def test_the_same_line_without_the_sponsors_name_is_loaded_as_a_second_security(
     assert result.receipts_recognised == 0
 
 
-def test_a_receipt_only_the_sponsors_name_shows_is_kept_when_it_is_the_only_line(
-    database: Database,
-) -> None:
-    """A Chinese company listed only in New York: recognised as a receipt, and loaded."""
-    result = load_holdings(
-        database,
-        [
-            _fund(
-                "VXUS",
-                _line(
-                    "PDD Holdings Inc",
-                    _RECEIPT_ISIN,
-                    title="PDD HOLDINGS INC",
-                    sponsor_name="PDD Holdings Inc. ADR",
-                ),
-            )
-        ],
-    )
-
-    assert _instruments(database) == (Instrument(1, 1, _RECEIPT_ISIN),)
-    assert (result.receipts_recognised, result.receipts_kept) == (1, 1)
-
-
 def test_a_receipt_is_loaded_when_its_company_has_no_other_line(database: Database) -> None:
     """Then the receipt is the company, as for a Chinese company listed only in New York."""
     result = load_holdings(
         database,
         [
             _fund(
-                "VXUS",
+                "WEST",
                 _line("ETA HOLDINGS LTD", _RECEIPT_ISIN, title="ETA HOLDINGS LTD SPONSORED ADR"),
                 _line("DELTA PLC", _ISIN_3, lei=_DELTA_LEI),
             )
@@ -751,12 +701,12 @@ def test_a_security_is_a_receipt_when_any_fund_says_so(database: Database) -> No
         database,
         [
             _fund(
-                "VXUS",
+                "WEST",
                 _line("ZETA LTD", _RECEIPT_ISIN, lei=_ALPHA_LEI),
                 _line("ZETA LTD", _ISIN_3, lei=_ALPHA_LEI),
             ),
             _fund(
-                "DFAX",
+                "EAST",
                 _line("Zeta Ltd", _RECEIPT_ISIN, lei=_ALPHA_LEI, category="OTHER", label="ADR"),
             ),
         ],
@@ -764,8 +714,8 @@ def test_a_security_is_a_receipt_when_any_fund_says_so(database: Database) -> No
 
     assert _instruments(database) == (Instrument(1, 1, _ISIN_3),)
     assert _not_loaded(result) == [
-        ("VXUS", 1, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED),
-        ("DFAX", 1, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED),
+        ("WEST", 1, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED),
+        ("EAST", 1, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED),
     ]
     assert result.receipts_recognised == 1
 
@@ -775,13 +725,13 @@ def test_a_receipt_waits_for_the_ordinary_lines_of_every_fund(database: Database
     result = load_holdings(
         database,
         [
-            _fund("VXUS", _line("ZETA LTD", _RECEIPT_ISIN, lei=_ALPHA_LEI, title="ZETA LTD ADR")),
-            _fund("DFAX", _line("Zeta Ltd", _ISIN_3, lei=_ALPHA_LEI)),
+            _fund("WEST", _line("ZETA LTD", _RECEIPT_ISIN, lei=_ALPHA_LEI, title="ZETA LTD ADR")),
+            _fund("EAST", _line("Zeta Ltd", _ISIN_3, lei=_ALPHA_LEI)),
         ],
     )
 
     assert _instruments(database) == (Instrument(1, 1, _ISIN_3),)
-    assert _not_loaded(result) == [("VXUS", 1, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED)]
+    assert _not_loaded(result) == [("WEST", 1, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED)]
 
 
 def test_two_receipts_of_a_company_without_other_lines_are_both_loaded(
@@ -792,7 +742,7 @@ def test_two_receipts_of_a_company_without_other_lines_are_both_loaded(
         database,
         [
             _fund(
-                "VXUS",
+                "WEST",
                 _line("SIGMA PJSC", _RECEIPT_ISIN, lei=_ALPHA_LEI, title="SIGMA PJSC ADR"),
                 _line("SIGMA PJSC", _SECOND_RECEIPT_ISIN, lei=_ALPHA_LEI, title="SIGMA PJSC GDR"),
             )
@@ -814,14 +764,14 @@ def _mixed_funds() -> list[FundHoldings]:
     """Return two funds that exercise every outcome a line can have."""
     return [
         _fund(
-            "VXUS",
+            "WEST",
             _line("DELTA PLC", _ISIN_3, lei=_DELTA_LEI),
             _line("SAMPLE TREASURY", _ISIN_2, category="DBT"),
             _line("ZETA LTD", _RECEIPT_ISIN, lei=_DELTA_LEI, title="DELTA PLC ADR"),
             _line("THETA AG", _ISIN_5, lei=_THETA_LEI),
         ),
         _fund(
-            "DFAX",
+            "EAST",
             _line("U.S. Dollar", None, category="OTHER", label="currency"),
             _line("Theta AG", _ISIN_5, lei=_ALPHA_LEI),
             _line("Epsilon SA", _ISIN_4),
@@ -855,9 +805,9 @@ def test_the_lines_not_loaded_are_reported_in_the_order_of_the_filings(
     result = load_holdings(database, _mixed_funds())
 
     assert _not_loaded(result) == [
-        ("VXUS", 2, NotLoadedReason.DEBT_OR_DERIVATIVE),
-        ("VXUS", 3, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED),
-        ("DFAX", 1, NotLoadedReason.NO_VALID_ISIN),
+        ("WEST", 2, NotLoadedReason.DEBT_OR_DERIVATIVE),
+        ("WEST", 3, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED),
+        ("EAST", 1, NotLoadedReason.NO_VALID_ISIN),
     ]
 
 
@@ -897,14 +847,14 @@ def test_a_later_load_builds_on_what_the_database_holds(database: Database) -> N
     """New lines are placed against companies an earlier load added."""
     load_holdings(
         database,
-        [_fund("VXUS", _line("DELTA PLC", _ISIN_3, lei=_DELTA_LEI), _line("BETA INC", _ISIN_1))],
+        [_fund("WEST", _line("DELTA PLC", _ISIN_3, lei=_DELTA_LEI), _line("BETA INC", _ISIN_1))],
     )
 
     result = load_holdings(
         database,
         [
             _fund(
-                "VXUS",
+                "WEST",
                 _line("Delta plc", _ISIN_4, lei=_DELTA_LEI),
                 _line("beta inc", _ISIN_2),
                 _line("Beta Inc", _ISIN_1, lei=_ALPHA_LEI),
@@ -932,7 +882,7 @@ def test_a_later_load_judges_a_receipt_by_the_ordinary_lines_of_its_own_run(
     """ADR 0009: a company met again through its own share still keeps its receipt out."""
     funds = [
         _fund(
-            "VXUS",
+            "WEST",
             _line("ZETA LTD", _ISIN_3, lei=_ALPHA_LEI),
             _line("ZETA LTD", _RECEIPT_ISIN, lei=_ALPHA_LEI, title="ZETA LTD ADR"),
             _line("ETA HOLDINGS LTD", _SECOND_RECEIPT_ISIN, title="ETA HOLDINGS LTD ADR"),
@@ -954,7 +904,7 @@ def test_a_row_the_database_refuses_leaves_it_untouched(database: Database) -> N
     """One unit of work for the whole load: all of it, or nothing."""
     funds = [
         _fund(
-            "VTI",
+            "NORTH",
             _line("ALPHA CORP", _ISIN_1, lei=_ALPHA_LEI),
             # A name of spaces only is stored as an empty name, which the schema refuses.
             _line("   ", _ISIN_2),
@@ -971,7 +921,7 @@ def test_a_row_the_database_refuses_leaves_it_untouched(database: Database) -> N
 def test_a_database_that_is_not_ready_is_refused(database_path: Path) -> None:
     """The load does not create a database; ``pyvalue db migrate`` does."""
     with pytest.raises(DatabaseError, match="run `pyvalue db migrate`"):
-        load_holdings(Database(database_path), [_fund("VTI", _line("ALPHA CORP", _ISIN_1))])
+        load_holdings(Database(database_path), [_fund("NORTH", _line("ALPHA CORP", _ISIN_1))])
 
     assert not database_path.exists()
 
@@ -994,8 +944,8 @@ def test_no_funds_is_a_load_that_does_nothing(database: Database) -> None:
 def _disputed_funds() -> list[FundHoldings]:
     """Return two funds that file different identifiers for one security."""
     return [
-        _fund("VXUS", _line("THETA AG", _ISIN_5, lei=_THETA_LEI)),
-        _fund("DFAX", _line("Theta AG", _ISIN_5, lei=_ALPHA_LEI)),
+        _fund("WEST", _line("THETA AG", _ISIN_5, lei=_THETA_LEI)),
+        _fund("EAST", _line("Theta AG", _ISIN_5, lei=_ALPHA_LEI)),
     ]
 
 
@@ -1067,7 +1017,7 @@ def test_a_correction_is_made_once(database: Database) -> None:
 
 def test_a_decision_gives_an_identifier_to_a_company_that_has_none(database: Database) -> None:
     """That counts as filling in, not as correcting."""
-    funds = [_fund("VXUS", _line("IOTA KK", _ISIN_5, lei="N/A"))]
+    funds = [_fund("WEST", _line("IOTA KK", _ISIN_5, lei="N/A"))]
     load_holdings(database, funds)
 
     result = load_holdings(database, funds, [_decision(_ISIN_5, _KAPPA_LEI)])
@@ -1084,7 +1034,7 @@ def test_a_decided_new_security_joins_the_company_that_has_the_identifier(
         database,
         [
             _fund(
-                "VXUS",
+                "WEST",
                 _line("DELTA PLC", _ISIN_3, lei=_DELTA_LEI),
                 _line("Delta Holdings", _ISIN_4, lei=_THETA_LEI),
             )
@@ -1103,13 +1053,13 @@ def test_a_sibling_security_with_the_old_identifier_is_reported_in_the_same_run(
     """Decisions come first, so the sibling is compared with the corrected identifier."""
     funds = [
         _fund(
-            "VXUS",
+            "WEST",
             # The sibling comes before the decided security, as the B share of
             # Guangdong Electric Power does in the real filing.
             _line("THETA AG", _ISIN_1, lei=_THETA_LEI, title="THETA AG-B"),
             _line("THETA AG", _ISIN_5, lei=_THETA_LEI, title="THETA AG-A"),
         ),
-        _fund("DFAX", _line("Theta AG", _ISIN_5, lei=_ALPHA_LEI)),
+        _fund("EAST", _line("Theta AG", _ISIN_5, lei=_ALPHA_LEI)),
     ]
     load_holdings(database, funds)
     decisions = [_decision(_ISIN_5, _ALPHA_LEI)]
@@ -1119,7 +1069,7 @@ def test_a_sibling_security_with_the_old_identifier_is_reported_in_the_same_run(
 
     assert _companies(database) == (Company(1, "THETA AG", _ALPHA_LEI),)
     (case,) = first.agent_cases
-    assert (case.fund, case.line.number, case.line.isin) == ("VXUS", 1, _ISIN_1)
+    assert (case.fund, case.line.number, case.line.isin) == ("WEST", 1, _ISIN_1)
     assert case.reason is AgentCaseReason.DIFFERENT_LEI
     assert second.agent_cases == first.agent_cases
 
@@ -1128,11 +1078,11 @@ def test_deciding_the_sibling_too_closes_the_case(database: Database) -> None:
     """ADR 0010: decide every security of the company that carries the wrong identifier."""
     funds = [
         _fund(
-            "VXUS",
+            "WEST",
             _line("THETA AG", _ISIN_1, lei=_THETA_LEI, title="THETA AG-B"),
             _line("THETA AG", _ISIN_5, lei=_THETA_LEI, title="THETA AG-A"),
         ),
-        _fund("DFAX", _line("Theta AG", _ISIN_5, lei=_ALPHA_LEI)),
+        _fund("EAST", _line("Theta AG", _ISIN_5, lei=_ALPHA_LEI)),
     ]
     load_holdings(database, funds)
 
@@ -1151,14 +1101,14 @@ def test_a_database_corrected_in_place_equals_one_built_from_scratch(
     """The decisions are an input of the load, so both ways give the same rows."""
     funds = [
         _fund(
-            "VXUS",
+            "WEST",
             _line("DELTA PLC", _ISIN_3, lei=_DELTA_LEI),
             _line("THETA AG", _ISIN_1, lei=_THETA_LEI, title="THETA AG-B"),
             _line("THETA AG", _ISIN_5, lei=_THETA_LEI, title="THETA AG-A"),
             _line("IOTA KK", _ISIN_4),
         ),
         _fund(
-            "DFAX",
+            "EAST",
             _line("Theta AG", _ISIN_5, lei=_ALPHA_LEI),
             _line("Iota KK", _ISIN_4, lei=_DELTA_LEI),
         ),
@@ -1191,7 +1141,7 @@ def test_a_decided_identifier_that_another_company_has_is_not_taken(database: Da
     """Two rows would become one company; merging rows is not the load's to do."""
     funds = [
         _fund(
-            "VXUS",
+            "WEST",
             _line("DELTA PLC", _ISIN_3, lei=_DELTA_LEI),
             _line("THETA AG", _ISIN_5, lei=_THETA_LEI),
         )
@@ -1220,7 +1170,7 @@ def test_a_decided_identifier_another_company_has_is_not_filled_in_either(
     """The same refusal for a company that has no identifier yet."""
     funds = [
         _fund(
-            "VXUS",
+            "WEST",
             _line("DELTA PLC", _ISIN_3, lei=_DELTA_LEI),
             _line("IOTA KK", _ISIN_5),
         )
@@ -1241,7 +1191,7 @@ def test_decisions_that_contradict_each_other_apply_the_first_and_report_the_sec
     """Two issuers for the securities of one company row: the row is not split."""
     funds = [
         _fund(
-            "VXUS",
+            "WEST",
             _line("THETA AG", _ISIN_1, lei=_THETA_LEI),
             _line("THETA AG", _ISIN_5, lei=_THETA_LEI),
         )
@@ -1267,7 +1217,7 @@ def test_after_a_correction_the_old_identifier_starts_a_company_of_its_own(
     load_holdings(database, _disputed_funds())
     funds = [
         *_disputed_funds(),
-        _fund("VTI", _line("Theta Old Co", _ISIN_1, lei=_THETA_LEI)),
+        _fund("NORTH", _line("Theta Old Co", _ISIN_1, lei=_THETA_LEI)),
     ]
 
     load_holdings(database, funds, [_decision(_ISIN_5, _ALPHA_LEI)])
@@ -1282,7 +1232,7 @@ def test_the_receipt_rule_uses_the_decided_identifier(database: Database) -> Non
     """A receipt filed with a wrong identifier is still recognised as its company's."""
     funds = [
         _fund(
-            "VXUS",
+            "WEST",
             _line("ZETA LTD", _ISIN_3, lei=_ALPHA_LEI),
             _line("ZETA DEPOSITARY CO", _RECEIPT_ISIN, lei=_THETA_LEI, title="ZETA ADR"),
         )
@@ -1291,7 +1241,7 @@ def test_the_receipt_rule_uses_the_decided_identifier(database: Database) -> Non
     result = load_holdings(database, funds, [_decision(_RECEIPT_ISIN, _ALPHA_LEI)])
 
     assert _instruments(database) == (Instrument(1, 1, _ISIN_3),)
-    assert _not_loaded(result) == [("VXUS", 2, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED)]
+    assert _not_loaded(result) == [("WEST", 2, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED)]
 
 
 def test_a_decision_for_a_security_no_fund_holds_changes_nothing(database: Database) -> None:
@@ -1307,7 +1257,7 @@ def test_a_decision_does_not_make_a_line_loadable(database: Database) -> None:
     """Debt stays out whatever is decided about its issuer."""
     result = load_holdings(
         database,
-        [_fund("VXUS", _line("SAMPLE TREASURY", _ISIN_1, category="DBT"))],
+        [_fund("WEST", _line("SAMPLE TREASURY", _ISIN_1, category="DBT"))],
         [_decision(_ISIN_1, _KAPPA_LEI)],
     )
 
@@ -1334,8 +1284,8 @@ _PLACEHOLDER: str = "New Issuer: BB Company ID:68830100"
 def _placeholder_funds() -> list[FundHoldings]:
     """Return two funds that hold one security; the first files a placeholder for its issuer."""
     return [
-        _fund("VXUS", _line(_PLACEHOLDER, _ISIN_5, lei=_THETA_LEI)),
-        _fund("DFAX", _line("Theta AG", _ISIN_5, lei=_THETA_LEI)),
+        _fund("WEST", _line(_PLACEHOLDER, _ISIN_5, lei=_THETA_LEI)),
+        _fund("EAST", _line("Theta AG", _ISIN_5, lei=_THETA_LEI)),
     ]
 
 
@@ -1390,7 +1340,7 @@ def test_a_company_found_by_its_identifier_is_given_the_decided_name(database: D
         database,
         [
             _fund(
-                "VXUS",
+                "WEST",
                 _line("THETA AG", _ISIN_1, lei=_THETA_LEI, title="THETA AG-A"),
                 _line(_PLACEHOLDER, _ISIN_5, lei=_THETA_LEI, title="THETA AG-B"),
             )
@@ -1407,14 +1357,14 @@ def test_a_later_line_joins_under_the_decided_name_and_not_under_the_placeholder
     database: Database,
 ) -> None:
     """A renamed company without an identifier is found by its new name only."""
-    load_holdings(database, [_fund("VXUS", _line(_PLACEHOLDER, _ISIN_1))])
+    load_holdings(database, [_fund("WEST", _line(_PLACEHOLDER, _ISIN_1))])
 
     result = load_holdings(
         database,
         [
-            _fund("VXUS", _line(_PLACEHOLDER, _ISIN_1)),
+            _fund("WEST", _line(_PLACEHOLDER, _ISIN_1)),
             _fund(
-                "DFAX",
+                "EAST",
                 # The decided name in another case: the same company.
                 _line("BETA INC", _ISIN_2),
                 # The placeholder again, for another security: it leads nowhere now.
@@ -1438,8 +1388,8 @@ def test_a_placeholder_hides_a_company_from_its_receipt(database: Database) -> N
     result = load_holdings(
         database,
         [
-            _fund("VXUS", _line(_PLACEHOLDER, _ISIN_3)),
-            _fund("DFAX", _line("Zeta Ltd", _RECEIPT_ISIN, category="OTHER", label="ADR")),
+            _fund("WEST", _line(_PLACEHOLDER, _ISIN_3)),
+            _fund("EAST", _line("Zeta Ltd", _RECEIPT_ISIN, category="OTHER", label="ADR")),
         ],
     )
 
@@ -1452,22 +1402,22 @@ def test_a_receipt_of_a_company_named_by_decision_is_not_loaded(database: Databa
     result = load_holdings(
         database,
         [
-            _fund("VXUS", _line(_PLACEHOLDER, _ISIN_3)),
-            _fund("DFAX", _line("Zeta Ltd", _RECEIPT_ISIN, category="OTHER", label="ADR")),
+            _fund("WEST", _line(_PLACEHOLDER, _ISIN_3)),
+            _fund("EAST", _line("Zeta Ltd", _RECEIPT_ISIN, category="OTHER", label="ADR")),
         ],
         name_decisions=[_name_decision(_ISIN_3, "Zeta Ltd")],
     )
 
     assert _companies(database) == (Company(1, "Zeta Ltd", None),)
     assert _instruments(database) == (Instrument(1, 1, _ISIN_3),)
-    assert _not_loaded(result) == [("DFAX", 1, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED)]
+    assert _not_loaded(result) == [("EAST", 1, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED)]
 
 
 def _two_securities_of_one_company() -> list[FundHoldings]:
     """Return one fund that holds two securities of a company, joined by its identifier."""
     return [
         _fund(
-            "VXUS",
+            "WEST",
             _line(_PLACEHOLDER, _ISIN_1, lei=_THETA_LEI, title="THETA AG-A"),
             _line(_PLACEHOLDER, _ISIN_5, lei=_THETA_LEI, title="THETA AG-B"),
         )
@@ -1508,7 +1458,7 @@ def test_name_decisions_that_contradict_each_other_are_refused_on_a_loaded_datab
 ) -> None:
     """The same refusal when the company is already there; it keeps the name it had."""
     load_holdings(database, _two_securities_of_one_company())
-    funds = [*_two_securities_of_one_company(), _fund("DFAX", _line("Gamma Inc", _ISIN_3))]
+    funds = [*_two_securities_of_one_company(), _fund("EAST", _line("Gamma Inc", _ISIN_3))]
     names = [_name_decision(_ISIN_1, "Theta AG"), _name_decision(_ISIN_5, "Theta SE")]
 
     with pytest.raises(UniverseError, match="are securities of one company"):
@@ -1535,7 +1485,7 @@ def test_a_name_decision_does_not_make_a_line_loadable(database: Database) -> No
     """A line that is debt stays out, whatever the names file says about its ISIN."""
     result = load_holdings(
         database,
-        [_fund("VXUS", _line(_PLACEHOLDER, _ISIN_5, category="DBT"))],
+        [_fund("WEST", _line(_PLACEHOLDER, _ISIN_5, category="DBT"))],
         name_decisions=[_name_decision(_ISIN_5, "Theta AG")],
     )
 
@@ -1556,8 +1506,8 @@ def test_two_name_decisions_for_one_security_are_refused(database: Database) -> 
 def test_both_kinds_of_decision_apply_to_one_company(database: Database) -> None:
     """A company can need its identifier settled and its name given in the same run."""
     funds = [
-        _fund("VXUS", _line(_PLACEHOLDER, _ISIN_5, lei=_THETA_LEI)),
-        _fund("DFAX", _line("Theta AG", _ISIN_5, lei=_ALPHA_LEI)),
+        _fund("WEST", _line(_PLACEHOLDER, _ISIN_5, lei=_THETA_LEI)),
+        _fund("EAST", _line("Theta AG", _ISIN_5, lei=_ALPHA_LEI)),
     ]
     load_holdings(database, funds)
 
@@ -1579,13 +1529,13 @@ def test_a_database_renamed_in_place_equals_one_built_from_scratch(
     """The names are an input of the load, so both ways give the same rows."""
     funds = [
         _fund(
-            "VXUS",
+            "WEST",
             _line("DELTA PLC", _ISIN_3, lei=_DELTA_LEI),
             _line(_PLACEHOLDER, _ISIN_1, lei=_THETA_LEI, title="THETA AG-B"),
             _line(_PLACEHOLDER, _ISIN_5, lei=_THETA_LEI, title="THETA AG-A"),
             _line("New Issuer: BB Company ID:2", _ISIN_4),
         ),
-        _fund("DFAX", _line("Theta AG", _ISIN_5, lei=_THETA_LEI), _line("Iota KK", _ISIN_4)),
+        _fund("EAST", _line("Theta AG", _ISIN_5, lei=_THETA_LEI), _line("Iota KK", _ISIN_4)),
     ]
     names = [
         _name_decision(_ISIN_1, "Theta AG"),
@@ -1622,11 +1572,11 @@ def _receipt_and_share_funds() -> list[FundHoldings]:
     """
     return [
         _fund(
-            "VXUS",
+            "WEST",
             _line("Kappa Ltd", _RECEIPT_ISIN, lei=_KAPPA_LEI),
             _line("Delta PLC", _ISIN_3, lei=_DELTA_LEI),
         ),
-        _fund("DFAX", _line("Kappa Ltd", _ISIN_1, lei=_KAPPA_LEI)),
+        _fund("EAST", _line("Kappa Ltd", _ISIN_1, lei=_KAPPA_LEI)),
     ]
 
 
@@ -1659,7 +1609,7 @@ def test_an_excluded_security_is_not_loaded_and_its_company_stays_on_its_other_s
         Company(2, "Kappa Ltd", _KAPPA_LEI),
     )
     assert _instruments(database) == (Instrument(1, 1, _ISIN_3), Instrument(2, 2, _ISIN_1))
-    assert _not_loaded(result) == [("VXUS", 1, NotLoadedReason.EXCLUDED_BY_DECISION)]
+    assert _not_loaded(result) == [("WEST", 1, NotLoadedReason.EXCLUDED_BY_DECISION)]
     assert result.not_loaded_for(NotLoadedReason.EXCLUDED_BY_DECISION) == 1
     # The excluded security is not one of the securities the load counts.
     assert (result.exclusions_used, result.securities) == (1, 2)
@@ -1669,7 +1619,7 @@ def test_a_company_whose_only_security_is_excluded_is_not_loaded(database: Datab
     """Nothing is left that could bring the company in."""
     result = load_holdings(
         database,
-        [_fund("VXUS", _line("Kappa Ltd", _RECEIPT_ISIN, lei=_KAPPA_LEI))],
+        [_fund("WEST", _line("Kappa Ltd", _RECEIPT_ISIN, lei=_KAPPA_LEI))],
         exclusions=[_exclusion(_RECEIPT_ISIN)],
     )
 
@@ -1683,15 +1633,15 @@ def test_every_line_of_an_excluded_security_is_left_out(database: Database) -> N
     result = load_holdings(
         database,
         [
-            _fund("VXUS", _line("Kappa Ltd", _RECEIPT_ISIN, lei=_KAPPA_LEI)),
-            _fund("DFAX", _line("KAPPA LIMITED", _RECEIPT_ISIN, category="OTHER", label="ADR")),
+            _fund("WEST", _line("Kappa Ltd", _RECEIPT_ISIN, lei=_KAPPA_LEI)),
+            _fund("EAST", _line("KAPPA LIMITED", _RECEIPT_ISIN, category="OTHER", label="ADR")),
         ],
         exclusions=[_exclusion(_RECEIPT_ISIN)],
     )
 
     assert _not_loaded(result) == [
-        ("VXUS", 1, NotLoadedReason.EXCLUDED_BY_DECISION),
-        ("DFAX", 1, NotLoadedReason.EXCLUDED_BY_DECISION),
+        ("WEST", 1, NotLoadedReason.EXCLUDED_BY_DECISION),
+        ("EAST", 1, NotLoadedReason.EXCLUDED_BY_DECISION),
     ]
     # Taken out before the receipts are sorted: it is not counted as a receipt.
     assert (result.exclusions_used, result.receipts_recognised) == (1, 0)
@@ -1704,9 +1654,9 @@ def test_an_excluded_line_is_not_a_line_of_its_company_in_the_receipt_rule(
     result = load_holdings(
         database,
         [
-            _fund("VXUS", _line("Kappa Ltd", _ISIN_1, lei=_KAPPA_LEI)),
+            _fund("WEST", _line("Kappa Ltd", _ISIN_1, lei=_KAPPA_LEI)),
             _fund(
-                "DFAX",
+                "EAST",
                 _line("Kappa Ltd", _RECEIPT_ISIN, lei=_KAPPA_LEI, category="OTHER", label="GDR"),
             ),
         ],
@@ -1721,11 +1671,11 @@ def test_a_line_left_out_anyway_keeps_its_own_reason(database: Database) -> None
     """Debt stays debt in the report, whatever the exclusions say about its ISIN."""
     result = load_holdings(
         database,
-        [_fund("VXUS", _line("SAMPLE TREASURY", _ISIN_5, category="DBT"))],
+        [_fund("WEST", _line("SAMPLE TREASURY", _ISIN_5, category="DBT"))],
         exclusions=[_exclusion(_ISIN_5)],
     )
 
-    assert _not_loaded(result) == [("VXUS", 1, NotLoadedReason.DEBT_OR_DERIVATIVE)]
+    assert _not_loaded(result) == [("WEST", 1, NotLoadedReason.DEBT_OR_DERIVATIVE)]
     assert result.exclusions_used == 0
 
 
@@ -1743,7 +1693,7 @@ def test_a_database_that_holds_an_excluded_security_is_refused(database: Databas
     load_holdings(database, _receipt_and_share_funds())
     before = (_companies(database), _instruments(database))
     # A new line in the same run, to show that nothing at all is written.
-    funds = [*_receipt_and_share_funds(), _fund("VTI", _line("Gamma Inc", _ISIN_2))]
+    funds = [*_receipt_and_share_funds(), _fund("NORTH", _line("Gamma Inc", _ISIN_2))]
 
     with pytest.raises(UniverseError) as raised:
         load_holdings(database, funds, exclusions=[_exclusion(_RECEIPT_ISIN)])
@@ -1793,8 +1743,8 @@ def test_loading_with_an_exclusion_equals_loading_filings_without_those_lines(
     load_holdings(
         other,
         [
-            _fund("VXUS", _line("Delta PLC", _ISIN_3, lei=_DELTA_LEI)),
-            _fund("DFAX", _line("Kappa Ltd", _ISIN_1, lei=_KAPPA_LEI)),
+            _fund("WEST", _line("Delta PLC", _ISIN_3, lei=_DELTA_LEI)),
+            _fund("EAST", _line("Kappa Ltd", _ISIN_1, lei=_KAPPA_LEI)),
         ],
     )
 
@@ -1821,7 +1771,7 @@ def _receipt_only_funds() -> list[FundHoldings]:
     """Return one fund that holds a company through its labelled receipt only."""
     return [
         _fund(
-            "DFAX",
+            "EAST",
             _line("KT CORPORATION", _RECEIPT_ISIN, lei=_KAPPA_LEI, category="OTHER", label="ADR"),
         )
     ]
@@ -1857,8 +1807,8 @@ def test_a_swapped_receipt_joins_the_share_another_fund_holds(database: Database
     result = load_holdings(
         database,
         [
-            _fund("VXUS", _line("Kanzhun Ltd", _RECEIPT_ISIN, lei=_KAPPA_LEI)),
-            _fund("DFAX", _line("Kanzhun Ltd", _ISIN_1, lei=_KAPPA_LEI)),
+            _fund("WEST", _line("Kanzhun Ltd", _RECEIPT_ISIN, lei=_KAPPA_LEI)),
+            _fund("EAST", _line("Kanzhun Ltd", _ISIN_1, lei=_KAPPA_LEI)),
         ],
         ordinary_shares=[_ordinary_share(_RECEIPT_ISIN, _ISIN_1)],
     )
@@ -1873,8 +1823,8 @@ def test_two_receipts_of_a_company_are_read_as_one_share(database: Database) -> 
     result = load_holdings(
         database,
         [
-            _fund("VXUS", _line("PhosAgro PJSC", _SECOND_RECEIPT_ISIN, lei=_KAPPA_LEI)),
-            _fund("DFAX", _line("PHOSAGRO PJSC", _RECEIPT_ISIN)),
+            _fund("WEST", _line("PhosAgro PJSC", _SECOND_RECEIPT_ISIN, lei=_KAPPA_LEI)),
+            _fund("EAST", _line("PHOSAGRO PJSC", _RECEIPT_ISIN)),
         ],
         ordinary_shares=[
             _ordinary_share(_RECEIPT_ISIN, _ISIN_3),
@@ -1895,7 +1845,7 @@ def test_a_swapped_line_is_a_line_of_its_company_in_the_receipt_rule(
         database,
         [
             _fund(
-                "DFAX",
+                "EAST",
                 _line("Kappa Ltd", _RECEIPT_ISIN, lei=_KAPPA_LEI, category="OTHER", label="ADR"),
                 _line(
                     "Kappa Ltd", _SECOND_RECEIPT_ISIN, lei=_KAPPA_LEI, category="OTHER", label="GDR"
@@ -1906,7 +1856,7 @@ def test_a_swapped_line_is_a_line_of_its_company_in_the_receipt_rule(
     )
 
     assert _instruments(database) == (Instrument(1, 1, _ISIN_3),)
-    assert _not_loaded(result) == [("DFAX", 2, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED)]
+    assert _not_loaded(result) == [("EAST", 2, NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED)]
 
 
 def test_a_share_named_as_ordinary_is_no_receipt_whatever_a_line_says(
@@ -1916,9 +1866,9 @@ def test_a_share_named_as_ordinary_is_no_receipt_whatever_a_line_says(
     result = load_holdings(
         database,
         [
-            _fund("VXUS", _line("Kappa Ltd", _ISIN_3, lei=_KAPPA_LEI, title="KAPPA LTD-CDI")),
+            _fund("WEST", _line("Kappa Ltd", _ISIN_3, lei=_KAPPA_LEI, title="KAPPA LTD-CDI")),
             _fund(
-                "DFAX",
+                "EAST",
                 _line("Kappa Ltd", _RECEIPT_ISIN, lei=_KAPPA_LEI, category="OTHER", label="ADR"),
             ),
         ],
@@ -1935,7 +1885,7 @@ def test_decisions_for_a_swapped_company_are_keyed_by_the_ordinary_share(
     """The line is a line of the share, so that is the ISIN the other files speak of."""
     result = load_holdings(
         database,
-        [_fund("VXUS", _line(_PLACEHOLDER, _RECEIPT_ISIN, lei=_THETA_LEI))],
+        [_fund("WEST", _line(_PLACEHOLDER, _RECEIPT_ISIN, lei=_THETA_LEI))],
         [_decision(_ISIN_3, _KAPPA_LEI)],
         [_name_decision(_ISIN_3, "Kappa Ltd")],
         ordinary_shares=[_ordinary_share(_RECEIPT_ISIN, _ISIN_3)],
@@ -2039,11 +1989,11 @@ def test_a_swapped_line_that_is_debt_keeps_its_own_reason(database: Database) ->
     """A swap does not make a line loadable."""
     result = load_holdings(
         database,
-        [_fund("VXUS", _line("SAMPLE TREASURY", _RECEIPT_ISIN, category="DBT"))],
+        [_fund("WEST", _line("SAMPLE TREASURY", _RECEIPT_ISIN, category="DBT"))],
         ordinary_shares=[_ordinary_share(_RECEIPT_ISIN, _ISIN_3)],
     )
 
-    assert _not_loaded(result) == [("VXUS", 1, NotLoadedReason.DEBT_OR_DERIVATIVE)]
+    assert _not_loaded(result) == [("WEST", 1, NotLoadedReason.DEBT_OR_DERIVATIVE)]
     assert result.ordinary_shares_used == 0
 
 
@@ -2054,7 +2004,7 @@ def test_loading_with_a_swap_equals_loading_filings_that_carry_the_ordinary_shar
     load_holdings(
         database,
         [
-            _fund("VXUS", _line("Delta PLC", _ISIN_4, lei=_DELTA_LEI)),
+            _fund("WEST", _line("Delta PLC", _ISIN_4, lei=_DELTA_LEI)),
             *_receipt_only_funds(),
         ],
         ordinary_shares=[_ordinary_share(_RECEIPT_ISIN, _ISIN_3)],
@@ -2065,8 +2015,8 @@ def test_loading_with_a_swap_equals_loading_filings_that_carry_the_ordinary_shar
     load_holdings(
         other,
         [
-            _fund("VXUS", _line("Delta PLC", _ISIN_4, lei=_DELTA_LEI)),
-            _fund("DFAX", _line("KT CORPORATION", _ISIN_3, lei=_KAPPA_LEI)),
+            _fund("WEST", _line("Delta PLC", _ISIN_4, lei=_DELTA_LEI)),
+            _fund("EAST", _line("KT CORPORATION", _ISIN_3, lei=_KAPPA_LEI)),
         ],
     )
 
@@ -2088,6 +2038,351 @@ def test_a_second_run_with_the_same_swap_changes_nothing(database: Database) -> 
         0,
         1,
     )
+
+
+# --- A security added by hand (ADR 0039, ADR 0044) ---------------------------------------
+
+_ADDED_ISIN: str = "KR70000P0005"
+_PI_LEI: str = "549300PI000000000010"
+
+
+def _addition(
+    isin: str = _ADDED_ISIN, name: str = "Pi Semiconductor Inc", lei: str | None = _PI_LEI
+) -> Addition:
+    """Build a row of the hand-kept list: a made-up company no fund holds."""
+    return Addition(
+        isin=isin,
+        name=name,
+        lei=lei,
+        decided_on=date(2026, 12, 6),
+        evidence="Made up for a test",
+    )
+
+
+def _share_funds() -> list[FundHoldings]:
+    """One fund with two ordinary shares: one company with an identifier, one without."""
+    return [
+        _fund(
+            "WEST",
+            _line("Delta PLC", _ISIN_3, lei=_DELTA_LEI),
+            _line("Beta Inc", _ISIN_1),
+        )
+    ]
+
+
+def test_a_security_added_by_hand_gets_a_company_and_an_instrument_and_no_holding_line(
+    database: Database,
+) -> None:
+    """No fund holds it, so nothing is recorded in ``holding``; it is counted apart."""
+    result = load_holdings(database, _share_funds(), additions=[_addition()])
+
+    assert _companies(database) == (
+        Company(1, "Delta PLC", _DELTA_LEI),
+        Company(2, "Beta Inc", None),
+        Company(3, "Pi Semiconductor Inc", _PI_LEI),
+    )
+    assert _instruments(database) == (
+        Instrument(1, 1, _ISIN_3),
+        Instrument(2, 2, _ISIN_1),
+        Instrument(3, 3, _ADDED_ISIN),
+    )
+    with database.unit_of_work() as work:
+        assert [row.instrument_id for row in work.holdings.all()] == [1, 2]
+    assert (result.added_by_hand, result.holdings_stored) == (1, 2)
+    assert (result.companies_added, result.instruments_added) == (3, 3)
+    # The security has no line, and still it is not left over.
+    assert result.instruments_left_over == 0
+
+
+def test_a_security_added_by_hand_comes_after_every_line_of_every_fund(
+    database: Database,
+) -> None:
+    """The funds' lines are placed first, so their ids do not depend on the list."""
+    funds = [*_share_funds(), _fund("EAST", _line("Theta AG", _ISIN_5, lei=_THETA_LEI))]
+
+    load_holdings(database, funds, additions=[_addition()])
+
+    assert [company.name for company in _companies(database)] == [
+        "Delta PLC",
+        "Beta Inc",
+        "Theta AG",
+        "Pi Semiconductor Inc",
+    ]
+    assert _instruments(database)[-1] == Instrument(4, 4, _ADDED_ISIN)
+
+
+def test_an_added_security_joins_the_company_a_fund_names_by_its_identifier(
+    database: Database,
+) -> None:
+    """A second share class of a company the fund holds: one company, the fund's spelling."""
+    row = _addition(name="Delta Public Limited Company", lei=_DELTA_LEI)
+
+    result = load_holdings(database, _share_funds(), additions=[row])
+
+    assert _companies(database) == (
+        Company(1, "Delta PLC", _DELTA_LEI),
+        Company(2, "Beta Inc", None),
+    )
+    assert _instruments(database)[-1] == Instrument(3, 1, _ADDED_ISIN)
+    assert (result.joined_by_lei, result.companies_added) == (1, 2)
+
+
+def test_an_added_security_without_an_identifier_joins_a_company_of_its_name_that_has_none(
+    database: Database,
+) -> None:
+    """The join by name of ADR 0006, case and spacing aside."""
+    result = load_holdings(
+        database, _share_funds(), additions=[_addition(name="BETA INC", lei=None)]
+    )
+
+    assert _instruments(database)[-1] == Instrument(3, 2, _ADDED_ISIN)
+    assert [company.name for company in _companies(database)] == ["Delta PLC", "Beta Inc"]
+    assert result.joined_by_name == 1
+
+
+def test_an_added_security_without_an_identifier_does_not_join_a_company_that_has_one(
+    database: Database,
+) -> None:
+    """Only companies without an identifier are found by name (ADR 0006).
+
+    So a row that leaves out the identifier of a company the fund files with
+    one starts a second company of that name. The row has to state it.
+    """
+    load_holdings(database, _share_funds(), additions=[_addition(name="Delta PLC", lei=None)])
+
+    assert _companies(database) == (
+        Company(1, "Delta PLC", _DELTA_LEI),
+        Company(2, "Beta Inc", None),
+        Company(3, "Delta PLC", None),
+    )
+
+
+def test_the_receipt_rule_does_not_see_the_list(database: Database) -> None:
+    """A hand-added share never changes what happens to a line of a fund.
+
+    The fund holds a company through a receipt alone, and the list adds the
+    company's own share. The receipt is still kept as the company's line: to
+    have it read as the share, the tool is the file of ordinary shares.
+    """
+    funds = [
+        _fund(
+            "WEST",
+            _line("Kappa Ltd", _RECEIPT_ISIN, lei=_KAPPA_LEI, category="OTHER", label="ADR"),
+        )
+    ]
+
+    result = load_holdings(database, funds, additions=[_addition(name="Kappa Ltd", lei=_KAPPA_LEI)])
+
+    assert (result.receipts_kept, result.receipts_not_loaded) == (1, 0)
+    assert _not_loaded(result) == []
+    assert _instruments(database) == (
+        Instrument(1, 1, _RECEIPT_ISIN),
+        Instrument(2, 1, _ADDED_ISIN),
+    )
+
+
+def test_a_second_run_with_the_same_list_changes_nothing(database: Database) -> None:
+    """The security is there already, and its row says nothing new."""
+    load_holdings(database, _share_funds(), additions=[_addition()])
+    before = (_companies(database), _instruments(database))
+
+    again = load_holdings(database, _share_funds(), additions=[_addition()])
+
+    assert (_companies(database), _instruments(database)) == before
+    assert (again.companies_added, again.instruments_added) == (0, 0)
+    assert (again.joined_by_lei, again.joined_by_name, again.leis_filled) == (0, 0, 0)
+    # The list is counted the same on every run.
+    assert (again.added_by_hand, again.instruments_left_over) == (1, 0)
+
+
+def test_a_row_added_later_gives_the_database_a_rebuild_gives(
+    database: Database, tmp_path: Path
+) -> None:
+    """Because the list is placed last, adding a row needs no rebuild."""
+    load_holdings(database, _share_funds())
+    load_holdings(database, _share_funds(), additions=[_addition()])
+    other_path = tmp_path / "other.db"
+    migrate(other_path)
+    other = Database(other_path)
+    load_holdings(other, _share_funds(), additions=[_addition()])
+
+    assert _companies(database) == _companies(other)
+    assert _instruments(database) == _instruments(other)
+
+
+def test_a_row_that_gains_an_identifier_fills_it_in(database: Database) -> None:
+    """The company was added without one; the corrected row supplies it."""
+    load_holdings(database, _share_funds(), additions=[_addition(lei=None)])
+
+    again = load_holdings(database, _share_funds(), additions=[_addition()])
+
+    assert _companies(database)[-1] == Company(3, "Pi Semiconductor Inc", _PI_LEI)
+    assert again.leis_filled == 1
+
+
+def test_a_row_that_gives_its_security_another_identifier_stops_the_load(
+    database: Database,
+) -> None:
+    """The load does not move a security between companies; the row has to be corrected."""
+    load_holdings(database, _share_funds(), additions=[_addition()])
+    before = (_companies(database), _instruments(database))
+    # A new line in the same run, to show that nothing at all is written.
+    funds = [*_share_funds(), _fund("EAST", _line("Gamma Inc", _ISIN_2))]
+
+    with pytest.raises(UniverseError) as raised:
+        load_holdings(database, funds, additions=[_addition(lei=_THETA_LEI)])
+
+    message = str(raised.value)
+    assert f"the hand-kept list gives {_ADDED_ISIN} the legal-entity identifier {_THETA_LEI}" in (
+        message
+    )
+    assert f"under 'Pi Semiconductor Inc' with {_PI_LEI}" in message
+    assert "correct the row of added.csv" in message
+    assert (_companies(database), _instruments(database)) == before
+
+
+def test_a_row_whose_identifier_belongs_to_another_company_stops_the_load(
+    database: Database,
+) -> None:
+    """Giving it to the security's company would make two companies share an identifier."""
+    load_holdings(database, _share_funds(), additions=[_addition(lei=None)])
+    before = _companies(database)
+
+    with pytest.raises(UniverseError) as raised:
+        load_holdings(database, _share_funds(), additions=[_addition(lei=_DELTA_LEI)])
+
+    message = str(raised.value)
+    assert f"{_DELTA_LEI}, which belongs to 'Delta PLC'" in message
+    assert "holds the security under 'Pi Semiconductor Inc'" in message
+    assert _companies(database) == before
+
+
+def test_a_security_a_fund_holds_may_not_be_on_the_list(database: Database) -> None:
+    """ADR 0039: the row is no longer needed, and it would hide the day the fund sells."""
+    with pytest.raises(UniverseError) as raised:
+        load_holdings(database, _share_funds(), additions=[_addition(isin=_ISIN_3)])
+
+    message = str(raised.value)
+    assert "the hand-kept list names a security a fund holds" in message
+    assert f"{_ISIN_3} (WEST line 1)" in message
+    assert "Take its row out of added.csv" in message
+    assert _companies(database) == ()
+
+
+def test_a_share_a_fund_holds_through_a_paired_receipt_counts_as_held(
+    database: Database,
+) -> None:
+    """The line is read as the ordinary share, so the share is one the fund holds."""
+    with pytest.raises(UniverseError, match="names a security a fund holds") as raised:
+        load_holdings(
+            database,
+            _receipt_only_funds(),
+            ordinary_shares=[_ordinary_share(_RECEIPT_ISIN, _ISIN_3)],
+            additions=[_addition(isin=_ISIN_3)],
+        )
+
+    assert _ISIN_3 in str(raised.value)
+    assert _companies(database) == ()
+
+
+def test_a_receipt_a_fund_holds_and_does_not_load_counts_as_held(database: Database) -> None:
+    """The fund holds it all the same, whatever the receipt rule does with the line."""
+    with pytest.raises(UniverseError, match="names a security a fund holds"):
+        load_holdings(
+            database, _receipt_and_share_funds(), additions=[_addition(isin=_RECEIPT_ISIN)]
+        )
+
+    assert _companies(database) == ()
+
+
+def test_a_security_that_is_added_and_kept_out_is_refused(database: Database) -> None:
+    """One file says in, the other says out."""
+    with pytest.raises(UniverseError, match="the files contradict each other") as raised:
+        load_holdings(
+            database,
+            _share_funds(),
+            exclusions=[_exclusion(_ADDED_ISIN)],
+            additions=[_addition()],
+        )
+
+    assert f"{_ADDED_ISIN}: added to the universe by one decisions file and kept out" in str(
+        raised.value
+    )
+    assert _companies(database) == ()
+
+
+def test_a_security_that_is_added_and_paired_as_a_receipt_is_refused(
+    database: Database,
+) -> None:
+    """Left in, the first load would add it and every later one would refuse the database."""
+    with pytest.raises(UniverseError, match="the files contradict each other") as raised:
+        load_holdings(
+            database,
+            _share_funds(),
+            ordinary_shares=[_ordinary_share(_ADDED_ISIN, _ISIN_5)],
+            additions=[_addition()],
+        )
+
+    assert "read as an ordinary share by another" in str(raised.value)
+    assert _companies(database) == ()
+
+
+def test_a_decision_on_the_name_or_the_identifier_of_an_added_security_is_refused(
+    database: Database,
+) -> None:
+    """The list states both itself: one fact, one place."""
+    with pytest.raises(UniverseError, match="states the name and the identifier itself"):
+        load_holdings(
+            database,
+            _share_funds(),
+            name_decisions=[_name_decision(_ADDED_ISIN, "Pi Semi")],
+            additions=[_addition()],
+        )
+    with pytest.raises(UniverseError, match="states the name and the identifier itself"):
+        load_holdings(
+            database,
+            _share_funds(),
+            [_decision(_ADDED_ISIN, _THETA_LEI)],
+            additions=[_addition()],
+        )
+
+    assert _companies(database) == ()
+
+
+def test_two_rows_for_one_added_security_are_refused(database: Database) -> None:
+    """A security is added once; the load does not pick between two rows."""
+    rows = [_addition(), _addition(name="Pi Semi Inc")]
+
+    with pytest.raises(UniverseError, match="two rows of the hand-kept list are about the same"):
+        load_holdings(database, _share_funds(), additions=rows)
+
+    assert _companies(database) == ()
+
+
+def test_a_security_taken_off_the_list_is_left_over(database: Database) -> None:
+    """The load never deletes: the count says that the database has to be rebuilt."""
+    load_holdings(database, _share_funds(), additions=[_addition()])
+
+    again = load_holdings(database, _share_funds())
+
+    assert len(_instruments(database)) == 3
+    assert (again.added_by_hand, again.instruments_left_over) == (0, 1)
+
+
+def test_an_added_security_that_an_old_line_still_points_at_is_counted_once(
+    database: Database,
+) -> None:
+    """A fund of an earlier load held the security; now the list adds it.
+
+    Its instrument is accounted for twice over, by the old line and by the
+    list, and must not be subtracted twice.
+    """
+    load_holdings(database, [_fund("EAST", _line("Pi Semiconductor Inc", _ADDED_ISIN))])
+
+    result = load_holdings(database, _share_funds(), additions=[_addition(lei=None)])
+
+    assert len(_instruments(database)) == 3
+    assert result.instruments_left_over == 0
 
 
 # --- Comparing names ---------------------------------------------------------------------

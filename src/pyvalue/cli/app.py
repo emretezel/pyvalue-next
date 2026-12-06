@@ -18,11 +18,8 @@ from pyvalue.errors import PyvalueError
 from pyvalue.universe import (
     DEFAULT_FILINGS_DIR,
     DEFAULT_OUTPUT_DIR,
-    DEFAULT_VANGUARD_DIR,
     FUNDS,
     NotLoadedReason,
-    Sponsor,
-    VanguardAdapter,
     load_universe,
 )
 
@@ -42,7 +39,7 @@ def _db_migrate(arguments: argparse.Namespace) -> int:
 
 
 def _universe_load(arguments: argparse.Namespace) -> int:
-    """Load the pinned holdings filings and say what was done."""
+    """Load the pinned holdings filing and say what was done."""
     database = Database(arguments.db)
     outcome = load_universe(
         database,
@@ -51,7 +48,6 @@ def _universe_load(arguments: argparse.Namespace) -> int:
         # Passed as a function: the settings file is read only if a filing
         # actually has to be downloaded.
         user_agent=sec_user_agent,
-        adapters={Sponsor.VANGUARD: VanguardAdapter(DEFAULT_VANGUARD_DIR)},
     )
     result = outcome.result
 
@@ -59,9 +55,6 @@ def _universe_load(arguments: argparse.Namespace) -> int:
     for fund in FUNDS:
         action = "downloaded" if fund in outcome.downloaded else "already there"
         print(f"Filing {fund.code} {fund.filing_number}: {action}")
-    for fund in FUNDS:
-        action = "downloaded" if fund in outcome.sponsor_files_downloaded else "already there"
-        print(f"Sponsor file {fund.code}: {action}")
     print(f"Lines read: {result.lines_read:,}")
     print(
         f"Lines not loaded: {len(result.not_loaded):,} "
@@ -96,18 +89,23 @@ def _universe_load(arguments: argparse.Namespace) -> int:
     )
     print(f"Securities kept out of the universe by decision: {result.exclusions_used:,}")
     print(f"Receipts read as their ordinary share by decision: {result.ordinary_shares_used:,}")
+    print(f"Securities on the hand-kept list: {result.added_by_hand:,}")
     print(
         f"The database now holds {result.companies:,} companies and "
         f"{result.instruments:,} instruments"
     )
     print(
         f"Holding lines stored: {result.holdings_stored:,}, "
-        f"{result.holdings_with_ticker:,} with a ticker and "
         f"{result.holdings_with_sedol:,} with a SEDOL"
     )
-    # Not zero on a database that was loaded from more funds than today: the
-    # load never deletes, so the securities only the other funds held remain.
-    print(f"Instruments no fund holds: {result.instruments_not_held:,}")
+    # Not zero on a database that was loaded from an earlier filing: the load
+    # never deletes, so the securities the fund has since sold remain, and the
+    # database has to be rebuilt. A security of the hand-kept list is not
+    # counted: no fund holds it, and it belongs there all the same.
+    print(
+        f"Instruments neither held by a fund nor on the hand-kept list: "
+        f"{result.instruments_left_over:,}"
+    )
     print(f"Lines not loaded are listed in {outcome.output.lines_not_loaded}")
     print(
         f"Cases for the agent: {len(result.agent_cases):,}, "
@@ -151,12 +149,11 @@ def build_parser() -> argparse.ArgumentParser:
         "load",
         help="load the companies and securities of the fund holdings filings",
         description=(
-            "Download the pinned SEC holdings filings of VTI and VXUS if they are not in "
-            f"{DEFAULT_FILINGS_DIR} yet, and Vanguard's own holdings files if they are not in "
-            f"{DEFAULT_VANGUARD_DIR} yet, and load their companies and securities into the "
-            f"database, together with the funds and their holding lines. The lines that were "
-            f"not loaded and the cases left for an agent are written to {DEFAULT_OUTPUT_DIR}. "
-            "Running it again adds nothing."
+            "Download the pinned SEC holdings filing of the iShares MSCI World fund (URTH) if "
+            f"it is not in {DEFAULT_FILINGS_DIR} yet, and load its companies and securities "
+            "into the database, together with the fund, its holding lines and the securities "
+            "of the hand-kept list. The lines that were not loaded and the cases left for an "
+            f"agent are written to {DEFAULT_OUTPUT_DIR}. Running it again adds nothing."
         ),
     )
     _add_database_option(universe_load)

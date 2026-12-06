@@ -3,7 +3,8 @@
 What pyvalue works out by rule is corrected by committed files, one kind of
 decision per file: which legal-entity identifier a company gets (ADR 0010),
 a company's name (ADR 0012), a security that is kept out (ADR 0013), a
-receipt read as its ordinary share (ADR 0015). They have the same shape: a
+receipt read as its ordinary share (ADR 0015), a security that is added by
+hand (ADR 0039). They have the same shape: a
 comma-separated file with a header, one row per security, keyed by its ISIN,
 with the date of the decision and its evidence. This module reads that shape
 and checks what is common to all of them. What a row says beyond that is for

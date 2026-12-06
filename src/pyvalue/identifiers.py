@@ -1,10 +1,10 @@
-"""Validity of the two identifiers a holdings line carries.
+"""Validity of the identifiers a holdings line carries.
 
-The database checks the shape of an ISIN and of a legal-entity identifier
-(ADR 0001, ADR 0003). The load is stricter: both standards end in check digits,
-and a filing value that fails them is a typing error or a placeholder, not an
-identifier (ADR 0009). Whatever passes here also passes the database's checks;
-a test pins that.
+The database checks the shape of an ISIN, of a legal-entity identifier and of
+a SEDOL (ADR 0001, ADR 0003, ADR 0017). The load is stricter: each standard
+ends in check digits, and a filing value that fails them is a typing error or
+a placeholder, not an identifier (ADR 0009). Whatever passes here also passes
+the database's checks; a test pins that.
 
 Author: Emre Tezel
 """
@@ -16,6 +16,13 @@ _ISIN_SHAPE: re.Pattern[str] = re.compile(r"[A-Z]{2}[A-Z0-9]{9}[0-9]")
 
 # ISO 17442: eighteen letters or digits, two check digits.
 _LEI_SHAPE: re.Pattern[str] = re.compile(r"[A-Z0-9]{18}[0-9]{2}")
+
+# The London Stock Exchange's SEDOL: six digits or consonants, one check
+# digit. The scheme never uses a vowel, so that a code cannot spell a word.
+_SEDOL_SHAPE: re.Pattern[str] = re.compile(r"[0-9BCDFGHJKLMNPQRSTVWXYZ]{6}[0-9]")
+
+# The weight of each of a SEDOL's seven characters in its check sum.
+_SEDOL_WEIGHTS: tuple[int, ...] = (1, 3, 1, 7, 3, 9, 1)
 
 
 def _as_digits(text: str) -> str:
@@ -76,3 +83,29 @@ def is_valid_lei(text: str) -> bool:
     # Read as one number, with letters written as digits, a valid identifier
     # leaves the remainder 1 when divided by 97.
     return int(_as_digits(text)) % 97 == 1
+
+
+def is_valid_sedol(text: str) -> bool:
+    """Say whether ``text`` is a SEDOL with a correct check digit.
+
+    A SEDOL names a security on one market: a share listed in two places has
+    two. A check digit alone proves little, since one random code in ten
+    carries the right one. Whoever reads a SEDOL out of a field that is not
+    labelled as one has to make sure by other means that the field holds
+    SEDOLs (ADR 0044).
+
+    Args:
+        text: The value as a filing gives it.
+
+    Returns:
+        True when the text is six digits or consonants followed by a digit,
+        and the seven characters, each weighted by its position, sum to a
+        multiple of ten. A letter counts as its place in the alphabet plus
+        nine: B is 11, Z is 35.
+    """
+    if _SEDOL_SHAPE.fullmatch(text) is None:
+        return False
+    total = sum(
+        int(character, 36) * weight for character, weight in zip(text, _SEDOL_WEIGHTS, strict=True)
+    )
+    return total % 10 == 0

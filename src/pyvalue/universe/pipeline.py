@@ -1,4 +1,4 @@
-"""The universe load from start to finish: obtain the documents, load, write the output.
+"""The universe load from start to finish: obtain the filings, load, write the output.
 
 This is the one function the command line calls (ADR 0009).
 
@@ -10,10 +10,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pyvalue.db import Database
-from pyvalue.universe.errors import UniverseError
+from pyvalue.universe.additions import Addition, packaged_additions
 from pyvalue.universe.exclusions import Exclusion, packaged_exclusions
 from pyvalue.universe.funds import FUNDS, FundDefinition, Sponsor, read_pinned_filing
 from pyvalue.universe.holdings import FundHoldings, SponsorAdapter
+from pyvalue.universe.ishares import ishares_holdings
 from pyvalue.universe.lei_decisions import LeiDecision, packaged_lei_decisions
 from pyvalue.universe.load import LoadResult, load_holdings
 from pyvalue.universe.name_decisions import NameDecision, packaged_name_decisions
@@ -26,6 +27,11 @@ from pyvalue.universe.sec import Fetch, download_filing, fetch_from_sec
 DEFAULT_FILINGS_DIR: Path = Path("data") / "sec"
 DEFAULT_OUTPUT_DIR: Path = Path("data") / "universe"
 
+# The adapter of each fund sponsor (ADR 0016, ADR 0044). An adapter reads
+# nothing but the lines it is handed, so there is nothing to set up from the
+# command line. A test makes sure every fund's sponsor is here.
+ADAPTERS: Mapping[Sponsor, SponsorAdapter] = {Sponsor.ISHARES: ishares_holdings}
+
 
 @dataclass(frozen=True, slots=True)
 class UniverseLoad:
@@ -34,15 +40,11 @@ class UniverseLoad:
     Attributes:
         downloaded: The funds whose filing this run fetched from the SEC. A
             fund whose filing was already in the folder is not listed.
-        sponsor_files_downloaded: The funds whose sponsor's own documents
-            this run fetched. A fund whose documents were already there is
-            not listed.
         result: What the load did to the database.
         output: Where the load output was written.
     """
 
     downloaded: tuple[FundDefinition, ...]
-    sponsor_files_downloaded: tuple[FundDefinition, ...]
     result: LoadResult
     output: OutputFiles
 
@@ -57,8 +59,7 @@ def load_universe(
     name_decisions: Sequence[NameDecision] | None = None,
     exclusions: Sequence[Exclusion] | None = None,
     ordinary_shares: Sequence[OrdinaryShare] | None = None,
-    *,
-    adapters: Mapping[Sponsor, SponsorAdapter],
+    additions: Sequence[Addition] | None = None,
 ) -> UniverseLoad:
     """Load the pinned filings of the funds into the database.
 
@@ -84,20 +85,19 @@ def load_universe(
         ordinary_shares: The receipts to read as their ordinary share.
             Defaults to the ones shipped with the package (ADR 0015);
             tests pass their own.
-        adapters: The adapter of each fund sponsor, given by name. An adapter obtains the
-            sponsor's own documents and turns a filing's lines into common
-            holding lines (ADR 0016).
+        additions: The securities to add by hand. Defaults to the ones
+            shipped with the package (ADR 0039). Unlike the other four, this
+            list acts whatever the filings hold, so a test that does not
+            mean it passes its own.
 
     Returns:
         What was downloaded, what the load did and where its output is.
 
     Raises:
         FilingError: If a filing cannot be downloaded or is not the pinned one.
-        SponsorFileError: If a sponsor's own document cannot be obtained or
-            read.
-        UniverseError: If a decisions file is invalid, a fund's sponsor has
-            no adapter, the load cannot handle a line, or the output cannot be
-            written.
+        UniverseError: If a decisions file is invalid, a filing no longer
+            means what its sponsor's adapter takes it to mean, the load
+            cannot handle a line, or the output cannot be written.
         DatabaseError: If the database is not ready or refuses a row.
     """
     # Read before anything is fetched: a broken decisions file should stop the
@@ -110,33 +110,27 @@ def load_universe(
         exclusions = packaged_exclusions()
     if ordinary_shares is None:
         ordinary_shares = packaged_ordinary_shares()
-    # Asked before anything is fetched, for the same reason.
-    for fund in FUNDS:
-        if fund.sponsor not in adapters:
-            raise UniverseError(f"there is no adapter for the sponsor of {fund.code}")
+    if additions is None:
+        additions = packaged_additions()
 
     downloaded: list[FundDefinition] = []
-    sponsor_files_downloaded: list[FundDefinition] = []
     funds: list[FundHoldings] = []
     for fund in FUNDS:
-        adapter = adapters[fund.sponsor]
         path = filings_dir / fund.filing_file_name
         if not path.is_file():
             download_filing(fund, path, user_agent(), fetch)
             downloaded.append(fund)
-        if adapter.obtain(fund):
-            sponsor_files_downloaded.append(fund)
-        funds.append(adapter.holdings(fund, read_pinned_filing(path, fund)))
+        adapter = ADAPTERS[fund.sponsor]
+        funds.append(adapter(fund, read_pinned_filing(path, fund)))
 
     result = load_holdings(
-        database, funds, lei_decisions, name_decisions, exclusions, ordinary_shares
+        database, funds, lei_decisions, name_decisions, exclusions, ordinary_shares, additions
     )
     # Written only after the load is saved, so the files never describe a load
     # that was rolled back.
     output = write_output(result, output_dir)
     return UniverseLoad(
         downloaded=tuple(downloaded),
-        sponsor_files_downloaded=tuple(sponsor_files_downloaded),
         result=result,
         output=output,
     )

@@ -13,7 +13,7 @@ from pyvalue.db.repository import Repository
 class Holding:
     """One row of ``holding``: one loaded share line of a fund's filing.
 
-    The table is decided in ADR 0017, ADR 0021 and ADR 0022.
+    The table is decided in ADR 0017, ADR 0021, ADR 0022 and ADR 0044.
 
     The row records what the fund's documents say about the line. The one
     thing in it that pyvalue decided is ``instrument_id``. A line that was not
@@ -30,12 +30,11 @@ class Holding:
         lei: The issuer's legal-entity identifier, or ``None`` when the
             filing gives none or a placeholder.
         cusip: The US security number, or ``None`` likewise.
-        sedol: The London Stock Exchange's security number from the sponsor's
-            own file, or ``None`` when none was attached (ADR 0016).
-        ticker: The ticker as the sponsor writes it, or ``None`` likewise.
+        sedol: The London Stock Exchange's security number of the line: it
+            names the share on one market. It comes from the filing, where
+            the fund's adapter finds one (ADR 0044); ``None`` otherwise.
         asset_category: The form's asset category: ``EC`` (a common share),
             ``EP`` (a preferred share), ``STIV`` or ``OTHER``.
-        trading_country: The ISO 3166 code of the country the line trades in.
         currency: The ISO 4217 code of the currency the fund holds the line in.
     """
 
@@ -48,9 +47,7 @@ class Holding:
     lei: str | None
     cusip: str | None
     sedol: str | None
-    ticker: str | None
     asset_category: str
-    trading_country: str
     currency: str
 
 
@@ -68,7 +65,7 @@ class HoldingRepository(Repository):
         """Return every holding line, by fund and then in the order of its filing."""
         rows = self._execute(
             "SELECT fund_code, line_number, instrument_id, isin, issuer_name, title, lei, cusip, "
-            "sedol, ticker, asset_category, trading_country, currency "
+            "sedol, asset_category, currency "
             "FROM holding ORDER BY fund_code, line_number"
         ).fetchall()
         return tuple(
@@ -82,9 +79,7 @@ class HoldingRepository(Repository):
                 lei=_text(lei),
                 cusip=_text(cusip),
                 sedol=_text(sedol),
-                ticker=_text(ticker),
                 asset_category=str(asset_category),
-                trading_country=str(trading_country),
                 currency=str(currency),
             )
             for (
@@ -97,9 +92,7 @@ class HoldingRepository(Repository):
                 lei,
                 cusip,
                 sedol,
-                ticker,
                 asset_category,
-                trading_country,
                 currency,
             ) in rows
         )
@@ -117,8 +110,8 @@ class HoldingRepository(Repository):
         """
         self._execute(
             "INSERT INTO holding (fund_code, line_number, instrument_id, isin, issuer_name, title, "
-            "lei, cusip, sedol, ticker, asset_category, trading_country, currency) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "lei, cusip, sedol, asset_category, currency) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 holding.fund_code,
                 holding.line_number,
@@ -129,9 +122,7 @@ class HoldingRepository(Repository):
                 holding.lei,
                 holding.cusip,
                 holding.sedol,
-                holding.ticker,
                 holding.asset_category,
-                holding.trading_country,
                 holding.currency,
             ),
         )

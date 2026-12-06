@@ -26,8 +26,9 @@ The table is `STRICT`: a value of the wrong kind is refused, not stored as it ca
 - **`company_id` is a surrogate key** because no identifier covers every company.
 - **`lei` is optional** because many companies have none. Any number of companies may have an empty `lei`; two companies can never share one.
 - **`name` is not unique**: different companies can share a name.
-- **Where `name` comes from**: the spelling of the first fund that names the company (ADR 0006), or, when that fund files a vendor placeholder, the name a decision gives (ADR 0012).
-- **How a company is matched when holdings are loaded** is set out in ADR 0006: by `lei` when the holdings line has one, otherwise by exact name.
+- **Where `name` comes from**: the spelling of the first fund that names the company (ADR 0006), or, when that fund files a vendor placeholder, the name a decision gives (ADR 0012). A company no fund holds gets the name the hand-kept list states (ADR 0039).
+- **Where `lei` comes from**: what the fund filed (ADR 0011). For a company no fund holds, the hand-kept list states it.
+- **How a company is matched when holdings are loaded** is set out in ADR 0006: by `lei` when the holdings line has one, otherwise by exact name. A security of the hand-kept list is matched the same way (ADR 0044).
 
 ## Relationships
 

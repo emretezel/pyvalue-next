@@ -6,6 +6,7 @@ fetch. The request itself is tested in ``test_http.py``.
 Author: Emre Tezel
 """
 
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -24,33 +25,46 @@ def test_a_download_is_kept_under_its_final_name(tmp_path: Path, nport_samples: 
 
     def fetch(url: str, user_agent: str) -> bytes:
         calls.append((url, user_agent))
-        return (nport_samples / "VTI.xml").read_bytes()
+        return (nport_samples / "URTH.xml").read_bytes()
 
     download_filing(fund, destination, _CONTACT, fetch)
 
     assert calls == [(fund.filing_url, _CONTACT)]
-    assert destination.read_bytes() == (nport_samples / "VTI.xml").read_bytes()
+    assert destination.read_bytes() == (nport_samples / "URTH.xml").read_bytes()
     assert sorted(path.name for path in destination.parent.iterdir()) == [fund.filing_file_name]
 
 
+def _another_funds_filing(samples: Path) -> bytes:
+    """Return the sample filing as another fund would have filed it."""
+    text = (samples / "URTH.xml").read_text(encoding="utf-8")
+    assert "<seriesId>S000035395</seriesId>" in text
+    return text.replace(
+        "<seriesId>S000035395</seriesId>", "<seriesId>S000099999</seriesId>"
+    ).encode("utf-8")
+
+
 @pytest.mark.parametrize(
-    "sample",
+    "answer",
     [
-        pytest.param("VXUS.xml", id="the filing of another fund"),
-        pytest.param("README.md", id="something that is no filing"),
+        pytest.param(_another_funds_filing, id="the filing of another fund"),
+        pytest.param(
+            lambda samples: (samples / "README.md").read_bytes(), id="something that is no filing"
+        ),
     ],
 )
 def test_an_answer_that_is_not_the_pinned_filing_is_not_kept(
-    tmp_path: Path, nport_samples: Path, sample: str
+    tmp_path: Path, nport_samples: Path, answer: Callable[[Path], bytes]
 ) -> None:
     """An error page or a wrong document must never get the filing's name."""
     fund = FUNDS[0]
     destination = tmp_path / "sec" / fund.filing_file_name
 
     def fetch(url: str, user_agent: str) -> bytes:
-        return (nport_samples / sample).read_bytes()
+        return answer(nport_samples)
 
-    with pytest.raises(FilingError, match="did not return the pinned VTI filing; nothing was kept"):
+    with pytest.raises(
+        FilingError, match="did not return the pinned URTH filing; nothing was kept"
+    ):
         download_filing(fund, destination, _CONTACT, fetch)
 
     assert list(destination.parent.iterdir()) == []
@@ -77,7 +91,7 @@ def test_a_folder_that_cannot_be_made_is_reported(tmp_path: Path, nport_samples:
     blocker.write_text("a file where a folder is expected")
 
     def fetch(url: str, user_agent: str) -> bytes:
-        return (nport_samples / "VTI.xml").read_bytes()
+        return (nport_samples / "URTH.xml").read_bytes()
 
-    with pytest.raises(FilingError, match="cannot save the VTI filing"):
+    with pytest.raises(FilingError, match="cannot save the URTH filing"):
         download_filing(fund, blocker / fund.filing_file_name, _CONTACT, fetch)

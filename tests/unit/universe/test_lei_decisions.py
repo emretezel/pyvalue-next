@@ -34,7 +34,7 @@ def test_a_file_is_read_row_by_row(nport_samples: Path) -> None:
             company="Theta AG",
             decided_on=date(2026, 11, 20),
             evidence=(
-                "Made up: the identifier VXUS line 8 files is retired, and the one line 14 "
+                "Made up: the identifier line 15 files is retired, and the one line 21 "
                 "files is its successor"
             ),
         ),
@@ -44,7 +44,7 @@ def test_a_file_is_read_row_by_row(nport_samples: Path) -> None:
             company="Iota KK",
             decided_on=date(2026, 11, 20),
             evidence=(
-                "Made up: VXUS line 15 files the identifier of Delta PLC by mistake; this one is "
+                "Made up: line 22 files the identifier of Delta PLC by mistake; this one is "
                 "Iota's own"
             ),
         ),
@@ -168,8 +168,8 @@ def test_a_file_that_is_not_text_is_refused(tmp_path: Path) -> None:
 def test_the_decisions_shipped_with_the_package_are_valid() -> None:
     """The real file is read with the same checks on every test run.
 
-    Since ADR 0016 it holds its header only: both funds have one sponsor, so
-    they do not disagree. The checks stand for the day a row is added.
+    It holds its header only: one fund is read (ADR 0039), so no two funds
+    disagree. The checks stand for the day a row is added.
     """
     decisions = packaged_lei_decisions()
 

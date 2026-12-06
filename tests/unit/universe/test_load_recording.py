@@ -3,8 +3,8 @@
 The rules that decide which lines become companies and instruments are tested
 in ``test_load.py``. These tests pin ADR 0017 and ADR 0021: which lines get a
 holding row (the loaded ones), what the row says (ADR 0022 took the filer's
-label and the issuer type out of it), which instrument it points at, and that
-a fund's rows are replaced as a whole.
+label and the issuer type out of it, ADR 0044 the ticker and the country),
+which instrument it points at, and that a fund's rows are replaced as a whole.
 
 Author: Emre Tezel
 """
@@ -21,9 +21,7 @@ from pyvalue.universe import (
     FundHoldings,
     HoldingLine,
     OrdinaryShare,
-    Scope,
     Sponsor,
-    UniverseError,
     load_holdings,
 )
 
@@ -34,27 +32,29 @@ _SECOND_ISIN: str = "GB00000D0016"
 _RECEIPT_ISIN: str = "US00000Z0015"
 _ORDINARY_ISIN: str = "KYG0000Z0015"
 
-_VTI: FundDefinition = FundDefinition(
-    code="VTI",
-    name="Sample Total US Stock Fund",
-    scope=Scope.US,
-    sponsor=Sponsor.VANGUARD,
-    series_id="S000002848",
-    registrant_cik=36405,
-    filing_number="0000036405-26-000480",
+# Two made-up SEDOLs with correct check digits.
+_SEDOL: str = "B000010"
+_SECOND_SEDOL: str = "B000021"
+
+# Two made-up funds. The load's rules do not care how many funds there are.
+_NORTH: FundDefinition = FundDefinition(
+    code="NORTH",
+    name="Sample North Stock Fund",
+    sponsor=Sponsor.ISHARES,
+    series_id="S000000011",
+    registrant_cik=11,
+    filing_number="0000000011-26-000480",
     holdings_date=date(2026, 6, 30),
 )
-_VXUS: FundDefinition = FundDefinition(
-    code="VXUS",
-    name="Sample Total International Stock Fund",
-    scope=Scope.NON_US,
-    sponsor=Sponsor.VANGUARD,
-    series_id="S000002932",
-    registrant_cik=736054,
-    filing_number="0000736054-26-000275",
+_WEST: FundDefinition = FundDefinition(
+    code="WEST",
+    name="Sample West Stock Fund",
+    sponsor=Sponsor.ISHARES,
+    series_id="S000000022",
+    registrant_cik=22,
+    filing_number="0000000022-26-000275",
     holdings_date=date(2026, 7, 31),
 )
-_FILE_DATE: date = date(2026, 10, 31)
 
 
 def _line(
@@ -66,13 +66,14 @@ def _line(
     cusip: str | None = None,
     category: str = "EC",
     label: str | None = None,
-    country: str | None = "US",
     currency: str = "USD",
-    ticker: str | None = None,
     sedol: str | None = None,
-    sponsor_name: str | None = None,
 ) -> HoldingLine:
-    """Build a common holding line; ``_fund`` numbers it."""
+    """Build a common holding line; ``_fund`` numbers it.
+
+    A SEDOL given here has to be a valid one: the adapter promises as much
+    for every line it hands the load, and the load stores it as given.
+    """
     return HoldingLine(
         number=0,
         issuer_name=issuer_name,
@@ -82,27 +83,21 @@ def _line(
         cusip=cusip,
         category=category,
         category_label=label,
-        trading_country=country,
         currency=currency,
-        ticker=ticker,
         sedol=sedol,
-        sponsor_name=sponsor_name,
     )
 
 
-def _fund(
-    definition: FundDefinition, *lines: HoldingLine, file_date: date | None = _FILE_DATE
-) -> FundHoldings:
+def _fund(definition: FundDefinition, *lines: HoldingLine) -> FundHoldings:
     """Build a fund's holdings from lines, numbering them from 1 as a filing does."""
     return FundHoldings(
         fund=definition,
-        sponsor_file_date=file_date,
         lines=tuple(replace(line, number=number) for number, line in enumerate(lines, start=1)),
     )
 
 
 def _row(
-    fund: str = "VTI",
+    fund: str = "NORTH",
     number: int = 1,
     instrument_id: int = 1,
     *,
@@ -112,9 +107,7 @@ def _row(
     lei: str | None = None,
     cusip: str | None = None,
     sedol: str | None = None,
-    ticker: str | None = None,
     category: str = "EC",
-    country: str = "US",
     currency: str = "USD",
 ) -> Holding:
     """Build the row a line built by ``_line`` with the same arguments is stored as."""
@@ -128,9 +121,7 @@ def _row(
         lei=lei,
         cusip=cusip,
         sedol=sedol,
-        ticker=ticker,
         asset_category=category,
-        trading_country=country,
         currency=currency,
     )
 
@@ -174,45 +165,35 @@ def _ordinary_share(isin: str, ordinary_isin: str) -> OrdinaryShare:
 # --- The fund row ----------------------------------------------------------------------------
 
 
-def test_each_fund_gets_a_row_that_says_which_documents_were_loaded(database: Database) -> None:
-    """The filing number and the two dates are the record of where the lines come from."""
-    load_holdings(database, [_fund(_VTI, _line()), _fund(_VXUS, _line("DELTA PLC", _SECOND_ISIN))])
+def test_each_fund_gets_a_row_that_says_which_filing_was_loaded(database: Database) -> None:
+    """The filing number and its date are the record of where the lines come from."""
+    load_holdings(
+        database, [_fund(_NORTH, _line()), _fund(_WEST, _line("DELTA PLC", _SECOND_ISIN))]
+    )
 
     assert _funds(database) == (
         Fund(
-            fund_code="VTI",
-            name="Sample Total US Stock Fund",
-            scope="US",
-            sec_series_id="S000002848",
-            sec_filing_number="0000036405-26-000480",
+            fund_code="NORTH",
+            name="Sample North Stock Fund",
+            sec_series_id="S000000011",
+            sec_filing_number="0000000011-26-000480",
             holdings_date=date(2026, 6, 30),
-            sponsor_file_date=_FILE_DATE,
         ),
         Fund(
-            fund_code="VXUS",
-            name="Sample Total International Stock Fund",
-            scope="NON_US",
-            sec_series_id="S000002932",
-            sec_filing_number="0000736054-26-000275",
+            fund_code="WEST",
+            name="Sample West Stock Fund",
+            sec_series_id="S000000022",
+            sec_filing_number="0000000022-26-000275",
             holdings_date=date(2026, 7, 31),
-            sponsor_file_date=_FILE_DATE,
         ),
     )
 
 
-def test_a_fund_without_a_sponsor_file_has_no_date_for_it(database: Database) -> None:
-    """A sponsor that has no file of its own is a valid state."""
-    load_holdings(database, [_fund(_VTI, _line(), file_date=None)])
-
-    (fund,) = _funds(database)
-    assert fund.sponsor_file_date is None
-
-
 def test_a_fund_whose_lines_are_all_left_out_still_gets_its_row(database: Database) -> None:
     """The fund was loaded; it happens to hold nothing that is recorded."""
-    result = load_holdings(database, [_fund(_VTI, _line(isin=None), _line(category="DBT"))])
+    result = load_holdings(database, [_fund(_NORTH, _line(isin=None), _line(category="DBT"))])
 
-    assert [fund.fund_code for fund in _funds(database)] == ["VTI"]
+    assert [fund.fund_code for fund in _funds(database)] == ["NORTH"]
     assert _holdings(database) == ()
     assert result.holdings_stored == 0
 
@@ -220,79 +201,69 @@ def test_a_fund_whose_lines_are_all_left_out_still_gets_its_row(database: Databa
 # --- The row of a loaded line ----------------------------------------------------------------
 
 
-def test_a_loaded_line_is_recorded_with_everything_its_documents_say(database: Database) -> None:
-    """Identifiers, names, category, country, currency, ticker and SEDOL."""
-    line = _line(
-        lei=_ALPHA_LEI,
-        cusip="00000A001",
-        ticker="ALPH",
-        sedol="B000A01",
-        country="US",
-        currency="USD",
-    )
+def test_a_loaded_line_is_recorded_with_everything_its_filing_says(database: Database) -> None:
+    """Identifiers, names, category, currency and SEDOL."""
+    line = _line(lei=_ALPHA_LEI, cusip="00000A001", sedol=_SEDOL, currency="USD")
 
-    result = load_holdings(database, [_fund(_VTI, line)])
+    result = load_holdings(database, [_fund(_NORTH, line)])
 
-    assert _holdings(database) == (
-        _row(lei=_ALPHA_LEI, cusip="00000A001", ticker="ALPH", sedol="B000A01"),
-    )
-    assert (result.holdings_stored, result.holdings_with_ticker, result.holdings_with_sedol) == (
-        1,
-        1,
-        1,
-    )
-    assert result.instruments_not_held == 0
+    assert _holdings(database) == (_row(lei=_ALPHA_LEI, cusip="00000A001", sedol=_SEDOL),)
+    assert (result.holdings_stored, result.holdings_with_sedol) == (1, 1)
+    assert result.instruments_left_over == 0
 
 
-def test_a_line_trading_abroad_keeps_its_country_and_currency(database: Database) -> None:
-    """The listing rule reads the home market from exactly these two values."""
-    line = _line("ZETA LTD", _ORDINARY_ISIN, title="ZETA LTD", country="HK", currency="HKD")
+def test_a_line_held_in_another_currency_keeps_it_and_its_sedol(database: Database) -> None:
+    """Together they say on which market the fund holds the share (ADR 0044)."""
+    line = _line("ZETA LTD", _ORDINARY_ISIN, title="ZETA LTD", currency="HKD", sedol=_SEDOL)
 
-    load_holdings(database, [_fund(_VXUS, line)])
+    load_holdings(database, [_fund(_WEST, line)])
 
     (row,) = _holdings(database)
-    assert (row.trading_country, row.currency) == ("HK", "HKD")
+    assert (row.currency, row.sedol) == ("HKD", _SEDOL)
 
 
 def test_two_funds_that_hold_one_security_point_at_one_instrument(database: Database) -> None:
     """The second fund's line adds no instrument; its row points at the first's."""
     funds = [
-        _fund(_VTI, _line(ticker="ALPH")),
-        _fund(_VXUS, _line("Alpha Corp", title="ALPHA")),
+        _fund(_NORTH, _line()),
+        _fund(_WEST, _line("Alpha Corp", title="ALPHA")),
     ]
 
     load_holdings(database, funds)
 
     assert _instruments(database) == (Instrument(1, 1, _ISIN),)
     assert _holdings(database) == (
-        _row("VTI", 1, 1, ticker="ALPH"),
+        _row("NORTH", 1, 1),
         # Each row keeps its own fund's spelling; the company keeps the first.
-        _row("VXUS", 1, 1, issuer_name="Alpha Corp", title="ALPHA"),
+        _row("WEST", 1, 1, issuer_name="Alpha Corp", title="ALPHA"),
     )
 
 
 def test_two_lines_of_one_fund_for_one_security_both_point_at_it(database: Database) -> None:
-    """A share held on two markets is two lines and one instrument."""
+    """A share held on two markets is two lines and one instrument.
+
+    The currency and the SEDOL are what tells the two lines apart.
+    """
     funds = [
         _fund(
-            _VXUS,
-            _line(country="CA", currency="CAD"),
-            _line(country="US", currency="USD"),
+            _WEST,
+            _line(currency="CAD", sedol=_SEDOL),
+            _line(currency="USD"),
         )
     ]
 
     load_holdings(database, funds)
 
     rows = _holdings(database)
-    assert [(row.line_number, row.instrument_id, row.trading_country) for row in rows] == [
-        (1, 1, "CA"),
-        (2, 1, "US"),
+    assert [(row.line_number, row.instrument_id, row.currency, row.sedol) for row in rows] == [
+        (1, 1, "CAD", _SEDOL),
+        (2, 1, "USD", None),
     ]
 
 
 def test_the_row_keeps_what_was_filed_not_what_was_decided(database: Database) -> None:
     """A filed name with stray spaces is stored trimmed, but still as the fund's own."""
-    load_holdings(database, [_fund(_VTI, _line("  ALPHA   CORP ", title=" ALPHA "))])
+    load_holdings(database, [_fund(_NORTH, _line("  ALPHA   CORP ", title=" ALPHA "))])
 
     (row,) = _holdings(database)
     assert (row.issuer_name, row.title) == ("ALPHA   CORP", "ALPHA")
@@ -306,16 +277,17 @@ def test_the_row_keeps_what_was_filed_not_what_was_decided(database: Database) -
         pytest.param(_line(lei="NOT AN IDENTIFIER"), _row(), id="identifier of the wrong shape"),
         pytest.param(_line(cusip="12345"), _row(), id="CUSIP too short"),
         pytest.param(_line(cusip="00000a001"), _row(), id="CUSIP in lower case"),
-        pytest.param(_line(sedol="B0001"), _row(), id="SEDOL too short"),
-        pytest.param(_line(ticker="  "), _row(), id="blank ticker"),
-        pytest.param(_line(ticker=" NOVO B "), _row(ticker="NOVO B"), id="padded ticker"),
     ],
 )
 def test_a_value_that_is_no_value_is_recorded_as_empty(
     database: Database, line: HoldingLine, expected: Holding
 ) -> None:
-    """A placeholder or a typing error must not sit in the table as if it were an identifier."""
-    load_holdings(database, [_fund(_VTI, line)])
+    """A placeholder or a typing error must not sit in the table as if it were an identifier.
+
+    A SEDOL is not among them: the adapter hands over a valid one or none
+    (ADR 0044), so the load has nothing to filter.
+    """
+    load_holdings(database, [_fund(_NORTH, line)])
 
     assert _holdings(database) == (expected,)
 
@@ -326,11 +298,11 @@ def test_a_line_in_the_conditional_category_is_recorded_without_its_label(
     """Units are loaded like any share; the row keeps the category, not the filer's label."""
     line = _line("MU PROPERTY TRUST", _SECOND_ISIN, title="MU", category="OTHER", label="UNITS")
 
-    load_holdings(database, [_fund(_VXUS, line)])
+    load_holdings(database, [_fund(_WEST, line)])
 
     assert _holdings(database) == (
         _row(
-            "VXUS",
+            "WEST",
             isin=_SECOND_ISIN,
             issuer_name="MU PROPERTY TRUST",
             title="MU",
@@ -344,14 +316,14 @@ def test_a_line_in_the_conditional_category_is_recorded_without_its_label(
 
 def test_a_line_kept_out_by_a_decision_gets_no_row(database: Database) -> None:
     """ADR 0021: the line is in the result and in the output file, not in the table."""
-    funds = [_fund(_VTI, _line(), _line("BETA INC", _SECOND_ISIN, title="BETA"))]
+    funds = [_fund(_NORTH, _line(), _line("BETA INC", _SECOND_ISIN, title="BETA"))]
 
     result = load_holdings(database, funds, exclusions=[_exclusion(_SECOND_ISIN)])
 
-    assert _holdings(database) == (_row("VTI", 1, 1),)
+    assert _holdings(database) == (_row("NORTH", 1, 1),)
     assert result.holdings_stored == 1
     assert [(entry.fund, entry.line.number, entry.reason.value) for entry in result.not_loaded] == [
-        ("VTI", 2, "excluded_by_decision")
+        ("NORTH", 2, "excluded_by_decision")
     ]
     assert [instrument.isin for instrument in _instruments(database)] == [_ISIN]
 
@@ -360,9 +332,9 @@ def test_a_receipt_whose_company_is_already_loaded_gets_no_row(database: Databas
     """ADR 0006 and ADR 0021: the receipt adds nothing to the universe, so it is not recorded."""
     funds = [
         _fund(
-            _VXUS,
+            _WEST,
             _line("ZETA LTD", _RECEIPT_ISIN, title="ZETA LTD ADR", lei=_ALPHA_LEI),
-            _line("ZETA LTD", _ORDINARY_ISIN, title="ZETA LTD", lei=_ALPHA_LEI, country="HK"),
+            _line("ZETA LTD", _ORDINARY_ISIN, title="ZETA LTD", lei=_ALPHA_LEI, currency="HKD"),
         )
     ]
 
@@ -381,21 +353,21 @@ def test_a_receipt_that_is_the_companys_only_line_is_recorded_with_its_instrumen
     database: Database,
 ) -> None:
     """A kept receipt is an instrument like any other, and its row points at it."""
-    load_holdings(database, [_fund(_VXUS, _line("ETA LTD", _RECEIPT_ISIN, title="ETA LTD ADR"))])
+    load_holdings(database, [_fund(_WEST, _line("ETA LTD", _RECEIPT_ISIN, title="ETA LTD ADR"))])
 
     (row,) = _holdings(database)
     assert (row.instrument_id, row.isin) == (1, _RECEIPT_ISIN)
 
 
 def test_a_receipt_read_as_its_ordinary_share_keeps_its_filed_isin(database: Database) -> None:
-    """ADR 0015 and ADR 0019: the row points at the share and still shows the receipt."""
-    funds = [_fund(_VXUS, _line("ZETA LTD", _RECEIPT_ISIN, title="ZETA LTD ADR", ticker="ZETA"))]
+    """ADR 0015: the row points at the share and still shows the receipt the fund holds."""
+    funds = [_fund(_WEST, _line("ZETA LTD", _RECEIPT_ISIN, title="ZETA LTD ADR"))]
 
     load_holdings(database, funds, ordinary_shares=[_ordinary_share(_RECEIPT_ISIN, _ORDINARY_ISIN)])
 
     assert _instruments(database) == (Instrument(1, 1, _ORDINARY_ISIN),)
     (row,) = _holdings(database)
-    assert (row.instrument_id, row.isin, row.ticker) == (1, _RECEIPT_ISIN, "ZETA")
+    assert (row.instrument_id, row.isin) == (1, _RECEIPT_ISIN)
 
 
 @pytest.mark.parametrize(
@@ -404,29 +376,16 @@ def test_a_receipt_read_as_its_ordinary_share_keeps_its_filed_isin(database: Dat
         pytest.param(_line(isin=None), id="no ISIN"),
         pytest.param(_line(isin="US00000X0018"), id="an ISIN with a wrong check digit"),
         pytest.param(_line(category="DBT"), id="debt"),
-        pytest.param(_line(category="DFE", country=None), id="a derivative without a country"),
+        pytest.param(_line(category="DFE"), id="a derivative"),
     ],
 )
 def test_a_line_that_is_no_share_line_gets_no_row(database: Database, line: HoldingLine) -> None:
     """Such a line stays in the output file; the table holds the lines that were loaded."""
-    result = load_holdings(database, [_fund(_VTI, _line(), line)])
+    result = load_holdings(database, [_fund(_NORTH, _line(), line)])
 
     assert [row.line_number for row in _holdings(database)] == [1]
     assert len(result.not_loaded) == 1
     assert result.holdings_stored == 1
-
-
-def test_a_share_line_that_does_not_say_where_it_trades_stops_the_load(
-    database: Database,
-) -> None:
-    """A row without a country would mislead the listing rule; nothing is written."""
-    with pytest.raises(UniverseError, match="VTI line 2 .* carries a valid ISIN and no country"):
-        load_holdings(
-            database, [_fund(_VTI, _line(), _line("BETA INC", _SECOND_ISIN, country=None))]
-        )
-
-    assert _funds(database) == ()
-    assert _instruments(database) == ()
 
 
 # --- Counting --------------------------------------------------------------------------------
@@ -436,22 +395,18 @@ def test_the_result_counts_the_rows_and_what_they_carry(database: Database) -> N
     """What the command line reports about the holding lines."""
     funds = [
         _fund(
-            _VTI,
-            _line(ticker="ALPH", sedol="B000A01"),
-            _line("BETA INC", _SECOND_ISIN, title="BETA", sedol="B000B01"),
+            _NORTH,
+            _line(sedol=_SEDOL),
+            _line("BETA INC", _SECOND_ISIN, title="BETA", sedol=_SECOND_SEDOL),
             _line("GAMMA INC", None, title="GAMMA"),
         ),
-        _fund(_VXUS, _line("ZETA LTD", _ORDINARY_ISIN, title="ZETA", country="HK", currency="HKD")),
+        _fund(_WEST, _line("ZETA LTD", _ORDINARY_ISIN, title="ZETA", currency="HKD")),
     ]
 
     result = load_holdings(database, funds)
 
-    assert (result.holdings_stored, result.holdings_with_ticker, result.holdings_with_sedol) == (
-        3,
-        1,
-        2,
-    )
-    assert result.instruments_not_held == 0
+    assert (result.holdings_stored, result.holdings_with_sedol) == (3, 2)
+    assert result.instruments_left_over == 0
 
 
 # --- Running again, and newer filings --------------------------------------------------------
@@ -461,12 +416,12 @@ def _mixed() -> list[FundHoldings]:
     """Two funds with three lines that can be loaded and one line with no ISIN."""
     return [
         _fund(
-            _VTI,
-            _line(lei=_ALPHA_LEI, ticker="ALPH", sedol="B000A01"),
+            _NORTH,
+            _line(lei=_ALPHA_LEI, sedol=_SEDOL),
             _line("BETA INC", _SECOND_ISIN, title="BETA"),
             _line("GAMMA INC", None, title="GAMMA"),
         ),
-        _fund(_VXUS, _line("ZETA LTD", _ORDINARY_ISIN, title="ZETA", country="HK", currency="HKD")),
+        _fund(_WEST, _line("ZETA LTD", _ORDINARY_ISIN, title="ZETA", currency="HKD")),
     ]
 
 
@@ -489,53 +444,57 @@ def test_a_newer_filing_replaces_the_funds_lines_and_keeps_the_instruments(
     """A line the newer filing no longer has does not linger; its instrument does."""
     load_holdings(
         database,
-        [_fund(_VTI, _line(ticker="ALPH"), _line("BETA INC", _SECOND_ISIN, title="BETA"))],
+        [_fund(_NORTH, _line(), _line("BETA INC", _SECOND_ISIN, title="BETA"))],
     )
-    newer = replace(_VTI, filing_number="0000036405-26-000611", holdings_date=date(2026, 9, 30))
+    newer = replace(_NORTH, filing_number="0000000011-26-000611", holdings_date=date(2026, 9, 30))
 
-    result = load_holdings(
-        database, [_fund(newer, _line(ticker="ALPHA"), file_date=date(2026, 11, 30))]
-    )
+    result = load_holdings(database, [_fund(newer, _line(title="ALPHA CORP ORD"))])
 
     (fund,) = _funds(database)
-    assert (fund.sec_filing_number, fund.holdings_date, fund.sponsor_file_date) == (
-        "0000036405-26-000611",
+    assert (fund.sec_filing_number, fund.holdings_date) == (
+        "0000000011-26-000611",
         date(2026, 9, 30),
-        date(2026, 11, 30),
     )
-    assert _holdings(database) == (_row(ticker="ALPHA"),)
-    # ADR 0006: nothing is ever deleted from the universe itself.
+    assert _holdings(database) == (_row(title="ALPHA CORP ORD"),)
+    # ADR 0006: nothing is ever deleted from the universe itself. The security
+    # the newer filing no longer has is left over, which is the sign that the
+    # database has to be rebuilt.
     assert [instrument.isin for instrument in _instruments(database)] == [_ISIN, _SECOND_ISIN]
-    assert result.instruments_not_held == 1
+    assert result.instruments_left_over == 1
 
 
 def test_loading_one_fund_leaves_the_lines_of_another_alone(database: Database) -> None:
     """Only the funds of the run are replaced."""
     load_holdings(database, _mixed())
 
-    load_holdings(database, [_fund(_VTI, _line(lei=_ALPHA_LEI))])
+    load_holdings(database, [_fund(_NORTH, _line(lei=_ALPHA_LEI))])
 
     assert [(row.fund_code, row.line_number) for row in _holdings(database)] == [
-        ("VTI", 1),
-        ("VXUS", 1),
+        ("NORTH", 1),
+        ("WEST", 1),
     ]
-    assert [fund.fund_code for fund in _funds(database)] == ["VTI", "VXUS"]
+    assert [fund.fund_code for fund in _funds(database)] == ["NORTH", "WEST"]
 
 
 def test_an_instrument_no_line_points_at_is_counted(database: Database) -> None:
-    """A security added by hand, or one only a dropped fund held, is in no fund's holdings."""
+    """A security that an earlier filing held, or a row put in outside the load.
+
+    It is in no fund's holdings and not on the hand-kept list, so it is left
+    over. The securities of that list are counted apart; ``test_load.py``
+    has their tests.
+    """
     with database.unit_of_work() as work:
-        company = work.companies.add("Hand Added Co", None)
+        company = work.companies.add("Left Over Co", None)
         work.instruments.add(company.company_id, _SECOND_ISIN)
 
-    result = load_holdings(database, [_fund(_VTI, _line())])
+    result = load_holdings(database, [_fund(_NORTH, _line())])
 
-    assert (result.instruments, result.instruments_not_held) == (2, 1)
+    assert (result.instruments, result.instruments_left_over) == (2, 1)
 
 
 def test_a_row_the_database_refuses_undoes_the_whole_load(database: Database) -> None:
     """One unit of work: no company, instrument, fund or line of a failed load is kept."""
-    funds = [_fund(_VTI, _line(), _line("BETA INC", _SECOND_ISIN, currency="dollars"))]
+    funds = [_fund(_NORTH, _line(), _line("BETA INC", _SECOND_ISIN, currency="dollars"))]
 
     with pytest.raises(ConstraintError, match="the holding table refused a row"):
         load_holdings(database, funds)

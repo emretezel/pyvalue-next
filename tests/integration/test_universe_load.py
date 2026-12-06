@@ -1,27 +1,26 @@
-"""The universe load end to end, on the checked-in sample filings.
+"""The universe load end to end, on the checked-in sample filing.
 
-Three small made-up filings (``tests/fixtures/nport``, described line by line
-in its README) go through everything the command does except the download:
-reading, sorting, placing, and writing the output. The expected rows and the
-expected output files were worked out by hand from the rules of ADR 0006.
+One small made-up filing (``tests/fixtures/nport``, described line by line
+in its README) goes through everything the command does except the download:
+reading, the sponsor's adapter, sorting, placing, recording, and writing the
+output. The expected rows and the expected output files were worked out by
+hand from the rules of ADR 0006.
+
+Every run passes its own hand-kept list, mostly an empty one: the shipped
+``added.csv`` acts whatever the filing holds, so it would add real companies
+to the sample universe.
 
 Author: Emre Tezel
 """
 
-from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
 
 import pytest
 
 from pyvalue.db import Company, Database, Fund, Holding, Instrument, migrate
-from pyvalue.universe import (
-    NotLoadedReason,
-    Sponsor,
-    SponsorAdapter,
-    UniverseError,
-    load_universe,
-)
+from pyvalue.universe import NotLoadedReason, UniverseError, load_universe
+from pyvalue.universe.additions import read_additions
 from pyvalue.universe.exclusions import read_exclusions
 from pyvalue.universe.lei_decisions import read_lei_decisions
 from pyvalue.universe.name_decisions import read_name_decisions
@@ -43,12 +42,12 @@ _EXPECTED_COMPANIES: tuple[Company, ...] = (
     Company(1, "ALPHA CORP", _ALPHA),
     Company(2, "BETA INC", None),
     Company(3, "DELTA PLC", _DELTA),
-    # Loaded without an identifier from VXUS line 2; line 12 filled it in.
+    # Loaded without an identifier from line 9; line 19 filled it in.
     Company(4, "EPSILON SA", _EPSILON),
     Company(5, "ZETA LTD", _ZETA),
-    # VXUS line 14 names another identifier for the same ISIN: the first answer stays.
+    # line 21 names another identifier for the same ISIN: the first answer stays.
     Company(6, "THETA AG", _THETA),
-    # VXUS line 15 supplies an identifier company 3 already has: it is not filled in.
+    # line 22 supplies an identifier company 3 already has: it is not filled in.
     Company(7, "IOTA KK", None),
     Company(8, "LAMBDA BHD", None),
     # The same name as company 4, which by then is found by identifier only.
@@ -97,11 +96,10 @@ def _tables(database: Database) -> tuple[tuple[Company, ...], tuple[Instrument, 
         return work.companies.all(), work.instruments.all()
 
 
-def test_the_sample_filings_give_exactly_the_expected_universe(
+def test_the_sample_filing_gives_exactly_the_expected_universe(
     database: Database,
     filings_dir: Path,
     tmp_path: Path,
-    adapters: Mapping[Sponsor, SponsorAdapter],
 ) -> None:
     """Every company and instrument, with the ids the order of loading gives them."""
     outcome = load_universe(
@@ -110,7 +108,7 @@ def test_the_sample_filings_give_exactly_the_expected_universe(
         tmp_path / "universe",
         _never_asked,
         _never_fetched,
-        adapters=adapters,
+        additions=(),
     )
 
     assert _tables(database) == (_EXPECTED_COMPANIES, _EXPECTED_INSTRUMENTS)
@@ -133,7 +131,6 @@ def test_the_output_files_are_byte_identical_to_the_expected_ones(
     filings_dir: Path,
     nport_samples: Path,
     tmp_path: Path,
-    adapters: Mapping[Sponsor, SponsorAdapter],
 ) -> None:
     """Reproducibility: fixed filings give fixed files, down to the last byte."""
     outcome = load_universe(
@@ -142,7 +139,7 @@ def test_the_output_files_are_byte_identical_to_the_expected_ones(
         tmp_path / "universe",
         _never_asked,
         _never_fetched,
-        adapters=adapters,
+        additions=(),
     )
 
     expected = nport_samples / "expected"
@@ -156,11 +153,10 @@ def test_the_output_files_are_byte_identical_to_the_expected_ones(
     )
 
 
-def test_every_line_of_the_filings_is_loaded_or_listed(
+def test_every_line_of_the_filing_is_loaded_or_listed(
     database: Database,
     filings_dir: Path,
     tmp_path: Path,
-    adapters: Mapping[Sponsor, SponsorAdapter],
 ) -> None:
     """Nothing is left behind: 31 lines are 11 listed ones plus 20 that reached an instrument."""
     outcome = load_universe(
@@ -169,11 +165,11 @@ def test_every_line_of_the_filings_is_loaded_or_listed(
         tmp_path / "universe",
         _never_asked,
         _never_fetched,
-        adapters=adapters,
+        additions=(),
     )
 
     result = outcome.result
-    # 16 lines added an instrument; 4 met an ISIN that was already one (VXUS lines 11, 12, 14, 15).
+    # 16 lines added an instrument; 4 met an ISIN that was already one (lines 18, 19, 21, 22).
     assert result.lines_read - len(result.not_loaded) == result.instruments_added + 4
 
 
@@ -181,7 +177,6 @@ def test_a_second_run_changes_nothing_and_writes_the_same_files(
     database: Database,
     filings_dir: Path,
     tmp_path: Path,
-    adapters: Mapping[Sponsor, SponsorAdapter],
 ) -> None:
     """ADR 0009: running the load again is harmless, and its output is the same."""
     first = load_universe(
@@ -190,7 +185,7 @@ def test_a_second_run_changes_nothing_and_writes_the_same_files(
         tmp_path / "universe",
         _never_asked,
         _never_fetched,
-        adapters=adapters,
+        additions=(),
     )
     first_files = (
         first.output.lines_not_loaded.read_bytes(),
@@ -203,7 +198,7 @@ def test_a_second_run_changes_nothing_and_writes_the_same_files(
         tmp_path / "universe",
         _never_asked,
         _never_fetched,
-        adapters=adapters,
+        additions=(),
     )
 
     assert _tables(database) == (_EXPECTED_COMPANIES, _EXPECTED_INSTRUMENTS)
@@ -217,7 +212,7 @@ def test_a_second_run_changes_nothing_and_writes_the_same_files(
 
 # --- With the sample decisions (ADR 0010) ------------------------------------------------
 
-# What the two sample decisions change: Theta carries the identifier VXUS line 14 files,
+# What the two sample decisions change: Theta carries the identifier line 21 files,
 # and Iota, which had none, carries its own.
 _EXPECTED_COMPANIES_AFTER_DECISIONS: tuple[Company, ...] = tuple(
     {6: Company(6, "THETA AG", _THETA_DECIDED), 7: Company(7, "IOTA KK", _IOTA_DECIDED)}.get(
@@ -236,7 +231,6 @@ def test_the_shipped_decisions_concern_none_of_the_sample_securities(
     database: Database,
     filings_dir: Path,
     tmp_path: Path,
-    adapters: Mapping[Sponsor, SponsorAdapter],
 ) -> None:
     """By default the load applies the package's own file, which is about real securities."""
     outcome = load_universe(
@@ -245,7 +239,7 @@ def test_the_shipped_decisions_concern_none_of_the_sample_securities(
         tmp_path / "universe",
         _never_asked,
         _never_fetched,
-        adapters=adapters,
+        additions=(),
     )
 
     assert outcome.result.lei_decisions_used == 0
@@ -260,7 +254,6 @@ def test_the_sample_decisions_settle_both_cases(
     filings_dir: Path,
     nport_samples: Path,
     tmp_path: Path,
-    adapters: Mapping[Sponsor, SponsorAdapter],
 ) -> None:
     """A database built with the decisions has the decided identifiers and no open case."""
     decisions = read_lei_decisions(nport_samples / "decisions" / "lei.csv")
@@ -272,7 +265,7 @@ def test_the_sample_decisions_settle_both_cases(
         _never_asked,
         _never_fetched,
         decisions,
-        adapters=adapters,
+        additions=(),
     )
 
     assert _tables(database) == (_EXPECTED_COMPANIES_AFTER_DECISIONS, _EXPECTED_INSTRUMENTS)
@@ -292,7 +285,6 @@ def test_decisions_applied_later_give_the_database_a_rebuild_would_give(
     filings_dir: Path,
     nport_samples: Path,
     tmp_path: Path,
-    adapters: Mapping[Sponsor, SponsorAdapter],
 ) -> None:
     """Corrected in place or built from scratch, the rows are the same."""
     decisions = read_lei_decisions(nport_samples / "decisions" / "lei.csv")
@@ -304,7 +296,7 @@ def test_decisions_applied_later_give_the_database_a_rebuild_would_give(
         _never_asked,
         _never_fetched,
         (),
-        adapters=adapters,
+        additions=(),
     )
     corrected = load_universe(
         database,
@@ -313,7 +305,7 @@ def test_decisions_applied_later_give_the_database_a_rebuild_would_give(
         _never_asked,
         _never_fetched,
         decisions,
-        adapters=adapters,
+        additions=(),
     )
     # From scratch: a second database that sees the decisions from the start.
     migrate(tmp_path / "scratch.db")
@@ -325,7 +317,7 @@ def test_decisions_applied_later_give_the_database_a_rebuild_would_give(
         _never_asked,
         _never_fetched,
         decisions,
-        adapters=adapters,
+        additions=(),
     )
 
     assert _tables(database) == _tables(scratch)
@@ -338,7 +330,7 @@ def test_decisions_applied_later_give_the_database_a_rebuild_would_give(
 
 # --- With the sample name decision (ADR 0012) --------------------------------------------
 
-# What the sample name decision changes: Iota is called as VXUS line 15 spells it.
+# What the sample name decision changes: Iota is called as line 22 spells it.
 _EXPECTED_COMPANIES_AFTER_NAMING: tuple[Company, ...] = tuple(
     Company(7, "Iota KK", None) if company.company_id == 7 else company
     for company in _EXPECTED_COMPANIES
@@ -350,7 +342,6 @@ def test_the_sample_name_decision_names_the_company(
     filings_dir: Path,
     nport_samples: Path,
     tmp_path: Path,
-    adapters: Mapping[Sponsor, SponsorAdapter],
 ) -> None:
     """A database built with the decision stores the decided name from the start."""
     names = read_name_decisions(nport_samples / "decisions" / "name.csv")
@@ -363,7 +354,7 @@ def test_the_sample_name_decision_names_the_company(
         _never_fetched,
         (),
         names,
-        adapters=adapters,
+        additions=(),
     )
 
     assert _tables(database) == (_EXPECTED_COMPANIES_AFTER_NAMING, _EXPECTED_INSTRUMENTS)
@@ -382,7 +373,6 @@ def test_a_name_decided_later_gives_the_database_a_rebuild_would_give(
     filings_dir: Path,
     nport_samples: Path,
     tmp_path: Path,
-    adapters: Mapping[Sponsor, SponsorAdapter],
 ) -> None:
     """Renamed in place or built from scratch, with both kinds of decision, the rows agree."""
     leis = read_lei_decisions(nport_samples / "decisions" / "lei.csv")
@@ -396,7 +386,7 @@ def test_a_name_decided_later_gives_the_database_a_rebuild_would_give(
         _never_fetched,
         (),
         (),
-        adapters=adapters,
+        additions=(),
     )
     renamed = load_universe(
         database,
@@ -406,7 +396,7 @@ def test_a_name_decided_later_gives_the_database_a_rebuild_would_give(
         _never_fetched,
         leis,
         names,
-        adapters=adapters,
+        additions=(),
     )
     again = load_universe(
         database,
@@ -416,7 +406,7 @@ def test_a_name_decided_later_gives_the_database_a_rebuild_would_give(
         _never_fetched,
         leis,
         names,
-        adapters=adapters,
+        additions=(),
     )
     # From scratch: a second database that sees the decisions from the start.
     migrate(tmp_path / "scratch.db")
@@ -429,7 +419,7 @@ def test_a_name_decided_later_gives_the_database_a_rebuild_would_give(
         _never_fetched,
         leis,
         names,
-        adapters=adapters,
+        additions=(),
     )
 
     expected = tuple(
@@ -455,7 +445,7 @@ _EXPECTED_INSTRUMENTS_WITHOUT_ETA: tuple[Instrument, ...] = (
     Instrument(15, 13, "US00000O0018"),
 )
 _EXCLUDED_LINE: str = (
-    "VXUS,5,excluded_by_decision,ETA HOLDINGS LTD,ETA HOLDINGS LTD SPONSORED ADR,US00000H0017,,EC,"
+    "URTH,12,excluded_by_decision,ETA HOLDINGS LTD,ETA HOLDINGS LTD SPONSORED ADR,US00000H0017,,EC,"
 )
 
 
@@ -464,7 +454,6 @@ def test_the_sample_exclusion_keeps_the_security_out(
     filings_dir: Path,
     nport_samples: Path,
     tmp_path: Path,
-    adapters: Mapping[Sponsor, SponsorAdapter],
 ) -> None:
     """A database built with the exclusion never holds the security or its company."""
     exclusions = read_exclusions(nport_samples / "decisions" / "excluded.csv")
@@ -478,7 +467,7 @@ def test_the_sample_exclusion_keeps_the_security_out(
         (),
         (),
         exclusions,
-        adapters=adapters,
+        additions=(),
     )
 
     assert _tables(database) == (_EXPECTED_COMPANIES_WITHOUT_ETA, _EXPECTED_INSTRUMENTS_WITHOUT_ETA)
@@ -508,7 +497,6 @@ def test_an_exclusion_added_later_is_refused_until_the_database_is_rebuilt(
     filings_dir: Path,
     nport_samples: Path,
     tmp_path: Path,
-    adapters: Mapping[Sponsor, SponsorAdapter],
 ) -> None:
     """The load never deletes: the old database is left as it is, a new one is right."""
     exclusions = read_exclusions(nport_samples / "decisions" / "excluded.csv")
@@ -520,7 +508,7 @@ def test_an_exclusion_added_later_is_refused_until_the_database_is_rebuilt(
         _never_fetched,
         (),
         (),
-        adapters=adapters,
+        additions=(),
     )
 
     with pytest.raises(UniverseError, match="US00000H0017"):
@@ -533,7 +521,7 @@ def test_an_exclusion_added_later_is_refused_until_the_database_is_rebuilt(
             (),
             (),
             exclusions,
-            adapters=adapters,
+            additions=(),
         )
 
     assert _tables(database) == (_EXPECTED_COMPANIES, _EXPECTED_INSTRUMENTS)
@@ -549,7 +537,7 @@ def test_an_exclusion_added_later_is_refused_until_the_database_is_rebuilt(
         (),
         (),
         exclusions,
-        adapters=adapters,
+        additions=(),
     )
     assert _tables(rebuilt) == (_EXPECTED_COMPANIES_WITHOUT_ETA, _EXPECTED_INSTRUMENTS_WITHOUT_ETA)
 
@@ -576,7 +564,6 @@ def test_the_sample_swap_loads_the_receipt_as_its_ordinary_share(
     filings_dir: Path,
     nport_samples: Path,
     tmp_path: Path,
-    adapters: Mapping[Sponsor, SponsorAdapter],
 ) -> None:
     """The company is the one the filing names; its instrument is the ordinary share."""
     swaps = read_ordinary_shares(nport_samples / "decisions" / "ordinary_share.csv")
@@ -591,7 +578,7 @@ def test_the_sample_swap_loads_the_receipt_as_its_ordinary_share(
         (),
         (),
         swaps,
-        adapters=adapters,
+        additions=(),
     )
 
     assert _tables(database) == (_EXPECTED_COMPANIES_WITH_SWAP, _EXPECTED_INSTRUMENTS_WITH_SWAP)
@@ -614,7 +601,6 @@ def test_a_swap_added_later_is_refused_until_the_database_is_rebuilt(
     filings_dir: Path,
     nport_samples: Path,
     tmp_path: Path,
-    adapters: Mapping[Sponsor, SponsorAdapter],
 ) -> None:
     """The load never deletes the receipt it loaded before: the old database is left as it is."""
     swaps = read_ordinary_shares(nport_samples / "decisions" / "ordinary_share.csv")
@@ -626,7 +612,7 @@ def test_a_swap_added_later_is_refused_until_the_database_is_rebuilt(
         _never_fetched,
         (),
         (),
-        adapters=adapters,
+        additions=(),
     )
 
     with pytest.raises(UniverseError, match="US00000O0018"):
@@ -640,26 +626,25 @@ def test_a_swap_added_later_is_refused_until_the_database_is_rebuilt(
             (),
             (),
             swaps,
-            adapters=adapters,
+            additions=(),
         )
 
     assert _tables(database) == (_EXPECTED_COMPANIES, _EXPECTED_INSTRUMENTS)
 
 
-# --- The funds and their holding lines (ADR 0017, ADR 0021) ---------------------------------
+# --- The fund and its holding lines (ADR 0017, ADR 0021, ADR 0044) --------------------------
 
 
 def _recorded(database: Database) -> tuple[tuple[Fund, ...], tuple[Holding, ...]]:
-    """Read the two tables that record the funds' documents, in one unit of work."""
+    """Read the two tables that record the fund's filing, in one unit of work."""
     with database.unit_of_work() as work:
         return work.funds.all(), work.holdings.all()
 
 
-def test_the_sample_documents_are_recorded_line_by_line(
+def test_the_sample_filing_is_recorded_line_by_line(
     database: Database,
     filings_dir: Path,
     tmp_path: Path,
-    adapters: Mapping[Sponsor, SponsorAdapter],
 ) -> None:
     """Every line that was loaded, pointing at the instrument it was loaded as."""
     outcome = load_universe(
@@ -668,36 +653,24 @@ def test_the_sample_documents_are_recorded_line_by_line(
         tmp_path / "universe",
         _never_asked,
         _never_fetched,
-        adapters=adapters,
+        additions=(),
     )
 
     funds, holdings = _recorded(database)
     assert funds == (
         Fund(
-            fund_code="VTI",
-            name="Vanguard Total Stock Market Index Fund",
-            scope="US",
-            sec_series_id="S000002848",
-            sec_filing_number="0000036405-26-000663",
-            holdings_date=date(2026, 9, 30),
-            sponsor_file_date=date(2026, 10, 31),
-        ),
-        Fund(
-            fund_code="VXUS",
-            name="Vanguard Total International Stock Index Fund",
-            scope="NON_US",
-            sec_series_id="S000002932",
-            sec_filing_number="0000736054-26-000275",
-            holdings_date=date(2026, 7, 31),
-            sponsor_file_date=date(2026, 10, 31),
+            fund_code="URTH",
+            name="iShares MSCI World ETF",
+            sec_series_id="S000035395",
+            sec_filing_number="0001004726-26-010092",
+            holdings_date=date(2026, 8, 31),
         ),
     )
     # 31 lines, less the 7 that are debt, derivatives or without a valid ISIN,
-    # and less the 4 receipts of a company already loaded (VXUS 3, 16, 18, 22).
+    # and less the 4 receipts of a company already loaded (lines 10, 23, 25, 29).
+    loaded = (1, 2, 3, 4, 8, 9, 11, 12, 15, 16, 17, 18, 19, 20, 21, 22, 24, 26, 27, 31)
     assert [(row.fund_code, row.line_number) for row in holdings] == [
-        *[("VTI", number) for number in (1, 2, 3, 4)],
-        *[("VXUS", number) for number in (1, 2, 4, 5, 8, 9, 10)],
-        *[("VXUS", number) for number in (11, 12, 13, 14, 15, 17, 19, 20, 24)],
+        ("URTH", number) for number in loaded
     ]
     # A loaded line points at the instrument with its own ISIN.
     instrument_of = {
@@ -709,49 +682,47 @@ def test_the_sample_documents_are_recorded_line_by_line(
         (entry.fund, entry.line.number)
         for entry in outcome.result.not_loaded
         if entry.reason is NotLoadedReason.RECEIPT_COMPANY_ALREADY_LOADED
-    ) == [("VXUS", 3), ("VXUS", 16), ("VXUS", 18), ("VXUS", 22)]
-    # The sample Vanguard files give a ticker where one line meets one row.
-    assert {(row.fund_code, row.line_number): row.ticker for row in holdings if row.ticker} == {
-        ("VTI", 1): "ALPH",
-        ("VTI", 2): "ALPH.PA",
-        ("VXUS", 4): "700",
-        ("VXUS", 5): "ETA",
-        ("VXUS", 10): "LAMBDA",
-        ("VXUS", 13): "EPS B",
-        ("VXUS", 17): "000990",
-        ("VXUS", 19): "MUP",
-        ("VXUS", 24): "OMC",
+    ) == [("URTH", 10), ("URTH", 23), ("URTH", 25), ("URTH", 29)]
+    # The adapter reads a SEDOL out of the filing's internal identifier where
+    # it is one (ADR 0044): on every share line that is not held in dollars,
+    # and on line 31, a dollar line that carries one. Lines 1 to 4 and 12 are
+    # dollar lines whose internal identifier is nine characters long.
+    assert {row.line_number: row.sedol for row in holdings if row.sedol} == {
+        8: "B000010",
+        9: "B000021",
+        11: "B000032",
+        15: "B000043",
+        16: "B000054",
+        17: "B000065",
+        18: "B000076",
+        19: "B000087",
+        20: "B000098",
+        21: "B000106",
+        22: "B000117",
+        24: "B000128",
+        26: "B000139",
+        27: "B000140",
+        31: "B000151",
     }
-    assert [(row.trading_country, row.currency) for row in holdings[4:8]] == [
-        ("GB", "GBP"),
-        ("FR", "EUR"),
-        ("HK", "HKD"),
-        ("US", "USD"),
-    ]
+    assert [row.currency for row in holdings[4:8]] == ["GBP", "EUR", "HKD", "USD"]
     result = outcome.result
-    # VXUS line 16, one of the receipts that get no row, carried a ticker and a SEDOL.
-    assert (result.holdings_stored, result.holdings_with_ticker, result.holdings_with_sedol) == (
-        20,
-        9,
-        9,
-    )
-    assert result.instruments_not_held == 0
+    assert (result.holdings_stored, result.holdings_with_sedol) == (20, 15)
+    assert (result.added_by_hand, result.instruments_left_over) == (0, 0)
 
 
 def test_a_second_run_records_the_same_rows(
     database: Database,
     filings_dir: Path,
     tmp_path: Path,
-    adapters: Mapping[Sponsor, SponsorAdapter],
 ) -> None:
-    """A fund's lines are replaced as a whole, and the same documents give the same lines."""
+    """A fund's lines are replaced as a whole, and the same filing gives the same lines."""
     load_universe(
         database,
         filings_dir,
         tmp_path / "universe",
         _never_asked,
         _never_fetched,
-        adapters=adapters,
+        additions=(),
     )
     before = _recorded(database)
 
@@ -761,7 +732,7 @@ def test_a_second_run_records_the_same_rows(
         tmp_path / "universe",
         _never_asked,
         _never_fetched,
-        adapters=adapters,
+        additions=(),
     )
 
     assert _recorded(database) == before
@@ -772,7 +743,6 @@ def test_the_sample_exclusion_and_swap_show_in_the_recorded_lines(
     filings_dir: Path,
     nport_samples: Path,
     tmp_path: Path,
-    adapters: Mapping[Sponsor, SponsorAdapter],
 ) -> None:
     """A line kept out gets no row; a receipt read as its share keeps the ISIN the fund filed."""
     exclusions = read_exclusions(nport_samples / "decisions" / "excluded.csv")
@@ -788,7 +758,7 @@ def test_the_sample_exclusion_and_swap_show_in_the_recorded_lines(
         (),
         exclusions,
         swaps,
-        adapters=adapters,
+        additions=(),
     )
 
     _, holdings = _recorded(database)
@@ -797,10 +767,79 @@ def test_the_sample_exclusion_and_swap_show_in_the_recorded_lines(
         instrument_of = {
             instrument.isin: instrument.instrument_id for instrument in work.instruments.all()
         }
-    # The excluded security, US00000H0017, is VXUS line 5.
-    assert ("VXUS", 5) not in by_line
+    # The excluded security, US00000H0017, is line 12.
+    assert ("URTH", 12) not in by_line
     assert "US00000H0017" not in {row.isin for row in holdings}
-    swapped = by_line[("VXUS", 24)]
+    swapped = by_line[("URTH", 31)]
     assert swapped.isin == "US00000O0018"
     assert swapped.instrument_id == instrument_of["SG00000O0017"]
     assert "US00000O0018" not in instrument_of
+
+
+# --- With the sample hand-kept list (ADR 0039, ADR 0044) ------------------------------------
+
+
+def test_the_sample_hand_kept_list_adds_a_company_no_line_names(
+    database: Database,
+    filings_dir: Path,
+    nport_samples: Path,
+    tmp_path: Path,
+) -> None:
+    """The added company comes after every line of the fund and gets no holding line."""
+    additions = read_additions(nport_samples / "decisions" / "added.csv")
+
+    outcome = load_universe(
+        database,
+        filings_dir,
+        tmp_path / "universe",
+        _never_asked,
+        _never_fetched,
+        additions=additions,
+    )
+
+    companies, instruments = _tables(database)
+    assert companies == (
+        *_EXPECTED_COMPANIES,
+        Company(15, "Pi Semiconductor Inc", "549300PI000000000010"),
+    )
+    assert instruments == (*_EXPECTED_INSTRUMENTS, Instrument(17, 15, "KR70000P0005"))
+    _, holdings = _recorded(database)
+    assert 17 not in {row.instrument_id for row in holdings}
+    result = outcome.result
+    assert (result.added_by_hand, result.holdings_stored) == (1, 20)
+    # No fund holds it, and it is not left over: it belongs there.
+    assert result.instruments_left_over == 0
+    # The list changes nothing about the fund's own lines.
+    assert (len(result.not_loaded), len(result.agent_cases)) == (11, 2)
+
+
+def test_a_second_run_with_the_sample_hand_kept_list_changes_nothing(
+    database: Database,
+    filings_dir: Path,
+    nport_samples: Path,
+    tmp_path: Path,
+) -> None:
+    """The added security is there already; the tables and the counts stay as they were."""
+    additions = read_additions(nport_samples / "decisions" / "added.csv")
+    load_universe(
+        database,
+        filings_dir,
+        tmp_path / "universe",
+        _never_asked,
+        _never_fetched,
+        additions=additions,
+    )
+    before = (_tables(database), _recorded(database))
+
+    again = load_universe(
+        database,
+        filings_dir,
+        tmp_path / "universe",
+        _never_asked,
+        _never_fetched,
+        additions=additions,
+    )
+
+    assert (_tables(database), _recorded(database)) == before
+    assert (again.result.companies_added, again.result.instruments_added) == (0, 0)
+    assert (again.result.added_by_hand, again.result.instruments_left_over) == (1, 0)

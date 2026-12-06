@@ -10,14 +10,14 @@ Author: Emre Tezel
 import shutil
 import sqlite3
 import urllib.request
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
 from pyvalue.db import Database, migrate
 from pyvalue.db.connection import connect
-from pyvalue.universe import FUNDS, Sponsor, SponsorAdapter, VanguardAdapter
+from pyvalue.universe import FUNDS
 
 # The checked-in sample data: tests/fixtures.
 _FIXTURES: Path = Path(__file__).resolve().parent / "fixtures"
@@ -78,18 +78,18 @@ def migrated_db(migrated_path: Path) -> Iterator[sqlite3.Connection]:
 
 @pytest.fixture
 def nport_samples() -> Path:
-    """Return the folder of the sample holdings filings, ``tests/fixtures/nport``.
+    """Return the folder of the sample holdings filing, ``tests/fixtures/nport``.
 
-    The files are named by ticker and described in the folder's README.
+    The file is named by the fund's code and described in the folder's README.
     """
     return _FIXTURES / "nport"
 
 
 @pytest.fixture
 def filings_dir(tmp_path: Path, nport_samples: Path) -> Path:
-    """Return a temporary folder holding the sample filings as the load expects them.
+    """Return a temporary folder holding the sample filing as the load expects it.
 
-    Each sample is copied under the file name of the pinned filing it stands
+    The sample is copied under the file name of the pinned filing it stands
     in for, so a load that reads this folder downloads nothing.
     """
     folder = tmp_path / "sec"
@@ -97,39 +97,3 @@ def filings_dir(tmp_path: Path, nport_samples: Path) -> Path:
     for fund in FUNDS:
         shutil.copyfile(nport_samples / f"{fund.code}.xml", folder / fund.filing_file_name)
     return folder
-
-
-@pytest.fixture
-def vanguard_samples() -> Path:
-    """Return the folder of the sample Vanguard holdings files, ``tests/fixtures/vanguard``.
-
-    The files are named by fund code and described in the folder's README.
-    """
-    return _FIXTURES / "vanguard"
-
-
-@pytest.fixture
-def vanguard_dir(tmp_path: Path, vanguard_samples: Path) -> Path:
-    """Return a temporary folder holding the sample Vanguard files as the load expects them.
-
-    So a load that reads this folder downloads nothing from Vanguard.
-    """
-    folder = tmp_path / "vanguard"
-    folder.mkdir()
-    for fund in FUNDS:
-        shutil.copyfile(vanguard_samples / f"{fund.code}.json", folder / f"{fund.code}.json")
-    return folder
-
-
-@pytest.fixture
-def adapters(vanguard_dir: Path) -> Mapping[Sponsor, SponsorAdapter]:
-    """Return the sponsor adapters of a load on the sample documents.
-
-    The Vanguard adapter reads the sample files and fails the test if it is
-    asked to fetch anything: every file is already there.
-    """
-
-    def never_fetched(url: str) -> bytes:
-        pytest.fail(f"{url} was fetched")
-
-    return {Sponsor.VANGUARD: VanguardAdapter(vanguard_dir, never_fetched)}

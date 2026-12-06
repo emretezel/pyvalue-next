@@ -33,7 +33,8 @@ def _write(tmp_path: Path, text: str) -> Path:
 
 # What every real line states besides its name and category: the currency it
 # is held in and the type of its issuer. The reader does not read the type
-# (ADR 0022); it is here because the filings carry it.
+# (ADR 0022), nor the country a line also states (ADR 0044); they are here
+# because the filings carry them.
 _REST: str = "<curCd>USD</curCd><issuerCat>CORP</issuerCat>"
 
 _PLAIN_LINE: str = (
@@ -46,18 +47,25 @@ _PLAIN_LINE: str = (
 
 def test_the_fund_and_the_holdings_date_are_read(nport_samples: Path) -> None:
     """A filing says which fund it is for and for which day."""
-    filing = read_filing(nport_samples / "VXUS.xml")
+    filing = read_filing(nport_samples / "URTH.xml")
 
-    assert filing.series_id == "S000002932"
-    assert filing.holdings_date == date(2026, 7, 31)
+    assert filing.series_id == "S000035395"
+    assert filing.holdings_date == date(2026, 8, 31)
 
 
 def test_every_line_is_read_whatever_its_category(nport_samples: Path) -> None:
     """Debt, derivatives and cash are returned too, so the load can account for them."""
-    filing = read_filing(nport_samples / "VXUS.xml")
+    filing = read_filing(nport_samples / "URTH.xml")
 
-    assert [line.number for line in filing.lines] == list(range(1, 25))
-    assert [line.category for line in filing.lines[:10]] == [
+    assert [line.number for line in filing.lines] == list(range(1, 32))
+    assert [line.category for line in filing.lines[:14]] == [
+        "EC",
+        "EP",
+        "EC",
+        "EC",
+        "EC",
+        "DE",
+        "STIV",
         "EC",
         "EC",
         "EC",
@@ -65,15 +73,12 @@ def test_every_line_is_read_whatever_its_category(nport_samples: Path) -> None:
         "EC",
         "DBT",
         "DFE",
-        "EC",
-        "EC",
-        "EC",
     ]
 
 
 def test_a_plain_line_is_read_in_full(nport_samples: Path) -> None:
     """Everything the load and the adapter use of an ordinary share's line."""
-    filing = read_filing(nport_samples / "VTI.xml")
+    filing = read_filing(nport_samples / "URTH.xml")
 
     assert filing.lines[1] == FiledLine(
         number=2,
@@ -84,21 +89,21 @@ def test_a_plain_line_is_read_in_full(nport_samples: Path) -> None:
         cusip=None,
         category="EP",
         category_label=None,
-        country="US",
+        other_identifier="00000A002",
         currency="USD",
     )
 
 
 def test_the_conditional_category_is_read_with_its_label(nport_samples: Path) -> None:
-    """Some sponsors file receipts, units and rights there; missing them was a real bug.
+    """Sponsors file receipts, units and rights there; missing them was a real bug.
 
-    Vanguard does not use the conditional category, but the form allows it,
-    and lines 11 to 24 of the sample keep the reader's support for it tested.
+    iShares files its receipts, its units and its currency balances in the
+    conditional category. Lines 18 to 31 of the sample keep it tested.
     """
-    filing = read_filing(nport_samples / "VXUS.xml")
+    filing = read_filing(nport_samples / "URTH.xml")
 
-    assert filing.lines[15] == FiledLine(
-        number=16,
+    assert filing.lines[22] == FiledLine(
+        number=23,
         issuer_name="Kappa Co Ltd",
         title="Kappa Co Ltd",
         lei="549300KAPPA000000078",
@@ -106,7 +111,7 @@ def test_the_conditional_category_is_read_with_its_label(nport_samples: Path) ->
         cusip=None,
         category="OTHER",
         category_label="GDR",
-        country="US",
+        other_identifier="00000K001",
         currency="USD",
     )
     assert [line.category_label for line in filing.lines if line.category == "OTHER"] == [
@@ -122,14 +127,14 @@ def test_the_conditional_category_is_read_with_its_label(nport_samples: Path) ->
 
 def test_a_line_identified_without_an_isin_has_none(nport_samples: Path) -> None:
     """A ticker or the filer's own number is not an ISIN."""
-    filing = read_filing(nport_samples / "VTI.xml")
+    filing = read_filing(nport_samples / "URTH.xml")
 
-    assert [line.isin for line in filing.lines[4:]] == [None, None, None]
+    assert [line.isin for line in filing.lines[4:7]] == [None, None, None]
 
 
 def test_the_forms_not_applicable_is_read_as_no_identifier(nport_samples: Path) -> None:
     """A filer writes ``N/A`` where the form demands a value and there is none."""
-    filing = read_filing(nport_samples / "VTI.xml")
+    filing = read_filing(nport_samples / "URTH.xml")
 
     assert filing.lines[2].lei is None
 
@@ -157,24 +162,84 @@ def test_a_real_cusip_is_kept_and_a_placeholder_is_not(tmp_path: Path) -> None:
 
 def test_the_currency_is_read_from_either_place(nport_samples: Path) -> None:
     """A dollar line states its currency plainly, any other beside its exchange rate."""
-    filing = read_filing(nport_samples / "VXUS.xml")
+    filing = read_filing(nport_samples / "URTH.xml")
 
-    assert [line.currency for line in filing.lines[:5]] == ["GBP", "EUR", "USD", "HKD", "USD"]
-
-
-def test_the_country_is_read_as_filed(nport_samples: Path) -> None:
-    """What the country means is the sponsor's habit; the reader only reads it."""
-    filing = read_filing(nport_samples / "VXUS.xml")
-
-    assert [line.country for line in filing.lines[:5]] == ["GB", "FR", "US", "HK", "US"]
+    assert [line.currency for line in filing.lines[7:12]] == ["GBP", "EUR", "USD", "HKD", "USD"]
 
 
-def test_a_derivative_line_has_no_country(nport_samples: Path) -> None:
-    """A currency forward gives ``N/A`` as its country, and states its issuer type conditionally."""
-    forward = read_filing(nport_samples / "VXUS.xml").lines[6]
+def test_the_other_identifier_is_read_as_filed(nport_samples: Path) -> None:
+    """What the identifier is, is the sponsor's habit; the reader only reads it.
 
-    assert forward.category == "DFE"
-    assert forward.country is None
+    iShares files a SEDOL on a line that is not a US one, repeats the CUSIP
+    on a US line, and files its own code on a line that has neither.
+    """
+    filing = read_filing(nport_samples / "URTH.xml")
+
+    assert [filing.lines[index].other_identifier for index in (7, 0, 4)] == [
+        "B000010",
+        "00000A001",
+        "GAMMA-CVR",
+    ]
+
+
+def test_the_label_of_the_other_identifier_is_not_read(nport_samples: Path) -> None:
+    """iShares writes the label in two spellings; the value is read whatever it says."""
+    line = read_filing(nport_samples / "URTH.xml").lines[23]
+
+    assert (line.number, line.other_identifier) == (24, "B000128")
+
+
+def test_a_derivative_gives_its_own_identifier_not_the_one_of_what_it_is_written_on(
+    nport_samples: Path,
+) -> None:
+    """A derivative line names its underlying security further down, with identifiers of its own.
+
+    The sample's future carries a valid SEDOL there. Read as the line's, it
+    would put a share's code on a futures contract.
+    """
+    future = read_filing(nport_samples / "URTH.xml").lines[5]
+
+    assert future.category == "DE"
+    assert future.other_identifier == "ESU6"
+
+
+def test_a_line_without_another_identifier_has_none(tmp_path: Path) -> None:
+    """The element may be missing or empty; a padded value is trimmed."""
+
+    def line(identifiers: str) -> str:
+        return (
+            f"<invstOrSec><name>ALPHA CORP</name>{identifiers}"
+            f"<assetCat>EC</assetCat>{_REST}</invstOrSec>"
+        )
+
+    path = _write(
+        tmp_path,
+        _filing_text(
+            line("<identifiers><isin value='US00000A0014'/></identifiers>")
+            + line("<identifiers><other otherDesc='Internal' value='  '/></identifiers>")
+            + line("<identifiers><other otherDesc='Internal' value=' B000010 '/></identifiers>")
+            + line("")
+        ),
+    )
+
+    assert [entry.other_identifier for entry in read_filing(path).lines] == [
+        None,
+        None,
+        "B000010",
+        None,
+    ]
+
+
+def test_the_forms_not_applicable_in_place_of_an_isin_is_read_as_filed(
+    nport_samples: Path,
+) -> None:
+    """iShares files a currency balance with ``N/A`` for its ISIN.
+
+    The reader does not judge an ISIN: the load finds that this is none.
+    """
+    balance = read_filing(nport_samples / "URTH.xml").lines[27]
+
+    assert (balance.category_label, balance.isin) == ("currency", "N/A")
 
 
 def test_a_line_without_an_issuer_type_is_read(tmp_path: Path) -> None:
@@ -193,14 +258,14 @@ def test_a_line_without_an_issuer_type_is_read(tmp_path: Path) -> None:
 
 def test_inner_spacing_of_a_name_is_kept(nport_samples: Path) -> None:
     """The reader does not tidy: 'Beta  Inc' arrives with its two spaces."""
-    filing = read_filing(nport_samples / "VTI.xml")
+    filing = read_filing(nport_samples / "URTH.xml")
 
     assert filing.lines[3].issuer_name == "Beta  Inc"
 
 
 def test_characters_the_markup_escapes_are_read_back(nport_samples: Path) -> None:
     """An ampersand in a title is one character, not markup."""
-    filing = read_filing(nport_samples / "VTI.xml")
+    filing = read_filing(nport_samples / "URTH.xml")
 
     assert filing.lines[5].title == "E-MINI S&P 500 FUTURE"
 
@@ -229,7 +294,7 @@ def test_surrounding_whitespace_is_dropped_and_empty_values_are_absent(tmp_path:
             cusip=None,
             category="OTHER",
             category_label=None,
-            country="GB",
+            other_identifier=None,
             currency="GBP",
         ),
     )
@@ -254,7 +319,7 @@ def test_a_line_without_title_identifiers_or_identifier_element_is_read(tmp_path
             cusip=None,
             category="EC",
             category_label=None,
-            country=None,
+            other_identifier=None,
             currency="USD",
         ),
     )

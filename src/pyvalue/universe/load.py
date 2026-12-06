@@ -24,6 +24,10 @@ share, so the company stays in the universe through the share pyvalue
 analyses. The load never deletes, so it refuses a database that already holds
 a security of either kind.
 
+A fifth adds a security that no fund holds (ADR 0039, ADR 0044). It is placed
+after every line of the funds, by the same joins, and gets a company and an
+instrument but no holding line.
+
 Author: Emre Tezel
 """
 
@@ -35,6 +39,7 @@ from enum import StrEnum
 from pyvalue.db import Company, Database, Fund, Holding, UnitOfWork
 from pyvalue.errors import REBUILD_STEPS
 from pyvalue.identifiers import is_valid_isin, is_valid_lei
+from pyvalue.universe.additions import Addition
 from pyvalue.universe.errors import UniverseError
 from pyvalue.universe.exclusions import Exclusion
 from pyvalue.universe.holdings import FundHoldings, HoldingLine
@@ -49,17 +54,18 @@ from pyvalue.universe.receipts import is_receipt
 _DEBT_OR_DERIVATIVE: frozenset[str] = frozenset({"DBT", "DCO", "DCR", "DE", "DFE", "DIR", "DO"})
 
 # Categories whose lines are loaded when they have a valid ISIN: common and
-# preferred equity, short-term investment vehicles (the funds' cash, which in
-# practice has no ISIN), and whatever a filer puts in the conditional category.
+# preferred equity, short-term investment vehicles (a fund's cash; where a
+# cash fund carries an ISIN, a decision keeps it out), and whatever a filer
+# puts in the conditional category.
 _LOADABLE: frozenset[str] = frozenset({"EC", "EP", "STIV", CONDITIONAL_CATEGORY})
 
 
-# A CUSIP is nine characters: letters, digits and three special signs. A SEDOL
-# is seven letters or digits. The ``holding`` table accepts nothing else, so a
-# value of another shape is stored as no value: it is a typing error or a
-# placeholder, not an identifier.
+# A CUSIP is nine characters: letters, digits and three special signs. The
+# ``holding`` table accepts nothing else, so a value of another shape is
+# stored as no value: it is a typing error or a placeholder, not an
+# identifier. A SEDOL needs no such filter: the adapter hands over a valid
+# one or none (ADR 0044).
 _CUSIP_SHAPE: re.Pattern[str] = re.compile(r"[A-Z0-9*@#]{9}")
-_SEDOL_SHAPE: re.Pattern[str] = re.compile(r"[A-Z0-9]{7}")
 
 # What the load says when the database holds a security it is no longer to
 # hold. Taking a row out would be the load's first delete, with rules of its
@@ -150,15 +156,17 @@ class LoadResult:
             out of the universe.
         ordinary_shares_used: Receipts these filings hold whose lines a
             decision reads as lines of their ordinary share.
+        added_by_hand: Securities on the hand-kept list. The same on every
+            run: a security that was added on an earlier run counts too.
         companies: Companies in the database after the load.
         instruments: Instruments in the database after the load.
         holdings_stored: Holding lines the load wrote: every line that
             became, or met, an instrument.
-        holdings_with_ticker: Of those, the lines that carry a ticker.
         holdings_with_sedol: Of those, the lines that carry a SEDOL.
-        instruments_not_held: Instruments in the database that no holding
-            line points at. None after a rebuild; a database loaded from more
-            funds than today keeps the securities only the other funds held.
+        instruments_left_over: Instruments in the database that no holding
+            line points at and that are not on the hand-kept list. None after
+            a rebuild; a database loaded from an earlier filing keeps the
+            securities the fund has since sold, and has to be rebuilt.
         not_loaded: Every line that was not loaded, in the order of the
             filings.
         agent_cases: Every case for the agent, in the order of the filings.
@@ -180,12 +188,12 @@ class LoadResult:
     companies_renamed: int
     exclusions_used: int
     ordinary_shares_used: int
+    added_by_hand: int
     companies: int
     instruments: int
     holdings_stored: int
-    holdings_with_ticker: int
     holdings_with_sedol: int
-    instruments_not_held: int
+    instruments_left_over: int
     not_loaded: tuple[NotLoadedLine, ...]
     agent_cases: tuple[AgentCase, ...]
 
@@ -286,8 +294,7 @@ def _sort_lines(
             share, the ISIN of that share.
 
     Raises:
-        UniverseError: If a line is in a category the load has no rule for,
-            or a line with a valid ISIN does not say where it trades.
+        UniverseError: If a line is in a category the load has no rule for.
     """
     lines_read = 0
     candidates: list[_Candidate] = []
@@ -309,14 +316,6 @@ def _sort_lines(
                 )
             elif line.isin is None or not is_valid_isin(line.isin):
                 left_out.append(NotLoadedLine(fund, line, NotLoadedReason.NO_VALID_ISIN))
-            elif line.trading_country is None:
-                # Such a line may get a holding row, and the row says where
-                # the line trades (ADR 0017). No share line of a filing lacks
-                # the country; guessing one would mislead the listing rule.
-                raise UniverseError(
-                    f"{fund} line {line.number} ({line.issuer_name}) carries a valid ISIN and "
-                    "no country, so the load cannot say where it trades"
-                )
             elif line.isin in excluded:
                 # Asked last, so a line that is left out anyway keeps the
                 # reason the filing itself gives. Taken out here, before the
@@ -501,27 +500,93 @@ class _Placer:
                 self._name(existing, candidate.name, candidate.isin)
             return existing
 
-        if candidate.lei is not None:
-            company_id = self._company_by_lei.get(candidate.lei)
-            if company_id is not None:
-                self.joined_by_lei += 1
-        else:
-            company_id = self._company_by_name.get(candidate.key)
-            if company_id is not None:
-                self.joined_by_name += 1
+        company_id = self._find_company(candidate.lei, candidate.key)
         if company_id is None:
-            company_id = self._add_company(candidate)
+            company_id = self._add_company(candidate.name, candidate.lei)
         if candidate.named:
             # The company may have been found by its identifier under the
             # name another line gave it. A decision names the company of its
             # security, whichever line brought the company in.
             self._name(company_id, candidate.name, candidate.isin)
 
-        instrument = self._work.instruments.add(company_id, candidate.isin)
-        self._company_of_isin[candidate.isin] = company_id
-        self._instrument_of_isin[candidate.isin] = instrument.instrument_id
-        self.instruments_added += 1
+        self._add_instrument(company_id, candidate.isin)
         return company_id
+
+    def add_by_hand(self, addition: Addition) -> None:
+        """Put one security of the hand-kept list into the database (ADR 0044).
+
+        A security that is new finds its company by the joins every line
+        uses: by the row's identifier, otherwise by its name among the
+        companies without one. Where a company is found it keeps its stored
+        name, which is the fund's spelling. On every later run the security
+        is there already and nothing changes.
+
+        Args:
+            addition: One row of the hand-kept list. The caller has made
+                sure that no line of this run carries its ISIN.
+
+        Raises:
+            UniverseError: If the security is already in the database under
+                a company with another identifier, or the row's identifier
+                belongs to another company. Company rows would have to be
+                merged or split, which the load does not do, and the file is
+                the author's to correct: this is not a case for an agent.
+        """
+        existing = self._company_of_isin.get(addition.isin)
+        if existing is None:
+            company_id = self._find_company(addition.lei, name_key(addition.name))
+            if company_id is None:
+                company_id = self._add_company(addition.name, addition.lei)
+            self._add_instrument(company_id, addition.isin)
+            return
+
+        company = self._companies[existing]
+        if addition.lei is None or addition.lei == company.lei:
+            return
+        owner_id = self._company_by_lei.get(addition.lei)
+        if company.lei is not None:
+            raise UniverseError(
+                f"the hand-kept list gives {addition.isin} the legal-entity identifier "
+                f"{addition.lei}, but the database holds the security under '{company.name}' "
+                f"with {company.lei}; correct the row of added.csv"
+            )
+        if owner_id is not None:
+            raise UniverseError(
+                f"the hand-kept list gives {addition.isin} the legal-entity identifier "
+                f"{addition.lei}, which belongs to '{self._companies[owner_id].name}', but the "
+                f"database holds the security under '{company.name}'; correct the row of added.csv"
+            )
+        self._set_lei(company, addition.lei)
+
+    def _find_company(self, lei: str | None, key: str) -> int | None:
+        """Find the company a new security belongs to, by the joins of ADR 0006.
+
+        Args:
+            lei: The legal-entity identifier the security's line, or row,
+                carries; ``None`` when it carries none.
+            key: The company name it carries, as names are compared.
+
+        Returns:
+            The company with that identifier; for a security without one, the
+            company of that name among those that have no identifier either;
+            ``None`` when there is no such company.
+        """
+        if lei is not None:
+            company_id = self._company_by_lei.get(lei)
+            if company_id is not None:
+                self.joined_by_lei += 1
+        else:
+            company_id = self._company_by_name.get(key)
+            if company_id is not None:
+                self.joined_by_name += 1
+        return company_id
+
+    def _add_instrument(self, company_id: int, isin: str) -> None:
+        """Add a security under a company and take it into the in-memory picture."""
+        instrument = self._work.instruments.add(company_id, isin)
+        self._company_of_isin[isin] = company_id
+        self._instrument_of_isin[isin] = instrument.instrument_id
+        self.instruments_added += 1
 
     def _meet_again(self, candidate: _Candidate, company: Company) -> None:
         """Handle a line whose ISIN is already an instrument.
@@ -610,9 +675,9 @@ class _Placer:
             )
         )
 
-    def _add_company(self, candidate: _Candidate) -> int:
-        """Add the company a line names and return its id."""
-        company = self._work.companies.add(candidate.name, candidate.lei)
+    def _add_company(self, name: str, lei: str | None) -> int:
+        """Add a company under the name and identifier given, and return its id."""
+        company = self._work.companies.add(name, lei)
         self._remember(company)
         self.companies_added += 1
         return company.company_id
@@ -636,21 +701,20 @@ def _fitting(value: str | None, shape: re.Pattern[str]) -> str | None:
 def _holding(fund: str, line: HoldingLine, instrument_id: int) -> Holding:
     """Build the ``holding`` row of one loaded line (ADR 0017, ADR 0021, ADR 0022).
 
-    The row records what the fund's documents say, so the ISIN, the name and
+    The row records what the fund's filing says, so the ISIN, the name and
     the identifier are the filed ones, not the decided ones: a receipt read as
-    its ordinary share keeps the receipt's ISIN, and that difference is how
-    the listing rule recognises it (ADR 0019).
+    its ordinary share keeps the receipt's ISIN, which is how the row shows
+    that the fund holds a receipt.
 
     Args:
         fund: The code of the fund whose filing holds the line.
-        line: A line with a valid ISIN and a trading country: one that
-            ``_sort_lines`` made a candidate.
+        line: A line with a valid ISIN: one that ``_sort_lines`` made a
+            candidate.
         instrument_id: The instrument the line was loaded as.
     """
-    # Both are guaranteed by the sorting; the assertions say so to the reader
-    # and to the type checker.
+    # Guaranteed by the sorting; the assertion says so to the reader and to
+    # the type checker.
     assert line.isin is not None
-    assert line.trading_country is not None
     return Holding(
         fund_code=fund,
         line_number=line.number,
@@ -662,16 +726,18 @@ def _holding(fund: str, line: HoldingLine, instrument_id: int) -> Holding:
         # (ADR 0009); the row then says that the line gave none.
         lei=line.lei if line.lei is not None and is_valid_lei(line.lei) else None,
         cusip=_fitting(line.cusip, _CUSIP_SHAPE),
-        sedol=_fitting(line.sedol, _SEDOL_SHAPE),
-        ticker=None if line.ticker is None else line.ticker.strip() or None,
+        # The adapter hands over a valid SEDOL or none (ADR 0044).
+        sedol=line.sedol,
         asset_category=line.category,
-        trading_country=line.trading_country,
         currency=line.currency,
     )
 
 
 def _refuse_contradictions(
-    decided_on: Set[str], excluded: frozenset[str], ordinary_of: Mapping[str, str]
+    decided_on: Set[str],
+    excluded: frozenset[str],
+    ordinary_of: Mapping[str, str],
+    added: Set[str],
 ) -> None:
     """Stop the load when the decisions files say two things about one security.
 
@@ -683,6 +749,7 @@ def _refuse_contradictions(
         decided_on: The ISINs that have an identifier or a name decision.
         excluded: The ISINs that are kept out of the universe.
         ordinary_of: For each receipt read as its ordinary share, that share.
+        added: The ISINs on the hand-kept list.
 
     Raises:
         UniverseError: Naming the securities and what the files say of them.
@@ -709,6 +776,23 @@ def _refuse_contradictions(
             "named as an ordinary share by one row and listed as a receipt or kept out of "
             "the universe by another",
         ),
+        (
+            added & excluded,
+            "added to the universe by one decisions file and kept out of it by another",
+        ),
+        (
+            # Left in, the first load would add the security and every later
+            # one would refuse the database for holding a paired receipt.
+            added & receipts,
+            "added to the universe by one decisions file and read as an ordinary share by another",
+        ),
+        (
+            # The hand-kept list states the name and the identifier itself:
+            # one fact, one place.
+            added & decided_on,
+            "on the hand-kept list, which states the name and the identifier itself, and "
+            "given an identifier or a name by another decisions file",
+        ),
     )
     for isins, what in checks:
         if isins:
@@ -724,6 +808,7 @@ def load_holdings(
     name_decisions: Sequence[NameDecision] = (),
     exclusions: Sequence[Exclusion] = (),
     ordinary_shares: Sequence[OrdinaryShare] = (),
+    additions: Sequence[Addition] = (),
 ) -> LoadResult:
     """Load the holdings of the funds into the database.
 
@@ -743,6 +828,11 @@ def load_holdings(
     (ADR 0013). A receipt that a decision pairs with its ordinary share is
     loaded as that share (ADR 0015). The load never deletes: a database that
     already holds a security of either kind is refused and has to be rebuilt.
+
+    A security of the hand-kept list is added after every line of the funds
+    (ADR 0039, ADR 0044): it joins a company by the same rules, or starts
+    one, and gets an instrument and no holding line. The receipt rule does
+    not see it, so it never changes what happens to a line of a fund.
 
     The funds and their lines are recorded as well (ADR 0017, ADR 0021): one
     ``fund`` row per fund, and one ``holding`` row per line that was loaded.
@@ -766,6 +856,8 @@ def load_holdings(
             default.
         ordinary_shares: The receipts that are read as their ordinary share,
             at most one decision per receipt. None by default.
+        additions: The securities added by hand, at most one row per ISIN.
+            None by default.
 
     Returns:
         What the load did, including the lines it did not load and the cases
@@ -773,12 +865,12 @@ def load_holdings(
 
     Raises:
         UniverseError: If a line is in a category the load has no rule for,
-            a line with a valid ISIN does not say where it trades, two
-            decisions of one kind are about the same ISIN, two name
+            two decisions of one kind are about the same ISIN, two name
             decisions call one company by different names, the decisions
-            files contradict each other about a security, or the database
-            already holds a security that is kept out or read as its ordinary
-            share. Nothing is written.
+            files contradict each other about a security, a fund holds a
+            security of the hand-kept list, a row of that list contradicts
+            the database, or the database already holds a security that is
+            kept out or read as its ordinary share. Nothing is written.
         DatabaseError: If the database is not ready or refuses a row. Nothing
             is written.
     """
@@ -796,8 +888,30 @@ def load_holdings(
         raise UniverseError(
             "two decisions name an ordinary share for the same receipt; a receipt stands for one"
         )
-    _refuse_contradictions(decided.keys() | named.keys(), excluded, ordinary_of)
+    added = frozenset(addition.isin for addition in additions)
+    if len(added) != len(additions):
+        raise UniverseError(
+            "two rows of the hand-kept list are about the same ISIN; a security is added once"
+        )
+    _refuse_contradictions(decided.keys() | named.keys(), excluded, ordinary_of, added)
     lines = _sort_lines(funds, decided, named, excluded, ordinary_of)
+    # A security a fund holds needs no row, and the row would hide the day
+    # the fund sells it (ADR 0039). Asked of the ISIN each line is read as, so
+    # a share held through a paired receipt counts as held.
+    held_and_added = [
+        candidate
+        for candidate in (*lines.ordinary, *(line for group in lines.receipts for line in group))
+        if candidate.isin in added
+    ]
+    if held_and_added:
+        where = ", ".join(
+            f"{candidate.isin} ({candidate.fund} line {candidate.line.number})"
+            for candidate in held_and_added
+        )
+        raise UniverseError(
+            f"the hand-kept list names a security a fund holds: {where}. Take its row out of "
+            "added.csv"
+        )
     not_loaded = list(lines.left_out)
     receipts_kept = 0
     receipts_not_loaded = 0
@@ -869,6 +983,12 @@ def load_holdings(
                     placer.place(candidate)
                     placed.append(candidate)
 
+        # The hand-kept list comes last (ADR 0044): a company that a fund
+        # also names keeps the fund's spelling, and a row that is added later
+        # gives the database a rebuild would give.
+        for addition in additions:
+            placer.add_by_hand(addition)
+
         # Recording (ADR 0017, ADR 0021). Every instrument exists by now, so
         # each loaded line can point at the one it was loaded as: for a
         # receipt read as its ordinary share that is the share, found by the
@@ -883,11 +1003,9 @@ def load_holdings(
                 Fund(
                     fund_code=definition.code,
                     name=definition.name,
-                    scope=definition.scope.value,
                     sec_series_id=definition.series_id,
                     sec_filing_number=definition.filing_number,
                     holdings_date=definition.holdings_date,
-                    sponsor_file_date=holdings.sponsor_file_date,
                 )
             )
             # The rows of a fund are a copy of its filing: replaced as a
@@ -896,9 +1014,12 @@ def load_holdings(
         for row in sorted(rows, key=lambda row: (fund_order[row.fund_code], row.line_number)):
             work.holdings.add(row)
         # Read back, not counted from this run's rows: the table may hold the
-        # lines of a fund that an earlier version of the load knew.
-        held_instruments = {row.instrument_id for row in work.holdings.all()}
-        instruments_not_held = placer.instrument_count - len(held_instruments)
+        # lines of a fund that an earlier version of the load knew. A security
+        # added by hand has no line and is accounted for all the same, so
+        # that what is left over is only what a rebuild would remove.
+        accounted_for = {row.instrument_id for row in work.holdings.all()}
+        accounted_for.update(placer.instrument_id(addition.isin) for addition in additions)
+        instruments_left_over = placer.instrument_count - len(accounted_for)
 
     return LoadResult(
         lines_read=lines.lines_read,
@@ -917,12 +1038,12 @@ def load_holdings(
         companies_renamed=placer.companies_renamed,
         exclusions_used=lines.exclusions_used,
         ordinary_shares_used=lines.ordinary_shares_used,
+        added_by_hand=len(additions),
         companies=placer.company_count,
         instruments=placer.instrument_count,
         holdings_stored=len(rows),
-        holdings_with_ticker=sum(1 for row in rows if row.ticker is not None),
         holdings_with_sedol=sum(1 for row in rows if row.sedol is not None),
-        instruments_not_held=instruments_not_held,
+        instruments_left_over=instruments_left_over,
         not_loaded=tuple(
             sorted(not_loaded, key=lambda entry: (fund_order[entry.fund], entry.line.number))
         ),

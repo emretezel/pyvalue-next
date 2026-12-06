@@ -19,9 +19,8 @@ import pytest
 
 from pyvalue.errors import PyvalueError
 from pyvalue.http import _NoRedirect, fetch_https
-from pyvalue.universe import FilingError, SponsorFileError, UniverseError
+from pyvalue.universe import FilingError, UniverseError
 from pyvalue.universe.sec import SEC_HOST, fetch_from_sec
-from pyvalue.universe.vanguard_file import VANGUARD_HOST, fetch_from_vanguard
 
 _CONTACT: str = "Sample Person sample@example.org"
 _HOST: str = "data.example.org"
@@ -31,9 +30,8 @@ _KEY: str = "sample key&0123456789"
 _KEY_SENT: str = "sample+key%260123456789"
 _URL: str = "https://data.example.org/files/one.json"
 _SEC_URL: str = "https://www.sec.gov/Archives/edgar/data/1/2/primary_doc.xml"
-_VANGUARD_URL: str = (
-    "https://investor.vanguard.com/vmf/api/0970/portfolio-holding/stock.json?start=1&count=500"
-)
+# Another site a load might also download from: a fund company's own pages.
+_SPONSOR_URL: str = "https://www.ishares.com/us/products/239696/holdings.csv"
 
 
 class _Response:
@@ -148,12 +146,12 @@ def test_a_damaged_compressed_answer_is_a_failed_download(monkeypatch: pytest.Mo
 
 
 @pytest.mark.parametrize(
-    "error", [FilingError, SponsorFileError], ids=["a filing", "a sponsor file"]
+    "error", [FilingError, UniverseError], ids=["a filing", "another download of the universe"]
 )
 def test_the_error_is_the_callers_own(
     monkeypatch: pytest.MonkeyPatch, error: type[UniverseError]
 ) -> None:
-    """A failed filing download and a failed sponsor file read as what they are."""
+    """Each caller names its own error, so a failed download reads as what it is."""
     _install(monkeypatch, urllib.error.URLError("no route to host"))
 
     with pytest.raises(error, match="cannot download"):
@@ -209,9 +207,8 @@ def test_every_request_is_made_with_the_redirect_guard(monkeypatch: pytest.Monke
 
     fetch_https(_URL, _HOST, {}, UniverseError)
     fetch_from_sec(_SEC_URL, _CONTACT)
-    fetch_from_vanguard(_VANGUARD_URL)
 
-    assert built == [(_NoRedirect,)] * 3
+    assert built == [(_NoRedirect,)] * 2
 
 
 # --- Secret parts of an address --------------------------------------------------------------
@@ -400,7 +397,7 @@ def test_the_only_host_of_the_contact_string_is_the_sec() -> None:
 @pytest.mark.parametrize(
     "url",
     [
-        pytest.param(_VANGUARD_URL, id="the sponsor's host"),
+        pytest.param(_SPONSOR_URL, id="a fund sponsor's host"),
         pytest.param("https://example.org/Archives/primary_doc.xml", id="other host"),
         pytest.param("http://www.sec.gov/Archives/primary_doc.xml", id="no https"),
         pytest.param("https://www.sec.gov.example.org/primary_doc.xml", id="look-alike host"),
@@ -410,7 +407,7 @@ def test_the_only_host_of_the_contact_string_is_the_sec() -> None:
 def test_the_contact_string_goes_nowhere_but_the_sec(
     monkeypatch: pytest.MonkeyPatch, url: str
 ) -> None:
-    """Not even to the sponsor whose file the same load downloads."""
+    """Not even to the site of the sponsor whose fund the load reads."""
     opener = _install(monkeypatch, _Response(b"", None))
 
     with pytest.raises(FilingError, match="refusing to fetch"):
@@ -429,60 +426,3 @@ def test_a_failed_sec_download_is_a_filing_error_without_the_contact_string(
         fetch_from_sec(_SEC_URL, _CONTACT)
 
     assert _CONTACT not in str(raised.value)
-
-
-# --- Vanguard --------------------------------------------------------------------------------
-
-
-def test_vanguard_is_sent_a_plain_client_name_and_nothing_personal(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The fetch takes an address only, so no contact string can travel with it."""
-    opener = _install(monkeypatch, _Response(b'{"size": 0}', None))
-
-    body = fetch_from_vanguard(_VANGUARD_URL)
-
-    (request,) = opener.requests
-    assert body == b'{"size": 0}'
-    assert request.full_url == _VANGUARD_URL
-    assert dict(request.header_items()) == {
-        "User-agent": "pyvalue",
-        "Accept": "application/json",
-        "Accept-encoding": "gzip",
-    }
-
-
-def test_the_only_host_of_the_sponsor_file_is_vanguards() -> None:
-    """The file is fetched from the site that serves Vanguard's fund pages."""
-    assert VANGUARD_HOST == "investor.vanguard.com"
-
-
-@pytest.mark.parametrize(
-    "url",
-    [
-        pytest.param(_SEC_URL, id="the SEC"),
-        pytest.param("http://investor.vanguard.com/vmf/api/0970/x.json", id="no https"),
-        pytest.param("https://api.vanguard.com/rs/ire/01/ind/fund/0970/x", id="another host"),
-        pytest.param("https://investor.vanguard.com.example.org/x.json", id="look-alike host"),
-    ],
-)
-def test_vanguards_file_is_fetched_from_its_own_host_only(
-    monkeypatch: pytest.MonkeyPatch, url: str
-) -> None:
-    """The file itself names another host for its next page; that address is never used."""
-    opener = _install(monkeypatch, _Response(b"", None))
-
-    with pytest.raises(SponsorFileError, match="refusing to fetch"):
-        fetch_from_vanguard(url)
-
-    assert opener.requests == []
-
-
-def test_a_failed_vanguard_download_is_a_sponsor_file_error(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The run stops with one line that names the address and the cause."""
-    _install(monkeypatch, urllib.error.URLError("no route to host"))
-
-    with pytest.raises(SponsorFileError, match="cannot download https://investor.vanguard.com/"):
-        fetch_from_vanguard(_VANGUARD_URL)

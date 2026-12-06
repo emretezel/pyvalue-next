@@ -1,11 +1,11 @@
 """Fetch one document over HTTPS from one named host, and from nowhere else.
 
 pyvalue downloads from a few places: the SEC, which is sent a contact string
-that names a person; a fund sponsor's website; and other official sources of
-filings, one of which is sent an API key (ADR 0041). All go through this one
-function, which is strict about where a request may go: only the host the
-caller names, only over HTTPS, and never along a redirect. So whatever a
-caller sends stays with the host it was meant for.
+that names a person, and other official sources of filings, one of which is
+sent an API key (ADR 0041). All go through this one function, which is strict
+about where a request may go: only the host the caller names, only over
+HTTPS, and never along a redirect. So whatever a caller sends stays with the
+host it was meant for.
 
 It is as strict about what it says. A message names the address and the cause
 and nothing that was sent: no header, and none of the secret parts of an
@@ -94,8 +94,8 @@ def fetch_https(
         headers: The request headers. ``Accept-Encoding: gzip`` is added, and
             a compressed answer is unpacked.
         error: The error to raise. Each caller has its own, so that a failed
-            filing download and a failed sponsor download read as what they
-            are.
+            download reads as what it is: a filing that could not be had, a
+            source that did not answer.
         secret_query: Query parts that are added to the address for the
             request and appear in no message, such as a source's API key.
         not_found: The error to raise when the host answers that it has no

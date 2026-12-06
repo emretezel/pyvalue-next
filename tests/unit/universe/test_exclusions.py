@@ -36,7 +36,7 @@ def test_a_file_is_read_row_by_row(nport_samples: Path) -> None:
             decided_on=date(2026, 11, 21),
             evidence=(
                 "Made up: a depositary receipt whose ordinary share is listed at home, "
-                "where no sample fund holds it"
+                "where the sample fund does not hold it"
             ),
         ),
     )

@@ -22,7 +22,6 @@ from pyvalue.db import migrate
 from pyvalue.db.connection import connect
 
 # The documented shapes, written independently of the SQL.
-_COUNTRY: re.Pattern[str] = re.compile(r"[A-Z]{2}")
 _CURRENCY: re.Pattern[str] = re.compile(r"[A-Z]{3}")
 _ISIN: re.Pattern[str] = re.compile(r"[A-Z]{2}[A-Z0-9]{9}[0-9]")
 _LEI: re.Pattern[str] = re.compile(r"[A-Z0-9]{18}[0-9]{2}")
@@ -61,11 +60,6 @@ def shapes_db(tmp_path_factory: pytest.TempPathFactory) -> Iterator[sqlite3.Conn
     connection.execute(
         "INSERT INTO instrument (instrument_id, company_id, isin) VALUES (1, 1, 'US0846707026')"
     )
-    connection.execute(
-        "INSERT INTO fund (fund_code, name, scope, sec_series_id, sec_filing_number, "
-        "holdings_date) VALUES ('PROBE', 'Probe Fund', 'US', 'S000002848', "
-        "'0000036405-26-000480', '2026-06-30')"
-    )
     try:
         yield connection
     finally:
@@ -83,18 +77,6 @@ def _accepted(connection: sqlite3.Connection, statement: str, value: str) -> boo
         return True
     finally:
         connection.execute("ROLLBACK")
-
-
-@given(value=_candidates(_COUNTRY, 2))
-def test_country_shape(shapes_db: sqlite3.Connection, value: str) -> None:
-    """Exactly two upper-case letters (ADR 0017)."""
-    statement = (
-        "INSERT INTO holding (fund_code, line_number, instrument_id, isin, issuer_name, "
-        "asset_category, trading_country, currency) "
-        "VALUES ('PROBE', 1, 1, 'US0846707026', 'Parent Co', 'EC', ?, 'USD')"
-    )
-
-    assert _accepted(shapes_db, statement, value) == bool(_COUNTRY.fullmatch(value))
 
 
 @given(value=_candidates(_CURRENCY, 3))
