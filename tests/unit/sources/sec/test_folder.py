@@ -10,12 +10,19 @@ import pytest
 from pyvalue.sources import SourceError
 from pyvalue.sources.sec.folder import (
     LISTING_NAME,
+    TAGGED_KINDS,
     Kind,
+    carries_statements,
     folder_address,
     is_kind,
+    is_page,
+    pages,
     read_listing,
     tagged_files,
 )
+
+# A filing's number, as the SEC names its own pages of the folder after it.
+_ACCESSION: str = "0000016868-17-000011"
 
 
 def test_the_folder_of_a_filing_has_the_secs_own_address() -> None:
@@ -187,3 +194,189 @@ def test_a_file_that_starts_as_its_kind_does_is_taken(body: bytes, kind: Kind) -
 def test_a_file_that_is_not_what_its_name_says_is_told(body: bytes, kind: Kind) -> None:
     """A server in trouble answers with a page of text under any name."""
     assert not is_kind(body, kind)
+
+
+def test_the_pages_of_a_folder_are_what_the_company_filed_as_text() -> None:
+    """ADR 0046: the report, its exhibits and a PDF; no image and nothing the SEC makes."""
+    names = [
+        f"{_ACCESSION}-index-headers.html",
+        f"{_ACCESSION}-index.html",
+        f"{_ACCESSION}.txt",
+        "a17-3171_140f.htm",
+        "a17-3171_1ex99d3.htm",
+        "annual-report.pdf",
+        "g31711bei001.gif",
+        "photo.jpg",
+        "FilingSummary.xml",
+        "Financial_Report.xlsx",
+        "R1.htm",
+        "R12.htm",
+        "report.css",
+        "Show.js",
+    ]
+
+    assert pages(names, _ACCESSION) == (
+        (f"{_ACCESSION}-index-headers.html", Kind.HEADER),
+        ("a17-3171_140f.htm", Kind.DOCUMENT),
+        ("a17-3171_1ex99d3.htm", Kind.DOCUMENT),
+        ("annual-report.pdf", Kind.DOCUMENT),
+    )
+
+
+def test_the_pages_come_in_the_order_of_their_names_after_the_secs_page_of_documents() -> None:
+    """A fixed order, so two downloads of a filing build the same zip."""
+    names = ["z.htm", "b.html", f"{_ACCESSION}-index-headers.html", "a.pdf", "M.HTM"]
+
+    assert [name for name, _ in pages(names, _ACCESSION)] == [
+        f"{_ACCESSION}-index-headers.html",
+        "M.HTM",
+        "a.pdf",
+        "b.html",
+        "z.htm",
+    ]
+
+
+def test_a_folder_without_the_secs_page_of_documents_still_gives_its_pages() -> None:
+    """The page of documents is a help, not a condition."""
+    assert pages(["report.htm"], _ACCESSION) == (("report.htm", Kind.DOCUMENT),)
+
+
+def test_the_index_pages_of_another_filing_are_pages_like_any_other() -> None:
+    """Only this filing's own two pages are the SEC's; nothing else is guessed."""
+    other = "0000016868-16-000001-index.html"
+
+    assert pages([other], _ACCESSION) == ((other, Kind.DOCUMENT),)
+
+
+@pytest.mark.parametrize("name", ["R1.htm", "r2.htm", "R137.HTM"])
+def test_the_secs_rendered_views_of_the_tagged_data_are_no_pages(name: str) -> None:
+    """They say nothing the data file does not."""
+    assert pages([name, "R1x.htm", "report.htm"], _ACCESSION) == (
+        ("R1x.htm", Kind.DOCUMENT),
+        ("report.htm", Kind.DOCUMENT),
+    )
+
+
+@pytest.mark.parametrize("name", ["../evil.htm", "a/b.htm", "with space.htm", "", ".hidden.htm"])
+def test_a_page_whose_name_is_not_plainly_a_file_name_is_passed_over(name: str) -> None:
+    """As for the tagged files: the name becomes part of an address and of a zip."""
+    assert pages([name, "report.htm"], _ACCESSION) == (("report.htm", Kind.DOCUMENT),)
+
+
+def test_the_pages_and_the_tagged_files_of_a_folder_never_overlap() -> None:
+    """A file is one or the other, so a zip never holds a name twice."""
+    names = [
+        f"{_ACCESSION}-index-headers.html",
+        "cnr-20201231.xsd",
+        "tm211451d1_40f.htm",
+        "tm211451d1_40f_htm.xml",
+        "tm211451d1_ex99-3.htm",
+    ]
+
+    tagged = {name for name, _ in tagged_files(names)}
+    kept_as_pages = {name for name, _ in pages(names, _ACCESSION)}
+
+    assert tagged == {"cnr-20201231.xsd", "tm211451d1_40f_htm.xml"}
+    assert kept_as_pages == set(names) - tagged
+    assert all(kind in TAGGED_KINDS for _, kind in tagged_files(names))
+    assert all(kind not in TAGGED_KINDS for _, kind in pages(names, _ACCESSION))
+
+
+_COVER_FACT: bytes = (
+    b'<dei:EntityRegistrantName xmlns:dei="http://xbrl.sec.gov/dei/2025" contextRef="c">'
+    b"Alpha</dei:EntityRegistrantName>"
+)
+
+
+def _data_file(*facts: bytes) -> bytes:
+    """Return a made-up data file with the given tagged figures."""
+    return (
+        b'<xbrl xmlns="http://www.xbrl.org/2003/instance">'
+        b'<context id="c"><entity/></context>' + b"".join(facts) + b"</xbrl>"
+    )
+
+
+@pytest.mark.parametrize(
+    "fact",
+    [
+        pytest.param(
+            b'<us-gaap:Revenues xmlns:us-gaap="http://fasb.org/us-gaap/2025" contextRef="c">'
+            b"1</us-gaap:Revenues>",
+            id="US accounting rules",
+        ),
+        pytest.param(
+            b'<us-gaap:Assets xmlns:us-gaap="http://fasb.org/us-gaap/2016-01-31" contextRef="c">'
+            b"1</us-gaap:Assets>",
+            id="US accounting rules, an older year",
+        ),
+        pytest.param(
+            b'<ifrs-full:Revenue xmlns:ifrs-full="https://xbrl.ifrs.org/taxonomy/2025-03-27/'
+            b'ifrs-full" contextRef="c">1</ifrs-full:Revenue>',
+            id="international standards",
+        ),
+        pytest.param(
+            b'<a:Equity xmlns:a="http://xbrl.ifrs.org/taxonomy/2017-03-09/ifrs-full" '
+            b'contextRef="c">1</a:Equity>',
+            id="the taxonomy under another prefix",
+        ),
+    ],
+)
+def test_a_data_file_with_one_figure_of_a_statement_carries_statements(fact: bytes) -> None:
+    """ADR 0046: the taxonomy is read from the tag's namespace, not from its prefix."""
+    assert carries_statements(_data_file(_COVER_FACT, fact), "the data file")
+
+
+@pytest.mark.parametrize(
+    "facts",
+    [
+        pytest.param((), id="no figure at all"),
+        pytest.param((_COVER_FACT,), id="the cover page"),
+        pytest.param(
+            (
+                _COVER_FACT,
+                b'<gmab:Shares xmlns:gmab="http://www.genmab.com/20241231" contextRef="c">'
+                b"1</gmab:Shares>",
+            ),
+            id="the cover page and tags of the company's own",
+        ),
+    ],
+)
+def test_a_data_file_with_a_cover_page_only_carries_no_statements(facts: tuple[bytes, ...]) -> None:
+    """Canadian National's 40-F since 2021, Genmab's 20-F of 2025."""
+    assert not carries_statements(_data_file(*facts), "the data file")
+
+
+def test_a_data_file_that_was_cut_off_is_an_error() -> None:
+    """It must not read as a cover page: the filing fails and is fetched again."""
+    whole = _data_file(_COVER_FACT)
+
+    with pytest.raises(SourceError, match="the data file cannot be read as a data file"):
+        carries_statements(whole[: len(whole) - 10], "the data file")
+
+
+@pytest.mark.parametrize(
+    ("name", "body"),
+    [
+        ("report.htm", b"<html><body>Annual report</body></html>"),
+        ("report.htm", b"Plain text under a page's name"),
+        ("0000016868-17-000011-index-headers.html", b"<html><pre>&lt;SEC-HEADER&gt;</pre></html>"),
+        ("annual-report.pdf", b"%PDF-1.7 ..."),
+        ("ANNUAL-REPORT.PDF", b"%PDF-1.4 ..."),
+    ],
+)
+def test_a_page_that_can_be_what_its_name_says_is_taken(name: str, body: bytes) -> None:
+    """Little can be asked of a web page: companies write them in every style."""
+    assert is_page(name, body)
+
+
+@pytest.mark.parametrize(
+    ("name", "body"),
+    [
+        pytest.param("report.htm", b"", id="an empty page"),
+        pytest.param("annual-report.pdf", b"", id="an empty PDF"),
+        pytest.param("annual-report.pdf", b"<html>Not found</html>", id="a web page as a PDF"),
+    ],
+)
+def test_a_page_that_cannot_be_what_its_name_says_is_told(name: str, body: bytes) -> None:
+    """An empty answer, or a web page under the name of a PDF."""
+    assert not is_page(name, body)

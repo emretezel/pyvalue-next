@@ -1,11 +1,17 @@
-"""The folder of one filing at the SEC, and which of its files are kept (ADR 0045).
+"""The folder of one filing at the SEC, and which of its files are kept (ADR 0045, ADR 0046).
 
 The SEC keeps a filing as a folder of files: the report as a page, its
-exhibits, its images, the rendered statements, and the tagged data. Only the
-tagged data is kept: the data file with every tagged figure, the company's own
+exhibits, its images, the rendered statements, and the tagged data. The tagged
+data is always kept: the data file with every tagged figure, the company's own
 schema, and four companion files that say which lines add up to which total,
 how the figures are broken down, what each tag is called, and where each line
 stands on a statement.
+
+Some filings have no tagged statements: no data file at all, or a data file
+that tags the cover page and nothing else. Their statements are in the pages,
+which an agent will read. For such a filing the pages the company filed are
+kept as well, with the SEC's own page that says which file is the report and
+which is which exhibit. Images are never kept.
 
 The SEC also serves a zip of each filing. It is not used: since reports are
 tagged inside the page, that zip carries the page and every image and leaves
@@ -35,6 +41,23 @@ _SAFE_NAME: re.Pattern[str] = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 # stem cannot be foreseen: `aapl-20260926_htm.xml`, `d101983d20f_htm.xml`.
 _EXTRACTED: str = "_htm.xml"
 
+# The endings of a page a company files: a web page or a PDF.
+_PAGE_ENDINGS: tuple[str, ...] = (".htm", ".html", ".pdf")
+
+# The SEC's rendered views of the tagged data: `R1.htm`, `R2.htm` and so on.
+# The SEC makes them, and they say nothing the data file does not.
+_RENDERED_VIEW: re.Pattern[str] = re.compile(r"r[0-9]+\.htm")
+
+# How a PDF starts.
+_PDF_START: bytes = b"%PDF-"
+
+# The two taxonomies a statement is tagged from, as they appear in the
+# address of a tag's namespace: `http://fasb.org/us-gaap/2025` for US
+# accounting rules, `https://xbrl.ifrs.org/taxonomy/2025-03-27/ifrs-full` for
+# international standards. A data file with no tag from either holds the
+# cover page: the company's name, its fiscal year, its shares.
+_STATEMENT_TAXONOMIES: tuple[str, ...] = ("us-gaap", "ifrs-full")
+
 
 class Kind(StrEnum):
     """What one kept file of a filing is."""
@@ -46,6 +69,25 @@ class Kind(StrEnum):
     LABEL = "label"
     PRESENTATION = "presentation"
     LISTING = "listing"
+    # The SEC's page of a filing's documents: which file is the report,
+    # which is which exhibit.
+    HEADER = "header"
+    # A page the company filed: the report or an exhibit.
+    DOCUMENT = "document"
+
+
+# The kinds that are tagged data. The listing, the SEC's page of documents
+# and the pages are not.
+TAGGED_KINDS: frozenset[Kind] = frozenset(
+    {
+        Kind.INSTANCE,
+        Kind.SCHEMA,
+        Kind.CALCULATION,
+        Kind.DEFINITION,
+        Kind.LABEL,
+        Kind.PRESENTATION,
+    }
+)
 
 
 # The endings of the four companion files, each with its kind.
@@ -139,8 +181,86 @@ def tagged_files(names: Sequence[str]) -> tuple[tuple[str, Kind], ...]:
     return tuple(chosen)
 
 
+def pages(names: Sequence[str], accession: str) -> tuple[tuple[str, Kind], ...]:
+    """Choose the pages of a folder: what a person, or an agent, reads.
+
+    They are kept for a filing without tagged statements only (ADR 0046).
+    Every web page and PDF the company filed is taken, the report and its
+    exhibits alike: many foreign companies file their annual report as an
+    exhibit, so the statements are often not in the main document.
+
+    Args:
+        names: The names of the files in the folder.
+        accession: The SEC's number for the filing, with its dashes. The
+            SEC names its own pages of the folder after it.
+
+    Returns:
+        The names to keep, each with its kind: the SEC's page of the
+        filing's documents when the folder has it, then the company's pages
+        in the order of their names. Images, the SEC's index page and its
+        rendered views of the tagged data are left out.
+    """
+    header = f"{accession}-index-headers.html"
+    # The SEC's own pages of the folder: its index for people, and the page
+    # of documents, which is kept under its own kind.
+    not_filed = {f"{accession}-index.html", header}
+    safe = sorted(name for name in names if _SAFE_NAME.fullmatch(name) is not None)
+    chosen = [(name, Kind.HEADER) for name in safe if name == header]
+    chosen += [
+        (name, Kind.DOCUMENT)
+        for name in safe
+        if name.lower().endswith(_PAGE_ENDINGS)
+        and name not in not_filed
+        and _RENDERED_VIEW.fullmatch(name.lower()) is None
+    ]
+    return tuple(chosen)
+
+
+def carries_statements(body: bytes, where: str) -> bool:
+    """Say whether a data file tags at least one figure of a statement.
+
+    A data file can hold the cover page and nothing else: the company's name,
+    its fiscal year, its shares. The statements of such a filing are in its
+    pages, or in another filing. The file is read until the first tag from
+    one of the two accounting taxonomies, so a real report costs little.
+
+    Args:
+        body: The data file as it was served.
+        where: What to call the file in a message.
+
+    Raises:
+        SourceError: If the file cannot be read as far as it has to be: to
+            its first figure of a statement, or to its end when it has none.
+            So a cover page that was cut off is not taken for a whole one.
+    """
+    try:
+        for _, element in ET.iterparse(io.BytesIO(body), events=("start",)):
+            # The tag is "{namespace}name": the namespace names the taxonomy.
+            namespace = element.tag.partition("}")[0]
+            if any(taxonomy in namespace for taxonomy in _STATEMENT_TAXONOMIES):
+                return True
+    except ET.ParseError as failure:
+        raise SourceError(f"{where} cannot be read as a data file: {failure}") from failure
+    return False
+
+
+def is_page(name: str, body: bytes) -> bool:
+    """Say whether a downloaded page can be what its name says.
+
+    Little can be asked of a web page: companies write them in every style.
+    It must not be empty, and a PDF has to start as a PDF does.
+
+    Args:
+        name: The page's name at the SEC.
+        body: The page as it was served.
+    """
+    if not body:
+        return False
+    return not name.lower().endswith(".pdf") or body.startswith(_PDF_START)
+
+
 def is_kind(body: bytes, kind: Kind) -> bool:
-    """Say whether a downloaded file starts as a file of its kind does.
+    """Say whether a downloaded tagged file starts as a file of its kind does.
 
     A server in trouble can answer with a page of text under any name. Only
     the first element is read: enough to tell a data file from such a page,
@@ -148,7 +268,7 @@ def is_kind(body: bytes, kind: Kind) -> bool:
 
     Args:
         body: The file as it was served.
-        kind: What its name promises.
+        kind: What its name promises: one of the six kinds of tagged data.
     """
     try:
         for _, element in ET.iterparse(io.BytesIO(body), events=("start",)):

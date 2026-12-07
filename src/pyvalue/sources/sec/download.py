@@ -1,9 +1,10 @@
-"""The download of the SEC's yearly reports, from start to finish (ADR 0045).
+"""The download of the SEC's yearly reports, from start to finish (ADR 0045, ADR 0046).
 
 This is the one function the command line calls. It reads the securities of
 the universe from the database, brings the lists up to date, finds the
 companies, downloads the tagged data of every yearly report that is not saved
-yet, and writes the two report files.
+yet, and writes the two report files. For a report without tagged statements
+it downloads the company's pages as well, for an agent to read later.
 
 It writes no table: a download saves files and never the database (ADR 0041).
 And it can be run again at any time. A filing that is saved is a whole file
@@ -27,7 +28,16 @@ from pyvalue.sources.identifier_decisions import IdentifierDecision, packaged_id
 from pyvalue.sources.pace import Pace
 from pyvalue.sources.sec import source
 from pyvalue.sources.sec.companies import Finding, FoundBy, Security, find_companies
-from pyvalue.sources.sec.folder import LISTING_NAME, Kind, folder_address, is_kind, read_listing
+from pyvalue.sources.sec.folder import (
+    LISTING_NAME,
+    Kind,
+    carries_statements,
+    folder_address,
+    is_kind,
+    is_page,
+    pages,
+    read_listing,
+)
 from pyvalue.sources.sec.folder import tagged_files as choose_tagged_files
 from pyvalue.sources.sec.index import YearlyFiling
 from pyvalue.sources.sec.lists import Progress, bring_up_to_date
@@ -98,6 +108,11 @@ class SecDownload:
         """Under how many of the SEC's numbers those companies file."""
         return len({number for each in self.findings for number, _ in each.numbers})
 
+    @property
+    def documents(self) -> int:
+        """How many pages are saved, over all reports without tagged statements."""
+        return sum(each.documents for each in self.outcomes)
+
     def count(self, status: FilingStatus) -> int:
         """Return how many yearly reports are in one state."""
         return sum(1 for each in self.outcomes if each.status is status)
@@ -135,7 +150,11 @@ def _spread(numbers: Sequence[str], limit: int | None) -> tuple[str, ...]:
 def _download_filing(
     filing: YearlyFiling, destination: Path, fetched_on: date, get: Callable[[str], bytes]
 ) -> None:
-    """Fetch the tagged data of one filing and keep it as one zip.
+    """Fetch what is kept of one filing and keep it as one zip.
+
+    The tagged data always. The company's pages too when no data file tags a
+    statement: the statements are then in the pages, which an agent reads,
+    and an agent reads saved files only (ADR 0046).
 
     Raises:
         SourceError: If the folder's listing or one of the files cannot be
@@ -144,13 +163,27 @@ def _download_filing(
     """
     folder = folder_address(filing.cik, filing.accession)
     listing = get(folder + LISTING_NAME)
+    names = read_listing(listing, folder + LISTING_NAME)
     members: list[Member] = []
-    for name, kind in choose_tagged_files(read_listing(listing, folder + LISTING_NAME)):
+    for name, kind in choose_tagged_files(names):
         body = get(folder + name)
         if not is_kind(body, kind):
             # A server in trouble answers with a page of text under any name.
             raise SourceError(f"{folder}{name} is not the {kind.value} file its name says it is")
         members.append(Member(name=name, kind=kind, body=body))
+    # Decided on the data file itself, not on its size: one tagged figure of
+    # a statement is enough, and a cover page has none.
+    with_statements = any(
+        carries_statements(each.body, folder + each.name)
+        for each in members
+        if each.kind is Kind.INSTANCE
+    )
+    if not with_statements:
+        for name, kind in pages(names, filing.accession):
+            body = get(folder + name)
+            if not is_page(name, body):
+                raise SourceError(f"{folder}{name} is not the page its name says it is")
+            members.append(Member(name=name, kind=kind, body=body))
     save_whole(build_package(filing, fetched_on, listing, members), destination, SourceError)
 
 
@@ -158,17 +191,20 @@ def _outcome(sources_dir: Path, filing: YearlyFiling, failure: str | None) -> Fi
     """Say what is on disk for one yearly report after the run."""
     path = package_file(sources_dir, filing)
     if failure is not None:
-        return FilingOutcome(filing, FilingStatus.FAILED, 0, failure)
+        return FilingOutcome(filing, FilingStatus.FAILED, 0, 0, failure)
     if not path.is_file():
-        return FilingOutcome(filing, FilingStatus.NOT_DOWNLOADED, 0, "")
+        return FilingOutcome(filing, FilingStatus.NOT_DOWNLOADED, 0, 0, "")
     manifest = read_manifest(path)
-    if manifest.count(Kind.INSTANCE):
-        status = FilingStatus.SAVED
-    elif manifest.tagged_files:
-        status = FilingStatus.NO_DATA_FILE
+    if not manifest.count(Kind.INSTANCE):
+        status = FilingStatus.NO_DATA_FILE if manifest.tagged_files else FilingStatus.NO_TAGGED_DATA
+    elif manifest.documents:
+        # Pages are kept only when no data file tags a statement, so their
+        # presence says what the download found in the data file. No data
+        # file has to be opened again to know it.
+        status = FilingStatus.NO_TAGGED_STATEMENTS
     else:
-        status = FilingStatus.NO_TAGGED_DATA
-    return FilingOutcome(filing, status, manifest.tagged_files, "")
+        status = FilingStatus.SAVED
+    return FilingOutcome(filing, status, manifest.tagged_files, manifest.documents, "")
 
 
 def download_sec(

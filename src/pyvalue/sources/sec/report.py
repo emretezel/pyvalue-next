@@ -1,4 +1,4 @@
-"""The two files the SEC download writes for a person to read (ADR 0045).
+"""The two files the SEC download writes for a person to read (ADR 0045, ADR 0046).
 
 ``securities.csv`` says how each security of the universe was found at the
 SEC, or why it was not. ``filings.csv`` lists every yearly report of the
@@ -45,6 +45,7 @@ _FILINGS_HEADER: tuple[str, ...] = (
     "filed_on",
     "status",
     "tagged_files",
+    "documents",
     "detail",
 )
 
@@ -52,11 +53,16 @@ _FILINGS_HEADER: tuple[str, ...] = (
 class FilingStatus(StrEnum):
     """What is on disk for one yearly report after a run."""
 
-    # A zip with a data file: the report's figures are saved.
+    # A zip with a data file that tags statements: the report's figures are
+    # saved.
     SAVED = "saved"
-    # A zip with tagged files but none that is a data file.
+    # A zip with a data file that tags the cover page and no statement. The
+    # company's pages are saved with it.
+    NO_TAGGED_STATEMENTS = "no_tagged_statements"
+    # A zip with tagged files but none that is a data file. The company's
+    # pages are saved with it.
     NO_DATA_FILE = "no_data_file"
-    # A zip with the SEC's listing only: the filing has no tagged data.
+    # A zip without any tagged file. The company's pages are saved in it.
     NO_TAGGED_DATA = "no_tagged_data"
     # The download was tried in this run and failed. The next run tries again.
     FAILED = "failed"
@@ -72,12 +78,15 @@ class FilingOutcome:
         filing: The report, as the index names it.
         status: What is on disk for it.
         tagged_files: How many tagged files its zip holds.
+        documents: How many pages of the company its zip holds. None for a
+            filing with tagged statements: its pages are not kept.
         detail: Why a download failed; empty otherwise.
     """
 
     filing: YearlyFiling
     status: FilingStatus
     tagged_files: int
+    documents: int
     detail: str
 
 
@@ -142,6 +151,7 @@ def _filing_rows(outcomes: Sequence[FilingOutcome]) -> list[tuple[str, ...]]:
             each.filing.filed_on.isoformat(),
             each.status.value,
             str(each.tagged_files),
+            str(each.documents),
             each.detail,
         )
         for each in ordered

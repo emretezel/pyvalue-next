@@ -1,4 +1,4 @@
-"""The SEC download from end to end, against a made-up SEC (ADR 0045).
+"""The SEC download from end to end, against a made-up SEC (ADR 0045, ADR 0046).
 
 No test here reaches the network. A stand-in serves a small world of made-up
 companies and filings, built in this file, and records every request. Every
@@ -9,7 +9,7 @@ third still under way):
 
 - Alpha Corp: found by ticker. A report in the older shape (a data file named
   like its schema, four companion files), and an amended report with no tagged
-  data.
+  data: its pages are saved, its image is not.
 - Beta Plc: found by ticker. A report tagged inside its page, with a schema
   that holds the companion files. It also files Zeta's report together with
   Zeta.
@@ -19,7 +19,8 @@ third still under way):
   report is in the quarter under way.
 - Epsilon Co: a class ticker, written ``EPS/B`` by OpenFIGI and ``EPS-B`` by
   the SEC. One of its files fails in the first run.
-- Zeta Inc: two securities, one number.
+- Zeta Inc: two securities, one number. It also files an amended report whose
+  data file holds the cover page and no statement: its pages are saved too.
 - Eta Holdings: its ticker leads to a new number without a report; a decision
   row gives the former one.
 - Theta SA: a ticker the SEC's list does not have. Not found.
@@ -147,6 +148,7 @@ _QUARTERS: dict[int, tuple[str, tuple[str, ...]]] = {
             # Zeta's report, which Beta files together with it.
             "1002|BETA, PLC|10-K|2016-05-20|edgar/data/1002/0001006006-16-000006.txt",
             "1006|ZETA INC|10-K|2016-05-20|edgar/data/1006/0001006006-16-000006.txt",
+            "1006|ZETA INC|10-K/A|2016-06-10|edgar/data/1006/0001006006-16-000009.txt",
         ),
     ),
     3: (
@@ -156,9 +158,25 @@ _QUARTERS: dict[int, tuple[str, tuple[str, ...]]] = {
     ),
 }
 
-_INSTANCE: bytes = b'<xbrl xmlns="http://www.xbrl.org/2003/instance"><fact>1</fact></xbrl>'
+# A data file with one figure of a statement, tagged under US accounting rules.
+_INSTANCE: bytes = (
+    b'<xbrl xmlns="http://www.xbrl.org/2003/instance">'
+    b'<us-gaap:Revenues xmlns:us-gaap="http://fasb.org/us-gaap/2016-01-31">1</us-gaap:Revenues>'
+    b"</xbrl>"
+)
+# A data file that tags the cover page and nothing else.
+_COVER: bytes = (
+    b'<xbrl xmlns="http://www.xbrl.org/2003/instance">'
+    b'<dei:AmendmentFlag xmlns:dei="http://xbrl.sec.gov/dei/2014-01-31">true</dei:AmendmentFlag>'
+    b"</xbrl>"
+)
 _SCHEMA: bytes = b'<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>'
 _LINKBASE: bytes = b'<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase"/>'
+# Pages a company files, and the SEC's page that says which is which.
+_REPORT_PAGE: bytes = b"<html><body>The amended report</body></html>"
+_EXHIBIT_PAGE: bytes = b"<html><body>An exhibit</body></html>"
+_PDF: bytes = b"%PDF-1.4 the same report, to print"
+_DOCUMENTS_PAGE: bytes = b"<html><pre>&lt;TYPE&gt;10-K/A &lt;TYPE&gt;EX-99</pre></html>"
 
 # The folder of each filing: the files the SEC lists in it, each with its
 # content, or ``None`` for a file the download has no business asking for.
@@ -174,7 +192,16 @@ _FOLDERS: dict[tuple[int, str], dict[str, bytes | None]] = {
         "R1.htm": None,
         "0001001001-16-000001-xbrl.zip": None,
     },
-    (1001, "0001001001-16-000002"): {"alph10ka.htm": None, "logo.jpg": None},
+    # No tagged data: the pages are kept, and nothing else of the folder.
+    (1001, "0001001001-16-000002"): {
+        "0001001001-16-000002-index-headers.html": _DOCUMENTS_PAGE,
+        "0001001001-16-000002-index.html": None,
+        "0001001001-16-000002.txt": None,
+        "alph10ka.htm": _REPORT_PAGE,
+        "alph10ka_ex99.htm": _EXHIBIT_PAGE,
+        "annual-report.pdf": _PDF,
+        "logo.jpg": None,
+    },
     (1002, "0001002002-16-000003"): {
         "d123d20f_htm.xml": _INSTANCE,
         "beta-20151231.xsd": _SCHEMA,
@@ -190,6 +217,18 @@ _FOLDERS: dict[tuple[int, str], dict[str, bytes | None]] = {
         "zeta-20160331.xsd": _SCHEMA,
         "zeta-20160331_lab.xml": _LINKBASE,
     },
+    # A data file with the cover page only: the tagged files and the pages.
+    (1006, "0001006006-16-000009"): {
+        "0001006006-16-000009-index-headers.html": _DOCUMENTS_PAGE,
+        "0001006006-16-000009-index.html": None,
+        "FilingSummary.xml": None,
+        "R1.htm": None,
+        "chart.gif": None,
+        "zeta-20160331.xsd": _SCHEMA,
+        "zeta10ka.htm": _REPORT_PAGE,
+        "zeta10ka_ex31.htm": _EXHIBIT_PAGE,
+        "zeta10ka_htm.xml": _COVER,
+    },
     (1004, "0001004004-16-000004"): {"delt_htm.xml": _INSTANCE, "delt.xsd": _SCHEMA},
     (1005, "0001005005-16-000005"): {
         "eps-20151231_htm.xml": _INSTANCE,
@@ -198,6 +237,10 @@ _FOLDERS: dict[tuple[int, str], dict[str, bytes | None]] = {
     },
     (1007, "0001007007-16-000007"): {"eta-20150930.xml": _INSTANCE, "eta-20150930.xsd": _SCHEMA},
 }
+
+# The folders of the two filings without tagged statements.
+_ALPHA_AMENDED: str = f"{_ARCHIVES}edgar/data/1001/000100100116000002/"
+_ZETA_AMENDED: str = f"{_ARCHIVES}edgar/data/1006/000100600616000009/"
 
 # The file of Epsilon's report that the server fails to give in the first run.
 _EPSILON_FOLDER: str = f"{_ARCHIVES}edgar/data/1005/000100500516000005/"
@@ -328,26 +371,30 @@ _SECURITIES_REPORT: str = (
     f"{_D},Delta Ltd,,0000001004,decision,DELTA LTD,2016-07-20,2016-07-20,1,"
     "OpenFIGI names no US ticker\n"
     f"{_E},Epsilon Co,EPS/B,0000001005,ticker,EPSILON CO,2016-03-10,2016-03-10,1,\n"
-    f"{_F1},Zeta Inc,ZETA,0000001006,ticker,ZETA INC,2016-05-20,2016-05-20,1,\n"
-    f"{_F2},Zeta Inc,ZETAP,0000001006,ticker,ZETA INC,2016-05-20,2016-05-20,1,\n"
+    f"{_F1},Zeta Inc,ZETA,0000001006,ticker,ZETA INC,2016-05-20,2016-06-10,2,\n"
+    f"{_F2},Zeta Inc,ZETAP,0000001006,ticker,ZETA INC,2016-05-20,2016-06-10,2,\n"
     f"{_G},Eta Holdings,ETA,0000001007,decision,ETA HOLDINGS OLD,2016-01-15,2016-01-15,1,"
     "no yearly report is filed under the ticker's number\n"
     f"{_H},Theta SA,THET,,,,,,0,the ticker is not in the SEC's list\n"
 )
 
-_FILINGS_HEADER: str = "sec_number,sec_name,filing,form,filed_on,status,tagged_files,detail\n"
+_FILINGS_HEADER: str = (
+    "sec_number,sec_name,filing,form,filed_on,status,tagged_files,documents,detail\n"
+)
 
-# The rows of filings.csv after the first run, but for Epsilon's.
+# The rows of filings.csv after the first run, but for Epsilon's. A filing
+# with tagged statements has no pages; the two without have theirs.
 _FILINGS_BEFORE_EPSILON: str = (
-    "0000001001,ALPHA | CORP,0001001001-16-000001,10-K,2016-02-01,saved,6,\n"
-    "0000001001,ALPHA CORP /DE/,0001001001-16-000002,10-K/A,2016-05-02,no_tagged_data,0,\n"
-    '0000001002,"BETA, PLC",0001002002-16-000003,20-F,2016-04-15,saved,2,\n'
-    '0000001002,"BETA, PLC",0001006006-16-000006,10-K,2016-05-20,saved,3,\n'
-    "0000001004,DELTA LTD,0001004004-16-000004,10-K,2016-07-20,saved,2,\n"
+    "0000001001,ALPHA | CORP,0001001001-16-000001,10-K,2016-02-01,saved,6,0,\n"
+    "0000001001,ALPHA CORP /DE/,0001001001-16-000002,10-K/A,2016-05-02,no_tagged_data,0,3,\n"
+    '0000001002,"BETA, PLC",0001002002-16-000003,20-F,2016-04-15,saved,2,0,\n'
+    '0000001002,"BETA, PLC",0001006006-16-000006,10-K,2016-05-20,saved,3,0,\n'
+    "0000001004,DELTA LTD,0001004004-16-000004,10-K,2016-07-20,saved,2,0,\n"
 )
 _FILINGS_AFTER_EPSILON: str = (
-    "0000001006,ZETA INC,0001006006-16-000006,10-K,2016-05-20,saved,3,\n"
-    "0000001007,ETA HOLDINGS OLD,0001007007-16-000007,10-K,2016-01-15,saved,2,\n"
+    "0000001006,ZETA INC,0001006006-16-000006,10-K,2016-05-20,saved,3,0,\n"
+    "0000001006,ZETA INC,0001006006-16-000009,10-K/A,2016-06-10,no_tagged_statements,2,2,\n"
+    "0000001007,ETA HOLDINGS OLD,0001007007-16-000007,10-K,2016-01-15,saved,2,0,\n"
 )
 
 # Everything under `sources` after the first run. Epsilon's zip is missing.
@@ -364,6 +411,7 @@ _SAVED_AFTER_THE_FIRST_RUN: list[str] = sorted(
         "sec/filings/0000001002/0001006006-16-000006.zip",
         "sec/filings/0000001004/0001004004-16-000004.zip",
         "sec/filings/0000001006/0001006006-16-000006.zip",
+        "sec/filings/0000001006/0001006006-16-000009.zip",
         "sec/filings/0000001007/0001007007-16-000007.zip",
     ]
 )
@@ -382,9 +430,12 @@ def test_the_first_run_finds_the_companies_and_saves_their_yearly_reports(
     assert outcome.asked_of_openfigi == 9
     assert (outcome.securities_found, outcome.securities_found_by_decision) == (7, 2)
     assert (outcome.companies_found, outcome.numbers) == (6, 6)
-    assert (len(outcome.outcomes), outcome.chosen, outcome.downloaded) == (8, 8, 7)
+    assert (len(outcome.outcomes), outcome.chosen, outcome.downloaded) == (9, 9, 8)
     assert outcome.count(FilingStatus.SAVED) == 6
+    assert outcome.count(FilingStatus.NO_TAGGED_STATEMENTS) == 1
     assert outcome.count(FilingStatus.NO_TAGGED_DATA) == 1
+    # Three pages of Alpha's amended report and two of Zeta's.
+    assert outcome.documents == 5
     assert outcome.count(FilingStatus.FAILED) == 1
     assert outcome.count(FilingStatus.NO_DATA_FILE) == 0
     assert outcome.count(FilingStatus.NOT_DOWNLOADED) == 0
@@ -427,13 +478,124 @@ def test_a_zip_holds_the_tagged_files_and_nothing_else_of_the_folder(
     assert manifest["filed_on"] == "2016-02-01"
     assert manifest["fetched_on"] == "2016-08-10"
 
-    # A filing without tagged data: the description and the SEC's listing.
-    with zipfile.ZipFile(filings / "0000001001" / "0001001001-16-000002.zip") as archive:
-        assert archive.namelist() == ["manifest.json", "index.json"]
-
+    # Beta's report is tagged inside its page. The statements are in the
+    # data file, so the page is not asked for (ADR 0046).
     asked = set(sec.urls)
     assert not any(
-        url.endswith(("FilingSummary.xml", "R1.htm", "-xbrl.zip", ".jpg")) for url in asked
+        url.endswith(("FilingSummary.xml", "R1.htm", "-xbrl.zip", "d123d20f.htm")) for url in asked
+    )
+
+
+def test_a_filing_without_tagged_data_is_saved_with_its_pages(
+    universe: Database, tmp_path: Path, sec: _FakeSec
+) -> None:
+    """ADR 0046: the statements are in the pages, which an agent will read."""
+    _run(universe, tmp_path, sec, _FakeOpenFigi())
+    path = tmp_path / "sources" / "sec" / "filings" / "0000001001" / "0001001001-16-000002.zip"
+
+    with zipfile.ZipFile(path) as archive:
+        assert archive.namelist() == [
+            "manifest.json",
+            "index.json",
+            "0001001001-16-000002-index-headers.html",
+            "alph10ka.htm",
+            "alph10ka_ex99.htm",
+            "annual-report.pdf",
+        ]
+        assert archive.read("alph10ka.htm") == _REPORT_PAGE
+        assert archive.read("annual-report.pdf") == _PDF
+        manifest = json.loads(archive.read("manifest.json"))
+    assert [each["kind"] for each in manifest["files"]] == [
+        "listing",
+        "header",
+        "document",
+        "document",
+        "document",
+    ]
+    # The image, the SEC's index page and its copy of the whole filing are
+    # not asked for.
+    asked = {url for url in sec.urls if url.startswith(_ALPHA_AMENDED)}
+    assert asked == {
+        f"{_ALPHA_AMENDED}{name}"
+        for name in (
+            "index.json",
+            "0001001001-16-000002-index-headers.html",
+            "alph10ka.htm",
+            "alph10ka_ex99.htm",
+            "annual-report.pdf",
+        )
+    }
+
+
+def test_a_filing_with_a_cover_page_only_is_saved_with_its_tagged_files_and_its_pages(
+    universe: Database, tmp_path: Path, sec: _FakeSec
+) -> None:
+    """ADR 0046: a data file that tags no statement does not make the pages needless."""
+    outcome = _run(universe, tmp_path, sec, _FakeOpenFigi())
+    path = tmp_path / "sources" / "sec" / "filings" / "0000001006" / "0001006006-16-000009.zip"
+
+    with zipfile.ZipFile(path) as archive:
+        assert archive.namelist() == [
+            "manifest.json",
+            "index.json",
+            "zeta10ka_htm.xml",
+            "zeta-20160331.xsd",
+            "0001006006-16-000009-index-headers.html",
+            "zeta10ka.htm",
+            "zeta10ka_ex31.htm",
+        ]
+        assert archive.read("zeta10ka_htm.xml") == _COVER
+    (amended,) = [each for each in outcome.outcomes if each.filing.accession.endswith("000009")]
+    assert amended.status is FilingStatus.NO_TAGGED_STATEMENTS
+    assert (amended.tagged_files, amended.documents) == (2, 2)
+    # The SEC's rendered view, its summary and the image are not asked for.
+    asked = {url.removeprefix(_ZETA_AMENDED) for url in sec.urls if url.startswith(_ZETA_AMENDED)}
+    assert asked.isdisjoint({"R1.htm", "FilingSummary.xml", "chart.gif"})
+    assert "0001006006-16-000009-index.html" not in asked
+
+
+def test_a_page_that_cannot_be_fetched_fails_its_filing_until_a_later_run(
+    universe: Database, tmp_path: Path, sec: _FakeSec
+) -> None:
+    """A filing is whole or absent, with its pages as with its tagged files."""
+    figi = _FakeOpenFigi()
+    sec.failing[f"{_ZETA_AMENDED}zeta10ka_ex31.htm"] = 3
+    path = tmp_path / "sources" / "sec" / "filings" / "0000001006" / "0001006006-16-000009.zip"
+
+    first = _run(universe, tmp_path, sec, figi)
+
+    assert first.count(FilingStatus.FAILED) == 2
+    assert not path.exists()
+
+    second = _run(universe, tmp_path, sec, figi)
+
+    assert second.count(FilingStatus.NO_TAGGED_STATEMENTS) == 1
+    assert path.is_file()
+
+
+def test_an_empty_page_fails_its_filing(universe: Database, tmp_path: Path, sec: _FakeSec) -> None:
+    """Nothing is saved for a filing one of whose pages came back empty."""
+    sec.pages[f"{_ALPHA_AMENDED}alph10ka.htm"] = b""
+
+    outcome = _run(universe, tmp_path, sec, _FakeOpenFigi())
+
+    (amended,) = [each for each in outcome.outcomes if each.filing.accession.endswith("000002")]
+    assert amended.status is FilingStatus.FAILED
+    assert amended.detail == f"{_ALPHA_AMENDED}alph10ka.htm is not the page its name says it is"
+
+
+def test_a_cover_page_that_was_cut_off_fails_its_filing(
+    universe: Database, tmp_path: Path, sec: _FakeSec
+) -> None:
+    """It must not be taken for a data file without statements."""
+    sec.pages[f"{_ZETA_AMENDED}zeta10ka_htm.xml"] = _COVER[: len(_COVER) - 8]
+
+    outcome = _run(universe, tmp_path, sec, _FakeOpenFigi())
+
+    (amended,) = [each for each in outcome.outcomes if each.filing.accession.endswith("000009")]
+    assert amended.status is FilingStatus.FAILED
+    assert amended.detail.startswith(
+        f"{_ZETA_AMENDED}zeta10ka_htm.xml cannot be read as a data file"
     )
 
 
@@ -464,7 +626,7 @@ def test_the_two_reports_say_how_each_security_was_found_and_what_is_saved(
     assert outcome.reports.filings.read_text(encoding="utf-8") == (
         _FILINGS_HEADER
         + _FILINGS_BEFORE_EPSILON
-        + "0000001005,EPSILON CO,0001005005-16-000005,40-F,2016-03-10,failed,0,"
+        + "0000001005,EPSILON CO,0001005005-16-000005,40-F,2016-03-10,failed,0,0,"
         + f"cannot download {_FAILING}: the server is busy\n"
         + _FILINGS_AFTER_EPSILON
     )
@@ -509,12 +671,13 @@ def test_a_second_run_fetches_only_what_is_missing(
     assert len(figi.bodies) == first_questions
     assert (outcome.indexes_fetched, outcome.asked_of_openfigi, outcome.downloaded) == (1, 0, 1)
     assert outcome.count(FilingStatus.SAVED) == 7
+    assert outcome.count(FilingStatus.NO_TAGGED_STATEMENTS) == 1
     assert outcome.count(FilingStatus.FAILED) == 0
     assert outcome.reports.securities.read_text(encoding="utf-8") == _SECURITIES_REPORT
     assert outcome.reports.filings.read_text(encoding="utf-8") == (
         _FILINGS_HEADER
         + _FILINGS_BEFORE_EPSILON
-        + "0000001005,EPSILON CO,0001005005-16-000005,40-F,2016-03-10,saved,3,\n"
+        + "0000001005,EPSILON CO,0001005005-16-000005,40-F,2016-03-10,saved,3,0,\n"
         + _FILINGS_AFTER_EPSILON
     )
     assert _tree(tmp_path / "sources") == sorted(
@@ -565,7 +728,7 @@ def test_a_trial_run_takes_the_same_few_companies_every_time(
 
     # Of the six numbers in order, the first and the fourth: 1001 and 1005.
     assert (outcome.chosen, outcome.downloaded) == (3, 2)
-    assert outcome.count(FilingStatus.NOT_DOWNLOADED) == 5
+    assert outcome.count(FilingStatus.NOT_DOWNLOADED) == 6
     assert outcome.count(FilingStatus.FAILED) == 1
     assert [
         path.parent.name for path in (tmp_path / "sources" / "sec" / "filings").rglob("*.zip")
@@ -575,7 +738,7 @@ def test_a_trial_run_takes_the_same_few_companies_every_time(
     ]
     # The lists are brought up to date in full all the same.
     assert (outcome.indexes_fetched, outcome.asked_of_openfigi) == (3, 9)
-    assert len(outcome.outcomes) == 8
+    assert len(outcome.outcomes) == 9
 
     again = _run(universe, tmp_path, sec, figi, limit=2)
     assert (again.chosen, again.downloaded) == (3, 1)
@@ -587,7 +750,7 @@ def test_a_limit_as_large_as_the_universe_takes_everything(
     """A limit never adds a company."""
     outcome = _run(universe, tmp_path, sec, _FakeOpenFigi(), limit=50)
 
-    assert outcome.chosen == 8
+    assert outcome.chosen == 9
 
 
 def test_progress_is_reported_for_the_lists_and_then_for_the_filings(
@@ -614,7 +777,7 @@ def test_progress_is_reported_for_the_lists_and_then_for_the_filings(
 
     # Three indexes, the list of tickers, and one request for nine securities.
     assert lists == [(step, 5) for step in range(1, 6)]
-    assert filings == [(step, 8) for step in range(1, 9)]
+    assert filings == [(step, 9) for step in range(1, 10)]
 
 
 def test_a_file_that_is_not_what_its_name_says_fails_its_filing(
@@ -645,7 +808,7 @@ def test_a_folder_with_a_schema_and_no_data_file_is_saved_and_told_apart(
     outcome = _run(universe, tmp_path, sec, _FakeOpenFigi())
 
     (delta,) = [each for each in outcome.outcomes if each.filing.cik == "0000001004"]
-    assert (delta.status, delta.tagged_files) == (FilingStatus.NO_DATA_FILE, 1)
+    assert (delta.status, delta.tagged_files, delta.documents) == (FilingStatus.NO_DATA_FILE, 1, 0)
     assert outcome.count(FilingStatus.NO_DATA_FILE) == 1
 
 
@@ -675,7 +838,7 @@ def test_too_many_failures_in_a_row_stop_the_run(
 
     assert outcome.stopped_early
     assert (outcome.downloaded, outcome.count(FilingStatus.FAILED)) == (0, 2)
-    assert outcome.count(FilingStatus.NOT_DOWNLOADED) == 6
+    assert outcome.count(FilingStatus.NOT_DOWNLOADED) == 7
     # The reports are written all the same: they say how far the run came.
     assert outcome.reports.filings.is_file()
     asked_for_listings = [url for url in sec.urls if url.endswith("/index.json")]
@@ -744,7 +907,7 @@ def test_the_newest_quarter_may_not_be_served_yet(
 
     # Delta's report is in that quarter, so its number has no filing yet.
     assert (outcome.indexes, outcome.indexes_fetched) == (3, 2)
-    assert len(outcome.outcomes) == 7
+    assert len(outcome.outcomes) == 8
 
 
 def test_an_earlier_quarter_that_is_missing_is_an_error(

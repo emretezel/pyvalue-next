@@ -157,9 +157,14 @@ def _sources_download(arguments: argparse.Namespace) -> int:
     print(f"Yearly filings listed: {len(outcome.outcomes):,}")
     print(f"Filings this run was to have: {outcome.chosen:,}")
     print(f"Downloaded in this run: {outcome.downloaded:,}")
-    print(f"Saved with a data file: {outcome.count(FilingStatus.SAVED):,}")
+    print(f"Saved with tagged statements: {outcome.count(FilingStatus.SAVED):,}")
+    print(
+        "Saved with a data file that tags no statement: "
+        f"{outcome.count(FilingStatus.NO_TAGGED_STATEMENTS):,}"
+    )
     print(f"Saved without a data file: {outcome.count(FilingStatus.NO_DATA_FILE):,}")
     print(f"Saved without tagged data: {outcome.count(FilingStatus.NO_TAGGED_DATA):,}")
+    print(f"Pages saved for the filings without tagged statements: {outcome.documents:,}")
     print(f"Failed in this run: {outcome.count(FilingStatus.FAILED):,}")
     print(f"Not downloaded yet: {outcome.count(FilingStatus.NOT_DOWNLOADED):,}")
     print(f"How each security was found: {outcome.reports.securities}")
@@ -242,7 +247,8 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Find each company of the universe at the SEC, list its yearly reports filed "
             "since 2016, and save the tagged data of each one as a zip under "
-            f"{DEFAULT_SOURCES_DIR}. Nothing is written to the database. How each security "
+            f"{DEFAULT_SOURCES_DIR}. For a report without tagged statements the company's "
+            "pages are saved too. Nothing is written to the database. How each security "
             f"was found, and what is saved for each filing, is written to {DEFAULT_REPORTS_DIR}. "
             "Running it again fetches only what is missing."
         ),

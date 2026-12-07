@@ -109,7 +109,7 @@ The records are ADR 0039 and ADR 0044 for the fund and how its filing is read, a
 
 ## The download of the SEC's yearly reports, as built
 
-`pyvalue sources download` saves files and writes no table (ADR 0045). It can be run again at any time and fetches only what is missing.
+`pyvalue sources download` saves files and writes no table (ADR 0045, ADR 0046). It can be run again at any time and fetches only what is missing.
 
 | Step | What happens |
 |---|---|
@@ -119,7 +119,8 @@ The records are ADR 0039 and ADR 0044 for the fund and how its filing is read, a
 | The company | The ticker gives the SEC's number. A number counts only when the indexes show a yearly report under it. A row of `identifier.csv` adds a number code cannot find, and never takes one away |
 | The filings | Forms 10-K, 10-KT, 20-F and 40-F and the amended form of each, filed since 1 January 2016 |
 | One filing | The SEC's listing of the folder is fetched, then the tagged files it names: the data file, the company's schema, four companion files. Each is checked to be what its name says. All of it is saved as one zip, whole or not at all |
-| A filing without tagged data | It gets a zip with the description and the listing only, so the gap is on record and is not asked about again |
+| A filing without tagged statements | It has no data file, or a data file that tags the cover page and no figure of a statement; code tells by reading the data file. Its statements are in the pages, which an agent will read, so the pages the company filed are saved in the same zip: every web page and PDF, and the SEC's page that says which file is the report and which is which exhibit. Images are not saved (ADR 0046) |
+| A filing with tagged statements | Its pages are not saved. One can be fetched under the same filing number on the day a check needs it |
 | A failure | A request is tried three times. A filing that still fails is listed and tried again by the next run. Ten failed filings in a row stop the run |
 | The reports | How each security was found, and what is saved for each yearly report |
 
@@ -146,7 +147,7 @@ The figures that were read in companies' own reports while the statements came f
 | The downloaded SEC filing | `data/sources/sec/funds/`, one file per filing, named by the fund's code and the filing number (ADR 0045) | No |
 | The load output | `data/reports/universe/lines_not_loaded.csv` and `data/reports/universe/cases_for_agent.csv`, rewritten by every load (ADR 0045) | No |
 | The SEC's lists | `data/sources/sec/lists/`: one quarterly index per quarter since 2016, as the SEC served it, and its list of tickers | No |
-| The yearly reports | `data/sources/sec/filings/<the SEC's company number>/<its filing number>.zip`: the tagged data of one filing, with a description of the download and the SEC's listing of the folder inside (ADR 0045) | No |
+| The yearly reports | `data/sources/sec/filings/<the SEC's company number>/<its filing number>.zip`: the tagged data of one filing, with a description of the download and the SEC's listing of the folder inside (ADR 0045). For a filing without tagged statements, the company's pages as well (ADR 0046) | No |
 | OpenFIGI's answers | `data/sources/openfigi/tickers/US/`, one file per security | No |
 | The download's reports | `data/reports/sources/sec/securities.csv` (how each security was found at the SEC) and `filings.csv` (what is saved for each yearly report), rewritten by every run | No |
 | Identifiers code cannot find | `src/pyvalue/sources/decisions/identifier.csv`, one row per security, shipped inside the package: the identifier a source knows the company by (ADR 0041, ADR 0045). It holds 22 rows, all for the SEC, approved by the author on 2026-12-07: seven companies code does not find, eleven former numbers of companies it finds, and four companies that filed there for some years | Yes |

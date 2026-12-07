@@ -1,6 +1,6 @@
 # ADR 0046: The pages of a filing without tagged statements are saved too
 
-- Status: Accepted. Not built yet.
+- Status: Accepted. Built on 2026-12-07 in the commit after this record. The 391 filings are fetched again after that commit; what was saved is recorded in [`docs/sources.md`](../sources.md) then.
 - Date: 2026-12-07
 - Changes ADR 0045 in one point: of a filing's folder, only the tagged data was kept, and the page a person reads was left for later. For a filing without tagged statements the pages are now kept as well. Everything else of ADR 0045 stands: the folders, one zip per filing, how a company is found, the pace.
 
@@ -28,7 +28,7 @@ From the plan the author read the same day:
 | Point | Rule |
 |---|---|
 | Which filings | No data file; or a data file in which no figure is tagged from the US taxonomy (`us-gaap`) or the international one (`ifrs-full`). Such a data file holds the cover page: the company's name, its fiscal year, its shares. Code decides by reading the data file it has just downloaded |
-| A data file that cannot be read to its end | The filing fails, and the next run fetches it again. Before this record only the first element of a file was checked |
+| A data file that cannot be read | The file is read up to its first figure of a statement, or to its end when it has none. If it cannot be read that far, the filing fails and the next run fetches it again. So a cover page that was cut off is not taken for a whole one |
 | Which files | Every file of the folder whose name ends `.htm`, `.html` or `.pdf`, except the ones the SEC makes itself (below). Plus the SEC's page of the filing's documents, `<filing number>-index-headers.html`, which states for each file whether it is the report or an exhibit, and which exhibit |
 | Names | As for the tagged files: compared in lower case, and taken only when made of letters, digits, dots, dashes and underscores |
 | Check on a page | It is not empty, and a PDF starts as a PDF does |
@@ -100,7 +100,6 @@ Novo Nordisk's report filed in 2021 was opened to see what such a page holds. It
 - **About 3,700 requests once,** to fetch the 391 filings again with their pages. Later runs fetch pages only for a new filing without tagged statements.
 - **A zip can now be several megabytes as served for one page.** The largest page among the 391 is 24 MB.
 - **The count of tagged files of a zip no longer means "everything but the listing".** It counts the six tagged kinds.
-- **A cut-off data file is caught,** which it was not before.
 - **For some filings the pages saved do not hold the statements.** They say where the statements are. Finding that other filing is not part of this record.
 
 ## Alternatives considered

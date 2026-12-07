@@ -1,14 +1,15 @@
-"""The zip that holds everything saved for one filing (ADR 0045).
+"""The zip that holds everything saved for one filing (ADR 0045, ADR 0046).
 
 One filing is one file: an ordinary zip named by the SEC's number for the
 filing, in the folder of the SEC's number for the company. Inside are a short
 description of the download (``manifest.json``), the SEC's own listing of the
 filing's folder (``index.json``), and the tagged files under the SEC's names.
+A filing without tagged statements also holds the pages the company filed,
+and the SEC's page that says which of them is what.
 
 The description is inside the zip, not beside it, so the two are whole or
-absent together. A filing without tagged data still gets its zip, with the
-description and the listing only: the gap is then on record, and a later run
-does not ask again.
+absent together. A filing without tagged data still gets its zip: the gap is
+then on record, and a later run does not ask again.
 
 Author: Emre Tezel
 """
@@ -23,7 +24,7 @@ from datetime import date
 from pathlib import Path
 
 from pyvalue.sources.errors import SourceError
-from pyvalue.sources.sec.folder import LISTING_NAME, Kind, folder_address
+from pyvalue.sources.sec.folder import LISTING_NAME, TAGGED_KINDS, Kind, folder_address
 from pyvalue.sources.sec.index import YearlyFiling
 from pyvalue.sources.sec.source import SOURCE_CODE
 
@@ -102,8 +103,17 @@ class Manifest:
 
     @property
     def tagged_files(self) -> int:
-        """How many tagged files the zip holds: everything but the listing."""
-        return len(self.files) - self.count(Kind.LISTING)
+        """How many files of tagged data the zip holds."""
+        return sum(1 for each in self.files if each.kind in TAGGED_KINDS)
+
+    @property
+    def documents(self) -> int:
+        """How many pages of the company the zip holds.
+
+        More than none says the filing has no tagged statements: pages are
+        kept for such a filing only (ADR 0046).
+        """
+        return self.count(Kind.DOCUMENT)
 
 
 def _manifest_text(manifest: Manifest) -> bytes:
@@ -139,8 +149,8 @@ def build_package(
         filing: The filing, as the index names it.
         fetched_on: The day of the download.
         listing: The SEC's listing of the filing's folder, as served.
-        members: The tagged files, in the order they are to be kept. None
-            for a filing without tagged data.
+        members: The tagged files and, for a filing without tagged
+            statements, its pages, in the order they are to be kept.
 
     Returns:
         The bytes of the zip.

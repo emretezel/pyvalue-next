@@ -181,6 +181,86 @@ def test_a_filing_without_tagged_data_still_gets_its_zip(tmp_path: Path) -> None
         assert archive.namelist() == ["manifest.json", "index.json"]
     assert manifest.tagged_files == 0
     assert manifest.count(Kind.INSTANCE) == 0
+    assert manifest.documents == 0
+
+
+# The pages of a filing without tagged statements (ADR 0046): the SEC's page
+# of the filing's documents, the report, an exhibit and a PDF.
+_PAGES: tuple[Member, ...] = (
+    Member(
+        name="0001001001-16-000001-index-headers.html",
+        kind=Kind.HEADER,
+        body=b"<html><pre>&lt;TYPE&gt;40-F</pre></html>",
+    ),
+    Member(name="alph_40f.htm", kind=Kind.DOCUMENT, body=b"<html>The report</html>" * 200),
+    Member(name="alph_ex99-1.htm", kind=Kind.DOCUMENT, body=b"<html>The statements</html>"),
+    Member(name="annual-report.pdf", kind=Kind.DOCUMENT, body=b"%PDF-1.7 the same report"),
+)
+
+
+def test_the_pages_of_a_filing_without_tagged_statements_go_into_the_same_zip(
+    tmp_path: Path,
+) -> None:
+    """ADR 0046: one filing stays one file, and each page has its checksum."""
+    cover = (Member(name="alph_40f_htm.xml", kind=Kind.INSTANCE, body=b"<xbrl/>"), _MEMBERS[1])
+    path = _saved(tmp_path, build_package(_FILING, _FETCHED, _LISTING, (*cover, *_PAGES)))
+
+    manifest = read_manifest(path)
+
+    with zipfile.ZipFile(path) as archive:
+        assert archive.testzip() is None
+        assert archive.namelist() == [
+            "manifest.json",
+            "index.json",
+            "alph_40f_htm.xml",
+            "alph-20151231.xsd",
+            "0001001001-16-000001-index-headers.html",
+            "alph_40f.htm",
+            "alph_ex99-1.htm",
+            "annual-report.pdf",
+        ]
+        for each in manifest.files:
+            assert each.sha256 == hashlib.sha256(archive.read(each.name)).hexdigest()
+    assert [each.kind for each in manifest.files] == [
+        Kind.LISTING,
+        Kind.INSTANCE,
+        Kind.SCHEMA,
+        Kind.HEADER,
+        Kind.DOCUMENT,
+        Kind.DOCUMENT,
+        Kind.DOCUMENT,
+    ]
+
+
+def test_the_description_counts_tagged_files_and_pages_apart(tmp_path: Path) -> None:
+    """Neither the listing nor the SEC's page of documents is one or the other."""
+    path = _saved(tmp_path, build_package(_FILING, _FETCHED, _LISTING, (*_MEMBERS, *_PAGES)))
+
+    manifest = read_manifest(path)
+
+    assert manifest.tagged_files == 2
+    assert manifest.documents == 3
+    assert manifest.count(Kind.HEADER) == 1
+    assert manifest.count(Kind.LISTING) == 1
+
+
+def test_a_filing_without_tagged_data_holds_its_pages_alone(tmp_path: Path) -> None:
+    """Most of the reports without tagged statements: no tagged file at all."""
+    path = _saved(tmp_path, build_package(_FILING, _FETCHED, _LISTING, _PAGES))
+
+    manifest = read_manifest(path)
+
+    assert manifest.tagged_files == 0
+    assert manifest.documents == 3
+
+
+def test_a_zip_with_pages_is_built_the_same_twice() -> None:
+    """The pages go in the order they are given, like the tagged files."""
+    members = (*_MEMBERS, *_PAGES)
+
+    assert build_package(_FILING, _FETCHED, _LISTING, members) == build_package(
+        _FILING, _FETCHED, _LISTING, members
+    )
 
 
 def _zip_with(tmp_path: Path, manifest: object | None) -> Path:

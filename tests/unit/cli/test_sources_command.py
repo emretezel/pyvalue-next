@@ -42,6 +42,15 @@ def _filing(number: int) -> YearlyFiling:
     )
 
 
+# How many pages a made-up filing has, by its state: a filing with tagged
+# statements has none (ADR 0046).
+_PAGES: dict[FilingStatus, int] = {
+    FilingStatus.NO_TAGGED_STATEMENTS: 4,
+    FilingStatus.NO_DATA_FILE: 2,
+    FilingStatus.NO_TAGGED_DATA: 3,
+}
+
+
 def _outcome(statuses: list[FilingStatus], stopped_early: bool = False) -> SecDownload:
     """Return what a run would report for filings in the given states."""
     alpha = Security(isin="US00000A0001", company_id=1, company="Alpha Corp")
@@ -59,7 +68,7 @@ def _outcome(statuses: list[FilingStatus], stopped_early: bool = False) -> SecDo
             Finding(gamma, ("GAMM",), (), "the ticker is not in the SEC's list"),
         ),
         outcomes=tuple(
-            FilingOutcome(_filing(number), status, 0, "")
+            FilingOutcome(_filing(number), status, 0, _PAGES.get(status, 0), "")
             for number, status in enumerate(statuses, start=1)
         ),
         chosen=len(statuses),
@@ -96,7 +105,9 @@ def test_the_command_prints_its_counts_once(
     statuses = [
         FilingStatus.SAVED,
         FilingStatus.SAVED,
+        FilingStatus.NO_TAGGED_STATEMENTS,
         FilingStatus.NO_DATA_FILE,
+        FilingStatus.NO_TAGGED_DATA,
         FilingStatus.NO_TAGGED_DATA,
         FilingStatus.NOT_DOWNLOADED,
     ]
@@ -115,12 +126,15 @@ def test_the_command_prints_its_counts_once(
         "Securities asked of OpenFIGI this run: 1",
         "Securities found at the SEC: 2, of them 1 by a decision alone",
         "Companies found at the SEC: 2, under 2 of the SEC's numbers",
-        "Yearly filings listed: 5",
-        "Filings this run was to have: 5",
+        "Yearly filings listed: 7",
+        "Filings this run was to have: 7",
         "Downloaded in this run: 2",
-        "Saved with a data file: 2",
+        "Saved with tagged statements: 2",
+        "Saved with a data file that tags no statement: 1",
         "Saved without a data file: 1",
-        "Saved without tagged data: 1",
+        "Saved without tagged data: 2",
+        # ADR 0046: 4 for the cover page, 2 without a data file, 3 and 3.
+        "Pages saved for the filings without tagged statements: 12",
         "Failed in this run: 0",
         "Not downloaded yet: 1",
         f"How each security was found: {_REPORTS.securities}",
