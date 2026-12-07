@@ -17,9 +17,9 @@ from collections.abc import Sequence
 
 from pyvalue.identifiers import is_valid_sedol
 from pyvalue.universe.errors import UniverseError
+from pyvalue.universe.filing.holdings import FundHoldings, HoldingLine
+from pyvalue.universe.filing.nport import FiledLine
 from pyvalue.universe.funds import FundDefinition
-from pyvalue.universe.holdings import FundHoldings, HoldingLine
-from pyvalue.universe.nport import FiledLine
 
 # The form's two categories for shares: common and preferred.
 _SHARE_CATEGORIES: frozenset[str] = frozenset({"EC", "EP"})

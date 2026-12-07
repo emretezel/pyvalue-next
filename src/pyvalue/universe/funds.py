@@ -8,7 +8,7 @@ give the company an adapter.
 
 The module holds definitions and nothing else, and depends on no other
 (ADR 0047): where the filing is at the SEC, how it is downloaded and how a
-file is checked against the pin is in ``pyvalue.universe.sec``.
+file is checked against the pin is in ``pyvalue.universe.filing.pinned``.
 
 Author: Emre Tezel
 """

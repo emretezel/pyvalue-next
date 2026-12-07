@@ -18,12 +18,12 @@ from pyvalue.universe.decisions.excluded import Exclusion, packaged_exclusions
 from pyvalue.universe.decisions.lei import LeiDecision, packaged_lei_decisions
 from pyvalue.universe.decisions.name import NameDecision, packaged_name_decisions
 from pyvalue.universe.decisions.ordinary_share import OrdinaryShare, packaged_ordinary_shares
+from pyvalue.universe.filing.holdings import FundHoldings, SponsorAdapter
+from pyvalue.universe.filing.ishares import ishares_holdings
+from pyvalue.universe.filing.pinned import download_filing, read_pinned_filing
 from pyvalue.universe.funds import FUNDS, FundDefinition, Sponsor
-from pyvalue.universe.holdings import FundHoldings, SponsorAdapter
-from pyvalue.universe.ishares import ishares_holdings
 from pyvalue.universe.load import LoadResult, load_holdings
 from pyvalue.universe.output import OutputFiles, write_output
-from pyvalue.universe.sec import download_filing, read_pinned_filing
 
 # Relative on purpose, like the database path: both folders belong to the
 # folder pyvalue is run from, under `data/`, which is never committed. They

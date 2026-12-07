@@ -221,7 +221,7 @@ def parse_filing(body: bytes, where: str) -> Filing:
     """
     try:
         # The standard parser does not fetch anything a document points at,
-        # and the bytes come from sec.gov only (see pyvalue.universe.sec).
+        # and the bytes come from sec.gov only (see pyvalue.universe.filing.pinned).
         root = ET.fromstring(body)
     except ET.ParseError as error:
         raise FilingError(f"cannot read the filing {where}: {error}") from error

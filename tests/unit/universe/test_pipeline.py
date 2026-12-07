@@ -34,7 +34,7 @@ from pyvalue.universe import (
     load_universe,
 )
 from pyvalue.universe.decisions.added import packaged_additions
-from pyvalue.universe.sec import filing_address
+from pyvalue.universe.filing.pinned import filing_address
 
 _CONTACT: str = "Sample Person sample@example.org"
 

@@ -1,4 +1,4 @@
-"""Tests for ``pyvalue.universe.nport``: reading a holdings filing.
+"""Tests for ``pyvalue.universe.filing.nport``: reading a holdings filing.
 
 Author: Emre Tezel
 """
@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from pyvalue.universe import FiledLine, FilingError
-from pyvalue.universe.nport import parse_filing, read_filing
+from pyvalue.universe.filing.nport import parse_filing, read_filing
 
 _NAMESPACE: str = "http://www.sec.gov/edgar/nport"
 

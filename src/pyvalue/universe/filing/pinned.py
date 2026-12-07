@@ -16,8 +16,8 @@ from pyvalue.sources.sec.source import Fetch
 from pyvalue.sources.sec.source import fetch as fetch_from_sec
 from pyvalue.sources.store import save_whole
 from pyvalue.universe.errors import FilingError
+from pyvalue.universe.filing.nport import FiledLine, Filing, parse_filing, read_filing
 from pyvalue.universe.funds import FundDefinition
-from pyvalue.universe.nport import FiledLine, Filing, parse_filing, read_filing
 
 # The name of the holdings document in the folder of every filing of the form.
 _HOLDINGS_DOCUMENT: str = "primary_doc.xml"

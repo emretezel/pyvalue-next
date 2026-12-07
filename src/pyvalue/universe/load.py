@@ -45,8 +45,8 @@ from pyvalue.universe.decisions.lei import LeiDecision
 from pyvalue.universe.decisions.name import NameDecision
 from pyvalue.universe.decisions.ordinary_share import OrdinaryShare
 from pyvalue.universe.errors import UniverseError
-from pyvalue.universe.holdings import FundHoldings, HoldingLine
-from pyvalue.universe.nport import CONDITIONAL_CATEGORY
+from pyvalue.universe.filing.holdings import FundHoldings, HoldingLine
+from pyvalue.universe.filing.nport import CONDITIONAL_CATEGORY
 from pyvalue.universe.receipts import is_receipt
 
 # The form's category codes for debt and for the six kinds of derivative. A

@@ -1,4 +1,4 @@
-"""Tests for ``pyvalue.universe.sec``: the address, the download and the check of the pinned filing.
+"""Tests for ``pyvalue.universe.filing.pinned``: the pinned filing's address, download and check.
 
 No test here touches the network: the download is tested against a stand-in
 fetch. The request itself is tested with ``pyvalue.sources``, which makes it.
@@ -13,7 +13,7 @@ import pytest
 
 from pyvalue.sources import SourceError
 from pyvalue.universe import FUNDS, FilingError
-from pyvalue.universe.sec import download_filing, filing_address, read_pinned_filing
+from pyvalue.universe.filing.pinned import download_filing, filing_address, read_pinned_filing
 
 _CONTACT: str = "Sample Person sample@example.org"
 

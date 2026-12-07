@@ -12,8 +12,8 @@ Author: Emre Tezel
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+from pyvalue.universe.filing.nport import FiledLine
 from pyvalue.universe.funds import FundDefinition
-from pyvalue.universe.nport import FiledLine
 
 
 @dataclass(frozen=True, slots=True)

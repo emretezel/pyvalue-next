@@ -17,9 +17,10 @@ from pyvalue.universe.decisions.lei import LeiDecision
 from pyvalue.universe.decisions.name import NameDecision
 from pyvalue.universe.decisions.ordinary_share import OrdinaryShare
 from pyvalue.universe.errors import FilingError, UniverseError
+from pyvalue.universe.filing.holdings import FundHoldings, HoldingLine, SponsorAdapter
+from pyvalue.universe.filing.ishares import ishares_holdings
+from pyvalue.universe.filing.nport import FiledLine
 from pyvalue.universe.funds import FUNDS, FundDefinition, Sponsor
-from pyvalue.universe.holdings import FundHoldings, HoldingLine, SponsorAdapter
-from pyvalue.universe.ishares import ishares_holdings
 from pyvalue.universe.load import (
     AgentCase,
     AgentCaseReason,
@@ -28,7 +29,6 @@ from pyvalue.universe.load import (
     NotLoadedReason,
     load_holdings,
 )
-from pyvalue.universe.nport import FiledLine
 from pyvalue.universe.output import OutputFiles
 from pyvalue.universe.pipeline import (
     ADAPTERS,
