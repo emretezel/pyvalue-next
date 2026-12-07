@@ -46,7 +46,10 @@ from pyvalue.sources import (
     SourceError,
     download_sec,
 )
+from pyvalue.sources.sec import FoundBy, saved_at_sec
 from pyvalue.sources.sec import download as download_module
+from pyvalue.sources.sec.index import Quarter
+from pyvalue.sources.sec.lists import index_file, read_saved_lists, ticker_list_file
 
 pytestmark = pytest.mark.integration
 
@@ -1118,3 +1121,75 @@ def test_without_decisions_only_what_code_finds_is_downloaded(
 
     assert (outcome.securities_found, outcome.securities_found_by_decision) == (5, 0)
     assert (outcome.companies_found, outcome.numbers) == (4, 4)
+
+
+def test_the_load_finds_the_companies_and_their_saved_filings_without_a_request(
+    universe: Database, tmp_path: Path, sec: _FakeSec
+) -> None:
+    """ADR 0055: from the saved lists alone, the companies the download found."""
+    _run(universe, tmp_path, sec, _FakeOpenFigi())
+    calls = len(sec.calls)
+
+    saved = saved_at_sec(universe, tmp_path / "sources", today=_TODAY, decisions=_DECISIONS)
+
+    assert len(sec.calls) == calls
+    with universe.unit_of_work() as work:
+        ids = {company.name: company.company_id for company in work.companies.all()}
+    assert [(each.company_id, each.numbers) for each in saved.companies] == list(
+        sorted(
+            (
+                (ids["Alpha Corp"], (("0000001001", FoundBy.TICKER),)),
+                (ids["Beta Plc"], (("0000001002", FoundBy.TICKER),)),
+                (ids["Delta Ltd"], (("0000001004", FoundBy.DECISION),)),
+                (ids["Epsilon Co"], (("0000001005", FoundBy.TICKER),)),
+                (ids["Zeta Inc"], (("0000001006", FoundBy.TICKER),)),
+                (ids["Eta Holdings"], (("0000001007", FoundBy.DECISION),)),
+            )
+        )
+    )
+    # Every saved filing once, oldest first. Epsilon's failed and is not
+    # saved. The report Beta and Zeta file together knows both numbers.
+    assert [(each.filing.accession, each.numbers) for each in saved.filings] == [
+        ("0001007007-16-000007", ("0000001007",)),
+        ("0001001001-16-000001", ("0000001001",)),
+        ("0001002002-16-000003", ("0000001002",)),
+        ("0001001001-16-000002", ("0000001001",)),
+        ("0001006006-16-000006", ("0000001002", "0000001006")),
+        ("0001006006-16-000009", ("0000001006",)),
+        ("0001004004-16-000004", ("0000001004",)),
+    ]
+    assert all(each.path.is_file() for each in saved.filings)
+
+
+def test_the_saved_lists_read_as_the_download_found_them(
+    universe: Database, tmp_path: Path, sec: _FakeSec
+) -> None:
+    """The same filings and tickers; nothing fetched and nothing asked."""
+    outcome = _run(universe, tmp_path, sec, _FakeOpenFigi())
+    isins = sorted(_FIGI)
+
+    lists = read_saved_lists(tmp_path / "sources", isins, _TODAY)
+
+    assert (lists.indexes, lists.indexes_fetched, lists.asked_of_openfigi) == (3, 0, 0)
+    assert {(each.cik, each.accession) for each in lists.filings} >= {
+        (each.filing.cik, each.filing.accession) for each in outcome.outcomes
+    }
+    assert lists.tickers_of[_E] == frozenset({"EPS/B"})
+
+
+def test_a_list_that_is_not_saved_stops_the_load_before_anything_is_read(
+    universe: Database, tmp_path: Path, sec: _FakeSec
+) -> None:
+    """The message says to run the download first. The newest quarter may be missing."""
+    _run(universe, tmp_path, sec, _FakeOpenFigi())
+    sources = tmp_path / "sources"
+    index_file(sources, Quarter(2016, 3)).unlink()
+    read_saved_lists(sources, sorted(_FIGI), _TODAY)
+
+    index_file(sources, Quarter(2016, 2)).unlink()
+    with pytest.raises(SourceError, match="2016-QTR2.*pyvalue sources download"):
+        read_saved_lists(sources, sorted(_FIGI), _TODAY)
+
+    ticker_list_file(sources).unlink()
+    with pytest.raises(SourceError, match="company_tickers"):
+        saved_at_sec(universe, sources, today=date(2016, 6, 1), decisions=_DECISIONS)

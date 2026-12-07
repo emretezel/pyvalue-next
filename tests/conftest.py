@@ -86,6 +86,16 @@ def nport_samples() -> Path:
 
 
 @pytest.fixture
+def xbrl_samples() -> Path:
+    """Return the folder of the sample tagged report, ``tests/fixtures/xbrl``.
+
+    Its files, and the case each of its figures stands for, are described in
+    the folder's README.
+    """
+    return _FIXTURES / "xbrl"
+
+
+@pytest.fixture
 def filings_dir(tmp_path: Path, nport_samples: Path) -> Path:
     """Return a temporary folder holding the sample filing as the load expects it.
 

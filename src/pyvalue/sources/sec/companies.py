@@ -7,20 +7,24 @@ foreign company can have a US ticker and a number and file no yearly report
 there. What code cannot find is settled by a decision row, which adds a number
 and never takes one away.
 
-Everything here is a pure function of saved files and the universe, so the
-same files always find the same companies.
+Apart from reading the universe's securities, everything here is a pure
+function of saved files and the universe, so the same files always find the
+same companies: in the download, and in the load that reads what it saved
+(ADR 0055).
 
 Author: Emre Tezel
 """
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from enum import StrEnum
 
+from pyvalue.db import Database
 from pyvalue.sources.decisions.identifier import IdentifierDecision
 from pyvalue.sources.errors import SourceError
+from pyvalue.sources.sec.index import Filing
 from pyvalue.sources.sec.source import SOURCE_CODE
 
 # Why code found no number for a security. The words go into the report.
@@ -175,3 +179,69 @@ def find_companies(
             )
         )
     return tuple(findings)
+
+
+@dataclass(frozen=True, slots=True)
+class AtSec:
+    """The companies found at the SEC, and the reports under each number.
+
+    Attributes:
+        findings: What was found for each security, in the order of the
+            ISINs.
+        filings_of: Every yearly and quarterly report under each SEC number,
+            oldest first. A number that files no yearly report is here too;
+            it is simply not among those found.
+    """
+
+    findings: tuple[Finding, ...]
+    filings_of: Mapping[str, tuple[Filing, ...]]
+
+
+def securities_of_universe(database: Database) -> tuple[Security, ...]:
+    """Read the securities of the universe, each with its company.
+
+    Raises:
+        SourceError: If the universe is empty.
+        DatabaseError: If the database is not ready.
+    """
+    with database.unit_of_work() as work:
+        names = {company.company_id: company.name for company in work.companies.all()}
+        securities = tuple(
+            Security(isin=each.isin, company_id=each.company_id, company=names[each.company_id])
+            for each in work.instruments.all()
+        )
+    if not securities:
+        raise SourceError("the universe is empty; run `pyvalue universe load` first")
+    return securities
+
+
+def find_at_sec(
+    securities: Sequence[Security],
+    filings: Iterable[Filing],
+    tickers_of: Mapping[str, frozenset[str]],
+    ticker_list: Mapping[str, frozenset[str]],
+    decisions: Sequence[IdentifierDecision],
+) -> AtSec:
+    """Find the universe's companies at the SEC, and list the reports under each number.
+
+    Args:
+        securities: The securities to find.
+        filings: Every report the indexes list.
+        tickers_of: The US tickers OpenFIGI names for each ISIN.
+        ticker_list: The SEC's numbers under each ticker.
+        decisions: The decisions on identifiers.
+    """
+    grouped: dict[str, list[Filing]] = {}
+    for filing in filings:
+        grouped.setdefault(filing.cik, []).append(filing)
+    filings_of = {
+        number: tuple(sorted(reports, key=lambda each: (each.filed_on, each.accession)))
+        for number, reports in grouped.items()
+    }
+    # A number counts only when it files a yearly report (ADR 0045). Its
+    # quarterly reports are taken with it, never on their own (ADR 0054).
+    yearly_filers = {
+        number for number, reports in filings_of.items() if any(each.is_yearly for each in reports)
+    }
+    findings = find_companies(securities, tickers_of, ticker_list, yearly_filers, decisions)
+    return AtSec(findings=findings, filings_of=filings_of)

@@ -26,7 +26,7 @@ from pyvalue.sources.decisions.identifier import IdentifierDecision, packaged_id
 from pyvalue.sources.errors import SourceError
 from pyvalue.sources.pace import Pace
 from pyvalue.sources.sec import source
-from pyvalue.sources.sec.companies import Finding, FoundBy, Security, find_companies
+from pyvalue.sources.sec.companies import Finding, FoundBy, find_at_sec, securities_of_universe
 from pyvalue.sources.sec.folder import (
     LISTING_NAME,
     Kind,
@@ -40,9 +40,9 @@ from pyvalue.sources.sec.folder import (
 from pyvalue.sources.sec.folder import tagged_files as choose_tagged_files
 from pyvalue.sources.sec.index import Filing
 from pyvalue.sources.sec.lists import Progress, bring_up_to_date
-from pyvalue.sources.sec.package import Member, build_package, read_manifest
+from pyvalue.sources.sec.package import Member, build_package, package_file, read_manifest
 from pyvalue.sources.sec.report import FilingOutcome, FilingStatus, ReportFiles, write_reports
-from pyvalue.sources.store import filing_file, save_whole
+from pyvalue.sources.store import save_whole
 
 # How many filings in a row may fail before the run gives up. A client the
 # SEC has blocked fails on every request, and must not go on asking for hours.
@@ -127,24 +127,6 @@ class SecDownload:
         return sum(1 for each in self.outcomes if each.status is status)
 
 
-def package_file(sources_dir: Path, filing: Filing) -> Path:
-    """Return where the zip of one filing is kept."""
-    return filing_file(sources_dir, source.SOURCE_FOLDER, filing.cik, filing.accession, ".zip")
-
-
-def _universe(database: Database) -> tuple[Security, ...]:
-    """Read the securities of the universe, each with its company."""
-    with database.unit_of_work() as work:
-        names = {company.company_id: company.name for company in work.companies.all()}
-        securities = tuple(
-            Security(isin=each.isin, company_id=each.company_id, company=names[each.company_id])
-            for each in work.instruments.all()
-        )
-    if not securities:
-        raise SourceError("the universe is empty; run `pyvalue universe load` first")
-    return securities
-
-
 def _spread(numbers: Sequence[str], limit: int | None) -> tuple[str, ...]:
     """Choose the companies of a trial run, spread evenly over all of them.
 
@@ -206,13 +188,13 @@ def _outcome(sources_dir: Path, filing: Filing, failure: str | None) -> FilingOu
     manifest = read_manifest(path)
     if not manifest.count(Kind.INSTANCE):
         status = FilingStatus.NO_DATA_FILE if manifest.tagged_files else FilingStatus.NO_TAGGED_DATA
-    elif manifest.documents:
+    elif manifest.with_statements:
+        status = FilingStatus.SAVED
+    else:
         # Pages are kept only when no data file tags a statement, so their
         # presence says what the download found in the data file. No data
         # file has to be opened again to know it.
         status = FilingStatus.NO_TAGGED_STATEMENTS
-    else:
-        status = FilingStatus.SAVED
     return FilingOutcome(filing, status, manifest.tagged_files, manifest.documents, "")
 
 
@@ -270,7 +252,7 @@ def download_sec(
     if decisions is None:
         decisions = packaged_identifier_decisions()
     day = today if today is not None else date.today()
-    securities = _universe(database)
+    securities = securities_of_universe(database)
 
     # Asked for once and kept in a local: it goes to the SEC's fetch only.
     contact = user_agent()
@@ -294,20 +276,8 @@ def download_sec(
         lists_progress,
     )
 
-    filings_of: dict[str, list[Filing]] = {}
-    for filing in lists.filings:
-        filings_of.setdefault(filing.cik, []).append(filing)
-    for reports in filings_of.values():
-        reports.sort(key=lambda each: (each.filed_on, each.accession))
-
-    # A number counts only when it files a yearly report (ADR 0045). Its
-    # quarterly reports are taken with it, never on their own (ADR 0054).
-    yearly_filers = {
-        number for number, reports in filings_of.items() if any(each.is_yearly for each in reports)
-    }
-    findings = find_companies(
-        securities, lists.tickers_of, lists.ticker_list, yearly_filers, decisions
-    )
+    at_sec = find_at_sec(securities, lists.filings, lists.tickers_of, lists.ticker_list, decisions)
+    findings, filings_of = at_sec.findings, at_sec.filings_of
     numbers = sorted({number for each in findings for number, _ in each.numbers})
     chosen = [filing for number in _spread(numbers, limit) for filing in filings_of.get(number, ())]
 

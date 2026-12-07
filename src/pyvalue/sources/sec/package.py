@@ -26,7 +26,8 @@ from pathlib import Path
 from pyvalue.sources.errors import SourceError
 from pyvalue.sources.sec.folder import LISTING_NAME, TAGGED_KINDS, Kind, folder_address
 from pyvalue.sources.sec.index import Filing
-from pyvalue.sources.sec.source import SOURCE_CODE
+from pyvalue.sources.sec.source import SOURCE_CODE, SOURCE_FOLDER
+from pyvalue.sources.store import filing_file
 
 # The name of the description inside a zip.
 MANIFEST_NAME: str = "manifest.json"
@@ -114,6 +115,20 @@ class Manifest:
         kept for such a filing only (ADR 0046).
         """
         return self.count(Kind.DOCUMENT)
+
+    @property
+    def with_statements(self) -> bool:
+        """Whether the zip holds a data file that tags statements.
+
+        Pages are kept only for a filing without tagged statements, so a data
+        file and no page say it without opening the data file (ADR 0046).
+        """
+        return self.count(Kind.INSTANCE) > 0 and not self.documents
+
+
+def package_file(sources_dir: Path, filing: Filing) -> Path:
+    """Return where the zip of one filing is kept."""
+    return filing_file(sources_dir, SOURCE_FOLDER, filing.cik, filing.accession, ".zip")
 
 
 def _manifest_text(manifest: Manifest) -> bytes:

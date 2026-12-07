@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A made-up company's schema: its own tag and the descriptions of its sections. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:link="http://www.xbrl.org/2003/linkbase"
+           xmlns:xbrli="http://www.xbrl.org/2003/instance"
+           xmlns:alph="http://www.alpha.example/20251231"
+           targetNamespace="http://www.alpha.example/20251231"
+           elementFormDefault="qualified">
+  <xs:annotation>
+    <xs:appinfo>
+      <link:roleType roleURI="http://www.alpha.example/role/Operations" id="Operations">
+        <link:definition>0000002 - Statement - CONSOLIDATED STATEMENTS OF
+          OPERATIONS</link:definition>
+        <link:usedOn>link:presentationLink</link:usedOn>
+      </link:roleType>
+      <link:roleType roleURI="http://www.alpha.example/role/Balance" id="Balance">
+        <link:definition>0000003 - Statement - CONSOLIDATED BALANCE SHEETS</link:definition>
+      </link:roleType>
+      <link:roleType roleURI="http://www.alpha.example/role/BalanceParenthetical" id="BalanceParenthetical">
+        <link:definition>0000004 - Statement - CONSOLIDATED BALANCE SHEETS (Parenthetical)</link:definition>
+      </link:roleType>
+      <link:roleType roleURI="http://www.alpha.example/role/CashFlows" id="CashFlows">
+        <link:definition>0000005 - Statement - CONSOLIDATED STATEMENTS OF CASH FLOWS</link:definition>
+      </link:roleType>
+      <link:roleType roleURI="http://www.alpha.example/role/Revenue" id="Revenue">
+        <link:definition>0000010 - Disclosure - Revenue</link:definition>
+      </link:roleType>
+    </xs:appinfo>
+  </xs:annotation>
+  <xs:element id="alph_PurchaseOfEquipmentAndSoftware" name="PurchaseOfEquipmentAndSoftware"
+              type="xbrli:monetaryItemType" substitutionGroup="xbrli:item" xbrli:periodType="duration"/>
+  <xs:element id="alph_OptionExercisePrice" name="OptionExercisePrice"
+              type="xbrli:monetaryItemType" substitutionGroup="xbrli:item" xbrli:periodType="duration"/>
+</xs:schema>

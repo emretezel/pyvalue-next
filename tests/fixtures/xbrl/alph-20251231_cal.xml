@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Which lines of the made-up report add up to which total. -->
+<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase"
+               xmlns:xlink="http://www.w3.org/1999/xlink">
+  <link:calculationLink xlink:type="extended" xlink:role="http://www.alpha.example/role/Operations">
+    <link:loc xlink:type="locator" xlink:label="Revenues" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_Revenues"/>
+    <link:loc xlink:type="locator" xlink:label="Cost" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_CostOfGoodsAndServicesSold"/>
+    <link:loc xlink:type="locator" xlink:label="Gross" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_GrossProfit"/>
+    <link:calculationArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/summation-item" xlink:from="Gross" xlink:to="Revenues" weight="1.0" order="1"/>
+    <link:calculationArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/summation-item" xlink:from="Gross" xlink:to="Cost" weight="-1.0" order="2"/>
+  </link:calculationLink>
+  <!-- A sum of version 1.1 of the calculation files. -->
+  <link:calculationLink xlink:type="extended" xlink:role="http://www.alpha.example/role/Balance">
+    <link:loc xlink:type="locator" xlink:label="Assets" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_Assets"/>
+    <link:loc xlink:type="locator" xlink:label="Cash" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_CashAndCashEquivalentsAtCarryingValue"/>
+    <link:calculationArc xlink:type="arc" xlink:arcrole="https://xbrl.org/2023/arcrole/summation-item" xlink:from="Assets" xlink:to="Cash" weight="1" order="1"/>
+  </link:calculationLink>
+</link:linkbase>

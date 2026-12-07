@@ -1,4 +1,4 @@
-"""Bring the lists the SEC download decides on up to date (ADR 0045).
+"""Bring the lists the SEC download decides on up to date, or read them as saved (ADR 0045).
 
 Three lists say which filings to fetch: the SEC's quarterly indexes (who filed
 what), the SEC's list of tickers (which number a ticker stands for), and
@@ -11,17 +11,21 @@ a run fetches only what it lacks:
 
 A failure here stops the run: without the lists nothing can be decided.
 
+The load reads the same lists as they are saved, and asks nobody
+(``read_saved_lists``), so that it finds the companies the download found
+(ADR 0055).
+
 Author: Emre Tezel
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from functools import partial
 from pathlib import Path
 
 from pyvalue.sources import openfigi
-from pyvalue.sources.errors import NotAtSourceError
+from pyvalue.sources.errors import NotAtSourceError, SourceError
 from pyvalue.sources.pace import Pace
 from pyvalue.sources.sec.companies import read_ticker_list
 from pyvalue.sources.sec.index import Filing, Quarter, is_final, quarters, read_index
@@ -140,15 +144,12 @@ def bring_up_to_date(
     def get(address: str) -> bytes:
         return sec_pace.run(partial(fetch, address, contact))
 
-    filings: dict[tuple[str, str], Filing] = {}
+    by_quarter: list[tuple[Filing, ...]] = []
     indexes_fetched = 0
     for quarter in every_quarter:
         listed, fetched = _quarter_filings(sources_dir, quarter, quarter == every_quarter[-1], get)
+        by_quarter.append(listed)
         indexes_fetched += fetched
-        for filing in listed:
-            # A filing is listed once. Should two quarters name it, the
-            # earlier one stands.
-            filings.setdefault((filing.cik, filing.accession), filing)
         step()
 
     body = get(TICKER_LIST_ADDRESS)
@@ -166,10 +167,67 @@ def bring_up_to_date(
         isin: openfigi.saved_tickers(sources_dir, MARKET, isin) or frozenset() for isin in isins
     }
     return Lists(
-        filings=tuple(filings.values()),
+        filings=_once(by_quarter),
         ticker_list=ticker_list,
         tickers_of=tickers_of,
         indexes=len(every_quarter),
         indexes_fetched=indexes_fetched,
         asked_of_openfigi=len(unanswered),
+    )
+
+
+def _once(by_quarter: Iterable[Iterable[Filing]]) -> tuple[Filing, ...]:
+    """List each company's filing once. Should two quarters name it, the earlier one stands."""
+    filings: dict[tuple[str, str], Filing] = {}
+    for listed in by_quarter:
+        for filing in listed:
+            filings.setdefault((filing.cik, filing.accession), filing)
+    return tuple(filings.values())
+
+
+def _not_saved(path: Path) -> SourceError:
+    """The error for a list the download has not saved."""
+    return SourceError(f"{path} is not saved; run `pyvalue sources download` first")
+
+
+def read_saved_lists(sources_dir: Path, isins: Sequence[str], today: date) -> Lists:
+    """Read what the saved lists say, without asking anyone.
+
+    Args:
+        sources_dir: The folder of everything downloaded.
+        isins: The securities of the universe.
+        today: The day of the run. It decides which quarters exist.
+
+    Raises:
+        SourceError: If a list is not saved, or cannot be read. The index of
+            the newest quarter may be missing: the SEC does not serve it in
+            the first days of a quarter.
+    """
+    every_quarter = quarters(today)
+    by_quarter: list[tuple[Filing, ...]] = []
+    for quarter in every_quarter:
+        path = index_file(sources_dir, quarter)
+        if path.is_file():
+            by_quarter.append(read_index(read_packed(path), str(path)).filings)
+        elif quarter != every_quarter[-1]:
+            raise _not_saved(path)
+
+    path = ticker_list_file(sources_dir)
+    if not path.is_file():
+        raise _not_saved(path)
+    ticker_list = read_ticker_list(read_packed(path), str(path))
+
+    tickers_of: dict[str, frozenset[str]] = {}
+    for isin in isins:
+        saved = openfigi.saved_tickers(sources_dir, MARKET, isin)
+        if saved is None:
+            raise _not_saved(openfigi.answer_file(sources_dir, MARKET, isin))
+        tickers_of[isin] = saved
+    return Lists(
+        filings=_once(by_quarter),
+        ticker_list=ticker_list,
+        tickers_of=tickers_of,
+        indexes=len(every_quarter),
+        indexes_fetched=0,
+        asked_of_openfigi=0,
     )
