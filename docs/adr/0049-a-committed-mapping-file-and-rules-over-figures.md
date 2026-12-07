@@ -1,6 +1,6 @@
 # ADR 0049: A committed mapping file turns tags into figures, and a second pass works out the rest from the figures
 
-- Status: Accepted. Nothing of it is built yet: the mapping file, its reader and the two passes come with part 3 of step 5 (ADR 0045). ADR 0055 settles where the file lives and its columns (`src/pyvalue/statements/decisions/mapping.csv`), and adds a direction for a tag whose sign is the figure's reverse.
+- Status: Accepted. Built on 2026-12-07 in part 3 of step 5: the mapping file, its reader and the two passes. ADR 0056 adds a seventh rule, the group's total equity, and records the file's first rows. ADR 0055 settles where the file lives and its columns (`src/pyvalue/statements/decisions/mapping.csv`), and adds a direction for a tag whose sign is the figure's reverse.
 - Date: 2026-12-07
 - Settles: the point ADR 0041 left to steps 5 and 6, the rules that turn tags into figures and how a company's own tag is recognised.
 - Differs from ADR 0041 in one line: that record said the mapping rule of each source knows the sign of a cash-flow item. The sign is the tag's (see **Signs**), and a sign typed wrong is settled by a row of this file.

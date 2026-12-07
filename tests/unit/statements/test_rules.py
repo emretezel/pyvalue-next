@@ -54,6 +54,28 @@ def test_ebit_needs_all_three() -> None:
     assert Figure.EBIT not in worked
 
 
+def test_one_equity_line_is_the_groups_where_no_minority_interest_is_printed() -> None:
+    """Amazon, 31 December 2025: equity 411,065 and no minority interest beside 818,042."""
+    worked = work_out(
+        {
+            Figure.LIABILITIES_AND_EQUITY: _balance(818_042, 1),
+            Figure.EQUITY: _balance(411_065, 2),
+        }
+    )
+
+    assert worked[Figure.TOTAL_EQUITY][0].value == 411_065
+    assert worked[Figure.TOTAL_LIABILITIES][0].value == 406_977
+    assert worked[Figure.TOTAL_LIABILITIES][0].facts == (1, 2)
+
+
+def test_the_groups_equity_adds_the_minority_interest() -> None:
+    """Parent's equity 900 and minority interest 100: the group's is 1,000."""
+    worked = work_out({Figure.EQUITY: _balance(900, 1), Figure.MINORITY_INTEREST: _balance(100, 2)})
+
+    assert worked[Figure.TOTAL_EQUITY][0].value == 1_000
+    assert Figure.EQUITY not in worked
+
+
 def test_total_liabilities_and_equity_count_an_absent_line_as_none() -> None:
     """Amazon: 818,042 less 411,065 of equity, no temporary equity, no minority interest."""
     worked = work_out(

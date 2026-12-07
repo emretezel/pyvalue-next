@@ -1,4 +1,4 @@
-"""One report: the facts it keeps, and the figures it states (ADR 0049, ADR 0055).
+"""One report: the facts it keeps, and the figures it states (ADR 0049, ADR 0055, ADR 0056).
 
 The first pass of the load, report by report. What a report states is read
 from its own words only: no other report is looked at here, so a report's
@@ -14,8 +14,11 @@ What the rules of ADR 0055 settle here:
   amounts are in. Amounts in another currency stay facts and give no figure.
 - **One tag for a figure and period** (rule 15): a tag the report's own sums
   put under another is dropped; a tag its main statement shows comes before
-  one only in a note; then the order of the file.
-- **Parts** (rule 16) only from the lines a main statement shows.
+  one only in a note; then the order of the file. A row marked `on_statement`
+  counts only where its figure's own statement shows the line (ADR 0056).
+- **Parts** (rule 16) only from the lines a main statement shows. A part
+  another part of the group adds in is dropped; one it takes away is added
+  back (ADR 0056).
 - **A line shown only split up** (rule 17) added over product or service.
 - **The checks of one figure** (ADR 0053): a negative where the figure
   cannot be is left out, unless a sign row says the company typed it wrong;
@@ -39,6 +42,7 @@ from pyvalue.statements.decisions.mapping import (
     Direction,
     Kind,
     MappingRow,
+    Shown,
     Sign,
 )
 from pyvalue.statements.figures import (
@@ -77,6 +81,8 @@ OWN_TAG_PATTERNS: Mapping[Figure, re.Pattern[str]] = {
         r"(Property|Plant|Equipment|FixedAssets|Tangible)"
     ),
     Figure.DIVIDENDS_PAID: re.compile(r"Dividend"),
+    # Chevron's cash and cash equivalents without its time deposits (ADR 0056).
+    Figure.CASH: re.compile(r"^Cash(And)?(Cash)?Equivalents|^Cash$"),
     Figure.SHARE_REPURCHASES: re.compile(r"Repurchase|Buyback|BuyBack|TreasuryS(tock|hares)"),
     Figure.SHORT_TERM_DEBT: re.compile(r"(ShortTerm|Current)\w*(Debt|Borrowing)|CommercialPaper"),
     Figure.LONG_TERM_DEBT: re.compile(
@@ -84,11 +90,17 @@ OWN_TAG_PATTERNS: Mapping[Figure, re.Pattern[str]] = {
     ),
 }
 
-# The statement each figure's own-tag line is looked for on.
+# The statement each figure is on: where its own-tag line is looked for, and
+# where a row marked `on_statement` must find its line.
 _STATEMENT_KIND: Mapping[Statement, StatementKind] = {
     Statement.INCOME: StatementKind.INCOME,
     Statement.CASH_FLOW: StatementKind.CASH_FLOW,
     Statement.BALANCE_SHEET: StatementKind.BALANCE_SHEET,
+}
+_STATEMENT_OF: Mapping[Figure, StatementKind] = {
+    figure: _STATEMENT_KIND[statement]
+    for statement, figures in FIGURES.items()
+    for figure in figures
 }
 
 
@@ -130,7 +142,15 @@ def company_mapping(rows: Iterable[MappingRow], numbers: Iterable[str]) -> Compa
     applying = tuple(row for row in rows if row.company is None or row.company in names)
     states: dict[Figure, list[MappingRow]] = {}
     groups: dict[Figure, dict[int, list[MappingRow]]] = {}
+    # A company's sign row names a standard tag again, in the standard row's
+    # place: the tag is placed once, or a part would be added twice. The
+    # company's row comes first, so it is the one placed.
+    placed: set[tuple[str, Figure, Kind, int]] = set()
     for row in sorted(applying, key=lambda each: (each.order, each.company is None, each.tag)):
+        key = (row.tag, row.figure, row.kind, row.order)
+        if key in placed:
+            continue
+        placed.add(key)
         if row.kind is Kind.STATES:
             states.setdefault(row.figure, []).append(row)
         else:
@@ -282,11 +302,17 @@ class _Report:
             self.whole_by_tag.setdefault(fact.tag, []).append(fact)
         self.children: dict[str, set[str]] = {}
         self.parents: dict[str, set[str]] = {}
+        # The parts of each total with the sign each is summed with: 1 where
+        # it is added, -1 where it is taken away.
+        self.signed: dict[str, set[tuple[str, int]]] = {}
         for sections in self.sections.values():
             for section in sections:
                 for each in section.sums:
                     self.children.setdefault(each.total, set()).add(each.part)
                     self.parents.setdefault(each.part, set()).add(each.total)
+                    self.signed.setdefault(each.total, set()).add(
+                        (each.part, 1 if each.weight > 0 else -1)
+                    )
         self.flow_periods: frozenset[tuple[date, date]] = frozenset(
             (first, last)
             for kind in (StatementKind.INCOME, StatementKind.CASH_FLOW)
@@ -373,11 +399,41 @@ class _Report:
                 waiting.extend(self.children.get(each, ()))
         return False
 
+    def adds(self, total: str, part: str) -> bool:
+        """Say whether the report's own sums add a line into another's amount.
+
+        The signs along the way multiply: a part taken away from a part that
+        is taken away is added. A line the sums only take away is not in the
+        total's amount, so it may be added beside it (ADR 0056).
+        """
+        seen: set[tuple[str, int]] = set()
+        waiting = list(self.signed.get(total, ()))
+        while waiting:
+            tag, sign = waiting.pop()
+            if tag == part and sign > 0:
+                return True
+            if (tag, sign) not in seen:
+                seen.add((tag, sign))
+                waiting.extend((child, sign * weight) for child, weight in self.signed.get(tag, ()))
+        return False
+
+    def on_statement(self, row: MappingRow, tag: str) -> bool:
+        """Say whether a line may give a row's figure: anywhere, or only on its statement."""
+        if row.shown is not Shown.ON_STATEMENT:
+            return True
+        return tag in self.lines.get(_STATEMENT_OF[row.figure], frozenset())
+
     def fact_for(self, row: MappingRow, start: date | None, end: date, unit: str) -> Fact | None:
-        """The whole-company fact of a row's tag for a period, in a unit."""
+        """The whole-company fact of a row's tag for a period, in a unit.
+
+        None where the report states none, or where the row counts only for a
+        line its figure's statement shows and the statement does not show it.
+        """
         if row.is_own_tag:
-            return self.by_own.get((row.name, start, end, unit))
-        return self.by_tag.get((row.tag, start, end, unit))
+            fact = self.by_own.get((row.name, start, end, unit))
+        else:
+            fact = self.by_tag.get((row.tag, start, end, unit))
+        return fact if fact is not None and self.on_statement(row, fact.tag) else None
 
     def ids(self, facts: Iterable[Fact]) -> tuple[int, ...]:
         """The positions of facts among the kept ones."""
@@ -422,12 +478,13 @@ def _summed(
             if (fact := state.fact_for(row, start, end, currency)) is not None
             and fact.tag in state.all_lines
         ]
+        # A part another part adds in is counted inside it; a part another
+        # takes away, such as preferred dividends from the income left to
+        # common shareholders, is not, and is added back (ADR 0056).
         present = [
             (row, fact)
             for row, fact in present
-            if not any(
-                state.below(fact.tag, other.tag) for _, other in present if other is not fact
-            )
+            if not any(state.adds(other.tag, fact.tag) for _, other in present if other is not fact)
         ]
         if present and len(present) >= group[0].at_least:
             value = sum(_signed(row, fact.value) for row, fact in present)
@@ -442,7 +499,13 @@ def _split(
 ) -> tuple[int, int, FoundAs, tuple[Fact, ...], str] | None:
     """The figure as a main-statement line shown only split up (rule 17)."""
     for row in state.mapping.states.get(figure, ()):
-        parts = state.parts.get((row.name if row.is_own_tag else row.tag, start, end, currency), [])
+        parts = [
+            fact
+            for fact in state.parts.get(
+                (row.name if row.is_own_tag else row.tag, start, end, currency), []
+            )
+            if state.on_statement(row, fact.tag)
+        ]
         # A member that holds other members shown beside it is their total.
         members = {fact.breakdown.partition("=")[2]: fact for fact in parts if fact.breakdown}
         leaves = [
@@ -620,8 +683,7 @@ def _own_tag_only(state: _Report, figures: Sequence[Figured]) -> None:
     for figure, pattern in OWN_TAG_PATTERNS.items():
         if figure in have:
             continue
-        statement = next(kind for kind, members in FIGURES.items() if figure in members)
-        lines = state.lines.get(_STATEMENT_KIND[statement], frozenset())
+        lines = state.lines.get(_STATEMENT_OF[figure], frozenset())
         for tag in sorted(lines):
             own = _own_name(tag)
             if own is None or not pattern.search(own):

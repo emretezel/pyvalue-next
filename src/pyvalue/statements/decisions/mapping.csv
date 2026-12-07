@@ -1,1 +1,276 @@
-tag,figure,kind,order,at_least,direction,company,sign,note,date,evidence
+tag,figure,kind,order,at_least,direction,company,sign,shown,note,date,evidence
+us-gaap:Revenues,revenue,states,1,,,,,,,2026-12-07,census: 2312 reports
+us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax,revenue,states,2,,,,,,,2026-12-07,census: 1803 reports
+us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax,revenue,states,3,,,,,,,2026-12-07,census: 157 reports
+us-gaap:SalesRevenueNet,revenue,states,4,,,,,,,2026-12-07,census: 493 reports
+us-gaap:RevenuesNetOfInterestExpense,revenue,states,5,,,,,,,2026-12-07,census: 23 reports
+us-gaap:RevenuesExcludingInterestAndDividends,revenue,states,6,,,,,,,2026-12-07,census: 3 reports
+us-gaap:SalesRevenueGoodsNet,revenue,states,7,,,,,,,2026-12-07,census: 71 reports
+us-gaap:SalesRevenueServicesNet,revenue,states,8,,,,,,,2026-12-07,census: 32 reports
+us-gaap:RegulatedAndUnregulatedOperatingRevenue,revenue,states,9,,,,,,,2026-12-07,census: 24 reports
+us-gaap:ElectricUtilityRevenue,revenue,states,10,,,,,,,2026-12-07,census: 3 reports
+us-gaap:OilAndGasRevenue,revenue,states,11,,,,,,,2026-12-07,census: 9 reports
+us-gaap:RevenueMineralSales,revenue,states,12,,,,,,,2026-12-07,census: 4 reports
+us-gaap:HealthCareOrganizationRevenue,revenue,states,13,,,,,,,2026-12-07,census: 2 reports
+us-gaap:RealEstateRevenueNet,revenue,states,14,,,,,,,2026-12-07,census: 0 reports
+us-gaap:CostOfRevenue,cost_of_revenue,states,1,,,,,,,2026-12-07,census: 986 reports
+us-gaap:CostOfGoodsAndServicesSold,cost_of_revenue,states,2,,,,,,,2026-12-07,census: 1999 reports
+us-gaap:CostOfGoodsSold,cost_of_revenue,states,3,,,,,,,2026-12-07,census: 304 reports
+us-gaap:CostOfServices,cost_of_revenue,states,4,,,,,,,2026-12-07,census: 47 reports
+us-gaap:CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization,cost_of_revenue,states,5,,,,,,,2026-12-07,census: 164 reports
+us-gaap:GrossProfit,gross_profit,states,1,,,,,,,2026-12-07,census: 2150 reports
+us-gaap:OperatingIncomeLoss,operating_income,states,1,,,,,,,2026-12-07,census: 4107 reports
+us-gaap:InterestExpense,interest_expense,states,1,,,,,,,2026-12-07,census: 2984 reports
+us-gaap:InterestExpenseNonoperating,interest_expense,states,2,,,,,,,2026-12-07,census: 456 reports
+us-gaap:InterestAndDebtExpense,interest_expense,states,3,,,,,,,2026-12-07,census: 246 reports
+us-gaap:InterestExpenseDebt,interest_expense,states,4,,,,,,,2026-12-07,census: 281 reports
+us-gaap:InterestExpenseOperating,interest_expense,states,5,,,,,,,2026-12-07,census: 30 reports
+us-gaap:InterestExpenseBorrowings,interest_expense,states,6,,,,,,,2026-12-07,census: 37 reports
+us-gaap:InterestExpenseLongTermDebt,interest_expense,states,7,,,,,,,2026-12-07,census: 18 reports
+us-gaap:InterestCostsIncurred,interest_expense,states,8,,,,,,,2026-12-07,census: 29 reports
+us-gaap:FinancingInterestExpense,interest_expense,states,9,,,,,,,2026-12-07,census: 3 reports
+us-gaap:InvestmentIncomeInterest,interest_income,states,1,,,,,,,2026-12-07,census: 1561 reports
+us-gaap:InterestIncomeOther,interest_income,states,2,,,,,,,2026-12-07,census: 343 reports
+us-gaap:InterestIncomeOperating,interest_income,states,6,,,,,,,2026-12-07,census: 106 reports
+us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,pretax_income,states,1,,,,,,,2026-12-07,census: 3577 reports
+us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments,pretax_income,states,2,,,,,,,2026-12-07,census: 1220 reports
+us-gaap:IncomeLossIncludingPortionAttributableToNoncontrollingInterest,pretax_income,states,3,,,,,,labelled income before income taxes by every company that uses it (answer 7),2026-12-07,census: 16 reports; ADR 0056
+us-gaap:IncomeTaxExpenseBenefit,income_tax,states,1,,,,,,,2026-12-07,census: 4959 reports
+us-gaap:ProfitLoss,net_income,states,1,,,,,,,2026-12-07,census: 3053 reports
+us-gaap:NetIncomeLossIncludingPortionAttributableToNonredeemableNoncontrollingInterest,net_income,states,2,,,,,,,2026-12-07,census: 2 reports
+us-gaap:NetIncomeLoss,net_income_to_parent,states,1,,,,,,,2026-12-07,census: 4419 reports
+us-gaap:NetCashProvidedByUsedInOperatingActivities,operating_cash_flow,states,1,,,,,,,2026-12-07,census: 4476 reports
+us-gaap:NetCashProvidedByUsedInOperatingActivitiesContinuingOperations,operating_cash_flow,states,2,,,,,,,2026-12-07,census: 496 reports
+us-gaap:DepreciationDepletionAndAmortization,depreciation_amortization,states,1,,,,,,,2026-12-07,census: 3200 reports
+us-gaap:DepreciationAndAmortization,depreciation_amortization,states,2,,,,,,,2026-12-07,census: 868 reports
+us-gaap:DepreciationAmortizationAndAccretionNet,depreciation_amortization,states,3,,,,,,can include accretion of obligations such as decommissioning (answer 13),2026-12-07,census: 198 reports; ADR 0056
+us-gaap:DepreciationAmortizationAndOther,depreciation_amortization,states,4,,,,,,,2026-12-07,census: 0 reports
+us-gaap:Depreciation,depreciation_amortization,part,5,2,,,,,,2026-12-07,census: 447 reports
+us-gaap:AmortizationOfIntangibleAssets,depreciation_amortization,part,5,2,,,,,,2026-12-07,census: 447 reports
+us-gaap:DepreciationNonproduction,depreciation_amortization,part,6,2,,,,,,2026-12-07,census: 5 reports
+us-gaap:AmortizationOfIntangibleAssets,depreciation_amortization,part,6,2,,,,,,2026-12-07,census: 5 reports
+us-gaap:Depreciation,depreciation_amortization,part,7,1,,,,,"depreciation alone, where the statement shows no amortisation line (answer 3)",2026-12-07,census: 160 reports; ADR 0056
+us-gaap:DepreciationNonproduction,depreciation_amortization,part,8,1,,,,,"depreciation alone, where the statement shows no amortisation line (answer 3)",2026-12-07,census: 4 reports; ADR 0056
+us-gaap:OtherDepreciationAndAmortization,depreciation_amortization,part,9,1,,,,,"depreciation alone, where the statement shows no amortisation line (answer 3)",2026-12-07,census: 2 reports; ADR 0056
+us-gaap:PaymentsToAcquirePropertyPlantAndEquipment,capital_expenditure,states,1,,,,,,,2026-12-07,census: 3820 reports
+us-gaap:PaymentsToAcquireProductiveAssets,capital_expenditure,states,2,,,,,,,2026-12-07,census: 831 reports
+us-gaap:PaymentsToAcquireOtherPropertyPlantAndEquipment,capital_expenditure,states,3,,,,,,,2026-12-07,census: 52 reports
+us-gaap:PaymentsForCapitalImprovements,capital_expenditure,states,4,,,,,,,2026-12-07,census: 32 reports
+us-gaap:PaymentsToAcquireOilAndGasPropertyAndEquipment,capital_expenditure,states,5,,,,,,,2026-12-07,census: 1 reports
+us-gaap:PaymentsToAcquireMachineryAndEquipment,capital_expenditure,states,6,,,,,,,2026-12-07,census: 1 reports
+us-gaap:PaymentsToAcquireAndDevelopRealEstate,capital_expenditure,states,7,,,,,,,2026-12-07,census: 5 reports
+us-gaap:PaymentsToAcquireOtherProductiveAssets,capital_expenditure,states,8,,,,,,,2026-12-07,census: 30 reports
+us-gaap:PaymentsToAcquireIntangibleAssets,intangible_purchases,part,1,1,,,,,,2026-12-07,census: 797 reports
+us-gaap:PaymentsForSoftware,intangible_purchases,part,1,1,,,,,,2026-12-07,census: 797 reports
+us-gaap:PaymentsToDevelopSoftware,intangible_purchases,part,1,1,,,,,,2026-12-07,census: 797 reports
+us-gaap:PaymentsOfDividendsCommonStock,dividends_paid,states,1,,,,,,,2026-12-07,census: 2085 reports
+us-gaap:PaymentsOfDividends,dividends_paid,states,2,,,,,,,2026-12-07,census: 1327 reports
+us-gaap:PaymentsOfOrdinaryDividends,dividends_paid,states,3,,,,,,,2026-12-07,census: 198 reports
+us-gaap:PaymentsForRepurchaseOfCommonStock,share_repurchases,states,1,,,,,,,2026-12-07,census: 3700 reports
+us-gaap:PaymentsForRepurchaseOfEquity,share_repurchases,states,2,,,,,,,2026-12-07,census: 68 reports
+us-gaap:ProceedsFromIssuanceOfCommonStock,share_issuance,part,1,1,,,,,,2026-12-07,census: 3802 reports
+us-gaap:ProceedsFromStockOptionsExercised,share_issuance,part,1,1,,,,,,2026-12-07,census: 3802 reports
+us-gaap:ProceedsFromIssuanceOfSharesUnderIncentiveAndShareBasedCompensationPlansIncludingStockOptions,share_issuance,part,1,1,,,,,,2026-12-07,census: 3802 reports
+us-gaap:ProceedsFromIssuanceOrSaleOfEquity,share_issuance,part,1,1,,,,,,2026-12-07,census: 3802 reports
+us-gaap:ProceedsFromStockPlans,share_issuance,part,1,1,,,,,,2026-12-07,census: 3802 reports
+us-gaap:ProceedsFromSaleOfTreasuryStock,share_issuance,part,1,1,,,,,,2026-12-07,census: 3802 reports
+us-gaap:ShareBasedCompensation,stock_based_compensation,states,1,,,,,,,2026-12-07,census: 4025 reports
+us-gaap:AllocatedShareBasedCompensationExpense,stock_based_compensation,states,2,,,,,,,2026-12-07,census: 610 reports
+us-gaap:Assets,total_assets,states,1,,,,,,,2026-12-07,census: 4976 reports
+us-gaap:AssetsCurrent,current_assets,states,1,,,,,,,2026-12-07,census: 4637 reports
+us-gaap:LiabilitiesCurrent,current_liabilities,states,1,,,,,,,2026-12-07,census: 4636 reports
+us-gaap:CashAndCashEquivalentsAtCarryingValue,cash,states,1,,,,,,,2026-12-07,census: 4592 reports
+us-gaap:Cash,cash,states,2,,,,,,,2026-12-07,census: 47 reports
+us-gaap:CashAndDueFromBanks,cash,states,3,,,,,,,2026-12-07,census: 23 reports
+us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents,cash,states,4,,,,,on_statement,includes restricted cash; only the balance sheet's own cash line (answer 5),2026-12-07,census: 276 reports; ADR 0056
+us-gaap:ShortTermInvestments,short_term_investments,states,1,,,,,,,2026-12-07,census: 950 reports
+us-gaap:MarketableSecuritiesCurrent,short_term_investments,states,2,,,,,,,2026-12-07,census: 453 reports
+us-gaap:AvailableForSaleSecuritiesDebtSecuritiesCurrent,short_term_investments,states,3,,,,,,,2026-12-07,census: 315 reports
+us-gaap:AvailableForSaleSecuritiesCurrent,short_term_investments,states,4,,,,,,,2026-12-07,census: 130 reports
+us-gaap:DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent,short_term_investments,states,5,,,,,,,2026-12-07,census: 46 reports
+us-gaap:OtherShortTermInvestments,short_term_investments,states,6,,,,,,,2026-12-07,census: 32 reports
+us-gaap:DebtSecuritiesCurrent,short_term_investments,states,7,,,,,,,2026-12-07,census: 3 reports
+us-gaap:HeldToMaturitySecuritiesCurrent,short_term_investments,states,8,,,,,,,2026-12-07,census: 18 reports
+us-gaap:TimeDepositsAtCarryingValue,short_term_investments,states,9,,,,,,,2026-12-07,census: 28 reports
+us-gaap:DebtCurrent,short_term_debt,states,1,,,,,,,2026-12-07,census: 1164 reports
+us-gaap:LongTermDebtAndCapitalLeaseObligationsCurrent,short_term_debt,part,2,1,,,,,,2026-12-07,census: 2716 reports
+us-gaap:LongTermDebtCurrent,short_term_debt,part,2,1,,,,,,2026-12-07,census: 2716 reports
+us-gaap:ShortTermBorrowings,short_term_debt,part,2,1,,,,,,2026-12-07,census: 2716 reports
+us-gaap:CommercialPaper,short_term_debt,part,2,1,,,,,,2026-12-07,census: 2716 reports
+us-gaap:NotesPayableCurrent,short_term_debt,part,2,1,,,,,,2026-12-07,census: 2716 reports
+us-gaap:ShortTermBankLoansAndNotesPayable,short_term_debt,part,2,1,,,,,,2026-12-07,census: 2716 reports
+us-gaap:LinesOfCreditCurrent,short_term_debt,part,2,1,,,,,,2026-12-07,census: 2716 reports
+us-gaap:ConvertibleNotesPayableCurrent,short_term_debt,part,2,1,,,,,,2026-12-07,census: 2716 reports
+us-gaap:OtherShortTermBorrowings,short_term_debt,part,2,1,,,,,,2026-12-07,census: 2716 reports
+us-gaap:LongTermDebtAndFinanceLeasesCurrent,short_term_debt,part,2,1,,,,,,2026-12-07,census: 2716 reports
+us-gaap:LongTermDebtNoncurrent,long_term_debt,states,1,,,,,,,2026-12-07,census: 2684 reports
+us-gaap:LongTermDebtAndCapitalLeaseObligations,long_term_debt,states,2,,,,,,,2026-12-07,census: 1171 reports
+us-gaap:LongTermDebtAndFinanceLeasesNoncurrent,long_term_debt,states,3,,,,,,,2026-12-07,census: 0 reports
+us-gaap:SeniorNotes,long_term_debt,part,4,1,,,,,,2026-12-07,census: 380 reports
+us-gaap:ConvertibleNotesPayable,long_term_debt,part,4,1,,,,,,2026-12-07,census: 380 reports
+us-gaap:LongTermNotesPayable,long_term_debt,part,4,1,,,,,,2026-12-07,census: 380 reports
+us-gaap:LongTermLineOfCredit,long_term_debt,part,4,1,,,,,,2026-12-07,census: 380 reports
+us-gaap:OtherLongTermDebtNoncurrent,long_term_debt,part,4,1,,,,,,2026-12-07,census: 380 reports
+us-gaap:ConvertibleDebtNoncurrent,long_term_debt,part,4,1,,,,,,2026-12-07,census: 380 reports
+us-gaap:SeniorLongTermNotes,long_term_debt,part,4,1,,,,,,2026-12-07,census: 380 reports
+us-gaap:ConvertibleLongTermNotesPayable,long_term_debt,part,4,1,,,,,,2026-12-07,census: 380 reports
+us-gaap:UnsecuredLongTermDebt,long_term_debt,part,4,1,,,,,,2026-12-07,census: 380 reports
+us-gaap:SecuredLongTermDebt,long_term_debt,part,4,1,,,,,,2026-12-07,census: 380 reports
+us-gaap:NotesPayable,long_term_debt,part,4,1,,,,,,2026-12-07,census: 380 reports
+us-gaap:LongTermDebt,long_term_debt,states,5,,,,,on_statement,with its current part in a debt note; only the balance sheet's line (answer 9),2026-12-07,census: 188 reports; ADR 0056
+us-gaap:OperatingLeaseLiability,operating_lease_liabilities,states,1,,,,,,,2026-12-07,census: 3009 reports
+us-gaap:OperatingLeaseLiabilityCurrent,operating_lease_liabilities,part,2,1,,,,,,2026-12-07,census: 118 reports
+us-gaap:OperatingLeaseLiabilityNoncurrent,operating_lease_liabilities,part,2,1,,,,,,2026-12-07,census: 118 reports
+us-gaap:FinanceLeaseLiability,finance_lease_liabilities,states,1,,,,,,,2026-12-07,census: 1403 reports
+us-gaap:FinanceLeaseLiabilityCurrent,finance_lease_liabilities,part,2,1,,,,,,2026-12-07,census: 93 reports
+us-gaap:FinanceLeaseLiabilityNoncurrent,finance_lease_liabilities,part,2,1,,,,,,2026-12-07,census: 93 reports
+us-gaap:CapitalLeaseObligations,finance_lease_liabilities,states,3,,,,,,,2026-12-07,census: 252 reports
+us-gaap:CapitalLeaseObligationsCurrent,finance_lease_liabilities,part,4,1,,,,,,2026-12-07,census: 188 reports
+us-gaap:CapitalLeaseObligationsNoncurrent,finance_lease_liabilities,part,4,1,,,,,,2026-12-07,census: 188 reports
+us-gaap:Liabilities,total_liabilities,states,1,,,,,,,2026-12-07,census: 3359 reports
+us-gaap:StockholdersEquity,equity,states,1,,,,,,,2026-12-07,census: 4548 reports
+us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest,total_equity,states,1,,,,,,,2026-12-07,census: 3051 reports
+us-gaap:MinorityInterest,minority_interest,states,1,,,,,,,2026-12-07,census: 2498 reports
+us-gaap:PreferredStockValue,preferred_stock,states,1,,,,,,,2026-12-07,census: 2008 reports
+us-gaap:PreferredStockValueOutstanding,preferred_stock,states,2,,,,,,,2026-12-07,census: 117 reports
+us-gaap:Goodwill,goodwill,states,1,,,,,,,2026-12-07,census: 4450 reports
+us-gaap:IntangibleAssetsNetExcludingGoodwill,other_intangible_assets,states,1,,,,,,,2026-12-07,census: 3007 reports
+us-gaap:FiniteLivedIntangibleAssetsNet,other_intangible_assets,part,2,1,,,,,,2026-12-07,census: 1082 reports
+us-gaap:IndefiniteLivedIntangibleAssetsExcludingGoodwill,other_intangible_assets,part,2,1,,,,,,2026-12-07,census: 1082 reports
+us-gaap:MarketableSecuritiesNoncurrent,long_term_marketable_securities,states,2,,,,,,,2026-12-07,census: 210 reports
+us-gaap:AvailableForSaleSecuritiesDebtSecuritiesNoncurrent,long_term_marketable_securities,states,3,,,,,,,2026-12-07,census: 170 reports
+us-gaap:AvailableForSaleSecuritiesNoncurrent,long_term_marketable_securities,states,4,,,,,,,2026-12-07,census: 91 reports
+us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding,diluted_shares_average,states,1,,,,,,,2026-12-07,census: 4684 reports
+us-gaap:CommonStockSharesOutstanding,shares_outstanding,states,1,,,,,,,2026-12-07,census: 3262 reports
+us-gaap:InterestIncomeExpenseNet,net_interest_expense,states,1,,opposite,,,,,2026-12-07,census: 581 reports
+us-gaap:InterestIncomeExpenseNonoperatingNet,net_interest_expense,states,2,,opposite,,,,,2026-12-07,census: 634 reports
+us-gaap:InterestRevenueExpenseNet,net_interest_expense,states,3,,opposite,,,,,2026-12-07,census: 110 reports
+us-gaap:InterestExpenseNet,net_interest_expense,states,4,,,,,,,2026-12-07,census: 0 reports
+ifrs-full:Revenue,revenue,states,1,,,,,,,2026-12-07,census: 490 reports
+ifrs-full:RevenueFromContractsWithCustomers,revenue,states,2,,,,,,,2026-12-07,census: 145 reports
+ifrs-full:RevenueFromSaleOfGoods,revenue,states,3,,,,,,,2026-12-07,census: 19 reports
+ifrs-full:RevenueFromRenderingOfServices,revenue,states,4,,,,,,,2026-12-07,census: 0 reports
+ifrs-full:CostOfSales,cost_of_revenue,states,1,,,,,,,2026-12-07,census: 471 reports
+ifrs-full:CostOfMerchandiseSold,cost_of_revenue,states,2,,,,,,,2026-12-07,census: 0 reports
+ifrs-full:GrossProfit,gross_profit,states,1,,,,,,,2026-12-07,census: 328 reports
+ifrs-full:ProfitLossFromOperatingActivities,operating_income,states,1,,,,,,,2026-12-07,census: 556 reports
+ifrs-full:InterestExpense,interest_expense,states,1,,,,,,,2026-12-07,census: 261 reports
+ifrs-full:FinanceCosts,interest_expense,states,2,,,,,,,2026-12-07,census: 345 reports
+ifrs-full:InterestExpenseOnBorrowings,interest_expense,states,3,,,,,,,2026-12-07,census: 21 reports
+ifrs-full:InterestExpenseOnFinancialLiabilitiesNotAtFairValueThroughProfitOrLoss,interest_expense,states,4,,,,,,,2026-12-07,census: 0 reports
+ifrs-full:FinanceIncome,interest_income,states,1,,,,,,,2026-12-07,census: 438 reports
+ifrs-full:InterestIncomeOnFinancialAssetsNotAtFairValueThroughProfitOrLoss,interest_income,states,2,,,,,,,2026-12-07,census: 0 reports
+ifrs-full:RevenueFromInterest,interest_income,states,3,,,,,,,2026-12-07,census: 90 reports
+ifrs-full:InterestRevenueCalculatedUsingEffectiveInterestMethod,interest_income,states,4,,,,,,,2026-12-07,census: 0 reports
+ifrs-full:ProfitLossBeforeTax,pretax_income,states,1,,,,,,,2026-12-07,census: 614 reports
+ifrs-full:IncomeTaxExpenseContinuingOperations,income_tax,states,1,,,,,,,2026-12-07,census: 660 reports
+ifrs-full:ProfitLoss,net_income,states,1,,,,,,,2026-12-07,census: 635 reports
+ifrs-full:ProfitLossAttributableToOwnersOfParent,net_income_to_parent,states,1,,,,,,,2026-12-07,census: 480 reports
+ifrs-full:CashFlowsFromUsedInOperatingActivities,operating_cash_flow,states,1,,,,,,,2026-12-07,census: 628 reports
+ifrs-full:CashFlowsFromUsedInOperatingActivitiesContinuingOperations,operating_cash_flow,states,2,,,,,,,2026-12-07,census: 20 reports
+ifrs-full:AdjustmentsForDepreciationAndAmortisationExpense,depreciation_amortization,states,1,,,,,,,2026-12-07,census: 309 reports
+ifrs-full:DepreciationAndAmortisationExpense,depreciation_amortization,states,2,,,,,,,2026-12-07,census: 127 reports
+ifrs-full:AdjustmentsForDepreciationExpense,depreciation_amortization,part,3,2,,,,,,2026-12-07,census: 46 reports
+ifrs-full:AdjustmentsForAmortisationExpense,depreciation_amortization,part,3,2,,,,,,2026-12-07,census: 46 reports
+ifrs-full:DepreciationExpense,depreciation_amortization,part,4,2,,,,,,2026-12-07,census: 4 reports
+ifrs-full:AmortisationExpense,depreciation_amortization,part,4,2,,,,,,2026-12-07,census: 4 reports
+ifrs-full:AdjustmentsForDepreciationAndAmortisationExpenseAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss,depreciation_amortization,states,5,,,,,,includes write-downs (answer 14),2026-12-07,census: 69 reports; ADR 0056
+ifrs-full:DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss,depreciation_amortization,states,6,,,,,,includes write-downs (answer 14),2026-12-07,census: 16 reports; ADR 0056
+ifrs-full:AdjustmentsForDepreciationExpense,depreciation_amortization,part,7,1,,,,,"depreciation alone, where the statement shows no amortisation line (answer 3)",2026-12-07,census: 19 reports; ADR 0056
+ifrs-full:PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities,capital_expenditure,states,1,,,,,,,2026-12-07,census: 428 reports
+ifrs-full:PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets,capital_expenditure,states,2,,,,,,,2026-12-07,census: 125 reports
+ifrs-full:PurchaseOfPropertyPlantAndEquipmentAndIntangibleAssets,capital_expenditure,states,3,,,,,,,2026-12-07,census: 0 reports
+ifrs-full:PurchaseOfIntangibleAssetsClassifiedAsInvestingActivities,intangible_purchases,states,1,,,,,,,2026-12-07,census: 282 reports
+ifrs-full:DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities,dividends_paid,states,1,,,,,,,2026-12-07,census: 277 reports
+ifrs-full:DividendsPaidClassifiedAsFinancingActivities,dividends_paid,states,2,,,,,,,2026-12-07,census: 290 reports
+ifrs-full:DividendsPaidClassifiedAsOperatingActivities,dividends_paid,states,3,,,,,,,2026-12-07,census: 0 reports
+ifrs-full:DividendsPaid,dividends_paid,states,4,,,,,,,2026-12-07,census: 4 reports
+ifrs-full:PaymentsToAcquireOrRedeemEntitysShares,share_repurchases,states,1,,,,,,,2026-12-07,census: 305 reports
+ifrs-full:ProceedsFromIssuingShares,share_issuance,part,1,1,,,,,,2026-12-07,census: 320 reports
+ifrs-full:ProceedsFromExerciseOfOptions,share_issuance,part,1,1,,,,,,2026-12-07,census: 320 reports
+ifrs-full:ProceedsFromSaleOrIssueOfTreasuryShares,share_issuance,part,1,1,,,,,,2026-12-07,census: 320 reports
+ifrs-full:AdjustmentsForSharebasedPayments,stock_based_compensation,states,1,,,,,,,2026-12-07,census: 378 reports
+ifrs-full:ExpenseFromSharebasedPaymentTransactionsWithEmployees,stock_based_compensation,states,2,,,,,,,2026-12-07,census: 146 reports
+ifrs-full:Assets,total_assets,states,1,,,,,,,2026-12-07,census: 654 reports
+ifrs-full:CurrentAssets,current_assets,states,1,,,,,,,2026-12-07,census: 609 reports
+ifrs-full:CurrentLiabilities,current_liabilities,states,1,,,,,,,2026-12-07,census: 594 reports
+ifrs-full:CashAndCashEquivalents,cash,states,1,,,,,,,2026-12-07,census: 651 reports
+ifrs-full:Cash,cash,states,2,,,,,,,2026-12-07,census: 9 reports
+ifrs-full:CurrentInvestments,short_term_investments,states,1,,,,,,,2026-12-07,census: 108 reports
+ifrs-full:ShorttermDepositsNotClassifiedAsCashEquivalents,short_term_investments,states,2,,,,,,,2026-12-07,census: 45 reports
+ifrs-full:OtherCurrentFinancialAssets,short_term_investments,states,3,,,,,,,2026-12-07,census: 179 reports
+ifrs-full:CurrentFinancialAssets,short_term_investments,states,4,,,,,,,2026-12-07,census: 36 reports
+ifrs-full:CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings,short_term_debt,states,1,,,,,,,2026-12-07,census: 284 reports
+ifrs-full:ShorttermBorrowings,short_term_debt,part,2,1,,,,,,2026-12-07,census: 239 reports
+ifrs-full:CurrentPortionOfLongtermBorrowings,short_term_debt,part,2,1,,,,,,2026-12-07,census: 239 reports
+ifrs-full:CurrentBorrowings,short_term_debt,states,3,,,,,,,2026-12-07,census: 0 reports
+ifrs-full:CurrentLoansReceivedAndCurrentPortionOfNoncurrentLoansReceived,short_term_debt,states,4,,,,,,,2026-12-07,census: 14 reports
+ifrs-full:LongtermBorrowings,long_term_debt,states,1,,,,,,,2026-12-07,census: 532 reports
+ifrs-full:NoncurrentPortionOfNoncurrentBorrowings,long_term_debt,states,2,,,,,,,2026-12-07,census: 0 reports
+ifrs-full:NoncurrentPortionOfNoncurrentLoansReceived,long_term_debt,states,3,,,,,,,2026-12-07,census: 17 reports
+ifrs-full:LeaseLiabilities,finance_lease_liabilities,states,1,,,,,,,2026-12-07,census: 419 reports
+ifrs-full:CurrentLeaseLiabilities,finance_lease_liabilities,part,2,1,,,,,,2026-12-07,census: 51 reports
+ifrs-full:NoncurrentLeaseLiabilities,finance_lease_liabilities,part,2,1,,,,,,2026-12-07,census: 51 reports
+ifrs-full:Liabilities,total_liabilities,states,1,,,,,,,2026-12-07,census: 535 reports
+ifrs-full:EquityAttributableToOwnersOfParent,equity,states,1,,,,,,,2026-12-07,census: 517 reports
+ifrs-full:Equity,total_equity,states,1,,,,,,,2026-12-07,census: 629 reports
+ifrs-full:NoncontrollingInterests,minority_interest,states,1,,,,,,,2026-12-07,census: 459 reports
+ifrs-full:Goodwill,goodwill,states,1,,,,,,,2026-12-07,census: 483 reports
+ifrs-full:IntangibleAssetsOtherThanGoodwill,other_intangible_assets,states,1,,,,,,,2026-12-07,census: 409 reports
+ifrs-full:AdjustedWeightedAverageShares,diluted_shares_average,states,1,,,,,,,2026-12-07,census: 560 reports
+ifrs-full:NumberOfSharesOutstanding,shares_outstanding,states,1,,,,,,,2026-12-07,census: 188 reports
+ifrs-full:FinanceIncomeCost,net_interest_expense,states,1,,opposite,,,,,2026-12-07,census: 355 reports
+us-gaap:LiabilitiesAndStockholdersEquity,liabilities_and_equity,states,1,,,,,,,2026-12-07,added for the 43 figures
+ifrs-full:EquityAndLiabilities,liabilities_and_equity,states,1,,,,,,,2026-12-07,added for the 43 figures
+us-gaap:TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterests,temporary_equity,states,1,,,,,,,2026-12-07,added for the 43 figures
+us-gaap:TemporaryEquityCarryingAmountAttributableToParent,temporary_equity,states,2,,,,,,,2026-12-07,added for the 43 figures
+us-gaap:RedeemableNoncontrollingInterestEquityCarryingAmount,temporary_equity,states,3,,,,,,,2026-12-07,added for the 43 figures
+dei:EntityCommonStockSharesOutstanding,shares_outstanding_cover,states,1,,,,,,,2026-12-07,added for the 43 figures
+us-gaap:DebtLongtermAndShorttermCombinedAmount,total_debt,states,1,,,,,on_statement,only where the balance sheet prints debt as one total (answer 10),2026-12-07,added for the 43 figures; ADR 0056
+us-gaap:DebtAndCapitalLeaseObligations,total_debt,states,2,,,,,on_statement,includes finance leases; only where the balance sheet prints debt as one total (answer 10),2026-12-07,added for the 43 figures; ADR 0056
+ifrs-full:Borrowings,total_debt,states,1,,,,,on_statement,only where the balance sheet prints debt as one total (answer 10),2026-12-07,added for the 43 figures; ADR 0056
+us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic,net_income_to_parent,part,3,1,,,,,after preferred dividends: the parent's share where the preferred shares are a subsidiary's or there are none (answer 6),2026-12-07,added for the 43 figures; ADR 0056
+us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic,net_income_to_parent,part,2,2,,SEC:0001730168,,,Broadcom's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001730168-24-000139, year to 2024-11-03: income for common 5,895 + preferred 0; net income 5,895 less minority 0; ADR 0056"
+us-gaap:PreferredStockDividendsIncomeStatementImpact,net_income_to_parent,part,2,2,,SEC:0001730168,,,Broadcom's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001730168-24-000139, year to 2024-11-03: income for common 5,895 + preferred 0; net income 5,895 less minority 0; ADR 0056"
+us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic,net_income_to_parent,part,2,2,,SEC:0000827052,,,Edison International's own preferred shares: their dividends added back (answer 6),2026-12-07,"0000827052-25-000022, year to 2024-12-31: income for common 1,284 + preferred 87; net income 1,546 less minority 0; ADR 0056"
+us-gaap:PreferredStockDividendsIncomeStatementImpact,net_income_to_parent,part,2,2,,SEC:0000827052,,,Edison International's own preferred shares: their dividends added back (answer 6),2026-12-07,"0000827052-25-000022, year to 2024-12-31: income for common 1,284 + preferred 87; net income 1,546 less minority 0; ADR 0056"
+us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic,net_income_to_parent,part,2,2,,SEC:0001127248,,,Emera's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001193125-26-062876, year to 2025-12-31: income for common 1,014 + preferred 75; net income 1,090 less minority 1; ADR 0056"
+us-gaap:PreferredStockDividendsIncomeStatementImpact,net_income_to_parent,part,2,2,,SEC:0001127248,,,Emera's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001193125-26-062876, year to 2025-12-31: income for common 1,014 + preferred 75; net income 1,090 less minority 1; ADR 0056"
+us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic,net_income_to_parent,part,2,2,,SEC:0001590364,,,FTAI's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001628280-26-012940, year to 2025-12-31: income for common 477.5 + preferred 17.2 + 6.3; net income 501.1 less minority 0; ADR 0056"
+us-gaap:DividendsPreferredStock,net_income_to_parent,part,2,2,,SEC:0001590364,,,FTAI's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001628280-26-012940, year to 2025-12-31: income for common 477.5 + preferred 17.2 + 6.3; net income 501.1 less minority 0; ADR 0056"
+us-gaap:PreferredStockRedemptionPremium,net_income_to_parent,part,2,2,,SEC:0001590364,,,FTAI's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001628280-26-012940, year to 2025-12-31: income for common 477.5 + preferred 17.2 + 6.3; net income 501.1 less minority 0; ADR 0056"
+us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic,net_income_to_parent,part,2,2,,SEC:0001666175,,,Fortis's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001666175-26-000013, year to 2025-12-31: income for common 1,714 + preferred 85; net income 1,961 less minority 162; ADR 0056"
+us-gaap:PreferredStockDividendsAndOtherAdjustments,net_income_to_parent,part,2,2,,SEC:0001666175,,,Fortis's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001666175-26-000013, year to 2025-12-31: income for common 1,714 + preferred 85; net income 1,961 less minority 162; ADR 0056"
+us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic,net_income_to_parent,part,2,2,,SEC:0001659166,,,Fortive's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001659166-24-000046, year to 2023-12-31: income for common 865.8 + preferred 0; net income 865.8 less minority 0; ADR 0056"
+us-gaap:PreferredStockDividendsIncomeStatementImpact,net_income_to_parent,part,2,2,,SEC:0001659166,,,Fortive's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001659166-24-000046, year to 2023-12-31: income for common 865.8 + preferred 0; net income 865.8 less minority 0; ADR 0056"
+us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic,net_income_to_parent,part,2,2,,SEC:0001111711,,,NiSource's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001111711-26-000027, year to 2025-12-31: income for common 929.5 + preferred 0; net income 1,012.6 less minority 83.1; ADR 0056"
+us-gaap:PreferredStockDividendsIncomeStatementImpact,net_income_to_parent,part,2,2,,SEC:0001111711,,,NiSource's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001111711-26-000027, year to 2025-12-31: income for common 929.5 + preferred 0; net income 1,012.6 less minority 83.1; ADR 0056"
+us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic,net_income_to_parent,part,2,2,,SEC:0001039684,,,ONEOK's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001039684-26-000006, year to 2025-12-31: income for common 3,393 + preferred 0; net income 3,462 less minority 69; ADR 0056"
+us-gaap:PreferredStockDividendsIncomeStatementImpact,net_income_to_parent,part,2,2,,SEC:0001039684,,,ONEOK's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001039684-26-000006, year to 2025-12-31: income for common 3,393 + preferred 0; net income 3,462 less minority 69; ADR 0056"
+oxy:NetIncomeLossAttributableToCommonStockholders,net_income_to_parent,part,2,2,,SEC:0000797468,,,Occidental's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001628280-26-009059, year to 2025-12-31: income for common 1,647 + preferred 679; net income 2,369 less minority 43; ADR 0056"
+us-gaap:PreferredStockDividendsAndOtherAdjustments,net_income_to_parent,part,2,2,,SEC:0000797468,,,Occidental's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001628280-26-009059, year to 2025-12-31: income for common 1,647 + preferred 679; net income 2,369 less minority 43; ADR 0056"
+us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic,net_income_to_parent,part,2,2,,SEC:0001004980,,,PG&E's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001004980-26-000009, year to 2025-12-31: income for common 2,593 + preferred 110; net income 2,703 less minority 0; ADR 0056"
+us-gaap:PreferredStockDividendsAndOtherAdjustments,net_income_to_parent,part,2,2,,SEC:0001004980,,,PG&E's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001004980-26-000009, year to 2025-12-31: income for common 2,593 + preferred 110; net income 2,703 less minority 0; ADR 0056"
+us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic,net_income_to_parent,part,2,2,,SEC:0001032208,,,Sempra's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001032208-26-000010, year to 2025-12-31: income for common 1,796 + preferred 29; net income 2,072 less minority 0; ADR 0056"
+us-gaap:PreferredStockDividendsIncomeStatementImpact,net_income_to_parent,part,2,2,,SEC:0001032208,,,Sempra's own preferred shares: their dividends added back (answer 6),2026-12-07,"0001032208-26-000010, year to 2025-12-31: income for common 1,796 + preferred 29; net income 2,072 less minority 0; ADR 0056"
+us-gaap:PaymentsOfDividendsCommonStock,dividends_paid,states,1,,,SEC:0000004904,negative_is_error,,"American Electric Power: the line is the figure, typed with a minus",2026-12-07,"0000004904-24-000020: -1,519.5 (answer 15, ADR 0056)"
+us-gaap:PaymentsForRepurchaseOfCommonStock,share_repurchases,states,1,,,SEC:0001047862,negative_is_error,,"Consolidated Edison: the line is the figure, typed with a minus",2026-12-07,"0001047862-16-000225: -1 (answer 15, ADR 0056)"
+us-gaap:InterestExpenseNonoperating,interest_expense,states,2,,,SEC:0000016918,negative_is_error,,"Constellation Brands: the line is the figure, typed with a minus",2026-12-07,"0000016918-25-000022: -415.9 (answer 15, ADR 0056)"
+us-gaap:PaymentsOfDividends,dividends_paid,states,2,,,SEC:0001755672,negative_is_error,,"Corteva: the line is the figure, typed with a minus",2026-12-07,"0001755672-23-000005: -388 (answer 15, ADR 0056)"
+us-gaap:InterestExpense,interest_expense,states,1,,,SEC:0001744489,negative_is_error,,"Disney: the line is the figure, typed with a minus",2026-12-07,"0001744489-26-000066: -2,070 (answer 15, ADR 0056)"
+ifrs-full:PurchaseOfIntangibleAssetsClassifiedAsInvestingActivities,intangible_purchases,states,1,,,SEC:0001922641,negative_is_error,,"Enlight Renewable Energy: the line is the figure, typed with a minus",2026-12-07,"0001178913-26-001828: -8 (answer 15, ADR 0056)"
+ifrs-full:DividendsPaidClassifiedAsFinancingActivities,dividends_paid,states,2,,,SEC:0001140625,negative_is_error,,"Equinor: the line is the figure, typed with a minus",2026-12-07,"0001140625-19-000013: -2,672 (answer 15, ADR 0056)"
+ifrs-full:PaymentsToAcquireOrRedeemEntitysShares,share_repurchases,states,1,,,SEC:0001140625,negative_is_error,,"Equinor: the line is the figure, typed with a minus",2026-12-07,"0001140625-22-000044: -442 (answer 15, ADR 0056)"
+us-gaap:PaymentsToAcquireIntangibleAssets,intangible_purchases,part,1,1,,SEC:0001590364,negative_is_error,,"FTAI: the line is the figure, typed with a minus",2026-12-07,"0001590364-21-000002: -0.6 (answer 15, ADR 0056)"
+ifrs-full:DividendsPaidClassifiedAsFinancingActivities,dividends_paid,states,2,,,SEC:0001333141,negative_is_error,,"Fresenius Medical Care: the line is the figure, typed with a minus",2026-12-07,"0001047469-19-000562: -244.3 (answer 15, ADR 0056)"
+ifrs-full:PaymentsToAcquireOrRedeemEntitysShares,share_repurchases,states,1,,,SEC:0001333141,negative_is_error,,"Fresenius Medical Care: the line is the figure, typed with a minus",2026-12-07,"0001047469-19-000562: -57.9 (answer 15, ADR 0056)"
+ifrs-full:PurchaseOfIntangibleAssetsClassifiedAsInvestingActivities,intangible_purchases,states,1,,,SEC:0001333141,negative_is_error,,"Fresenius Medical Care: the line is the figure, typed with a minus",2026-12-07,"0001047469-19-000562: -12.2 (answer 15, ADR 0056)"
+ifrs-full:PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities,capital_expenditure,states,1,,,SEC:0001333141,negative_is_error,,"Fresenius Medical Care: the line is the figure, typed with a minus",2026-12-07,"0001047469-19-000562: -930.5 (answer 15, ADR 0056)"
+us-gaap:PaymentsOfDividends,dividends_paid,states,2,,,SEC:0001333141,negative_is_error,,"Fresenius Medical Care: the line is the figure, typed with a minus",2026-12-07,"0001047469-17-000816: -317.9 (answer 15, ADR 0056)"
+us-gaap:PaymentsForRepurchaseOfCommonStock,share_repurchases,states,1,,,SEC:0000040545,negative_is_error,,"GE: the line is the figure, typed with a minus",2026-12-07,"0000040545-17-000010: -2,211 (answer 15, ADR 0056)"
+ifrs-full:DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities,dividends_paid,states,1,,,SEC:0000313216,negative_is_error,,"Philips: the line is the figure, typed with a minus",2026-12-07,"0000313216-19-000007: -330 (answer 15, ADR 0056)"
+ifrs-full:PaymentsToAcquireOrRedeemEntitysShares,share_repurchases,states,1,,,SEC:0000313216,negative_is_error,,"Philips: the line is the figure, typed with a minus",2026-12-07,"0000313216-19-000007: -606 (answer 15, ADR 0056)"
+ifrs-full:PurchaseOfIntangibleAssetsClassifiedAsInvestingActivities,intangible_purchases,states,1,,,SEC:0000313216,negative_is_error,,"Philips: the line is the figure, typed with a minus",2026-12-07,"0000313216-19-000007: -95 (answer 15, ADR 0056)"
+ifrs-full:PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities,capital_expenditure,states,1,,,SEC:0000313216,negative_is_error,,"Philips: the line is the figure, typed with a minus",2026-12-07,"0000313216-19-000007: -360 (answer 15, ADR 0056)"
+ifrs-full:LeaseLiabilities,finance_lease_liabilities,states,1,,,SEC:0000929869,negative_is_error,,"RELX: the line is the figure, typed with a minus",2026-12-07,"0001193125-19-055997: -391 (answer 15, ADR 0056)"
+ifrs-full:FinanceCosts,interest_expense,states,2,,,SEC:0001588823,negative_is_error,,"TFI International: the line is the figure, typed with a minus",2026-12-07,"0001193125-23-046368: -78.1 (answer 15, ADR 0056)"

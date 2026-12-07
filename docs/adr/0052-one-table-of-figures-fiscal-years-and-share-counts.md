@@ -1,6 +1,6 @@
 # ADR 0052: One table of figures replaces the three statement tables, with a table of fiscal years and a table of share counts
 
-- Status: Accepted. Nothing of it is built yet: the tables are created by a migration in part 3 of step 5 (ADR 0045), which drops the four tables of ADR 0029. They are empty, so nothing is lost.
+- Status: Accepted. Built on 2026-12-07 in part 3 of step 5: migration 0003 creates the tables and drops the four tables of ADR 0029, which were empty.
 - Date: 2026-12-07
 - Supersedes: the four tables of ADR 0029 (`reporting_period`, `income_statement`, `cash_flow_statement`, `balance_sheet`) and its `kind` column of ADR 0034; ADR 0041's section on the statement tables, and its `figure_source`, which now points at a row of the table of figures.
 - Goes with: ADR 0048 (the figures), ADR 0050 (their periods), ADR 0051 (the facts), ADR 0053 (the checks). The other tables of ADR 0041 stand.

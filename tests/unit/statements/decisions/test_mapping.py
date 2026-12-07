@@ -1,4 +1,4 @@
-"""Tests for ``pyvalue.statements.decisions.mapping``: the mapping file (ADR 0049, ADR 0055).
+"""Tests for ``pyvalue.statements.decisions.mapping``: the mapping file (ADR 0049, 0055, 0056).
 
 Author: Emre Tezel
 """
@@ -13,13 +13,14 @@ from pyvalue.statements.decisions.mapping import (
     Direction,
     Kind,
     MappingRow,
+    Shown,
     Sign,
     packaged_mapping,
     read_mapping,
 )
 from pyvalue.statements.figures import Figure
 
-_HEADER: str = "tag,figure,kind,order,at_least,direction,company,sign,note,date,evidence\n"
+_HEADER: str = "tag,figure,kind,order,at_least,direction,company,sign,shown,note,date,evidence\n"
 
 
 def _file(tmp_path: Path, *rows: str) -> Path:
@@ -33,14 +34,15 @@ def test_the_rows_are_read_with_their_defaults(tmp_path: Path) -> None:
     """An empty at_least is 1, an empty direction is `same`, an empty company is a standard row."""
     path = _file(
         tmp_path,
-        "us-gaap:Revenues,revenue,states,1,,,,,,2026-12-07,census: 2312 reports",
-        "us-gaap:InterestIncomeExpenseNonoperatingNet,net_interest_expense,states,2,,opposite,,,"
+        "us-gaap:Revenues,revenue,states,1,,,,,,,2026-12-07,census: 2312 reports",
+        "us-gaap:InterestIncomeExpenseNonoperatingNet,net_interest_expense,states,2,,opposite,,,,"
         "income less expense,2026-12-07,census",
-        "us-gaap:Depreciation,depreciation_amortization,part,5,2,,,,,2026-12-07,census",
+        "us-gaap:Depreciation,depreciation_amortization,part,5,2,,,,,,2026-12-07,census",
         "dge:PurchaseOfPropertyPlantAndEquipmentAndComputerSoftware,capital_expenditure,states,1,,,"
-        "SEC:0000835403,,,2026-12-07,Diageo 2025: Purchase of property and computer software",
-        "us-gaap:InterestExpense,interest_expense,states,1,,,SEC:0001744489,negative_is_error,,"
+        "SEC:0000835403,,,,2026-12-07,Diageo 2025: Purchase of property and computer software",
+        "us-gaap:InterestExpense,interest_expense,states,1,,,SEC:0001744489,negative_is_error,,,"
         "2026-12-07,Disney 2023 to 2026: the right size with the wrong sign",
+        "us-gaap:LongTermDebt,long_term_debt,states,5,,,,,on_statement,,2026-12-07,census",
     )
 
     rows = read_mapping(path)
@@ -52,6 +54,7 @@ def test_the_rows_are_read_with_their_defaults(tmp_path: Path) -> None:
         1,
         1,
         Direction.SAME,
+        None,
         None,
         None,
         "",
@@ -66,30 +69,37 @@ def test_the_rows_are_read_with_their_defaults(tmp_path: Path) -> None:
     )
     assert (rows[4].company, rows[4].sign) == ("SEC:0001744489", Sign.NEGATIVE_IS_ERROR)
     assert not rows[4].is_own_tag
+    assert rows[5].shown is Shown.ON_STATEMENT
 
 
 @pytest.mark.parametrize(
     ("row", "message"),
     [
-        ("Revenues,revenue,states,1,,,,,,2026-12-07,census", "not a tag"),
-        ("us-gaap:Revenues,sales,states,1,,,,,,2026-12-07,census", "figure"),
-        ("us-gaap:Revenues,revenue,maybe,1,,,,,,2026-12-07,census", "kind"),
-        ("us-gaap:Revenues,revenue,states,,,,,,,2026-12-07,census", "order is required"),
-        ("us-gaap:Revenues,revenue,states,0,,,,,,2026-12-07,census", "order"),
-        ("us-gaap:Revenues,revenue,states,1,2,,,,,2026-12-07,census", "parts only"),
-        ("us-gaap:Revenues,revenue,states,1,,sideways,,,,2026-12-07,census", "direction"),
-        ("us-gaap:Revenues,revenue,states,1,,,0000320193,,,2026-12-07,census", "ten-digit"),
-        ("aapl:Things,revenue,states,1,,,,,,2026-12-07,census", "needs the company"),
+        ("Revenues,revenue,states,1,,,,,,,2026-12-07,census", "not a tag"),
+        ("us-gaap:Revenues,sales,states,1,,,,,,,2026-12-07,census", "figure"),
+        ("us-gaap:Revenues,revenue,maybe,1,,,,,,,2026-12-07,census", "kind"),
+        ("us-gaap:Revenues,revenue,states,,,,,,,,2026-12-07,census", "order is required"),
+        ("us-gaap:Revenues,revenue,states,0,,,,,,,2026-12-07,census", "order"),
+        ("us-gaap:Revenues,revenue,states,1,2,,,,,,2026-12-07,census", "parts only"),
+        ("us-gaap:Revenues,revenue,states,1,,sideways,,,,,2026-12-07,census", "direction"),
+        ("us-gaap:Revenues,revenue,states,1,,,0000320193,,,,2026-12-07,census", "ten-digit"),
+        ("aapl:Things,revenue,states,1,,,,,,,2026-12-07,census", "needs the company"),
         (
-            "us-gaap:Revenues,revenue,states,1,,,SEC:0000320193,negative_is_error,,2026-12-07,x",
+            "us-gaap:Revenues,revenue,states,1,,,SEC:0000320193,negative_is_error,,,2026-12-07,x",
             "sign",
         ),
         (
-            "us-gaap:InterestExpense,interest_expense,states,1,,,,negative_is_error,,2026-12-07,x",
+            "us-gaap:InterestExpense,interest_expense,states,1,,,,negative_is_error,,,2026-12-07,x",
             "sign",
         ),
-        ("us-gaap:Revenues,revenue,states,1,,,,,,07/12/2026,census", "date"),
-        ("us-gaap:Revenues,revenue,states,1,,,,,,2026-12-07,", "why"),
+        ("us-gaap:Revenues,revenue,states,1,,,,,somewhere,,2026-12-07,census", "shown"),
+        (
+            "dei:EntityCommonStockSharesOutstanding,shares_outstanding_cover,states,1,,,,,"
+            "on_statement,,2026-12-07,census",
+            "no statement",
+        ),
+        ("us-gaap:Revenues,revenue,states,1,,,,,,,07/12/2026,census", "date"),
+        ("us-gaap:Revenues,revenue,states,1,,,,,,,2026-12-07,", "why"),
     ],
 )
 def test_a_row_that_is_not_valid_is_refused_with_its_place(
@@ -105,13 +115,13 @@ def test_a_tag_named_twice_for_one_figure_in_one_order_is_refused(tmp_path: Path
     """A part may stand in two groups; within one order it is named once."""
     part = "us-gaap:AmortizationOfIntangibleAssets,depreciation_amortization,part"
     rows = read_mapping(
-        _file(tmp_path, f"{part},5,2,,,,,2026-12-07,census", f"{part},6,2,,,,,2026-12-07,census")
+        _file(tmp_path, f"{part},5,2,,,,,,2026-12-07,census", f"{part},6,2,,,,,,2026-12-07,census")
     )
     assert [row.order for row in rows] == [5, 6]
 
     with pytest.raises(StatementsError, match="twice in one order"):
         read_mapping(
-            _file(tmp_path, f"{part},5,2,,,,,2026-12-07,census", f"{part},5,2,,,,,2026-12-07,x")
+            _file(tmp_path, f"{part},5,2,,,,,,2026-12-07,census", f"{part},5,2,,,,,,2026-12-07,x")
         )
 
 

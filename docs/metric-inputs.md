@@ -44,19 +44,19 @@ How to read the tables:
 | `operating_income` | The operating line the company prints. Never worked out (choice 3) | Stated |
 | `ebit` | Earnings before interest and tax | Worked out as pretax income plus interest expense less interest income |
 | `interest_expense` | Interest charged on debt in the period | Stated |
-| `interest_income` | Interest earned on cash and investments | Stated |
-| `net_interest_expense` | Interest expense less interest income, where a company prints only the net figure | Stated |
+| `interest_income` | Interest earned on cash and investments. Never a wider line that holds dividends, gains or other income (ADR 0056) | Stated |
+| `net_interest_expense` | Interest expense less interest income, where a company prints only the net figure. Never the cash paid for interest (ADR 0056) | Stated |
 | `pretax_income` | Profit before income tax | Stated. No rule: net income plus tax is wrong for a company with a discontinued business |
 | `income_tax` | Income tax charged to the period. Negative for a credit | Stated |
 | `net_income` | Profit of the whole group, the minority shareholders' part included (choice 4) | Stated; else the parent's part, where the company has no minority shareholders |
-| `net_income_to_parent` | The part of it that belongs to the parent company's shareholders | Stated; else the group's, where the company has no minority shareholders |
+| `net_income_to_parent` | The part of it that belongs to the parent company's shareholders | Stated; else the income left to common shareholders, with the company's own preferred dividends added back (ADR 0056); else the group's, where the company has no minority shareholders |
 
 ### Cash-flow statement
 
 | Figure | Its one meaning | Found as |
 |---|---|---|
 | `operating_cash_flow` | Cash from operating activities | Stated |
-| `depreciation_amortization` | Depreciation and amortisation, as added back in the cash-flow statement | Stated |
+| `depreciation_amortization` | Depreciation and amortisation, as added back in the cash-flow statement. Where a company prints it only so, with accretion or with write-downs, and the mapping row says so (ADR 0056) | Stated; else depreciation plus amortisation of intangibles, or depreciation where the statement shows no amortisation line |
 | `capital_expenditure` | Cash paid for property, plant and equipment; the combined line where a company prints it together with intangibles (choice 5) | Stated |
 | `intangible_purchases` | Cash paid for intangible assets, where a company prints it apart: capitalised software and development, licences, bought product rights | Stated |
 | `dividends_paid` | Cash dividends paid to the parent company's shareholders | Stated |
@@ -70,22 +70,22 @@ How to read the tables:
 |---|---|---|
 | `total_assets` | Total assets | Stated |
 | `current_assets` | Assets due within a year | Stated |
-| `cash` | Cash and cash equivalents (choice 2) | Stated |
+| `cash` | Cash and cash equivalents (choice 2). With restricted cash only where the balance sheet's own cash line includes it (ADR 0056) | Stated |
 | `short_term_investments` | Securities and deposits due within a year | Stated |
 | `long_term_marketable_securities` | Marketable and debt securities due after a year. Never a general line of long-term investments | Stated |
 | `goodwill` | Goodwill | Stated |
 | `other_intangible_assets` | Intangible assets other than goodwill | Stated |
 | `current_liabilities` | Liabilities due within a year | Stated |
 | `short_term_debt` | Borrowings due within a year, the current part of long-term debt included (choice 1) | Stated |
-| `long_term_debt` | Borrowings due after a year | Stated |
-| `total_debt` | All borrowings, where a company prints one total | Stated; else worked out as short-term plus long-term debt |
+| `long_term_debt` | Borrowings due after a year. A debt note's long-term debt with its current part is not it (ADR 0056) | Stated |
+| `total_debt` | All borrowings, where a company prints one total on its balance sheet (ADR 0056) | Stated; else worked out as short-term plus long-term debt |
 | `finance_lease_liabilities` | Lease liabilities charged as depreciation and interest: finance leases under US rules, every lease under international standards | Stated |
 | `operating_lease_liabilities` | Operating lease liabilities, under US rules only | Stated |
 | `total_liabilities` | Total liabilities | Stated; else worked out from liabilities and equity |
 | `equity` | Equity that belongs to the parent company's shareholders | Stated; else worked out as total equity less minority interest |
 | `minority_interest` | Equity that belongs to minority shareholders of subsidiaries | Stated |
 | `preferred_stock` | Preferred shares, where a company has them | Stated |
-| `total_equity` | The group's equity, minority interest included. Read by the rules | Stated |
+| `total_equity` | The group's equity, minority interest included. Read by the rules | Stated; else worked out as equity plus minority interest (ADR 0056) |
 | `liabilities_and_equity` | The total of liabilities and equity. Read by the rules | Stated |
 | `temporary_equity` | The line some US companies print between liabilities and equity, such as redeemable interests. Read by the rules | Stated |
 

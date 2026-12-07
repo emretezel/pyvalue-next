@@ -47,7 +47,18 @@ _M: int = 1_000_000
 def _row(tag: str, figure: Figure) -> MappingRow:
     """A standard row of the mapping file."""
     return MappingRow(
-        tag, figure, Kind.STATES, 1, 1, Direction.SAME, None, None, "", date(2026, 12, 7), "test"
+        tag,
+        figure,
+        Kind.STATES,
+        1,
+        1,
+        Direction.SAME,
+        None,
+        None,
+        None,
+        "",
+        date(2026, 12, 7),
+        "test",
     )
 
 

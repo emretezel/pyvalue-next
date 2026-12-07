@@ -9,6 +9,9 @@ read. The pass runs on the rows, after the newer report has won (ADR 0055).
 - `gross_profit`: `revenue` less `cost_of_revenue`.
 - `ebit`: `pretax_income` plus `interest_expense` less `interest_income`,
   where all three are there.
+- `total_equity`: `equity` plus `minority_interest`, none where absent. A
+  company without minority shareholders prints one equity line, the parent's
+  and the group's at once (the author's choice of 2026-12-07, ADR 0056).
 - `total_liabilities`: `liabilities_and_equity` less `total_equity` less
   `temporary_equity`, which counts as none where it is absent.
 - `equity`: `total_equity` less `minority_interest`, none where absent.
@@ -85,6 +88,14 @@ def _total_liabilities(period: Period) -> Row | None:
     return _worked(period, value, inputs)
 
 
+def _total_equity(period: Period) -> Row | None:
+    """The group's equity: the parent's, plus minority interest."""
+    if Figure.EQUITY not in period:
+        return None
+    value = period[Figure.EQUITY].value + _amount(period, Figure.MINORITY_INTEREST)
+    return _worked(period, value, (Figure.EQUITY, Figure.MINORITY_INTEREST))
+
+
 def _equity(period: Period) -> Row | None:
     """The parent's equity: total equity less minority interest."""
     if Figure.TOTAL_EQUITY not in period:
@@ -116,6 +127,8 @@ def _copy(source: Figure) -> Callable[[Period], Row | None]:
 RULES: tuple[tuple[Figure, Callable[[Period], Row | None]], ...] = (
     (Figure.GROSS_PROFIT, _gross_profit),
     (Figure.EBIT, _ebit),
+    # Before total liabilities, which reads it.
+    (Figure.TOTAL_EQUITY, _total_equity),
     (Figure.TOTAL_LIABILITIES, _total_liabilities),
     (Figure.EQUITY, _equity),
     (Figure.TOTAL_DEBT, _total_debt),

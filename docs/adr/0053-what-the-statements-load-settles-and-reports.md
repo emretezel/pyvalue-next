@@ -1,6 +1,6 @@
 # ADR 0053: What the statements load settles itself, what it reports, and the checks that stay
 
-- Status: Accepted. Nothing of it is built yet: the load and its report come with part 3 of step 5 (ADR 0045). ADR 0055 adds three findings: `year_differs`, `fact_stated_twice` and `report_not_read`.
+- Status: Accepted. Built on 2026-12-07 in part 3 of step 5: the checks and `findings.csv`. ADR 0055 adds three findings: `year_differs`, `fact_stated_twice` and `report_not_read`.
 - Date: 2026-12-07
 - Supersedes: ADR 0030 as a whole. Its checks were written for EODHD's payloads; most of them went with that code (ADR 0038), and of the ones that judge a figure by itself four stay and two go.
 - Goes with: ADR 0049 (the mapping rows that settle a finding), ADR 0050 (the newer report wins), ADR 0052 (the tables and their constraints).

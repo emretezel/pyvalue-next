@@ -18,6 +18,8 @@ figure it is a part of, in an order of preference. Its columns:
   company's own tag, or its sign row.
 - sign: empty, or `negative_is_error`: a negative under this company's tag
   is a sign typed wrong.
+- shown: empty, or `on_statement`: the row counts only where the figure's own
+  statement shows the line, the balance sheet for a balance (ADR 0056).
 - note: what kind of line it is, where that matters.
 - date: when the row was added.
 - evidence: why. The census count for a standard row; the filing and its
@@ -35,7 +37,7 @@ from pathlib import Path
 from pyvalue.csv_file import read_csv
 from pyvalue.decision_file import read_packaged, valid_day
 from pyvalue.statements.errors import StatementsError
-from pyvalue.statements.figures import NEVER_NEGATIVE, Figure
+from pyvalue.statements.figures import NEVER_NEGATIVE, STATEMENT_FIGURES, Figure
 
 # The columns of the file, in order.
 _HEADER: tuple[str, ...] = (
@@ -47,6 +49,7 @@ _HEADER: tuple[str, ...] = (
     "direction",
     "company",
     "sign",
+    "shown",
     "note",
     "date",
     "evidence",
@@ -83,6 +86,17 @@ class Sign(StrEnum):
     NEGATIVE_IS_ERROR = "negative_is_error"
 
 
+class Shown(StrEnum):
+    """Where a row's tag counts (ADR 0056).
+
+    A tag can mean one thing on a statement and another in a note: US
+    `LongTermDebt` is the long-term debt line on a balance sheet, and long-term
+    debt with its current part in a debt note.
+    """
+
+    ON_STATEMENT = "on_statement"
+
+
 @dataclass(frozen=True, slots=True)
 class MappingRow:
     """One row of the mapping file.
@@ -97,6 +111,7 @@ class MappingRow:
         company: The company a row of its own is for, `SEC:0000320193`;
             None for a standard row.
         sign: What a sign row says; None for any other row.
+        shown: Where the tag counts; None for anywhere the report states it.
         note: What kind of line it is, where that matters.
         decided_on: When the row was added.
         evidence: Why.
@@ -110,6 +125,7 @@ class MappingRow:
     direction: Direction
     company: str | None
     sign: Sign | None
+    shown: Shown | None
     note: str
     decided_on: date
     evidence: str
@@ -150,7 +166,7 @@ def _enum[E: StrEnum](kind: type[E], text: str, where: str, column: str) -> E:
 
 def _row(where: str, cells: list[str]) -> MappingRow:
     """Read and check one row."""
-    tag, figure, kind, order, at_least, direction, company, sign, note, day, evidence = (
+    tag, figure, kind, order, at_least, direction, company, sign, shown, note, day, evidence = (
         cell.strip() for cell in cells
     )
     if not _TAG.fullmatch(tag):
@@ -166,6 +182,7 @@ def _row(where: str, cells: list[str]) -> MappingRow:
         direction=_enum(Direction, direction or Direction.SAME.value, where, "direction"),
         company=company or None,
         sign=_enum(Sign, sign, where, "sign") if sign else None,
+        shown=_enum(Shown, shown, where, "shown") if shown else None,
         note=note,
         decided_on=valid_day(day, where, StatementsError),
         evidence=evidence,
@@ -182,6 +199,8 @@ def _row(where: str, cells: list[str]) -> MappingRow:
         raise StatementsError(
             f"{where}: a sign row needs a company and a figure that cannot be negative"
         )
+    if row.shown is not None and row.figure not in STATEMENT_FIGURES:
+        raise StatementsError(f"{where}: a share count is on no statement, so shown stays empty")
     if row.kind is Kind.STATES and row.at_least != 1:
         raise StatementsError(f"{where}: at_least is for parts only")
     return row

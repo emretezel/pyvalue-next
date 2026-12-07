@@ -1,6 +1,6 @@
 # ADR 0048: A company's statements are normalised to 43 figures, each with one meaning, and a figure read two ways is kept as two
 
-- Status: Accepted. Nothing of it is built yet: the figures replace the 28 in the code and the schema with part 3 of step 5 (ADR 0045, ADR 0052).
+- Status: Accepted. Built on 2026-12-07 in part 3 of step 5 (ADR 0055): the 43 figures replaced the 28 in the code and the schema.
 - Date: 2026-12-07
 - Supersedes: the list of 28 figures of ADR 0029. ADR 0040 stands: ten fiscal years.
 - Goes with: ADR 0049 (how tags become these figures), ADR 0050 (their periods), ADR 0051 (the facts kept), ADR 0052 (their tables), ADR 0053 (what the load reports). The list with every figure's meaning is `docs/metric-inputs.md`; the measurements are in `docs/sec-tags.md`; what a metric has to deal with is collected in `docs/metric-design-notes.md`.

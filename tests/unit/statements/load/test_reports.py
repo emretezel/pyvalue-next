@@ -1,4 +1,4 @@
-"""Tests for ``pyvalue.statements.load.reports``: one report's first pass (ADR 0049, ADR 0055).
+"""Tests for ``pyvalue.statements.load.reports``: one report's first pass (ADR 0049, 0055, 0056).
 
 The report is the sample of ``tests/fixtures/xbrl``: Alpha Corp's year 2025,
 described case by case in its README.
@@ -14,9 +14,15 @@ import pytest
 
 from pyvalue.db import FoundAs
 from pyvalue.sources.sec import read_saved_report
-from pyvalue.statements.decisions.mapping import Direction, Kind, MappingRow, Sign
+from pyvalue.statements.decisions.mapping import Direction, Kind, MappingRow, Shown, Sign
 from pyvalue.statements.figures import Figure
-from pyvalue.statements.load.reports import Counted, ReadReport, company_mapping, read_report
+from pyvalue.statements.load.reports import (
+    OWN_TAG_PATTERNS,
+    Counted,
+    ReadReport,
+    company_mapping,
+    read_report,
+)
 from pyvalue.statements.load.result import FindingKind
 
 # The helper of tests/conftest.py that saves the sample report as a zip.
@@ -37,10 +43,24 @@ def _row(
     company: str | None = None,
     sign: Sign | None = None,
     direction: Direction = Direction.SAME,
+    kind: Kind = Kind.STATES,
+    at_least: int = 1,
+    shown: Shown | None = None,
 ) -> MappingRow:
     """A row of the mapping file."""
     return MappingRow(
-        tag, figure, Kind.STATES, order, 1, direction, company, sign, "", date(2026, 12, 7), "test"
+        tag,
+        figure,
+        kind,
+        order,
+        at_least,
+        direction,
+        company,
+        sign,
+        shown,
+        "",
+        date(2026, 12, 7),
+        "test",
     )
 
 
@@ -206,3 +226,104 @@ def test_a_figure_stated_twice_with_two_values_is_reported(
     assert [(each.figure, each.amount, each.detail) for each in twice] == [
         ("us-gaap:Liabilities", 3000 * _M, str(3100 * _M))
     ]
+
+
+# A long-term debt the sample states in no statement, as a debt note does: the
+# whole loan, its current part included.
+_DEBT_IN_A_NOTE: Mapping[bytes, bytes] = {
+    b'<gaap:Assets contextRef="I2025"': (
+        b'<gaap:LongTermDebt contextRef="I2025" unitRef="U_USD" decimals="-6">170000000'
+        b'</gaap:LongTermDebt>\n  <gaap:Assets contextRef="I2025"'
+    )
+}
+
+
+@pytest.mark.parametrize(("shown", "debt"), [(None, 170 * _M), (Shown.ON_STATEMENT, None)])
+def test_a_row_marked_on_statement_counts_only_for_a_line_the_balance_sheet_shows(
+    tmp_path: Path, save_sample: SaveSample, shown: Shown | None, debt: int | None
+) -> None:
+    """ADR 0056: `LongTermDebt` in a note is not the balance sheet's long-term debt."""
+    rows = (
+        _row("us-gaap:LongTermDebt", Figure.LONG_TERM_DEBT, shown=shown),
+        _row(
+            "us-gaap:CashAndCashEquivalentsAtCarryingValue", Figure.CASH, shown=Shown.ON_STATEMENT
+        ),
+    )
+
+    read = _read(tmp_path, save_sample, rows, _DEBT_IN_A_NOTE)
+
+    figures = _figures(read)
+    assert figures.get((Figure.LONG_TERM_DEBT, None, _END), (None,))[0] == debt
+    # Cash is a line of the balance sheet, so the marked row gives it.
+    assert figures[(Figure.CASH, None, _END)] == (100_123_000, FoundAs.STATED)
+
+
+# Cost of sales as one line too, which gross profit's sum takes away from revenue.
+_COST_AS_ONE_LINE: Mapping[bytes, bytes] = {
+    b'<gaap:GrossProfit contextRef="FY2025"': (
+        b'<gaap:CostOfGoodsAndServicesSold contextRef="FY2025" unitRef="U_USD" decimals="-6">'
+        b"600000000</gaap:CostOfGoodsAndServicesSold>\n  "
+        b'<gaap:GrossProfit contextRef="FY2025"'
+    )
+}
+
+
+def test_a_part_another_part_takes_away_is_added_back(
+    tmp_path: Path, save_sample: SaveSample
+) -> None:
+    """ADR 0056: gross profit 400 plus the cost of sales its sum takes away is revenue, 1,000."""
+    rows = tuple(
+        _row(tag, Figure.REVENUE, kind=Kind.PART, at_least=2)
+        for tag in ("us-gaap:GrossProfit", "us-gaap:CostOfGoodsAndServicesSold")
+    )
+
+    read = _read(tmp_path, save_sample, rows, _COST_AS_ONE_LINE)
+
+    assert _figures(read)[(Figure.REVENUE, *_FY2025)] == (1000 * _M, FoundAs.SUM_OF_PARTS)
+
+
+def test_a_part_another_part_adds_in_is_dropped(tmp_path: Path, save_sample: SaveSample) -> None:
+    """Rule 16: revenue is inside gross profit's amount, so the group gives gross profit alone."""
+    rows = tuple(
+        _row(tag, Figure.OPERATING_INCOME, kind=Kind.PART)
+        for tag in ("us-gaap:GrossProfit", "us-gaap:Revenues")
+    )
+
+    read = _read(tmp_path, save_sample, rows)
+
+    assert _figures(read)[(Figure.OPERATING_INCOME, *_FY2025)] == (400 * _M, FoundAs.SUM_OF_PARTS)
+
+
+@pytest.mark.parametrize(
+    ("name", "matches"),
+    [
+        ("CashAndCashEquivalentsExcludingTimeDeposits", True),
+        ("CashCashEquivalentsAndRestrictedCashCurrent", True),
+        ("Cash", True),
+        ("CashFlowHedgeReserve", False),
+        ("RestrictedCash", False),
+    ],
+)
+def test_a_companys_own_cash_line_is_looked_for(name: str, matches: bool) -> None:
+    """ADR 0056: Chevron's cash is under its own tag once the restricted-cash row gives none."""
+    assert bool(OWN_TAG_PATTERNS[Figure.CASH].search(name)) is matches
+
+
+def test_a_sign_row_for_a_part_does_not_add_the_part_twice(
+    tmp_path: Path, save_sample: SaveSample
+) -> None:
+    """ADR 0056: a company's sign row stands in the standard row's place, and is placed once."""
+    rows = (
+        _row("us-gaap:GrossProfit", Figure.OPERATING_INCOME, kind=Kind.PART),
+        _row(
+            "us-gaap:GrossProfit",
+            Figure.OPERATING_INCOME,
+            kind=Kind.PART,
+            company=f"SEC:{_ALPHA}",
+            sign=Sign.NEGATIVE_IS_ERROR,
+        ),
+    )
+
+    read = _read(tmp_path, save_sample, rows)
+
+    assert _figures(read)[(Figure.OPERATING_INCOME, *_FY2025)] == (400 * _M, FoundAs.SUM_OF_PARTS)

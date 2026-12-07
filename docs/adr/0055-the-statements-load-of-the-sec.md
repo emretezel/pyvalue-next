@@ -1,6 +1,6 @@
 # ADR 0055: How the statements load reads the SEC's reports, makes the quarterly rows and runs
 
-- Status: Accepted. Nothing of it is built yet: it is built in part 3 of step 5 (ADR 0045), in the order of the plan approved on 2026-12-07.
+- Status: Accepted. Built on 2026-12-07 in part 3 of step 5, in the order of the plan approved the same day. ADR 0056 adds a column to the mapping file (`shown`) and refines rule 16.
 - Date: 2026-12-07
 - Settles: what ADR 0049 left to part 3's plan (where the mapping file lives and its columns), what ADR 0050 left to the load of quarterly reports (whether an absent line means zero), and what ADR 0051 left to the reader (which breakdowns are added up).
 - Changes ADR 0041 in two points: an amount with a fraction is rounded, not a reason to refuse the report; and the figures are rebuilt by reading the files again, not from `reported_fact` alone.
