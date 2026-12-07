@@ -1,6 +1,6 @@
 # What the SEC's tagged reports state, and how it meets what the metrics read
 
-- Status: **findings of 2026-12-07, and a proposal for the author.** The findings are measurements. The proposal at the end decides nothing: what the author agrees becomes the decision records of part 3.
+- Status: **findings of 2026-12-07, and the proposal at the end as the author decided it the same day,** one point at a time. The findings are measurements. Where the author changed a point, its section says so. The decisions become the decision records of part 3.
 - This is part 2 of step 5 (ADR 0045), the analysis of the saved filings. It follows the author's points of 2026-12-07: work from the metrics down ([`metric-inputs.md`](metric-inputs.md)) and from the tags up (this document).
 - No code and no table was changed. One-off scripts read the saved zips into a scratch database. The scripts are not in the repository; each section says how its numbers were measured.
 
@@ -266,7 +266,7 @@ For the author to decide. Each point names what it would change.
 |---|---|
 | The convention | The statement tables hold in-period figures, for every source. A source's reader delivers to the convention; a metric sees only the convention |
 | The rows of a flow figure | Never overlap, and together cover the time line. A fiscal year known only from its yearly report is one row of 12 months. With quarterly reports it is four rows of 3 months, with half-yearly reports two of 6 |
-| How a row is made | By the load: one year-to-date figure less the one before it in the same fiscal year. The first row of a year is the stated figure itself. Where a report also states the period directly, as the SEC's income statements state the three months, that figure is a check only, and the load reports a difference. So the rows of a year always add up to the stated year, also in a year when a business was sold. Each row says whether it was stated or worked out |
+| How a row is made | By the load, from what the reports state: a year to date, and where a report states it, the period itself (the SEC's income statements state the three months beside the year to date). **The newer report always wins**, for every period it states, however large the difference, whether it states the figure directly or as the difference of two figures it states (the author: "If the newer report include an earlier report figure no matter how different it should be assumed this is a restatement and the newer report should win"). A row is then the newest statement of its period, or one year to date less the one before it. A stretch the newer report restates without splitting it becomes one longer row (the author chose this over keeping the older split, which would mix old and new figures in one row): when a third-quarter report's nine months less its three months give a new first half, the first two quarters become one row of six months. So the rows of a year always add up to the newest statement of its year to date. Each row says whether it was stated or worked out |
 | Which year-to-date figure | The newest report's, as decided for a restated year |
 | A missing report | Makes a longer row, not a wrong one: 3, 6 and 3 months when the second quarter's report is absent |
 | First and last day | Every row is stored with both. Its length in months is worked out from them, so a 53-week year and a short year need no special case |
@@ -288,42 +288,99 @@ For the author to decide. Each point names what it would change.
 
 No report of any source states a last quarter or a second half. The year to date is the one period every source states for every flow figure, which is why the load starts from it.
 
+**A restated quarter: Aptiv, 2026, revenue in million dollars.** The first-quarter report states 5,086 for the first quarter. After a business was spun off, the second-quarter report states 3,274 for the second quarter and 6,306 for the first half, which makes the first quarter 3,032. The rows are 3,032 and 3,274, both from the newer report; the 5,086 stays a reported fact. Subtracting the old first quarter would have made a second quarter of 1,220. Of 50 revenue quarters made from two reports of the 29 companies, 45 equal the three months the newer report states, 4 differ by one in the last digit, and this one by a restatement. A cash-flow statement states no three months, so there a restatement of the earlier quarters cannot be seen; the sum stays right and a single row may be off.
+
 **The sum is the same whichever way it is reached.** For Home Depot after its report for the nine months to 1 November 2026, net income over twelve months is 14,339 million dollars as four rows (2,571 + 3,289 + 4,766 + 3,713) and as the last fiscal year plus this year to date less last year's (14,156 + 11,768 - 11,585). A single worked-out row is weaker than the sum: it takes up every revision between two reports.
 
 ### 4. The shape of the tables
 
-The author's point 5 leaves this free. Two options:
+**Agreed by the author on 2026-12-07:** one table of figures in place of the three statement tables of ADR 0029 and the period table, with a table of fiscal years, a table of share counts and views. The tables are empty, so nothing is lost; the migration is written in part 3.
 
-| | Three wide tables, as today | One table, one row per figure and period |
-|---|---|---|
-| A new figure | A migration and a new column | A new name in the code's list |
-| How a figure was found (stated, a sum, worked out) | Has no place, except in the trace table | A column of the row |
-| Periods | One rule per table | One rule for all |
-| Reading a company's history of one figure | One column of many rows | The rows of one figure |
-| Reading one period across figures | One row | Several rows; a view shows them side by side |
-| Constraints such as "not negative" | One per column | One rule that names the figures |
+Three of the decisions above are what the wide tables could not hold:
 
-I would choose the single table, with a view that lays a period out as a statement for a person, and share counts in a table of their own, because they come by class and from two places. The reason is the author's points 2 and 7: the screen will change, and the figures with it. This replaces the shape ADR 0029 set and ADR 0041 kept, so it needs the author's decision.
+| Decision | Why one row per figure and period |
+|---|---|
+| In-period rows, made by the load | A figure's rows can cover other periods than its neighbours'. Of the 85 quarterly reports, interest income is missing from 20 (7 companies), stock-based compensation from 11 (4), share repurchases from 9 (3). Such a company has four 3-month rows of revenue and one 12-month row of interest income; a wide row has one period for all its columns |
+| Each figure says how it was found | One column of the row, in place of a second column per figure |
+| Each figure carries its currency | A change of reporting currency restates the two years before it: Diageo's year to June 2023 is 23,515 million pounds in its report of 2023 and 28,270 million dollars in its report of 2024. A figure the newer report does not state again keeps the old currency, so the currency belongs to the figure |
+
+| Part | Agreed |
+|---|---|
+| The table of figures | One row per company, figure and period: the company, the figure (one of the 43 names), the first day (empty for a balance-sheet figure), the last day, the amount (a whole number in the main unit of its currency), the currency, and how it was found (stated, a sum of parts, worked out, subtracted). Its key is the company, the figure and the last day: a figure's rows never overlap |
+| The table of fiscal years | Each company's fiscal years, by first and last day. Every row of the table of figures falls inside exactly one, so a row knows its fiscal year. It replaces `reporting_period` |
+| The table of share counts | The three counts of choice 6, by class of share where a company states them so. The cover page's count has its own date, and the average diluted count cannot be added across periods, so they do not fit the table of figures |
+| Views | The fiscal-year figures: a flow is the sum of the year's rows, a balance the amount on the year's last day. Most gates read it. And one view per statement, laying a period out as a statement for a person |
+| The trace | `figure_source` points at one row of the table of figures |
+| Constraints | "Not negative" is one rule that names its figures. A test holds the code's list of 43 figures and the schema together |
+
+At full size the table of figures holds about two million rows.
 
 ### 5. What is kept as a fact
 
-One change to ADR 0041: a figure with a breakdown is also kept when its tag is a line of a main statement. Otherwise a line that a company shows only split up, such as cost of revenue by products and services, cannot be added up.
+**Agreed by the author on 2026-12-07.** ADR 0041's rule stays: every figure stated for the whole company is kept, under any tag, standard or the company's own, and a breakdown is left out. One addition, and one change to its columns:
+
+| Point | Agreed |
+|---|---|
+| The addition | A figure with a breakdown is also kept when its tag is a line of a main statement and the report shows that line only split up. 10,808 of the 544,146 lines of the three main statements are shown so (2.0%), which adds about 99,000 facts to 4.5 million |
+| The change | A fact records the breakdown it belongs to: the dimension and the member, such as products within products and services. A class of share is one case of it, in place of a column of its own |
+| What is added up | Decided by the mapping in the first pass: only the parts of one breakdown, the ones the statement itself shows. The table of figures holds the sum, found as "a sum of parts", and the trace names the facts it rests on. A metric never sees a breakdown |
+| What stays out | Segment and regional breakdowns, and everything split up in the notes |
+
+The lines shown only split up, by how many reports show them so:
+
+| Line | Reports |
+|---|---|
+| Common stock and preferred stock, by class of share | 454 and 158 |
+| Cost of sales, by products and services | 425, and 59 under another tag. Lockheed Martin's of 2025: 57,020 million for products and 11,339 million for services, no total |
+| Lines of a subsidiary that files in the same report as its parent, mostly utilities | Several hundred. Kept as facts, never added up: the parent's own total is in the filing |
+| Revenue, by products and services | 142, where the total is under another tag |
 
 ### 6. What the load reports, and what is left for an agent
 
+**Agreed by the author on 2026-12-07.** Where and how the findings are written is decided with the agents' work lists, which the author deferred. As with the download, the load writes them as files under `data/reports/` and prints its counts once at the end.
+
 | Case | How often | Who settles it |
 |---|---|---|
-| A statement line neither read nor placed by the filing's sums | To be counted by the load | A row in the mapping file |
-| An input found only under a company's own tag | About 1% to 2% of the reports for most inputs; 9% for capital expenditure and 14% for buybacks under international standards | A row of the mapping file that names the company, which an agent may propose |
-| A line shown only split up | 2% of the lines | Code: the parts are added |
-| One of the filing's own sums does not hold | At most 3.2% of the sums | Reported. An agent looks into the large ones |
-| A later report changes a year by more than 5% | 1% to 7% of the figures stated twice, by figure | Reported |
-| The cover data's period end is wrong | 3 reports | Code reads the dates of the figures |
-| An input the company does not print | A quarter of the reports for gross profit | Nobody: the metric decides what an absent figure means |
+| **Settled by code, not reported** | | |
+| The cover data gives a wrong period end | 3 reports | The dates of the figures are read |
+| A second currency in a report | 20 reports of 6 companies | It is not read |
+| A main-statement line shown only split up | 2.0% of the lines | The parts are added (proposal 5) |
+| A figure missing from a quarterly report | Interest income is missing from 20 of 85 | A longer row |
+| A newer report states a period again, by any amount | Revenue changed in 10.7% of the periods stated twice | The newer report wins (proposal 3) |
+| **Reported, settled by a row of the mapping file** | | |
+| A main-statement line that no row places and no sum of the filing explains | Counted by the load | The author adds a row; an agent may propose it |
+| A figure found only under a company's own tag | About 170 pairs of a company and a figure, in 131 companies | An agent proposes the row, code checks it against the filing's sums and label, the author approves it |
+| **Reported, for a person to look at** | | |
+| One of the filing's own sums does not hold | At most 3.2% of the sums | Only a sum that touches a mapped figure matters |
+| A later report changes a figure by more than 5% | 1% to 7% of the figures stated twice, by figure | Nobody: it shows where a history has a step (choice 7) |
+| A made row is negative where the figure cannot be | Not measured | A person looks at it |
+| A company with fewer than ten fiscal years | 84 of 566 | Where the company filed earlier reports under a former SEC number, a row of `identifier.csv` |
+| **Not a finding** | | |
+| A figure the company does not print | A quarter of the reports for gross profit | The metric decides what an absent figure means |
+| **Left to an agent, in its own plan** | | |
+| Reports without tagged statements | 391 | An agent reads the saved pages |
 
 ### 7. The checks
 
-The checks of ADR 0030 were written for a vendor's defects and find almost nothing here. I would keep them as cheap guards and add three that the filings make possible: the filing's own sums, the size of a restatement, and the cover data against the dates of the figures.
+**Agreed by the author on 2026-12-07.** The checks of ADR 0030 were written for a vendor's defects. Two of the three new checks the proposal named are already in proposal 6: the filing's own sums and the size of a restatement are reported, and the cover data is not trusted for dates at all.
+
+| Check of ADR 0030 | Found on the mapped figures | Agreed |
+|---|---|---|
+| A negative where the figure cannot be | 34 figure-years in 14 companies | The figure is left out and reported; the fact stays as filed. See below |
+| An absurd amount, 10^17 or more | 0 | Kept as a cheap guard: left out and reported |
+| A year 50 times off from both its neighbours | 5, and share counts a thousand or a million times off in about 10 companies | Kept: reported |
+| Gross profit is not revenue less cost of revenue | 91 | Kept: reported. Mostly the cost line the mapping chose leaves out depreciation, so the fix is a mapping row |
+| The two sides of the balance sheet differ | 0 of 5,527 | Dropped: it is one of the filing's own sums, which the load checks anyway |
+| A zero interest expense beside debt | 4 | Dropped: when such cases were read in the first design, the zero was usually real |
+
+**A negative where the figure cannot be is nearly always a sign typed wrong, with the right size.** 31 of the 34 look like Disney's interest expense: 1,549 million dollars in 2022, then -1,973, -2,070 and -1,812. AEP, Philips, Corteva and Fresenius Medical Care have such years too. The other three are different: Rogers' cash of -6 is an overdraft, KKR's line includes accretion, which can be negative, and Con Ed's is -1.
+
+| Point | Agreed |
+|---|---|
+| The load never turns a sign by itself | It leaves the figure out and reports it |
+| A sign row in the mapping file | A row for one company and one tag can say that a negative figure under it is a sign error. The load then takes every negative under that tag of that company as positive, marked as corrected, and leaves positive figures as they are. The row names no date: it holds whenever the company typed the sign wrong. An agent may propose it, code checks that the turned figure fits the years around it, the author approves it. One row settles Disney's four years |
+| Where a sign row is allowed | Only on a figure that cannot be negative by its meaning: an amount paid or charged, such as interest expense, capital expenditure or dividends paid. Money going the other way has its own tag and its own figure. A figure that can have either sign, such as income tax, net income or equity, gets no sign row: a wrong sign there shows in the filing's own sums, which are reported |
+| "Not negative" in the schema | Holds for a figure stated by a report, a sum of parts and a worked-out figure. A row made by subtracting two years to date may be negative, because a restatement the cash-flow statement cannot show lands in it; it is stored and reported, so the rows of the year still add up |
 
 ## What this analysis did not do
 

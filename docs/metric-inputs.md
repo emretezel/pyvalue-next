@@ -1,6 +1,6 @@
 # What the QARP screen reads
 
-- Status: **The choices and the list of figures were decided by the author on 2026-12-07,** one at a time. The section "What the author decided" holds the decisions, and it overrides the draft tables above it wherever they differ; the tables are brought in line when the walk-through of the proposal is finished. What a metric has to deal with is collected in `docs/metric-design-notes.md`. It is phase A of the analysis of the SEC's filings (part 2 of step 5, ADR 0045): the list the tags are measured against. What is agreed becomes a decision record in part 3 and replaces the list of 28 figures of ADR 0029.
+- Status: **Decided by the author on 2026-12-07,** one choice at a time, after a draft of the same day. Not yet a decision record: it becomes one in part 3 of step 5 (ADR 0045) and replaces the list of 28 figures of ADR 0029. What a metric has to deal with is collected in `docs/metric-design-notes.md`; how the figures are read from the SEC's filings is in `docs/sec-tags.md`.
 - It names no tag and no source. The same list is read from every source.
 
 ## Why this list is written first
@@ -24,102 +24,92 @@ The legacy screen has 21 metrics: 16 in its 14 gates and 5 more in its ranking. 
 | 7 | Does it grow what it earns for its owners, and does new capital earn well? | Growth of owner earnings over ten years; the return on the capital added in five years | The inputs of question 1; capital expenditure, depreciation and amortisation; current assets and liabilities, cash, short-term debt |
 | 8 | Is the price reasonable? | Operating income, free cash flow and owner earnings against enterprise value; dividends and buybacks against the market value | The inputs above; dividends paid, shares bought back and issued; and the price |
 
-## The inputs
+## The figures
+
+43 figures, in place of the 28 of ADR 0029. Each has one meaning, the same for every source. The names are working names; the decision record fixes them.
 
 How to read the tables:
 
-- **Needed as**: *years* is one value per fiscal year, for up to ten reports; *TTM* is the trailing twelve months, which needs the quarterly reports; *latest* is the newest balance sheet, yearly or quarterly.
-- **Legacy**: whether a metric of the legacy screen reads it.
-- **In the 28**: whether it is among the figures of ADR 0029.
+- **Found as**: *stated* is read from a tag, or from the parts of a line a company prints only split up. *Worked out* is a rule of the second pass of the load, which reads only normalised figures of the same period (`docs/sec-tags.md`, proposal 1); a figure found so is marked as worked out.
+- A flow figure is stored as in-period rows, and a balance-sheet figure on its date (`docs/sec-tags.md`, proposal 3). Every figure carries its currency.
+- Where a figure is absent, the company did not state it. What an absent figure means is decided by each metric.
 
 ### Income statement
 
-| Input | Its one meaning | Needed as | Legacy | In the 28 |
-|---|---|---|---|---|
-| `revenue` | Sales to customers, after returns and sales taxes | Years, TTM | Yes | Yes |
-| `cost_of_revenue` | The cost of the goods and services sold | Years, TTM | Yes | Yes |
-| `gross_profit` | Revenue less cost of revenue | Years, TTM | Yes | Yes |
-| `operating_income` | Profit from operations, before interest and tax. See choice 3 | Years, TTM | Yes | Yes |
-| `interest_expense` | Interest charged on debt in the period | Years, TTM | Yes | Yes |
-| `interest_income` | Interest earned on cash and investments | Years, TTM | In a fallback | No |
-| `pretax_income` | Profit before income tax | Years | Yes | Yes |
-| `income_tax` | Income tax charged to the period. Negative for a credit | Years | Yes | Yes |
-| `net_income` | Profit of the whole group, minority shareholders' part included. See choice 4 | Years, TTM | Yes | Yes, but its meaning was not fixed |
-| `net_income_to_parent` | The part of it that belongs to the parent company's shareholders | Years, TTM | In a fallback, as net income to common shareholders | No |
+| Figure | Its one meaning | Found as |
+|---|---|---|
+| `revenue` | Sales to customers, after returns and sales taxes | Stated |
+| `cost_of_revenue` | The cost of the goods and services sold, as the company prints it. Absent where it prints no cost of sales (choice 9) | Stated |
+| `gross_profit` | Revenue less cost of revenue | Stated; else worked out as revenue less cost of revenue |
+| `operating_income` | The operating line the company prints. Never worked out (choice 3) | Stated |
+| `ebit` | Earnings before interest and tax | Worked out as pretax income plus interest expense less interest income |
+| `interest_expense` | Interest charged on debt in the period | Stated |
+| `interest_income` | Interest earned on cash and investments | Stated |
+| `net_interest_expense` | Interest expense less interest income, where a company prints only the net figure | Stated |
+| `pretax_income` | Profit before income tax | Stated. No rule: net income plus tax is wrong for a company with a discontinued business |
+| `income_tax` | Income tax charged to the period. Negative for a credit | Stated |
+| `net_income` | Profit of the whole group, the minority shareholders' part included (choice 4) | Stated; else the parent's part, where the company has no minority shareholders |
+| `net_income_to_parent` | The part of it that belongs to the parent company's shareholders | Stated; else the group's, where the company has no minority shareholders |
 
 ### Cash-flow statement
 
-| Input | Its one meaning | Needed as | Legacy | In the 28 |
-|---|---|---|---|---|
-| `operating_cash_flow` | Cash from operating activities | Years, TTM | Yes | Yes |
-| `depreciation_amortization` | Depreciation and amortisation, as added back in the cash-flow statement | Years, TTM | Yes | Yes |
-| `capital_expenditure` | Cash paid for property, plant and equipment. See choice 5 | Years, TTM | Yes | Yes |
-| `intangible_purchases` | Cash paid for intangible assets and capitalised software, where a company shows it apart | Years, TTM | No | No |
-| `dividends_paid` | Cash dividends paid to the parent company's shareholders | TTM | Yes | Yes |
-| `share_repurchases` | Cash paid to buy back shares | TTM | As one net line | No. The 28 have `net_share_sales` |
-| `share_issuance` | Cash received for new shares | TTM | In a fallback | No |
+| Figure | Its one meaning | Found as |
+|---|---|---|
+| `operating_cash_flow` | Cash from operating activities | Stated |
+| `depreciation_amortization` | Depreciation and amortisation, as added back in the cash-flow statement | Stated |
+| `capital_expenditure` | Cash paid for property, plant and equipment; the combined line where a company prints it together with intangibles (choice 5) | Stated |
+| `intangible_purchases` | Cash paid for intangible assets, where a company prints it apart: capitalised software and development, licences, bought product rights | Stated |
+| `dividends_paid` | Cash dividends paid to the parent company's shareholders | Stated |
+| `share_repurchases` | Cash paid to buy back shares | Stated |
+| `share_issuance` | Cash received for new shares | Stated |
+| `stock_based_compensation` | Pay in shares, as added back in the cash-flow statement | Stated |
 
 ### Balance sheet
 
-| Input | Its one meaning | Needed as | Legacy | In the 28 |
-|---|---|---|---|---|
-| `total_assets` | Total assets | Years, latest | Yes | Yes |
-| `current_assets` | Assets due within a year | Years | Yes | Yes |
-| `cash` | Cash and cash equivalents. Restricted cash not counted | Years, latest | Yes | Yes |
-| `short_term_investments` | Marketable securities and deposits shown as current. See choice 2 | Years, latest | Yes | Yes |
-| `current_liabilities` | Liabilities due within a year | Years | Yes | Yes |
-| `short_term_debt` | Borrowings due within a year, the current part of long-term debt included | Years, latest | Yes | Yes |
-| `long_term_debt` | Borrowings due after a year | Years, latest | Yes | Yes |
-| `lease_liabilities` | Lease obligations on the balance sheet, current and later. See choice 1 | Years, latest | No | Yes, as `lease_obligations` |
-| `total_liabilities` | Total liabilities | Latest | In a fallback | Yes |
-| `equity` | Equity that belongs to the parent company's shareholders | Years | Yes | Yes |
-| `minority_interest` | Equity that belongs to minority shareholders of subsidiaries | Years, latest | In a fallback | Yes |
-| `preferred_stock` | Preferred shares, where a company has them | Years, latest | In a fallback | No |
-| `shares_outstanding` | Shares outstanding on the balance-sheet date, all classes together. See choice 6 | Years, latest | Yes | Yes |
+| Figure | Its one meaning | Found as |
+|---|---|---|
+| `total_assets` | Total assets | Stated |
+| `current_assets` | Assets due within a year | Stated |
+| `cash` | Cash and cash equivalents (choice 2) | Stated |
+| `short_term_investments` | Securities and deposits due within a year | Stated |
+| `long_term_marketable_securities` | Marketable and debt securities due after a year. Never a general line of long-term investments | Stated |
+| `goodwill` | Goodwill | Stated |
+| `other_intangible_assets` | Intangible assets other than goodwill | Stated |
+| `current_liabilities` | Liabilities due within a year | Stated |
+| `short_term_debt` | Borrowings due within a year, the current part of long-term debt included (choice 1) | Stated |
+| `long_term_debt` | Borrowings due after a year | Stated |
+| `total_debt` | All borrowings, where a company prints one total | Stated; else worked out as short-term plus long-term debt |
+| `finance_lease_liabilities` | Lease liabilities charged as depreciation and interest: finance leases under US rules, every lease under international standards | Stated |
+| `operating_lease_liabilities` | Operating lease liabilities, under US rules only | Stated |
+| `total_liabilities` | Total liabilities | Stated; else worked out from liabilities and equity |
+| `equity` | Equity that belongs to the parent company's shareholders | Stated; else worked out as total equity less minority interest |
+| `minority_interest` | Equity that belongs to minority shareholders of subsidiaries | Stated |
+| `preferred_stock` | Preferred shares, where a company has them | Stated |
+| `total_equity` | The group's equity, minority interest included. Read by the rules | Stated |
+| `liabilities_and_equity` | The total of liabilities and equity. Read by the rules | Stated |
+| `temporary_equity` | The line some US companies print between liabilities and equity, such as redeemable interests. Read by the rules | Stated |
 
-### Worked out, not stored as an input
+### Share counts
 
-The legacy read these from the vendor. A metric can work each out from the inputs above, so I propose they are no inputs.
+Kept in a table of their own: they come by class of share, the cover page has its own date, and an average cannot be added across periods (`docs/sec-tags.md`, proposal 4). Stored as filed; splits and classes are handled by the metrics (`docs/metric-design-notes.md`).
 
-| Was | Now |
+| Figure | Its one meaning |
 |---|---|
-| `cash_and_short_term_investments` | `cash` plus `short_term_investments` |
-| `total_debt_stated` | `short_term_debt` plus `long_term_debt`, unless the census shows many companies state a total only |
-| `noncurrent_liabilities` | Not needed. The legacy used it as an upper limit for debt when the vendor gave no debt |
-| `net_share_sales` | `share_issuance` less `share_repurchases` |
-| The vendor's EBITDA | `operating_income` plus `depreciation_amortization` |
+| `shares_outstanding` | Shares outstanding on the balance-sheet date |
+| `shares_outstanding_cover` | Shares outstanding on the date the report's cover page gives, a few weeks after the year end |
+| `diluted_shares_average` | The average diluted share count of the period, from the income statement |
 
-### Candidates: measured in the census, not proposed yet
+### Left out
 
-No legacy metric reads these. Each would let a metric ask a better question. The census counts how often the filings give them, and the proposal at the end of part 2 says which are worth taking.
-
-| Candidate | What it would allow |
+| Figure | Why |
 |---|---|
-| Goodwill, and other intangible assets | The return on tangible capital, which does not reward a company for having bought its growth |
-| Stock-based compensation | Free cash flow after the cost of paying staff in shares |
-| Long-term marketable securities | Net debt for a company that keeps its cash in securities due after a year |
-| Inventory, receivables, payables | Working capital for a company whose balance sheet shows no current totals |
-| The share count on the report's cover page | A count that is weeks old, not months, for the market value |
-| The average diluted share count of the period | Figures per share |
+| Inventory, receivables, payables | No metric in sight reads them. Adding a figure later is a row of the mapping file and a new run of the load |
+| Net income for common shareholders | Belongs with a per-share metric, if one is designed |
+| The 28's `net_share_sales`, `cash_and_short_term_investments`, `total_debt_stated`, `lease_obligations`, `noncurrent_liabilities` and the single share count | Replaced by the figures above, or worked out by a metric from them |
 
-## The choices that are yours
+## The choices, as the author decided them
 
-Each changes what a metric says. For each I give what the legacy did, the options, and what I would choose. The census measures what the filings support before you decide.
-
-| # | Choice | The legacy | Options | I would choose |
-|---|---|---|---|---|
-| 1 | **Does debt count leases?** | Whatever the vendor had folded into its total | Borrowings only. Or with finance leases. Or with every lease on the balance sheet | Keep borrowings and leases as separate inputs, and decide per metric. Leases came onto the balance sheet in 2019 under both sets of rules, so a ten-year series that counts them jumps in that year. And the two sets of rules treat the cost differently: under international standards rent no longer lowers operating income, under US rules it still does for most leases |
-| 2 | **Does cash count short-term investments?** | Yes for enterprise value, no for invested capital | Cash alone. Or with short-term investments. Or also with marketable securities due after a year | One meaning in every metric: cash plus short-term investments. Whether long-term securities belong is measured first |
-| 3 | **Which operating income?** | The vendor's line, else three different fallbacks | The line the company prints. Or one worked out the same way for every company: pretax income plus interest expense less interest income | The printed line first. The worked-out one where a company prints none, marked as such. International standards define no such line until 2027, so companies under them choose their own |
-| 4 | **Which net income?** | The vendor's, without saying which | The group's. Or the parent shareholders' part | Both as inputs. Cash conversion compares cash flow of the whole group with the group's profit. Loss years and anything per share read the parent's part |
-| 5 | **What is capital expenditure?** | The vendor's line | Property, plant and equipment only. Or with intangible assets and capitalised software | Both as inputs, and the metric adds them. A software company's spending on its product is as real as a factory |
-| 6 | **Which share count?** | Chosen among three of the vendor's series | The balance sheet's. Or the cover page's, which is newer | The balance sheet's for the history of the count, the cover page's for the market value. Classes of share are added up; where one class is a fraction of another, a decision row says so |
-| 7 | **Which statement of a year, when a later report restates it?** | The vendor's latest | As first reported. Or as the latest report states it | Measured first: how often it happens and by how much. Both stay stored as facts whatever is chosen |
-| 8 | **How many years?** | Thirteen balance sheets for the growth of owner earnings | Ten reports, as ADR 0040 decided, which give eleven balance sheets | Stay with ten until a metric is designed that needs more |
-
-### What the author decided
-
-Taken one choice at a time, from 2026-12-07. A choice not listed here is still open.
+Each choice was put to the author with what the filings show, on 2026-12-07.
 
 | # | Decided | On |
 |---|---|---|
@@ -144,5 +134,5 @@ Taken one choice at a time, from 2026-12-07. A choice not listed here is still o
 
 ## What follows
 
-- The census counts, for each input and each candidate, in how many company-years the filings state it directly, give it as a sum of parts, give it only under the company's own tag, or do not give it.
-- The proposal at the end of part 2 turns this draft into the list of normalised figures, with the choices settled by the author.
+- The decision records of part 3 fix the names, the rules and the tables.
+- What each metric reads among the figures kept apart is decided when the metrics are designed; `docs/metric-design-notes.md` holds what was found for that step.
