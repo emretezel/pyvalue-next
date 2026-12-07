@@ -15,7 +15,7 @@ The EODHD code was removed the same day: the listings, the download and the load
 | 1,078 large and mid-sized companies of the developed markets: the iShares MSCI World fund (URTH) without funds, property trusts, banks, insurers and other lenders, plus SK hynix from a list kept by hand (ADR 0039) | The same. The fund moves to its newest filing once a quarter |
 | No statements: the four statement tables are empty | Ten fiscal years of yearly statements first; interim periods later. Companies with no tagged source are read last |
 | One source, saved and not yet read: the yearly reports of the companies that file at the SEC, one zip of tagged data per filing (ADR 0045) | Official sources, in this order: the regulator's tagged data, the filed report in an official document store, the company's own website. One adapter per source behind one interface |
-| The statement tables alone | Three layers: the documents as downloaded, the figures as each document states them, the statement tables. Each is rebuilt from the one before |
+| The statement tables alone | Three layers: the documents as downloaded, the figures as each document states them, the normalised figures. Each is rebuilt from the one before. The normalised figures are 43, in one table of figures, one row per company, figure and period, with tables of fiscal years and share counts (ADR 0048 to ADR 0052) |
 | Eight tables | Five more: `source`, `company_source` (the identifier a source knows a company by), `document` (one downloaded file), `reported_fact` (one figure as a document states it) and `figure_source` (which facts a stored figure rests on). Each is added with the code that first fills it |
 | Downloads under `data/sources/`, by who served them and under the source's own numbers: the fund's filing and the SEC's yearly reports | The same shape for every source. The downloaded files are the lasting layer, and a load fills the tables from them |
 | A holding line says in which currency the fund holds a share, and by its SEDOL on which market (ADR 0044). Nothing else says where a security trades | No listing until the source of prices is known. A ticker is asked from OpenFIGI when a source needs one to find a company, and is not stored |
@@ -32,7 +32,7 @@ The order of work is in ADR 0038. Its step 5, the SEC, is done in three parts (A
 | Command line | `pyvalue.cli` | Thin commands that call the components | Built: `pyvalue db migrate`, `pyvalue universe load`, `pyvalue sources download`. A command that runs for a while shows a progress bar, redrawn in place (`pyvalue.cli.progress`). The download shows two, one after the other: one for the lists, one for the filings |
 | Universe load | `pyvalue.universe` | Gets the SEC holdings filing of the iShares MSCI World fund through `pyvalue.sources`, reads it through the sponsor's adapter, records the fund and the share lines that were loaded in `fund` and `holding`, and fills `company` and `instrument`, applying the decisions files on securities kept out, on securities added by hand, on legal-entity identifiers, on company names and on receipts read as their ordinary share (ADR 0039, ADR 0044, ADR 0017, ADR 0021, ADR 0022, ADR 0006, ADR 0009 to ADR 0015, ADR 0023) | Built |
 | Settings | `pyvalue.config` | Reads `private/config.toml` | Built: the SEC contact line |
-| Statements | `pyvalue.statements` | pyvalue's own view of a company's statements: the 28 figures under pyvalue's names, each a column of the statement tables (ADR 0029), and the checks that judge a figure by itself, such as an impossible value, a jump in scale, or the two sides of a balance sheet (ADR 0030) | Built: the names and the checks. Nothing calls the checks until the load of the first source is built |
+| Statements | `pyvalue.statements` | pyvalue's own view of a company's statements: the figures under pyvalue's names, the rules that work a figure out from others, and the checks that judge a figure by itself (ADR 0048, ADR 0049, ADR 0053) | Built: the 28 names of ADR 0029 and the checks of ADR 0030. They become the 43 figures, the rules and the checks of the new records with part 3 of the SEC's work. Nothing calls the checks until the load of the first source is built |
 | Sources | `pyvalue.sources` | Everything that is downloaded: the one package that makes a request (ADR 0047). One adapter per source: find the company, list its filings, download them, read the tagged facts (ADR 0038, ADR 0041) | Built in part: the SEC's yearly reports are found, listed and downloaded (ADR 0045). Not built: reading the tagged facts, the other sources, and the interface they share, which is written when a second source gives it a second case |
 | Agents | | Find a document, read an untagged document, look into a finding; each a call to the Claude API whose answer code accepts or refuses (ADR 0038) | Designed, not built |
 | Prices, metrics, screens | | | Not designed yet |
@@ -132,14 +132,20 @@ The requests to the SEC are spaced to five a second, half of what it allows, and
 
 ## Statements, as designed
 
-Of the statements only the download of the first source is built (see above). The design is in four records:
+Of the statements only the download of the first source is built (see above). The design is in these records:
 
 | Topic | Decision | Record |
 |---|---|---|
 | Where statements come from | Official sources, each read through an adapter; agents for what code cannot read | ADR 0038 |
 | What is collected first | Ten fiscal years of yearly statements, tagged sources before documents | ADR 0040 |
-| How it is stored | The downloaded files; the tables `source`, `company_source`, `document`, `reported_fact` and `figure_source`; the four statement tables as they are | ADR 0041 |
+| How it is stored | The downloaded files; the tables `source`, `company_source`, `document`, `reported_fact` and `figure_source`. The four statement tables are replaced by ADR 0052 | ADR 0041 |
 | Where downloads are kept, and how the first source is started | `data/sources/`, one zip per filing under the source's own numbers; the SEC in three parts: save, analyse, then rules and reports | ADR 0045 |
+| What the statements are normalised to | 43 figures, each with one meaning; a figure read two ways is kept as two | ADR 0048 |
+| How tags become figures | A committed mapping file the author reviews, a company's own tag as a row naming it, the filing's own sums choosing the total; a second pass works out what no tag states from the figures | ADR 0049 |
+| Periods | In-period rows made from the year to date; the newer report always wins; trailing twelve months sums the newest rows that make 12 months | ADR 0050 |
+| What is kept as a fact | Also a main-statement line shown only split up, with its breakdown | ADR 0051 |
+| The tables of figures | One table of figures, a table of fiscal years, a table of share counts, and views | ADR 0052 |
+| What the load settles and reports | Code settles what needs no judgement; a mapping row, a person or an agent the rest; four checks stay | ADR 0053 |
 
 The figures that were read in companies' own reports while the statements came from EODHD are kept as test cases for the new sources: [`docs/readings/`](readings/README.md) and [`docs/statements.md`](statements.md).
 

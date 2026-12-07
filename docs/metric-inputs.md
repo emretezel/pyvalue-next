@@ -1,6 +1,6 @@
 # What the QARP screen reads
 
-- Status: **Decided by the author on 2026-12-07,** one choice at a time, after a draft of the same day. Not yet a decision record: it becomes one in part 3 of step 5 (ADR 0045) and replaces the list of 28 figures of ADR 0029. What a metric has to deal with is collected in `docs/metric-design-notes.md`; how the figures are read from the SEC's filings is in `docs/sec-tags.md`.
+- Status: **Decided by the author on 2026-12-07,** one choice at a time, after a draft of the same day, and recorded in ADR 0048, which replaces the list of 28 figures of ADR 0029. What a metric has to deal with is collected in `docs/metric-design-notes.md`; how the figures are read from the SEC's filings is in `docs/sec-tags.md`.
 - It names no tag and no source. The same list is read from every source.
 
 ## Why this list is written first
@@ -134,5 +134,5 @@ Each choice was put to the author with what the filings show, on 2026-12-07.
 
 ## What follows
 
-- The decision records of part 3 fix the names, the rules and the tables.
+- ADR 0048 to ADR 0053 record the figures, the mapping, the periods, the facts kept, the tables and the checks; part 3 builds them.
 - What each metric reads among the figures kept apart is decided when the metrics are designed; `docs/metric-design-notes.md` holds what was found for that step.

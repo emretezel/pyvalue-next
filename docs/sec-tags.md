@@ -1,6 +1,6 @@
 # What the SEC's tagged reports state, and how it meets what the metrics read
 
-- Status: **findings of 2026-12-07, and the proposal at the end as the author decided it the same day,** one point at a time. The findings are measurements. Where the author changed a point, its section says so. The decisions become the decision records of part 3.
+- Status: **findings of 2026-12-07, and the proposal at the end as the author decided it the same day,** one point at a time. The findings are measurements. Where the author changed a point, its section says so. The decisions are recorded in ADR 0048 to ADR 0053.
 - This is part 2 of step 5 (ADR 0045), the analysis of the saved filings. It follows the author's points of 2026-12-07: work from the metrics down ([`metric-inputs.md`](metric-inputs.md)) and from the tags up (this document).
 - No code and no table was changed. One-off scripts read the saved zips into a scratch database. The scripts are not in the repository; each section says how its numbers were measured.
 
