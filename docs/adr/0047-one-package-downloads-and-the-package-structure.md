@@ -1,6 +1,6 @@
 # ADR 0047: One package downloads, and the top level holds only what two packages share
 
-- Status: Accepted. Built on 2026-12-07 in the commits after this record.
+- Status: Accepted. Built on 2026-12-07 in four commits: `59e672a` (one package downloads, and the three tests), `8cb1877` (the decisions readers), `fd8044a` (the fund's filing) and `fe57dbe` (the load). Checked the same day: a database built from nothing has the same rows, output and report files before and after; the download fetches nothing new and writes the same two reports; the built package ships the same data files.
 - Date: 2026-12-07
 - Changes no decision of an earlier record. It moves modules. Earlier records name some of them by their old place and are left as they are; the table under **Where each module went** says where to find them.
 - Differs from ADR 0038 in one point: that record listed `pyvalue.http` and `pyvalue.saved_file` among the shared modules that stay at the top level. They move into `pyvalue.sources`.
@@ -114,7 +114,7 @@ The rule that should have caught it was in `CLAUDE.md` as two general sentences,
 - **The universe load depends on the sources package.** The sources package reads the universe from the database and never calls the load, so there is no circle.
 - **The shared download and save no longer take the error to raise.** They raise the sources' error. A download of the fund's filing that fails is therefore reported as a `SourceError`, where it was a `FilingError`. The line a person reads is the same. "This is not the pinned filing" stays a `FilingError`.
 - **"The host has no such document" is told apart for every host.** Before, a caller had to ask for it, and the one for OpenFIGI did not. Such an answer from OpenFIGI would now not be tried again. Its service has one address, so the case is not expected.
-- **The fund's filing is checked before it is written**, from the bytes that arrived. The copy of the temporary-file logic in the universe load is gone.
+- **The fund's filing is checked before it is written**, from the bytes that arrived. The copy of the temporary-file logic in the universe load is gone. When what arrives is not the pinned filing, not even the folder is made.
 - **`pyvalue.universe.funds` is definitions only**, and depends on nothing. It is the file a person edits each quarter.
 - **Earlier records name old paths.** They are records and stay as written.
 - **A new arrow between packages needs a change of the test that lists them.** That is the point: it is a decision, not a side effect.
