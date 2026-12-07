@@ -146,6 +146,8 @@ Of the statements only the download of the first source is built (see above). Th
 | What is kept as a fact | Also a main-statement line shown only split up, with its breakdown | ADR 0051 |
 | The tables of figures | One table of figures, a table of fiscal years, a table of share counts, and views | ADR 0052 |
 | What the load settles and reports | Code settles what needs no judgement; a mapping row, a person or an agent the rest; four checks stay | ADR 0053 |
+| The SEC's quarterly reports | Ten years, downloaded before the load is built | ADR 0054 |
+| How the load reads the SEC's reports and runs | Periods a report states; fiscal years and quarterly rows from year-to-date figures; one tag per figure; the mapping file's place and columns; one run from the files, all or nothing | ADR 0055 |
 
 The figures that were read in companies' own reports while the statements came from EODHD are kept as test cases for the new sources: [`docs/readings/`](readings/README.md) and [`docs/statements.md`](statements.md).
 

@@ -1,6 +1,6 @@
 # ADR 0051: A main-statement line shown only split up is kept as facts, with its breakdown
 
-- Status: Accepted. Nothing of it is built yet: `reported_fact` is created with the code that first fills it, in part 3 of step 5 (ADR 0045).
+- Status: Accepted. Nothing of it is built yet: `reported_fact` is created with the code that first fills it, in part 3 of step 5 (ADR 0045). ADR 0055 settles which breakdowns are added up: product or service, and class of share.
 - Date: 2026-12-07
 - Amends: ADR 0041's rule on what is kept as a fact, and its column `share_class`, which becomes the column `breakdown`. The rest of ADR 0041's `reported_fact` stands.
 - Goes with: ADR 0049, whose mapping decides which parts are added up.

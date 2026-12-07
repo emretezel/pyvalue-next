@@ -1,6 +1,6 @@
 # ADR 0047: One package downloads, and the top level holds only what two packages share
 
-- Status: Accepted. Built on 2026-12-07 in four commits: `59e672a` (one package downloads, and the three tests), `8cb1877` (the decisions readers), `fd8044a` (the fund's filing) and `fe57dbe` (the load). Checked the same day: a database built from nothing has the same rows, output and report files before and after; the download fetches nothing new and writes the same two reports; the built package ships the same data files.
+- Status: Accepted. Built on 2026-12-07 in four commits: `59e672a` (one package downloads, and the three tests), `8cb1877` (the decisions readers), `fd8044a` (the fund's filing) and `fe57dbe` (the load). Checked the same day: a database built from nothing has the same rows, output and report files before and after; the download fetches nothing new and writes the same two reports; the built package ships the same data files. ADR 0055 adds two arrows on 2026-12-07 (the statements package calls the database and the sources; the command line calls the statements package) and groups `pyvalue.db` by layer when the new tables arrive.
 - Date: 2026-12-07
 - Changes no decision of an earlier record. It moves modules. Earlier records name some of them by their old place and are left as they are; the table under **Where each module went** says where to find them.
 - Differs from ADR 0038 in one point: that record listed `pyvalue.http` and `pyvalue.saved_file` among the shared modules that stay at the top level. They move into `pyvalue.sources`.
