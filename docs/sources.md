@@ -268,12 +268,18 @@ The SEC's site adds one line to a web page as it serves it: a script tag of 109 
 | Other script tags in the pages | None in any of the 2,596 |
 | The SEC's page of the filing's documents | Has the tag too, in all 391 |
 | Tagged files, PDFs, the folder listing | Never: their sizes are as listed |
+| What the tag points at | A script on `www.sec.gov`: 708 KB of unreadable JavaScript on one line. It was fetched once to look at and was not run |
 
-The pages are kept as the SEC served them, which is the rule for every saved file (ADR 0045), so the tag is in the zips. Without it each page has exactly the size the SEC's listing states.
+**What it is for.** By its form, and by the name `bmak` that appears in it 41 times, it is the script with which the network that delivers the SEC's site tells people's browsers from programs (Akamai's bot detection, as far as I know; the SEC does not document it). The site puts the tag into every web page with a page body, whoever asks. The download never runs a script, so it is not affected.
+
+**The author's decision, 2026-12-07: "leave it."** The pages stay as the SEC served them, which is the rule for every saved file (ADR 0045), and the tag stays in the zips.
+
+- Without the tag each page has exactly the size the SEC's listing states.
+- The address inside the tag may change over time. The checksum of a saved web page therefore proves what was served on the day of the download, not byte for byte what was filed.
 
 ### What is open
 
-- **The script tag.** It is noise, not content, and it can be told apart exactly. Whether code removes it when a page is prepared for an agent, or already when the page is saved, is for the author to decide. Until then nothing reads the pages.
+- **What an agent is given.** The script tag is noise, not content, and can be told apart exactly. Whether code drops it when a page is prepared for an agent is decided with the form of the agents' work lists (ADR 0046). Until then nothing reads the pages.
 - **Statements in another filing.** Canadian National, Novo Nordisk, Genmab and Descartes file a yearly form that refers to statements filed elsewhere. The saved pages say where. Finding those filings is looked at in the analysis.
 - **Untagged foreign reports before 2018.** They are read from documents later, like every company without tagged data (ADR 0040).
 - **Two sources for one European company.** 79 European companies are found at the SEC, and the SEC comes before the European store (ADR 0041). 44 of them file their statements there under international standards, 32 under US rules, and 3 changed from one to the other. Whether the two stores give the same figures for the same year is compared in the analysis.
