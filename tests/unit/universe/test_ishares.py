@@ -9,8 +9,8 @@ import pytest
 
 from pyvalue.identifiers import is_valid_sedol
 from pyvalue.universe import FUNDS, FiledLine, HoldingLine, UniverseError, ishares_holdings
-from pyvalue.universe.funds import read_pinned_filing
 from pyvalue.universe.ishares import check_identifier_meaning, sedol_of
+from pyvalue.universe.sec import read_pinned_filing
 
 # A made-up SEDOL with a correct check digit, and the CUSIP of a US line.
 _SEDOL: str = "B000010"

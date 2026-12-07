@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from pyvalue.universe import FiledLine, FilingError
-from pyvalue.universe.nport import read_filing
+from pyvalue.universe.nport import parse_filing, read_filing
 
 _NAMESPACE: str = "http://www.sec.gov/edgar/nport"
 
@@ -443,3 +443,20 @@ def test_a_missing_file_is_refused(tmp_path: Path) -> None:
     """A path that does not exist is reported in pyvalue's own words."""
     with pytest.raises(FilingError, match="cannot read the filing"):
         read_filing(tmp_path / "absent.xml")
+
+
+def test_a_filing_is_read_from_its_bytes_as_from_its_file(nport_samples: Path) -> None:
+    """ADR 0047: a download is checked from the bytes that arrived, before it is written."""
+    path = nport_samples / "URTH.xml"
+
+    assert parse_filing(path.read_bytes(), "the answer") == read_filing(path)
+
+
+def test_bytes_that_are_no_filing_are_refused_with_where_they_came_from() -> None:
+    """The message names the address, since there is no file to name."""
+    address = "https://www.sec.gov/Archives/x.xml"
+
+    with pytest.raises(FilingError, match=f"cannot read the filing {address}"):
+        parse_filing(b"<html><body>cut off", address)
+    with pytest.raises(FilingError, match=f"{address} is not an N-PORT filing"):
+        parse_filing(b"<html><body>Not found</body></html>", address)

@@ -11,10 +11,12 @@ import pytest
 from pyvalue.sources import DEFAULT_REPORTS_DIR, DEFAULT_SOURCES_DIR, SourceError
 from pyvalue.sources.store import (
     filing_file,
+    funds_folder,
     list_file,
     read_packed,
     safe_part,
     save_packed,
+    save_whole,
     unpacked,
 )
 
@@ -119,3 +121,67 @@ def test_a_saved_file_that_cannot_be_read_names_itself(tmp_path: Path) -> None:
     (tmp_path / "plain.gz").write_bytes(b"not gzip")
     with pytest.raises(SourceError, match="plain.gz"):
         read_packed(tmp_path / "plain.gz")
+
+
+def test_the_filings_of_funds_have_their_own_folder(tmp_path: Path) -> None:
+    """ADR 0045, ADR 0047: the third shape under a source, and the store is who knows it."""
+    assert funds_folder(tmp_path, "sec") == tmp_path / "sec" / "funds"
+    with pytest.raises(SourceError, match="cannot be used as a file or folder name"):
+        funds_folder(tmp_path, "../elsewhere")
+
+
+def test_the_bytes_are_kept_under_the_final_name(tmp_path: Path) -> None:
+    """What was given is what is read back, byte for byte."""
+    destination = tmp_path / "answer.json"
+
+    save_whole(b'{"Code": "ALFA"}', destination)
+
+    assert destination.read_bytes() == b'{"Code": "ALFA"}'
+
+
+def test_the_folder_is_created_when_it_is_missing(tmp_path: Path) -> None:
+    """A first download has no folder to write into yet."""
+    destination = tmp_path / "sec" / "0000320193" / "report.xml"
+
+    save_whole(b"payload", destination)
+
+    assert destination.read_bytes() == b"payload"
+
+
+def test_a_file_that_is_there_is_replaced(tmp_path: Path) -> None:
+    """Whether an answer may replace a saved one is the caller's decision, made before."""
+    destination = tmp_path / "answer.json"
+    destination.write_bytes(b"old")
+
+    save_whole(b"new", destination)
+
+    assert destination.read_bytes() == b"new"
+
+
+def test_no_temporary_file_stays_behind(tmp_path: Path) -> None:
+    """The temporary name exists only while the bytes are written."""
+    save_whole(b"payload", tmp_path / "answer.json")
+
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["answer.json"]
+
+
+def test_a_file_that_cannot_be_written_is_reported_by_name(tmp_path: Path) -> None:
+    """The message names the file."""
+    blocker = tmp_path / "sec"
+    blocker.write_text("a file where the folder should be", encoding="utf-8")
+
+    with pytest.raises(SourceError, match=r"cannot save .*answer\.json"):
+        save_whole(b"payload", blocker / "answer.json")
+
+
+def test_a_failed_save_keeps_the_file_that_was_there(tmp_path: Path) -> None:
+    """The final name is touched only by the rename, which did not happen."""
+    destination = tmp_path / "answer.json"
+    destination.write_bytes(b"old")
+    # A folder under the temporary name makes the write fail before the rename.
+    (tmp_path / "answer.json.part").mkdir()
+
+    with pytest.raises(SourceError, match="cannot save"):
+        save_whole(b"new", destination)
+
+    assert destination.read_bytes() == b"old"

@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 from pyvalue.db import Database
+from pyvalue.sources import SourceError
 from pyvalue.universe import (
     DEFAULT_FILINGS_DIR,
     DEFAULT_OUTPUT_DIR,
@@ -33,6 +34,7 @@ from pyvalue.universe import (
     load_universe,
 )
 from pyvalue.universe.additions import packaged_additions
+from pyvalue.universe.sec import filing_address
 
 _CONTACT: str = "Sample Person sample@example.org"
 
@@ -238,7 +240,7 @@ def test_a_missing_filing_is_downloaded_once_and_kept(
     (ADR 0044).
     """
     filings_dir = tmp_path / "sec"
-    by_url = {fund.filing_url: nport_samples / f"{fund.code}.xml" for fund in FUNDS}
+    by_url = {filing_address(fund): nport_samples / f"{fund.code}.xml" for fund in FUNDS}
     calls: list[tuple[str, str]] = []
 
     def fetch(url: str, user_agent: str) -> bytes:
@@ -250,7 +252,7 @@ def test_a_missing_filing_is_downloaded_once_and_kept(
     )
 
     assert outcome.downloaded == FUNDS
-    assert calls == [(fund.filing_url, _CONTACT) for fund in FUNDS]
+    assert calls == [(filing_address(fund), _CONTACT) for fund in FUNDS]
     assert [url.split("/")[2] for url, _ in calls] == ["www.sec.gov"]
     assert sorted(path.name for path in filings_dir.iterdir()) == sorted(
         fund.filing_file_name for fund in FUNDS
@@ -271,9 +273,9 @@ def test_a_failed_download_stops_the_run_before_the_database_is_touched(
     """No filing, no load: the tables stay empty and no output is written."""
 
     def fetch(url: str, user_agent: str) -> bytes:
-        raise FilingError(f"cannot download {url}: no network")
+        raise SourceError(f"cannot download {url}: no network")
 
-    with pytest.raises(FilingError, match="no network"):
+    with pytest.raises(SourceError, match="no network"):
         load_universe(
             database, tmp_path / "sec", tmp_path / "universe", lambda: _CONTACT, fetch, additions=()
         )

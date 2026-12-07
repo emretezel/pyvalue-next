@@ -1,7 +1,7 @@
-"""Tests for ``pyvalue.universe.sec``: downloading a pinned filing.
+"""Tests for ``pyvalue.universe.sec``: the address, the download and the check of the pinned filing.
 
 No test here touches the network: the download is tested against a stand-in
-fetch. The request itself is tested in ``test_http.py``.
+fetch. The request itself is tested with ``pyvalue.sources``, which makes it.
 
 Author: Emre Tezel
 """
@@ -11,10 +11,25 @@ from pathlib import Path
 
 import pytest
 
+from pyvalue.sources import SourceError
 from pyvalue.universe import FUNDS, FilingError
-from pyvalue.universe.sec import download_filing
+from pyvalue.universe.sec import download_filing, filing_address, read_pinned_filing
 
 _CONTACT: str = "Sample Person sample@example.org"
+
+
+def test_the_address_is_the_permanent_one_at_the_sec() -> None:
+    """Registrant number without leading zeros, filing number without dashes.
+
+    The number of a filing begins with the number of whoever sent it in, which
+    for this fund is a filing agent and not the registrant. The address needs
+    the registrant's.
+    """
+    (fund,) = FUNDS
+
+    assert filing_address(fund) == (
+        "https://www.sec.gov/Archives/edgar/data/930667/000100472626010092/primary_doc.xml"
+    )
 
 
 def test_a_download_is_kept_under_its_final_name(tmp_path: Path, nport_samples: Path) -> None:
@@ -29,7 +44,7 @@ def test_a_download_is_kept_under_its_final_name(tmp_path: Path, nport_samples: 
 
     download_filing(fund, destination, _CONTACT, fetch)
 
-    assert calls == [(fund.filing_url, _CONTACT)]
+    assert calls == [(filing_address(fund), _CONTACT)]
     assert destination.read_bytes() == (nport_samples / "URTH.xml").read_bytes()
     assert sorted(path.name for path in destination.parent.iterdir()) == [fund.filing_file_name]
 
@@ -55,7 +70,11 @@ def _another_funds_filing(samples: Path) -> bytes:
 def test_an_answer_that_is_not_the_pinned_filing_is_not_kept(
     tmp_path: Path, nport_samples: Path, answer: Callable[[Path], bytes]
 ) -> None:
-    """An error page or a wrong document must never get the filing's name."""
+    """An error page or a wrong document must never get the filing's name.
+
+    It is checked before anything is written (ADR 0047), so not even the
+    folder is made.
+    """
     fund = FUNDS[0]
     destination = tmp_path / "sec" / fund.filing_file_name
 
@@ -67,7 +86,7 @@ def test_an_answer_that_is_not_the_pinned_filing_is_not_kept(
     ):
         download_filing(fund, destination, _CONTACT, fetch)
 
-    assert list(destination.parent.iterdir()) == []
+    assert not destination.parent.exists()
 
 
 def test_a_failed_fetch_leaves_nothing_behind(tmp_path: Path) -> None:
@@ -76,9 +95,9 @@ def test_a_failed_fetch_leaves_nothing_behind(tmp_path: Path) -> None:
     destination = tmp_path / "sec" / fund.filing_file_name
 
     def fetch(url: str, user_agent: str) -> bytes:
-        raise FilingError("cannot download: no network")
+        raise SourceError("cannot download: no network")
 
-    with pytest.raises(FilingError, match="no network"):
+    with pytest.raises(SourceError, match="no network"):
         download_filing(fund, destination, _CONTACT, fetch)
 
     assert not destination.parent.exists()
@@ -93,5 +112,53 @@ def test_a_folder_that_cannot_be_made_is_reported(tmp_path: Path, nport_samples:
     def fetch(url: str, user_agent: str) -> bytes:
         return (nport_samples / "URTH.xml").read_bytes()
 
-    with pytest.raises(FilingError, match="cannot save the URTH filing"):
+    with pytest.raises(SourceError, match=r"cannot save .*URTH_0001004726-26-010092\.xml"):
         download_filing(fund, blocker / fund.filing_file_name, _CONTACT, fetch)
+
+
+def test_a_file_that_is_the_pinned_filing_is_read(filings_dir: Path) -> None:
+    """The sample filing carries the series id and the date of the pin."""
+    (fund,) = FUNDS
+
+    assert len(read_pinned_filing(filings_dir / fund.filing_file_name, fund)) == 31
+
+
+def test_a_file_of_another_fund_is_refused(filings_dir: Path) -> None:
+    """A filing saved under the wrong name must not be loaded as that fund."""
+    (fund,) = FUNDS
+    path = filings_dir / fund.filing_file_name
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "<seriesId>S000035395</seriesId>", "<seriesId>S000099999</seriesId>"
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(
+        FilingError, match="is not the pinned URTH filing: it states fund S000099999"
+    ):
+        read_pinned_filing(path, fund)
+
+
+def test_a_file_for_another_holdings_date_is_refused(filings_dir: Path) -> None:
+    """An older or newer filing of the right fund is still not the pinned one."""
+    (fund,) = FUNDS
+    path = filings_dir / fund.filing_file_name
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "<repPdDate>2026-08-31</repPdDate>", "<repPdDate>2026-05-31</repPdDate>"
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(FilingError, match="holdings date 2026-05-31, where .* 2026-08-31"):
+        read_pinned_filing(path, fund)
+
+
+def test_a_file_that_is_no_filing_is_refused(tmp_path: Path) -> None:
+    """The reader's own refusal passes through unchanged."""
+    path = tmp_path / "page.xml"
+    path.write_text("<html><body>Not found</body></html>", encoding="utf-8")
+
+    with pytest.raises(FilingError, match="is not an N-PORT filing"):
+        read_pinned_filing(path, FUNDS[0])

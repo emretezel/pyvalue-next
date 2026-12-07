@@ -1,41 +1,70 @@
-"""Download a pinned filing from the SEC.
+"""The fund's pinned filing: where it is, its download, and the check that a file is it.
 
-The request itself is made by ``pyvalue.sec_site``, the one place that sends
-the contact string the SEC asks for. This module adds what the universe load
-needs around it: its own error, and a filing that is kept only if it is the
-pinned one.
+The request and the save are made by ``pyvalue.sources``, the one package
+that downloads (ADR 0047): its SEC module sends the contact string, and its
+store keeps a file whole or not at all. What is the universe load's own is
+here: which filing is the pinned one, and that nothing else is ever kept or
+read under its name.
 
 Author: Emre Tezel
 """
 
-import contextlib
-from collections.abc import Callable
 from pathlib import Path
 
-from pyvalue import sec_site
+from pyvalue.sources.sec.folder import folder_address
+from pyvalue.sources.sec.source import Fetch
+from pyvalue.sources.sec.source import fetch as fetch_from_sec
+from pyvalue.sources.store import save_whole
 from pyvalue.universe.errors import FilingError
-from pyvalue.universe.funds import FundDefinition, read_pinned_filing
+from pyvalue.universe.funds import FundDefinition
+from pyvalue.universe.nport import FiledLine, Filing, parse_filing, read_filing
 
-# What fetches a URL: (url, contact string) -> the bytes of the response. A
-# parameter of this type lets tests stand in for the network.
-type Fetch = Callable[[str, str], bytes]
+# The name of the holdings document in the folder of every filing of the form.
+_HOLDINGS_DOCUMENT: str = "primary_doc.xml"
 
 
-def fetch_from_sec(url: str, user_agent: str) -> bytes:
-    """Fetch one document from ``www.sec.gov``.
+def filing_address(fund: FundDefinition) -> str:
+    """Return the permanent address of the pinned filing's holdings document.
 
-    Args:
-        url: An ``https://www.sec.gov/`` address.
-        user_agent: The contact string the SEC asks for.
+    The number of a filing begins with the number of whoever sent it in, which
+    may be a filing agent. The address needs the registrant's number.
+    """
+    return folder_address(str(fund.registrant_cik), fund.filing_number) + _HOLDINGS_DOCUMENT
 
-    Returns:
-        The document's bytes, decompressed.
+
+def _pinned_lines(filing: Filing, fund: FundDefinition, where: str) -> tuple[FiledLine, ...]:
+    """Return the lines of a filing, having made sure it is the fund's pinned one.
 
     Raises:
-        FilingError: If the address is not on ``www.sec.gov`` over HTTPS, or
-            the download fails.
+        FilingError: If the filing states another fund or another holdings
+            date than the definition.
     """
-    return sec_site.fetch_from_sec(url, user_agent, FilingError)
+    if filing.series_id != fund.series_id or filing.holdings_date != fund.holdings_date:
+        raise FilingError(
+            f"{where} is not the pinned {fund.code} filing: it states fund "
+            f"{filing.series_id} and holdings date {filing.holdings_date.isoformat()}, where "
+            f"{fund.series_id} and {fund.holdings_date.isoformat()} are expected"
+        )
+    return filing.lines
+
+
+def read_pinned_filing(path: Path, fund: FundDefinition) -> tuple[FiledLine, ...]:
+    """Read a filing file and make sure it is the fund's pinned filing.
+
+    Args:
+        path: The local file.
+        fund: The fund whose pinned filing the file is supposed to be.
+
+    Returns:
+        Every line of the filing.
+
+    Raises:
+        FilingError: If the file cannot be read as a filing, or it states
+            another fund or another holdings date than the definition. That
+            catches a file saved under the wrong name and an error page saved
+            in place of a filing.
+    """
+    return _pinned_lines(read_filing(path), fund, str(path))
 
 
 def download_filing(
@@ -43,10 +72,10 @@ def download_filing(
 ) -> None:
     """Download a fund's pinned filing and keep it only if it is that filing.
 
-    The document is written under a temporary name, read back and checked
-    against the pin, and only then given its final name. So a file with the
-    final name is always a complete, verified filing, even if the download was
-    interrupted or the SEC answered with an error page.
+    What arrives is checked against the pin before anything is written, and
+    then saved whole or not at all. So a file with the final name is always a
+    complete, verified filing, even if the download was interrupted or the SEC
+    answered with an error page.
 
     Args:
         fund: The fund whose pinned filing is downloaded.
@@ -55,29 +84,17 @@ def download_filing(
         fetch: What performs the request. Tests pass their own.
 
     Raises:
-        FilingError: If the download fails, the file cannot be written, or
-            what arrived is not the pinned filing.
+        SourceError: If the download fails or the file cannot be written.
+        FilingError: If what arrived is not the pinned filing.
     """
-    body = fetch(fund.filing_url, user_agent)
-    partial = destination.with_name(destination.name + ".part")
+    address = filing_address(fund)
+    body = fetch(address, user_agent)
     try:
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        partial.write_bytes(body)
-        try:
-            read_pinned_filing(partial, fund)
-        except FilingError as error:
-            # The reader's message names the temporary file, which is about to
-            # be removed. Say where the document came from instead.
-            raise FilingError(
-                f"{fund.filing_url} did not return the pinned {fund.code} filing; nothing was kept"
-            ) from error
-        partial.replace(destination)
-    except OSError as error:
+        _pinned_lines(parse_filing(body, address), fund, address)
+    except FilingError as error:
+        # The reader says what is wrong with the document. What the person
+        # running the load needs to know first is that nothing was kept.
         raise FilingError(
-            f"cannot save the {fund.code} filing to {destination}: {error}"
+            f"{address} did not return the pinned {fund.code} filing; nothing was kept"
         ) from error
-    finally:
-        # The temporary file must not stay, whatever happened. If it cannot be
-        # removed either, the error already on its way is the one to report.
-        with contextlib.suppress(OSError):
-            partial.unlink(missing_ok=True)
+    save_whole(body, destination)

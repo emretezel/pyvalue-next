@@ -133,7 +133,7 @@ def _other_identifier(holding: ET.Element) -> str | None:
     return element.get("value", "").strip() or None
 
 
-def _category(holding: ET.Element, number: int, path: Path) -> tuple[str, str | None]:
+def _category(holding: ET.Element, number: int, where: str) -> tuple[str, str | None]:
     """Read a line's asset category.
 
     The form states it in one of two ways: by a plain element holding one of
@@ -143,7 +143,7 @@ def _category(holding: ET.Element, number: int, path: Path) -> tuple[str, str | 
     Args:
         holding: The line.
         number: The line's position, for the error message.
-        path: The filing, for the error message.
+        where: Where the filing comes from, for the error message.
 
     Returns:
         The code, and the label when the conditional element gave one.
@@ -157,11 +157,11 @@ def _category(holding: ET.Element, number: int, path: Path) -> tuple[str, str | 
     element = holding.find(_NS + "assetConditional")
     code = "" if element is None else element.get("assetCat", "").strip()
     if element is None or not code:
-        raise FilingError(f"{path}: line {number} has no asset category")
+        raise FilingError(f"{where}: line {number} has no asset category")
     return code, element.get("desc", "").strip() or None
 
 
-def _currency(holding: ET.Element, number: int, path: Path) -> str:
+def _currency(holding: ET.Element, number: int, where: str) -> str:
     """Read the currency a line is held in.
 
     A line held in US dollars states it in a plain element. Any other line
@@ -172,19 +172,19 @@ def _currency(holding: ET.Element, number: int, path: Path) -> str:
         conditional = holding.find(_NS + "currencyConditional")
         currency = None if conditional is None else conditional.get("curCd", "").strip() or None
     if currency is None:
-        raise FilingError(f"{path}: line {number} has no currency")
+        raise FilingError(f"{where}: line {number} has no currency")
     return currency
 
 
-def _line(holding: ET.Element, number: int, path: Path) -> FiledLine:
+def _line(holding: ET.Element, number: int, where: str) -> FiledLine:
     """Read one holding."""
     issuer_name = _text(holding, "name")
     if issuer_name is None:
-        raise FilingError(f"{path}: line {number} has no issuer name")
+        raise FilingError(f"{where}: line {number} has no issuer name")
 
     # The form also states an issuer type (a company, a registered fund) and
     # a country. Neither is read: nothing uses them (ADR 0022, ADR 0044).
-    category, category_label = _category(holding, number, path)
+    category, category_label = _category(holding, number, where)
     cusip = _applicable(holding, "cusip")
 
     return FiledLine(
@@ -197,7 +197,56 @@ def _line(holding: ET.Element, number: int, path: Path) -> FiledLine:
         category=category,
         category_label=category_label,
         other_identifier=_other_identifier(holding),
-        currency=_currency(holding, number, path),
+        currency=_currency(holding, number, where),
+    )
+
+
+def parse_filing(body: bytes, where: str) -> Filing:
+    """Read a holdings filing from its bytes.
+
+    A download is checked this way before it is written, so that only a
+    real filing ever gets a file (ADR 0047).
+
+    Args:
+        body: The filing's ``primary_doc.xml`` as the SEC serves it.
+        where: Where the bytes come from, a file or an address, for the
+            error messages.
+
+    Returns:
+        The fund's series id, the holdings date and every line.
+
+    Raises:
+        FilingError: If the bytes are not an N-PORT filing, or lack something
+            every filing has.
+    """
+    try:
+        # The standard parser does not fetch anything a document points at,
+        # and the bytes come from sec.gov only (see pyvalue.universe.sec).
+        root = ET.fromstring(body)
+    except ET.ParseError as error:
+        raise FilingError(f"cannot read the filing {where}: {error}") from error
+    if root.tag != _NS + "edgarSubmission":
+        raise FilingError(f"{where} is not an N-PORT filing")
+
+    general = root.find(f"{_NS}formData/{_NS}genInfo")
+    series_id = None if general is None else _text(general, "seriesId")
+    stated_date = None if general is None else _text(general, "repPdDate")
+    if series_id is None or stated_date is None:
+        raise FilingError(f"{where} does not state its fund and its holdings date")
+    try:
+        holdings_date = date.fromisoformat(stated_date)
+    except ValueError as error:
+        raise FilingError(f"{where}: the holdings date '{stated_date}' is not a date") from error
+
+    holdings = root.findall(f"{_NS}formData/{_NS}invstOrSecs/{_NS}invstOrSec")
+    if not holdings:
+        raise FilingError(f"{where} holds no lines")
+    return Filing(
+        series_id=series_id,
+        holdings_date=holdings_date,
+        lines=tuple(
+            _line(holding, number, where) for number, holding in enumerate(holdings, start=1)
+        ),
     )
 
 
@@ -215,31 +264,7 @@ def read_filing(path: Path) -> Filing:
             lacks something every filing has.
     """
     try:
-        # The standard parser does not fetch anything a document points at,
-        # and the files come from sec.gov only (see pyvalue.universe.sec).
-        root = ET.parse(path).getroot()
-    except (OSError, ET.ParseError) as error:
+        body = path.read_bytes()
+    except OSError as error:
         raise FilingError(f"cannot read the filing {path}: {error}") from error
-    if root.tag != _NS + "edgarSubmission":
-        raise FilingError(f"{path} is not an N-PORT filing")
-
-    general = root.find(f"{_NS}formData/{_NS}genInfo")
-    series_id = None if general is None else _text(general, "seriesId")
-    stated_date = None if general is None else _text(general, "repPdDate")
-    if series_id is None or stated_date is None:
-        raise FilingError(f"{path} does not state its fund and its holdings date")
-    try:
-        holdings_date = date.fromisoformat(stated_date)
-    except ValueError as error:
-        raise FilingError(f"{path}: the holdings date '{stated_date}' is not a date") from error
-
-    holdings = root.findall(f"{_NS}formData/{_NS}invstOrSecs/{_NS}invstOrSec")
-    if not holdings:
-        raise FilingError(f"{path} holds no lines")
-    return Filing(
-        series_id=series_id,
-        holdings_date=holdings_date,
-        lines=tuple(
-            _line(holding, number, path) for number, holding in enumerate(holdings, start=1)
-        ),
-    )
+    return parse_filing(body, str(path))

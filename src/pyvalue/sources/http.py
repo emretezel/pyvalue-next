@@ -12,8 +12,9 @@ It is as strict about what it says. A message names the address and the cause
 and nothing that was sent: no header, and none of the secret parts of an
 address (a source that takes an API key in the address itself gets it there).
 
-The module lives outside every component, like ``pyvalue.errors``, so that
-each component can download without depending on another.
+No other module of pyvalue imports the network libraries, and a test holds
+that (ADR 0047). A component that needs a download asks ``pyvalue.sources``
+for it, so there is one place that decides where a request may go.
 
 Author: Emre Tezel
 """
@@ -28,7 +29,7 @@ from collections.abc import Mapping
 from email.message import Message
 from typing import IO
 
-from pyvalue.errors import PyvalueError
+from pyvalue.sources.errors import NotAtSourceError, SourceError
 
 # A holdings filing of a broad fund is up to about ten megabytes.
 _TIMEOUT_SECONDS: float = 120.0
@@ -82,10 +83,8 @@ def fetch_https(
     url: str,
     host: str,
     headers: Mapping[str, str],
-    error: type[PyvalueError],
     *,
     secret_query: Mapping[str, str] | None = None,
-    not_found: type[PyvalueError] | None = None,
     body: bytes | None = None,
 ) -> bytes:
     """Fetch one document from one host over HTTPS.
@@ -95,14 +94,8 @@ def fetch_https(
         host: The only host the address may be on.
         headers: The request headers. ``Accept-Encoding: gzip`` is added, and
             a compressed answer is unpacked.
-        error: The error to raise. Each caller has its own, so that a failed
-            download reads as what it is: a filing that could not be had, a
-            source that did not answer.
         secret_query: Query parts that are added to the address for the
             request and appear in no message, such as a source's API key.
-        not_found: The error to raise when the host answers that it has no
-            document at the address. Without it, that is a failed download
-            like any other.
         body: What to send with the request. With a body the request is a
             POST, which is how a lookup service takes its question; the
             caller says what the body is in ``headers``. Without one it is
@@ -112,15 +105,17 @@ def fetch_https(
         The document's bytes, decompressed.
 
     Raises:
-        PyvalueError: Of the class given as ``error`` (or as ``not_found``),
-            if the address is not on ``host`` over HTTPS, or the download
-            fails. The message names ``url`` and the cause, and never a
-            header or a secret query part.
+        NotAtSourceError: If the host answers that it has no document at the
+            address. That is an answer, not a fault: asking again gives the
+            same.
+        SourceError: If the address is not on ``host`` over HTTPS, or the
+            download fails for any other reason. The message names ``url``
+            and the cause, and never a header or a secret query part.
     """
     secrets: Mapping[str, str] = secret_query or {}
     address = urllib.parse.urlsplit(url)
     if address.scheme != "https" or address.hostname != host:
-        raise error(f"refusing to fetch {url}: only https://{host}/ is allowed")
+        raise SourceError(f"refusing to fetch {url}: only https://{host}/ is allowed")
     target = url
     if secrets:
         # urlencode escapes every character that could break the address or
@@ -144,13 +139,11 @@ def fetch_https(
         # what a cut-off or damaged compressed body raises; HTTPException is
         # what the standard library raises for an address or an answer it
         # cannot handle. None of them carries the request headers.
-        kind = error
-        if (
-            not_found is not None
-            and isinstance(failure, urllib.error.HTTPError)
-            and failure.code == _NOT_FOUND
-        ):
-            kind = not_found
+        # "No such document" is an answer, not a fault. It is told apart so
+        # that a download does not ask for the same document again.
+        kind: type[SourceError] = SourceError
+        if isinstance(failure, urllib.error.HTTPError) and failure.code == _NOT_FOUND:
+            kind = NotAtSourceError
         message = f"cannot download {url}: {_without(str(failure), secrets)}"
         if secrets:
             # The cause is not chained: its own text may quote the address

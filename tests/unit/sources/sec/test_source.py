@@ -1,4 +1,4 @@
-"""Tests for ``pyvalue.sources.sec.source``: how the sources component asks the SEC.
+"""Tests for ``pyvalue.sources.sec.source``: the one place that asks the SEC.
 
 No test reaches the network: the request level is replaced by a stand-in.
 
@@ -72,7 +72,7 @@ def _answered(status: int) -> urllib.error.HTTPError:
 
 
 def test_the_contact_string_is_sent_to_the_sec(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Through the one shared function, as the User-Agent."""
+    """The SEC asks for it in exactly this header."""
     opener = _install(monkeypatch, _Response(b"{}"))
 
     assert source.fetch(_URL, _CONTACT) == b"{}"
@@ -104,14 +104,48 @@ def test_every_other_failure_is_one_to_try_again(
     assert _CONTACT not in str(raised.value)
 
 
-def test_no_other_host_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Not even another server of the SEC."""
+def test_the_only_host_of_the_contact_string_is_the_sec() -> None:
+    """A change of this constant is a change of where personal data may go."""
+    assert source.SEC_HOST == "www.sec.gov"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        pytest.param(
+            "https://www.ishares.com/us/products/239696/holdings.csv", id="a fund sponsor's host"
+        ),
+        pytest.param(
+            "https://data.sec.gov/submissions/CIK0000001001.json", id="another server of the SEC"
+        ),
+        pytest.param("https://example.org/Archives/primary_doc.xml", id="other host"),
+        pytest.param("http://www.sec.gov/Archives/primary_doc.xml", id="no https"),
+        pytest.param("https://www.sec.gov.example.org/primary_doc.xml", id="look-alike host"),
+        pytest.param("https://sec.gov@example.org/primary_doc.xml", id="host hidden as a user"),
+    ],
+)
+def test_the_contact_string_goes_nowhere_but_the_sec(
+    monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    """Not to another server of the SEC, nor to the sponsor whose fund the load reads."""
     opener = _install(monkeypatch, _Response(b""))
 
     with pytest.raises(SourceError, match="refusing to fetch"):
-        source.fetch("https://data.sec.gov/submissions/CIK0000001001.json", _CONTACT)
+        source.fetch(url, _CONTACT)
 
     assert opener.requests == []
+
+
+def test_a_failed_download_names_the_address_and_never_the_contact_string(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """What the command line prints names the address, not the person."""
+    _install(monkeypatch, urllib.error.URLError("no route to host"))
+
+    with pytest.raises(SourceError, match="cannot download https://www.sec.gov/") as raised:
+        source.fetch(_URL, _CONTACT)
+
+    assert _CONTACT not in str(raised.value)
 
 
 def test_the_pace_stays_well_inside_what_the_sec_allows() -> None:

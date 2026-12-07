@@ -155,3 +155,155 @@ def test_a_repository_is_named_after_its_table() -> None:
         expected = "".join(part.capitalize() for part in repository.table.split("_")) + "Repository"
 
         assert repository.__name__ == expected
+
+
+# --- The package structure (ADR 0047) --------------------------------------------------------
+
+# The libraries that make a request. One module may import them.
+_NETWORK_LIBRARIES: frozenset[str] = frozenset({"urllib.request", "http.client", "socket"})
+_THE_MODULE_THAT_DOWNLOADS: Path = _SOURCE / "sources" / "http.py"
+
+# Which package may call which. An arrow is added here on purpose and never as
+# a side effect of a change elsewhere: a new one is a decision (ADR 0047).
+_ARROWS: dict[str, frozenset[str]] = {
+    "cli": frozenset({"db", "sources", "universe"}),
+    "universe": frozenset({"db", "sources"}),
+    "sources": frozenset({"db"}),
+    "db": frozenset(),
+    "statements": frozenset(),
+}
+
+# The one module at the top level that a single package uses: the settings
+# are read where a command starts.
+_USED_BY_ONE_PACKAGE_ON_PURPOSE: frozenset[str] = frozenset({"config"})
+
+
+def _imported_names(module: Path) -> set[str]:
+    """Return every dotted name a module imports, a relative import written out in full.
+
+    ``from a.b import c`` gives both ``a.b`` and ``a.b.c``, because ``c`` may
+    be a module.
+    """
+    tree = ast.parse(module.read_text(encoding="utf-8"), filename=str(module))
+    package = ("pyvalue", *module.relative_to(_SOURCE).parts[:-1])
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            # One dot is the module's own package, each further dot one level up.
+            base = ".".join(package[: len(package) - (node.level - 1)]) if node.level else ""
+            name = ".".join(part for part in (base, node.module or "") if part)
+            found.add(name)
+            found.update(f"{name}.{alias.name}" for alias in node.names)
+    return found
+
+
+def _packages() -> set[str]:
+    """Return the packages directly under ``pyvalue``."""
+    return {path.name for path in _SOURCE.iterdir() if (path / "__init__.py").is_file()}
+
+
+def _top_level_modules() -> set[str]:
+    """Return the modules directly under ``pyvalue``, its own ``__init__`` aside."""
+    return {path.stem for path in _SOURCE.glob("*.py") if path.stem != "__init__"}
+
+
+def _uses() -> dict[str, set[str]]:
+    """Return, for each package and each top-level module, the others it imports."""
+    parts = _packages() | _top_level_modules()
+    uses: dict[str, set[str]] = {part: set() for part in parts}
+    for module in sorted(_SOURCE.rglob("*.py")):
+        relative = module.relative_to(_SOURCE).parts
+        own = relative[0] if len(relative) > 1 else module.stem
+        if own not in parts:
+            # The package's own ``__init__``, which imports nothing of pyvalue.
+            continue
+        for name in _imported_names(module):
+            pieces = name.split(".")
+            if pieces[0] == "pyvalue" and len(pieces) > 1 and pieces[1] in parts - {own}:
+                uses[own].add(pieces[1])
+    return uses
+
+
+def test_only_one_module_imports_the_network_libraries() -> None:
+    """One package downloads: every request goes through ``pyvalue.sources.http``."""
+    offenders = [
+        str(module.relative_to(_REPO_ROOT))
+        for module in sorted(_SOURCE.rglob("*.py"))
+        if module != _THE_MODULE_THAT_DOWNLOADS and _imported_names(module) & _NETWORK_LIBRARIES
+    ]
+
+    assert offenders == [], (
+        f"a network library is imported outside pyvalue.sources.http: {offenders}"
+    )
+
+
+def test_the_network_check_can_see_an_import() -> None:
+    """Guard the guard: the module that downloads must be seen importing them."""
+    assert _imported_names(_THE_MODULE_THAT_DOWNLOADS) & _NETWORK_LIBRARIES
+
+
+def test_a_module_at_the_top_level_is_needed_by_two_packages() -> None:
+    """What one package alone uses belongs inside that package.
+
+    A package needs a top-level module when it imports it, or imports another
+    top-level module that needs it. This is the check that would have caught
+    the shared modules left at the top when their other users were deleted.
+    """
+    uses = _uses()
+    top = _top_level_modules()
+    needed_by: dict[str, set[str]] = {module: set() for module in top}
+    for package in _packages():
+        reached: set[str] = set()
+        waiting = sorted(uses[package] & top)
+        while waiting:
+            module = waiting.pop()
+            if module not in reached:
+                reached.add(module)
+                waiting.extend(sorted(uses[module] & top))
+        for module in reached:
+            needed_by[module].add(package)
+
+    alone = {
+        module: sorted(packages)
+        for module, packages in sorted(needed_by.items())
+        if len(packages) < 2 and module not in _USED_BY_ONE_PACKAGE_ON_PURPOSE
+    }
+    assert alone == {}, f"top-level modules that fewer than two packages need: {alone}"
+    # The exception is still one: when a second package reads the settings,
+    # the module has earned its place and comes off the list.
+    assert {module: needed_by[module] for module in _USED_BY_ONE_PACKAGE_ON_PURPOSE} == {
+        "config": {"cli"}
+    }
+
+
+def test_packages_call_each_other_only_along_the_agreed_arrows() -> None:
+    """Command line, then the universe load and the sources, then the database."""
+    uses = _uses()
+    packages = _packages()
+
+    assert packages == set(_ARROWS), "a package was added or removed: say here what it may call"
+    wrong = {
+        package: sorted((uses[package] & packages) - _ARROWS[package])
+        for package in sorted(packages)
+        if (uses[package] & packages) - _ARROWS[package]
+    }
+    assert wrong == {}, f"imports between packages that no arrow allows: {wrong}"
+
+
+def test_a_module_at_the_top_level_imports_no_package() -> None:
+    """What is shared depends on nothing but what else is shared."""
+    uses = _uses()
+    wrong = {
+        module: sorted(uses[module] & _packages())
+        for module in sorted(_top_level_modules())
+        if uses[module] & _packages()
+    }
+
+    assert wrong == {}, f"top-level modules that import a package: {wrong}"
+
+
+def test_the_arrow_check_can_see_an_import() -> None:
+    """Guard the guard: the universe load is seen calling the database and the sources."""
+    assert {"db", "sources"} <= _uses()["universe"]

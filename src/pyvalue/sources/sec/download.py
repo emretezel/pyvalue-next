@@ -21,7 +21,6 @@ from functools import partial
 from pathlib import Path
 
 from pyvalue.db import Database
-from pyvalue.saved_file import save_whole
 from pyvalue.sources import openfigi
 from pyvalue.sources.errors import SourceError
 from pyvalue.sources.identifier_decisions import IdentifierDecision, packaged_identifier_decisions
@@ -43,7 +42,7 @@ from pyvalue.sources.sec.index import YearlyFiling
 from pyvalue.sources.sec.lists import Progress, bring_up_to_date
 from pyvalue.sources.sec.package import Member, build_package, read_manifest
 from pyvalue.sources.sec.report import FilingOutcome, FilingStatus, ReportFiles, write_reports
-from pyvalue.sources.store import filing_file
+from pyvalue.sources.store import filing_file, save_whole
 
 # How many filings in a row may fail before the run gives up. A client the
 # SEC has blocked fails on every request, and must not go on asking for hours.
@@ -184,7 +183,7 @@ def _download_filing(
             if not is_page(name, body):
                 raise SourceError(f"{folder}{name} is not the page its name says it is")
             members.append(Member(name=name, kind=kind, body=body))
-    save_whole(build_package(filing, fetched_on, listing, members), destination, SourceError)
+    save_whole(build_package(filing, fetched_on, listing, members), destination)
 
 
 def _outcome(sources_dir: Path, filing: YearlyFiling, failure: str | None) -> FilingOutcome:

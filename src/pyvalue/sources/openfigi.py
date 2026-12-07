@@ -17,8 +17,8 @@ import json
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from pyvalue.http import fetch_https
 from pyvalue.sources.errors import SourceError
+from pyvalue.sources.http import fetch_https
 from pyvalue.sources.store import read_packed, safe_part, save_packed
 
 # The one host a question may be sent to.
@@ -53,9 +53,7 @@ def fetch_from_openfigi(body: bytes) -> bytes:
         SourceError: If the request fails.
     """
     # Only the header that says what the body is. Nothing identifies who asks.
-    return fetch_https(
-        _MAPPING_URL, OPENFIGI_HOST, {"Content-Type": "application/json"}, SourceError, body=body
-    )
+    return fetch_https(_MAPPING_URL, OPENFIGI_HOST, {"Content-Type": "application/json"}, body=body)
 
 
 def answer_file(sources_dir: Path, market: str, isin: str) -> Path:

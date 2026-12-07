@@ -10,9 +10,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pyvalue.db import Database
+from pyvalue.sources.sec.source import SOURCE_FOLDER, Fetch
+from pyvalue.sources.sec.source import fetch as fetch_from_sec
+from pyvalue.sources.store import DEFAULT_SOURCES_DIR, funds_folder
 from pyvalue.universe.additions import Addition, packaged_additions
 from pyvalue.universe.exclusions import Exclusion, packaged_exclusions
-from pyvalue.universe.funds import FUNDS, FundDefinition, Sponsor, read_pinned_filing
+from pyvalue.universe.funds import FUNDS, FundDefinition, Sponsor
 from pyvalue.universe.holdings import FundHoldings, SponsorAdapter
 from pyvalue.universe.ishares import ishares_holdings
 from pyvalue.universe.lei_decisions import LeiDecision, packaged_lei_decisions
@@ -20,14 +23,15 @@ from pyvalue.universe.load import LoadResult, load_holdings
 from pyvalue.universe.name_decisions import NameDecision, packaged_name_decisions
 from pyvalue.universe.ordinary_shares import OrdinaryShare, packaged_ordinary_shares
 from pyvalue.universe.output import OutputFiles, write_output
-from pyvalue.universe.sec import Fetch, download_filing, fetch_from_sec
+from pyvalue.universe.sec import download_filing, read_pinned_filing
 
 # Relative on purpose, like the database path: both folders belong to the
 # folder pyvalue is run from, under `data/`, which is never committed. They
 # sit in its two halves (ADR 0045): the filing under `sources/`, with
 # everything else that was downloaded, and the output under `reports/`, with
-# everything else a run writes for a person to read.
-DEFAULT_FILINGS_DIR: Path = Path("data") / "sources" / "sec" / "funds"
+# everything else a run writes for a person to read. Where under `sources/`
+# is the store's to say (ADR 0047).
+DEFAULT_FILINGS_DIR: Path = funds_folder(DEFAULT_SOURCES_DIR, SOURCE_FOLDER)
 DEFAULT_OUTPUT_DIR: Path = Path("data") / "reports" / "universe"
 
 # The adapter of each fund sponsor (ADR 0016, ADR 0044). An adapter reads
@@ -97,7 +101,8 @@ def load_universe(
         What was downloaded, what the load did and where its output is.
 
     Raises:
-        FilingError: If a filing cannot be downloaded or is not the pinned one.
+        SourceError: If a filing cannot be downloaded or saved.
+        FilingError: If a filing is not the pinned one.
         UniverseError: If a decisions file is invalid, a filing no longer
             means what its sponsor's adapter takes it to mean, the load
             cannot handle a line, or the output cannot be written.

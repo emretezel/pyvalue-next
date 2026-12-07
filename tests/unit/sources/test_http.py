@@ -1,4 +1,4 @@
-"""Tests for the requests pyvalue sends: ``pyvalue.http`` and the fetches built on it.
+"""Tests for ``pyvalue.sources.http``: the one function every request of pyvalue goes through.
 
 No test here touches the network. A request is tested against a stand-in for
 urllib's opener, which records what would have been sent.
@@ -17,12 +17,9 @@ from typing import Self
 
 import pytest
 
-from pyvalue.errors import PyvalueError
-from pyvalue.http import _NoRedirect, fetch_https
-from pyvalue.sec_site import SEC_HOST
-from pyvalue.sec_site import fetch_from_sec as fetch_from_sec_site
-from pyvalue.universe import FilingError, UniverseError
-from pyvalue.universe.sec import fetch_from_sec
+from pyvalue.sources import NotAtSourceError, SourceError
+from pyvalue.sources.http import _NoRedirect, fetch_https
+from pyvalue.sources.sec import source
 
 _CONTACT: str = "Sample Person sample@example.org"
 _HOST: str = "data.example.org"
@@ -32,8 +29,6 @@ _KEY: str = "sample key&0123456789"
 _KEY_SENT: str = "sample+key%260123456789"
 _URL: str = "https://data.example.org/files/one.json"
 _SEC_URL: str = "https://www.sec.gov/Archives/edgar/data/1/2/primary_doc.xml"
-# Another site a load might also download from: a fund company's own pages.
-_SPONSOR_URL: str = "https://www.ishares.com/us/products/239696/holdings.csv"
 
 
 class _Response:
@@ -97,7 +92,7 @@ def test_the_headers_are_sent_and_a_compressed_answer_is_asked_for(
     """The caller's headers go out as given, plus the request for compression."""
     opener = _install(monkeypatch, _Response(b"{}", None))
 
-    body = fetch_https(_URL, _HOST, {"User-Agent": "someone", "Accept": "text/x"}, UniverseError)
+    body = fetch_https(_URL, _HOST, {"User-Agent": "someone", "Accept": "text/x"})
 
     (request,) = opener.requests
     assert body == b"{}"
@@ -113,7 +108,7 @@ def test_a_compressed_answer_is_unpacked(monkeypatch: pytest.MonkeyPatch) -> Non
     """The filings are several megabytes, so they are asked for compressed."""
     _install(monkeypatch, _Response(gzip.compress(b"<filing/>"), "gzip"))
 
-    assert fetch_https(_URL, _HOST, {}, UniverseError) == b"<filing/>"
+    assert fetch_https(_URL, _HOST, {}) == b"<filing/>"
 
 
 @pytest.mark.parametrize(
@@ -132,8 +127,8 @@ def test_a_failed_download_is_reported_with_the_address_and_never_a_header(
     """The message names the address and the cause, and nothing that was sent."""
     _install(monkeypatch, failure)
 
-    with pytest.raises(UniverseError, match="cannot download https://data.example.org/") as raised:
-        fetch_https(_URL, _HOST, {"User-Agent": _CONTACT}, UniverseError)
+    with pytest.raises(SourceError, match="cannot download https://data.example.org/") as raised:
+        fetch_https(_URL, _HOST, {"User-Agent": _CONTACT})
 
     assert _CONTACT not in str(raised.value)
     assert "sample@example.org" not in str(raised.value)
@@ -143,23 +138,8 @@ def test_a_damaged_compressed_answer_is_a_failed_download(monkeypatch: pytest.Mo
     """A body that claims to be compressed and is not must not escape as a raw error."""
     _install(monkeypatch, _Response(b"not gzip at all", "gzip"))
 
-    with pytest.raises(UniverseError, match="cannot download"):
-        fetch_https(_URL, _HOST, {}, UniverseError)
-
-
-@pytest.mark.parametrize(
-    "error", [FilingError, UniverseError], ids=["a filing", "another download of the universe"]
-)
-def test_the_error_is_the_callers_own(
-    monkeypatch: pytest.MonkeyPatch, error: type[UniverseError]
-) -> None:
-    """Each caller names its own error, so a failed download reads as what it is."""
-    _install(monkeypatch, urllib.error.URLError("no route to host"))
-
-    with pytest.raises(error, match="cannot download"):
-        fetch_https(_URL, _HOST, {}, error)
-    with pytest.raises(error, match="refusing to fetch"):
-        fetch_https("https://elsewhere.example.org/x", _HOST, {}, error)
+    with pytest.raises(SourceError, match="cannot download"):
+        fetch_https(_URL, _HOST, {})
 
 
 @pytest.mark.parametrize(
@@ -176,8 +156,8 @@ def test_no_other_address_is_ever_fetched(monkeypatch: pytest.MonkeyPatch, url: 
     """A request goes to the named host over HTTPS and nowhere else."""
     opener = _install(monkeypatch, _Response(b"", None))
 
-    with pytest.raises(UniverseError, match="refusing to fetch .* only https://data.example.org/"):
-        fetch_https(url, _HOST, {"User-Agent": _CONTACT}, UniverseError)
+    with pytest.raises(SourceError, match="refusing to fetch .* only https://data.example.org/"):
+        fetch_https(url, _HOST, {"User-Agent": _CONTACT})
 
     assert opener.requests == []
 
@@ -207,21 +187,13 @@ def test_every_request_is_made_with_the_redirect_guard(monkeypatch: pytest.Monke
 
     monkeypatch.setattr(urllib.request, "build_opener", build_opener)
 
-    fetch_https(_URL, _HOST, {}, UniverseError)
-    fetch_from_sec(_SEC_URL, _CONTACT)
+    fetch_https(_URL, _HOST, {})
+    source.fetch(_SEC_URL, _CONTACT)
 
     assert built == [(_NoRedirect,)] * 2
 
 
 # --- Secret parts of an address --------------------------------------------------------------
-
-
-class _RequestError(PyvalueError):
-    """Stands in for a caller's own error."""
-
-
-class _NothingThereError(_RequestError):
-    """Stands in for a caller's error for a document the host does not have."""
 
 
 def test_a_secret_part_is_added_to_the_address_that_is_requested(
@@ -230,7 +202,7 @@ def test_a_secret_part_is_added_to_the_address_that_is_requested(
     """Some sources take their key as part of the address, so that is where it goes."""
     opener = _install(monkeypatch, _Response(b"[]", None))
 
-    fetch_https(_URL, _HOST, {}, _RequestError, secret_query={"api_token": _KEY})
+    fetch_https(_URL, _HOST, {}, secret_query={"api_token": _KEY})
 
     (request,) = opener.requests
     assert request.full_url == f"{_URL}?api_token={_KEY_SENT}"
@@ -242,7 +214,7 @@ def test_a_secret_part_joins_the_parts_the_address_already_has(
     """An address with a query keeps it."""
     opener = _install(monkeypatch, _Response(b"[]", None))
 
-    fetch_https(f"{_URL}?fmt=json", _HOST, {}, _RequestError, secret_query={"api_token": _KEY})
+    fetch_https(f"{_URL}?fmt=json", _HOST, {}, secret_query={"api_token": _KEY})
 
     (request,) = opener.requests
     assert request.full_url == f"{_URL}?fmt=json&api_token={_KEY_SENT}"
@@ -279,8 +251,8 @@ def test_a_secret_part_is_in_no_message_whatever_fails(
     """The message names the address without its secret parts, and a cleaned cause."""
     _install(monkeypatch, failure)
 
-    with pytest.raises(_RequestError, match="cannot download https://data.example.org/") as raised:
-        fetch_https(_URL, _HOST, {}, _RequestError, secret_query={"api_token": _KEY})
+    with pytest.raises(SourceError, match="cannot download https://data.example.org/") as raised:
+        fetch_https(_URL, _HOST, {}, secret_query={"api_token": _KEY})
 
     message = str(raised.value)
     assert _KEY not in message
@@ -297,12 +269,11 @@ def test_a_refused_address_is_reported_without_the_secret_part(
     """The host check runs on the address before the secret is added."""
     opener = _install(monkeypatch, _Response(b"", None))
 
-    with pytest.raises(_RequestError, match="refusing to fetch") as raised:
+    with pytest.raises(SourceError, match="refusing to fetch") as raised:
         fetch_https(
             "https://elsewhere.example.org/x",
             _HOST,
             {},
-            _RequestError,
             secret_query={"api_token": _KEY},
         )
 
@@ -316,8 +287,8 @@ def test_a_failure_without_a_secret_keeps_its_cause(monkeypatch: pytest.MonkeyPa
     failure = urllib.error.URLError("no route to host")
     _install(monkeypatch, failure)
 
-    with pytest.raises(_RequestError) as raised:
-        fetch_https(_URL, _HOST, {}, _RequestError)
+    with pytest.raises(SourceError) as raised:
+        fetch_https(_URL, _HOST, {})
 
     assert raised.value.__cause__ is failure
 
@@ -328,8 +299,8 @@ def test_an_address_the_library_refuses_is_a_failed_download(
     """It must not escape as a raw error: the command line prints only pyvalue's own."""
     _install(monkeypatch, http.client.InvalidURL("URL can't contain control characters."))
 
-    with pytest.raises(_RequestError, match="cannot download"):
-        fetch_https(_URL, _HOST, {}, _RequestError)
+    with pytest.raises(SourceError, match="cannot download"):
+        fetch_https(_URL, _HOST, {})
 
 
 # --- A document the host does not have -------------------------------------------------------
@@ -340,14 +311,12 @@ def _answered(status: int) -> urllib.error.HTTPError:
     return urllib.error.HTTPError(_URL, status, "No", Message(), io.BytesIO(b""))
 
 
-def test_not_found_is_told_apart_when_the_caller_asks_for_it(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A host answers so for a document it does not have."""
+def test_a_document_the_host_does_not_have_is_told_apart(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A host answers so for a document it does not have: an answer, not a fault."""
     _install(monkeypatch, _answered(404))
 
-    with pytest.raises(_NothingThereError, match="cannot download"):
-        fetch_https(_URL, _HOST, {}, _RequestError, not_found=_NothingThereError)
+    with pytest.raises(NotAtSourceError, match="cannot download"):
+        fetch_https(_URL, _HOST, {})
 
 
 @pytest.mark.parametrize("status", [401, 403, 500])
@@ -357,20 +326,10 @@ def test_every_other_answer_is_the_ordinary_failure(
     """Only "not found" has a meaning of its own."""
     _install(monkeypatch, _answered(status))
 
-    with pytest.raises(_RequestError) as raised:
-        fetch_https(_URL, _HOST, {}, _RequestError, not_found=_NothingThereError)
+    with pytest.raises(SourceError) as raised:
+        fetch_https(_URL, _HOST, {})
 
-    assert not isinstance(raised.value, _NothingThereError)
-
-
-def test_not_found_is_an_ordinary_failure_for_a_caller_that_does_not_ask(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A filing that is not there is a failed download like any other."""
-    _install(monkeypatch, _answered(404))
-
-    with pytest.raises(UniverseError, match="cannot download"):
-        fetch_https(_URL, _HOST, {}, UniverseError)
+    assert not isinstance(raised.value, NotAtSourceError)
 
 
 # --- A request with a body -------------------------------------------------------------------
@@ -380,9 +339,7 @@ def test_a_body_makes_the_request_a_post(monkeypatch: pytest.MonkeyPatch) -> Non
     """ADR 0045: a lookup service takes its question in the body."""
     opener = _install(monkeypatch, _Response(b"[]", None))
 
-    answer = fetch_https(
-        _URL, _HOST, {"Content-Type": "application/json"}, UniverseError, body=b'[{"q": 1}]'
-    )
+    answer = fetch_https(_URL, _HOST, {"Content-Type": "application/json"}, body=b'[{"q": 1}]')
 
     (request,) = opener.requests
     assert answer == b"[]"
@@ -395,7 +352,7 @@ def test_without_a_body_the_request_is_a_get(monkeypatch: pytest.MonkeyPatch) ->
     """Every download that sends nothing stays what it was."""
     opener = _install(monkeypatch, _Response(b"{}", None))
 
-    fetch_https(_URL, _HOST, {}, UniverseError)
+    fetch_https(_URL, _HOST, {})
 
     (request,) = opener.requests
     assert request.get_method() == "GET"
@@ -406,98 +363,7 @@ def test_a_body_is_in_no_message(monkeypatch: pytest.MonkeyPatch) -> None:
     """A failed request names the address and the cause, not what was sent."""
     _install(monkeypatch, urllib.error.URLError("no route to host"))
 
-    with pytest.raises(UniverseError) as raised:
-        fetch_https(_URL, _HOST, {}, UniverseError, body=b"what-was-asked")
+    with pytest.raises(SourceError) as raised:
+        fetch_https(_URL, _HOST, {}, body=b"what-was-asked")
 
     assert "what-was-asked" not in str(raised.value)
-
-
-# --- The SEC ---------------------------------------------------------------------------------
-
-
-def test_the_contact_string_is_sent_to_the_sec_as_the_user_agent(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The SEC asks for it in exactly this header."""
-    opener = _install(monkeypatch, _Response(b"<filing/>", None))
-
-    body = fetch_from_sec(_SEC_URL, _CONTACT)
-
-    (request,) = opener.requests
-    assert body == b"<filing/>"
-    assert request.full_url == _SEC_URL
-    assert request.get_header("User-agent") == _CONTACT
-    assert request.get_header("Accept-encoding") == "gzip"
-
-
-def test_the_only_host_of_the_contact_string_is_the_sec() -> None:
-    """A change of this constant is a change of where personal data may go."""
-    assert SEC_HOST == "www.sec.gov"
-
-
-@pytest.mark.parametrize(
-    "url",
-    [
-        pytest.param(_SPONSOR_URL, id="a fund sponsor's host"),
-        pytest.param("https://example.org/Archives/primary_doc.xml", id="other host"),
-        pytest.param("http://www.sec.gov/Archives/primary_doc.xml", id="no https"),
-        pytest.param("https://www.sec.gov.example.org/primary_doc.xml", id="look-alike host"),
-        pytest.param("https://sec.gov@example.org/primary_doc.xml", id="host hidden as a user"),
-    ],
-)
-def test_the_contact_string_goes_nowhere_but_the_sec(
-    monkeypatch: pytest.MonkeyPatch, url: str
-) -> None:
-    """Not even to the site of the sponsor whose fund the load reads."""
-    opener = _install(monkeypatch, _Response(b"", None))
-
-    with pytest.raises(FilingError, match="refusing to fetch"):
-        fetch_from_sec(url, _CONTACT)
-
-    assert opener.requests == []
-
-
-def test_a_failed_sec_download_is_a_filing_error_without_the_contact_string(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """What the command line prints names the address, not the person."""
-    _install(monkeypatch, urllib.error.URLError("no route to host"))
-
-    with pytest.raises(FilingError, match="cannot download https://www.sec.gov/") as raised:
-        fetch_from_sec(_SEC_URL, _CONTACT)
-
-    assert _CONTACT not in str(raised.value)
-
-
-def test_the_shared_sec_fetch_raises_the_callers_own_error(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Each component that asks the SEC names its own error, and none sees the contact."""
-    _install(monkeypatch, urllib.error.URLError("no route to host"))
-
-    with pytest.raises(_RequestError, match="cannot download https://www.sec.gov/") as raised:
-        fetch_from_sec_site(_SEC_URL, _CONTACT, _RequestError)
-
-    assert _CONTACT not in str(raised.value)
-
-
-def test_the_shared_sec_fetch_tells_a_missing_document_apart(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The download of yearly reports needs to know "not there" from "failed"."""
-    _install(monkeypatch, _answered(404))
-
-    with pytest.raises(_NothingThereError):
-        fetch_from_sec_site(_SEC_URL, _CONTACT, _RequestError, not_found=_NothingThereError)
-
-
-def test_the_shared_sec_fetch_sends_the_contact_string_to_the_sec_only(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The same guard, whoever asks."""
-    opener = _install(monkeypatch, _Response(b"", None))
-
-    with pytest.raises(_RequestError, match="refusing to fetch"):
-        fetch_from_sec_site("https://data.sec.gov/submissions/1.json", _CONTACT, _RequestError)
-
-    assert opener.requests == []

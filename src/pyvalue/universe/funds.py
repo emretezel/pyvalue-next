@@ -6,16 +6,16 @@ and the date here: the fund moves to its newest filing once a quarter, by the
 steps in ``CLAUDE.md``. To use another fund company, add its funds here and
 give the company an adapter.
 
+The module holds definitions and nothing else, and depends on no other
+(ADR 0047): where the filing is at the SEC, how it is downloaded and how a
+file is checked against the pin is in ``pyvalue.universe.sec``.
+
 Author: Emre Tezel
 """
 
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
-from pathlib import Path
-
-from pyvalue.universe.errors import FilingError
-from pyvalue.universe.nport import FiledLine, read_filing
 
 
 class Sponsor(StrEnum):
@@ -55,12 +55,6 @@ class FundDefinition:
     holdings_date: date
 
     @property
-    def filing_url(self) -> str:
-        """The permanent address of the filing's holdings document at the SEC."""
-        folder = self.filing_number.replace("-", "")
-        return f"https://www.sec.gov/Archives/edgar/data/{self.registrant_cik}/{folder}/primary_doc.xml"
-
-    @property
     def filing_file_name(self) -> str:
         """The name the filing is kept under locally, such as ``URTH_<number>.xml``."""
         return f"{self.code}_{self.filing_number}.xml"
@@ -81,29 +75,3 @@ FUNDS: tuple[FundDefinition, ...] = (
         holdings_date=date(2026, 8, 31),
     ),
 )
-
-
-def read_pinned_filing(path: Path, fund: FundDefinition) -> tuple[FiledLine, ...]:
-    """Read a filing file and make sure it is the fund's pinned filing.
-
-    Args:
-        path: The local file.
-        fund: The fund whose pinned filing the file is supposed to be.
-
-    Returns:
-        Every line of the filing.
-
-    Raises:
-        FilingError: If the file cannot be read as a filing, or it states
-            another fund or another holdings date than the definition. That
-            catches a file saved under the wrong name and an error page saved
-            in place of a filing.
-    """
-    filing = read_filing(path)
-    if filing.series_id != fund.series_id or filing.holdings_date != fund.holdings_date:
-        raise FilingError(
-            f"{path} is not the pinned {fund.code} filing: it states fund "
-            f"{filing.series_id} and holdings date {filing.holdings_date.isoformat()}, where "
-            f"{fund.series_id} and {fund.holdings_date.isoformat()} are expected"
-        )
-    return filing.lines

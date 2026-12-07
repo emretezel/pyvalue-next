@@ -30,10 +30,10 @@ The order of work is in ADR 0038. Its step 5, the SEC, is done in three parts (A
 |---|---|---|---|
 | Database | `pyvalue.db` | Opens the SQLite file, applies migrations, owns every SQL statement | Built: connections, migrations, the unit of work, and a repository for every table: `company`, `instrument`, `fund`, `holding`, and the four statement tables of ADR 0029: `reporting_period`, `income_statement`, `cash_flow_statement` and `balance_sheet`. A repository gets a method when a component first needs it |
 | Command line | `pyvalue.cli` | Thin commands that call the components | Built: `pyvalue db migrate`, `pyvalue universe load`, `pyvalue sources download`. A command that runs for a while shows a progress bar, redrawn in place (`pyvalue.cli.progress`). The download shows two, one after the other: one for the lists, one for the filings |
-| Universe load | `pyvalue.universe` | Downloads the SEC holdings filing of the iShares MSCI World fund, reads it through the sponsor's adapter, records the fund and the share lines that were loaded in `fund` and `holding`, and fills `company` and `instrument`, applying the decisions files on securities kept out, on securities added by hand, on legal-entity identifiers, on company names and on receipts read as their ordinary share (ADR 0039, ADR 0044, ADR 0017, ADR 0021, ADR 0022, ADR 0006, ADR 0009 to ADR 0015, ADR 0023) | Built |
+| Universe load | `pyvalue.universe` | Gets the SEC holdings filing of the iShares MSCI World fund through `pyvalue.sources`, reads it through the sponsor's adapter, records the fund and the share lines that were loaded in `fund` and `holding`, and fills `company` and `instrument`, applying the decisions files on securities kept out, on securities added by hand, on legal-entity identifiers, on company names and on receipts read as their ordinary share (ADR 0039, ADR 0044, ADR 0017, ADR 0021, ADR 0022, ADR 0006, ADR 0009 to ADR 0015, ADR 0023) | Built |
 | Settings | `pyvalue.config` | Reads `private/config.toml` | Built: the SEC contact line |
 | Statements | `pyvalue.statements` | pyvalue's own view of a company's statements: the 28 figures under pyvalue's names, each a column of the statement tables (ADR 0029), and the checks that judge a figure by itself, such as an impossible value, a jump in scale, or the two sides of a balance sheet (ADR 0030) | Built: the names and the checks. Nothing calls the checks until the load of the first source is built |
-| Sources | `pyvalue.sources` | One adapter per source: find the company, list its filings, download them, read the tagged facts (ADR 0038, ADR 0041) | Built in part: the SEC's yearly reports are found, listed and downloaded (ADR 0045). Not built: reading the tagged facts, the other sources, and the interface they share, which is written when a second source gives it a second case |
+| Sources | `pyvalue.sources` | Everything that is downloaded: the one package that makes a request (ADR 0047). One adapter per source: find the company, list its filings, download them, read the tagged facts (ADR 0038, ADR 0041) | Built in part: the SEC's yearly reports are found, listed and downloaded (ADR 0045). Not built: reading the tagged facts, the other sources, and the interface they share, which is written when a second source gives it a second case |
 | Agents | | Find a document, read an untagged document, look into a finding; each a call to the Claude API whose answer code accepts or refuses (ADR 0038) | Designed, not built |
 | Prices, metrics, screens | | | Not designed yet |
 
@@ -54,7 +54,7 @@ flowchart LR
     cli --> universe
     cli --> sources
     universe --> db
-    universe --> sec
+    universe --> sources
     sources --> db
     sources --> sec
     sources --> figi
@@ -62,7 +62,7 @@ flowchart LR
     db --> file
 ```
 
-An arrow means "calls". Nothing calls back up the arrows. `pyvalue.statements` is not in the picture: nothing calls it yet. The sources component reads the universe from the database and writes nothing to it. Eight small modules are left out because everything may use them: `pyvalue.errors`, the base of pyvalue's own errors; `pyvalue.config`, the settings; `pyvalue.http`, the one function every download goes through; `pyvalue.sec_site`, the one function that asks the SEC, with the contact string; `pyvalue.identifiers`, the checks of an ISIN, of a legal-entity identifier and of a SEDOL; `pyvalue.csv_file`, the reader every committed file starts with and the writer of every generated one; `pyvalue.saved_file`, which keeps a downloaded answer as a file that is whole or absent, and which every download saves with; and `pyvalue.decision_file`, what the decisions files share.
+An arrow means "calls". Nothing calls back up the arrows. `pyvalue.statements` is not in the picture: nothing calls it yet. The sources component reads the universe from the database and writes nothing to it. Only the sources component makes a request: the universe load gets the fund's filing through it (ADR 0047). Five small modules are left out because more than one package needs them: `pyvalue.errors`, the base of pyvalue's own errors; `pyvalue.config`, the settings, which the command line alone reads; `pyvalue.identifiers`, the checks of an ISIN, of a legal-entity identifier and of a SEDOL; `pyvalue.csv_file`, the reader every committed file starts with and the writer of every generated one; and `pyvalue.decision_file`, what the decisions files share. None of them imports a package.
 
 The pattern for database access is Repository with Unit of Work (ADR 0008). The working rules, with what to flag in review, are in the **Database Access** section of [`CLAUDE.md`](../CLAUDE.md).
 
@@ -74,7 +74,9 @@ The pattern for database access is Repository with Unit of Work (ADR 0008). The 
 | One repository class per table | Each table has one class in `pyvalue.db` that owns it. Every statement that reads or changes the table is a method of that class, and it returns typed, immutable records. |
 | A unit of work owns the transaction | A component asks `pyvalue.db` for a unit of work and reaches the repositories through it. What it does inside is committed together or rolled back together. Repositories never commit, and components never see a connection. |
 | Ids downstream | Code past the entry point works with row ids. An ISIN, a ticker or an exchange code is turned into an id once, at the boundary where it comes in. |
-| Dependencies point one way | Command line, then components, then database. The database package knows nothing about the others. |
+| Dependencies point one way | The command line calls the universe load, the sources and the database. The universe load calls the sources and the database. The sources call the database. Nothing calls back, and `pyvalue.db` and `pyvalue.statements` call no other package. A test lists the arrows; a new one is a decision (ADR 0047). |
+| One package downloads | Only `pyvalue.sources` makes a request, and only its `http.py` imports the network libraries. A component that needs a downloaded file asks it. A test enforces the import rule (ADR 0047). |
+| The top level is for what is shared | A module sits directly under `src/pyvalue/` only while two or more packages need it; `pyvalue.config` is the exception. A test enforces it, so a shared module does not stay at the top when its other users are deleted (ADR 0047). |
 | One door into the database | Other packages import from `pyvalue.db` itself, never from a module inside it. What they get is `Database`, the records and the errors. A test enforces it. |
 | Errors a person can fix are pyvalue's own | They derive from `PyvalueError`. The command line prints such an error as one line and exits with status 1. |
 | Transactions are explicit | Connections are opened without implicit transactions, so nothing is committed except where a unit of work, or the migration run, says so. |
@@ -86,7 +88,7 @@ The load reads the SEC holdings filing of one fund, the iShares MSCI World fund,
 
 | Step | What happens |
 |---|---|
-| The filing | Downloaded once from the SEC and kept as a file; every later run reads the file |
+| The filing | Downloaded once from the SEC, through `pyvalue.sources`, checked against the pin before it is written, and kept as a file; every later run reads the file |
 | The adapter | Turns the filing's lines into the lines the load reads. It knows what iShares puts into the fields the form leaves open: the identifier labelled "Internal" is the SEDOL of a line that is not a US one. It stops the load if that stops being so |
 | The lines | A share line fills `company` and `instrument`. Debt, derivatives and lines without a valid ISIN are left out |
 | A depositary receipt | Recognised by the filer's label or by wording. It is left out when the company's own share is in the fund, and stands for the company when it is the company's only line |
