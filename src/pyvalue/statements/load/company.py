@@ -35,9 +35,11 @@ from pyvalue.statements.checks import (
     is_restated,
     is_scale_outlier,
 )
+from pyvalue.statements.decisions.mapping import CompanyMapping
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, NEVER_NEGATIVE, Figure
-from pyvalue.statements.load.reports import CompanyMapping, Counted, ReadReport, read_report
+from pyvalue.statements.load.reports import ReadReport, read_report
 from pyvalue.statements.load.result import Finding, FindingKind
+from pyvalue.statements.load.tags import Counted
 from pyvalue.statements.load.years import Year, YearlyPeriods, fiscal_years
 from pyvalue.statements.periods import Restated, Row, Stated, balance_rows, flow_rows
 from pyvalue.statements.rules import work_out

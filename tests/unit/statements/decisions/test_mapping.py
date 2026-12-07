@@ -15,6 +15,7 @@ from pyvalue.statements.decisions.mapping import (
     MappingRow,
     Shown,
     Sign,
+    company_mapping,
     packaged_mapping,
     read_mapping,
 )
@@ -129,3 +130,35 @@ def test_the_shipped_file_reads() -> None:
     """The file beside the reader, shipped with the package, is a valid mapping."""
     for row in packaged_mapping():
         assert row.evidence
+
+
+def _part(company: str | None, sign: Sign | None) -> MappingRow:
+    """A part of intangible purchases, standard or a company's sign row in its place."""
+    return MappingRow(
+        "us-gaap:PaymentsToAcquireIntangibleAssets",
+        Figure.INTANGIBLE_PURCHASES,
+        Kind.PART,
+        1,
+        1,
+        Direction.SAME,
+        company,
+        sign,
+        None,
+        "",
+        date(2026, 12, 7),
+        "test",
+    )
+
+
+def test_a_companys_sign_row_stands_in_its_standard_rows_place_once() -> None:
+    """ADR 0056: FTAI's purchases of intangibles; a part placed twice would be added twice."""
+    standard = _part(None, None)
+    ftai = _part("SEC:0001590364", Sign.NEGATIVE_IS_ERROR)
+
+    mapping = company_mapping((standard, ftai), ["0001590364"])
+    other = company_mapping((standard, ftai), ["0000320193"])
+
+    assert mapping.parts[Figure.INTANGIBLE_PURCHASES] == ((ftai,),)
+    assert mapping.typed_wrong("us-gaap:PaymentsToAcquireIntangibleAssets")
+    assert other.parts[Figure.INTANGIBLE_PURCHASES] == ((standard,),)
+    assert not other.typed_wrong("us-gaap:PaymentsToAcquireIntangibleAssets")

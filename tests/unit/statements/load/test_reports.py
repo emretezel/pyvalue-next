@@ -14,16 +14,19 @@ import pytest
 
 from pyvalue.db import FoundAs
 from pyvalue.sources.sec import read_saved_report
-from pyvalue.statements.decisions.mapping import Direction, Kind, MappingRow, Shown, Sign
-from pyvalue.statements.figures import Figure
-from pyvalue.statements.load.reports import (
-    OWN_TAG_PATTERNS,
-    Counted,
-    ReadReport,
+from pyvalue.statements.decisions.mapping import (
+    Direction,
+    Kind,
+    MappingRow,
+    Shown,
+    Sign,
     company_mapping,
-    read_report,
 )
+from pyvalue.statements.figures import Figure
+from pyvalue.statements.load.lines import OWN_TAG_PATTERNS
+from pyvalue.statements.load.reports import ReadReport, read_report
 from pyvalue.statements.load.result import FindingKind
+from pyvalue.statements.load.tags import Counted
 
 # The helper of tests/conftest.py that saves the sample report as a zip.
 type SaveSample = Callable[[Path, str, date, str, Mapping[bytes, bytes]], Path]
@@ -162,6 +165,40 @@ def test_a_figure_found_only_under_a_companys_own_tag_is_reported(
     assert [(each.figure, each.detail) for each in own] == [
         ("capital_expenditure", "alph:PurchaseOfEquipmentAndSoftware")
     ]
+
+
+@pytest.mark.parametrize(
+    ("rows", "unplaced"), [(_ROWS, ["alph:PurchaseOfEquipmentAndSoftware"]), ((*_ROWS, _CAPEX), [])]
+)
+def test_a_line_no_row_places_and_no_sum_holds_is_reported(
+    tmp_path: Path,
+    save_sample: SaveSample,
+    rows: tuple[MappingRow, ...],
+    unplaced: list[str],
+) -> None:
+    """ADR 0053: the company's own capital expenditure line, until a row places it."""
+    read = _read(tmp_path, save_sample, rows)
+
+    found = [each for each in read.findings if each.kind is FindingKind.UNPLACED_LINE]
+    assert [(each.figure, each.last_day) for each in found] == [(tag, _END) for tag in unplaced]
+
+
+@pytest.mark.parametrize(
+    ("assets", "differs"),
+    [(b">5000000000</gaap:Assets>", True), (b">100123000</gaap:Assets>", False)],
+)
+def test_a_sum_of_the_reports_own_that_does_not_hold_is_reported(
+    tmp_path: Path, save_sample: SaveSample, assets: bytes, differs: bool
+) -> None:
+    """The sample's sums say total assets is cash; at 5,000 against 100.123 that does not hold."""
+    read = _read(tmp_path, save_sample, _ROWS, {b">5000000000</gaap:Assets>": assets})
+
+    found = [
+        (each.amount, each.other)
+        for each in read.findings
+        if each.kind is FindingKind.FILING_SUM_DIFFERS and each.figure == "us-gaap:Assets"
+    ]
+    assert found == ([(5000 * _M, 100_123_000)] if differs else [])
 
 
 @pytest.mark.parametrize("sign", [None, Sign.NEGATIVE_IS_ERROR])
@@ -307,23 +344,3 @@ def test_a_part_another_part_adds_in_is_dropped(tmp_path: Path, save_sample: Sav
 def test_a_companys_own_cash_line_is_looked_for(name: str, matches: bool) -> None:
     """ADR 0056: Chevron's cash is under its own tag once the restricted-cash row gives none."""
     assert bool(OWN_TAG_PATTERNS[Figure.CASH].search(name)) is matches
-
-
-def test_a_sign_row_for_a_part_does_not_add_the_part_twice(
-    tmp_path: Path, save_sample: SaveSample
-) -> None:
-    """ADR 0056: a company's sign row stands in the standard row's place, and is placed once."""
-    rows = (
-        _row("us-gaap:GrossProfit", Figure.OPERATING_INCOME, kind=Kind.PART),
-        _row(
-            "us-gaap:GrossProfit",
-            Figure.OPERATING_INCOME,
-            kind=Kind.PART,
-            company=f"SEC:{_ALPHA}",
-            sign=Sign.NEGATIVE_IS_ERROR,
-        ),
-    )
-
-    read = _read(tmp_path, save_sample, rows)
-
-    assert _figures(read)[(Figure.OPERATING_INCOME, *_FY2025)] == (400 * _M, FoundAs.SUM_OF_PARTS)

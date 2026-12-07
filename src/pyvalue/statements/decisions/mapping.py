@@ -1,8 +1,10 @@
-"""The mapping file: which tag states which figure (ADR 0049, ADR 0055).
+"""The mapping file: which tag states which figure (ADR 0049, ADR 0055, ADR 0056).
 
 A committed file, ``mapping.csv`` beside this reader, that the author reviews
 like a decisions file. One row names a tag and the figure it states, or the
-figure it is a part of, in an order of preference. Its columns:
+figure it is a part of, in an order of preference. Besides reading the file,
+this module gives the rows that apply to one company, in the order the load
+reads them (``company_mapping``). Its columns:
 
 - tag: the tag with its vocabulary, `us-gaap:Revenues`. A company's own tag
   with any prefix: it is matched by its name and the company.
@@ -29,6 +31,7 @@ Author: Emre Tezel
 """
 
 import re
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -143,7 +146,7 @@ class MappingRow:
     @property
     def is_own_tag(self) -> bool:
         """Whether the tag is a company's own, matched by its name alone."""
-        return self.vocabulary not in STANDARD_VOCABULARIES
+        return own_name(self.tag) is not None
 
 
 def _number(text: str, where: str, column: str, default: int) -> int:
@@ -233,3 +236,82 @@ def read_mapping(path: Path) -> tuple[MappingRow, ...]:
 def packaged_mapping() -> tuple[MappingRow, ...]:
     """Read the mapping file shipped beside this reader."""
     return read_packaged(__name__, read_mapping)
+
+
+def own_name(tag: str) -> str | None:
+    """The name of a company's own tag, which rows match it by; None for a standard tag."""
+    vocabulary, _, name = tag.partition(":")
+    return None if vocabulary in STANDARD_VOCABULARIES else name
+
+
+@dataclass(frozen=True, slots=True)
+class CompanyMapping:
+    """The rows of the mapping file that apply to one company, as the load reads them.
+
+    Attributes:
+        states: For each figure, the rows of tags that state it, in order.
+        parts: For each figure, the groups of parts, in order.
+        sign_errors: The tags, or a company's own tags' names, under which
+            the company typed a negative sign wrong.
+        rows: Every row that applies, standard and the company's own.
+        tags: The standard tags the rows name.
+        own_names: The names of the company's own tags the rows name.
+    """
+
+    states: Mapping[Figure, tuple[MappingRow, ...]]
+    parts: Mapping[Figure, tuple[tuple[MappingRow, ...], ...]]
+    sign_errors: frozenset[str]
+    rows: tuple[MappingRow, ...]
+    tags: frozenset[str]
+    own_names: frozenset[str]
+
+    def places(self, tag: str) -> bool:
+        """Say whether a row of the mapping names a tag of a report."""
+        own = own_name(tag)
+        return own in self.own_names if own is not None else tag in self.tags
+
+    def typed_wrong(self, tag: str) -> bool:
+        """Say whether a sign row says the company typed a negative under a tag by mistake."""
+        own = own_name(tag)
+        return (own if own is not None else tag) in self.sign_errors
+
+
+def company_mapping(rows: Iterable[MappingRow], numbers: Iterable[str]) -> CompanyMapping:
+    """Return the rows that apply to a company: the standard ones and its own.
+
+    Args:
+        rows: Every row of the mapping file.
+        numbers: The company's numbers at the SEC.
+    """
+    names = {f"SEC:{number}" for number in numbers}
+    applying = tuple(row for row in rows if row.company is None or row.company in names)
+    states: dict[Figure, list[MappingRow]] = {}
+    groups: dict[Figure, dict[int, list[MappingRow]]] = {}
+    # A company's sign row names a standard tag again, in the standard row's
+    # place: the tag is placed once, or a part would be added twice. The
+    # company's row comes first, so it is the one placed.
+    placed: set[tuple[str, Figure, Kind, int]] = set()
+    for row in sorted(applying, key=lambda each: (each.order, each.company is None, each.tag)):
+        key = (row.tag, row.figure, row.kind, row.order)
+        if key in placed:
+            continue
+        placed.add(key)
+        if row.kind is Kind.STATES:
+            states.setdefault(row.figure, []).append(row)
+        else:
+            groups.setdefault(row.figure, {}).setdefault(row.order, []).append(row)
+    return CompanyMapping(
+        states={figure: tuple(found) for figure, found in states.items()},
+        parts={
+            figure: tuple(tuple(group[order]) for order in sorted(group))
+            for figure, group in groups.items()
+        },
+        sign_errors=frozenset(
+            row.name if row.is_own_tag else row.tag
+            for row in applying
+            if row.sign is Sign.NEGATIVE_IS_ERROR
+        ),
+        rows=applying,
+        tags=frozenset(row.tag for row in applying if not row.is_own_tag),
+        own_names=frozenset(row.name for row in applying if row.is_own_tag),
+    )

@@ -26,11 +26,10 @@ from pyvalue.sources.sec import (
     SavedFiling,
     read_saved_report,
 )
-from pyvalue.statements.decisions.mapping import Direction, Kind, MappingRow
+from pyvalue.statements.decisions.mapping import CompanyMapping, Direction, Kind, MappingRow
 from pyvalue.statements.figures import Figure
 from pyvalue.statements.load import run as run_module
 from pyvalue.statements.load.company import CompanyReports, CompanyRows, load_company
-from pyvalue.statements.load.reports import CompanyMapping
 from pyvalue.statements.load.result import Finding, FindingKind, LoadCounts
 from pyvalue.statements.load.run import Job, ReadOutcome, write_statements
 from pyvalue.statements.output import write_findings

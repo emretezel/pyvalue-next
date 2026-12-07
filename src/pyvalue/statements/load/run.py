@@ -17,9 +17,8 @@ from itertools import groupby
 
 from pyvalue.db import CompanySource, Database, Source, UnitOfWork
 from pyvalue.sources.sec import SOURCE_CODE, SOURCE_NAME, SavedAtSec, SavedFiling, SavedReport
-from pyvalue.statements.decisions.mapping import MappingRow
+from pyvalue.statements.decisions.mapping import MappingRow, company_mapping
 from pyvalue.statements.load.company import CompanyReports, load_company
-from pyvalue.statements.load.reports import company_mapping
 from pyvalue.statements.load.result import Finding, FindingKind, LoadCounts
 
 # Told how far the reading is: (reports done, reports in all).
