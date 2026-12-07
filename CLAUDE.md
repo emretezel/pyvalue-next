@@ -130,7 +130,25 @@ When proposing schema changes, always include:
 
 ### Layout Principles
 - Choose the folder layout that best matches the project type and language conventions. For Python, default to a `src/`-layout package with `tests/` alongside — pyvalue follows this convention.
-- Re-evaluate the structure after significant changes. If a better layout has become clear, reorganise — a clean structure is worth the churn.
+
+### The Golden Rule: Review the Package Structure With Every Change
+Whenever a module is added, moved or removed, and at every refactoring, look at the package structure again **before the work is called done**. Never leave it for a later clean-up: a layout goes wrong one reasonable step at a time. (The author's rule, restated on 2026-12-07 after a review found the SEC known in three places, shared modules left at the top after their other users were deleted, and a module of 1,053 lines.)
+
+- **Every plan that adds, moves or removes a module has a step for this review.** The summary of the work says what the review found, also when it found nothing.
+- **A small finding is fixed in the same piece of work.** A larger one is proposed to the author before moving on, and gets its own plan.
+
+Ask each time:
+
+| Question | What to do |
+|---|---|
+| Is the new module where it belongs, or only where the smallest change put it? | When a second package needs something another package holds, first decide which package owns it. Lifting it to the top level is the last choice, not the first |
+| Does each module directly under `src/pyvalue/` still earn its place? | A module sits there only while two or more packages use it. `config.py` is the one exception. **After code is removed, check again who uses each shared module**, and move one that is down to a single package into that package |
+| Is each piece of knowledge still in one place? | A host, an address, a folder layout, a way of saving a file. Two wrappers around one function are the sign that it is not |
+| Has a folder become a flat list that hides groups? | Give each group its own package |
+| Has a module collected several jobs? | Split it along them (see **File length** above) |
+| Does the same role have the same name in every package? | A reader sits beside the file it reads, under the same name. The run a command calls, and the files a run writes, are named alike across packages |
+
+Never answer a crowded folder with a `utils` or `common` package: that moves the clutter one level down under a name that says nothing.
 
 ### Current Layout
 Update this list in the same commit as any structural change. `docs/architecture.md` describes the components and the rules between them.
