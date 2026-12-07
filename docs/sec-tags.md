@@ -260,13 +260,35 @@ For the author to decide. Each point names what it would change.
 
 ### 3. Periods
 
-| Point | Proposal |
+**Agreed by the author on 2026-12-07.** The author changed the convention: the proposal was to keep each period as filed, and the decision is in-period figures made by the load. The author's reasons: a metric does not know which source a figure comes from, so the statement tables need one convention for every source; and adding rows is the simplest thing a metric can do.
+
+| Point | Agreed |
 |---|---|
-| A normalised figure is kept with the first and last day of its period, as filed | Instead of a length of 3, 6, 9 or 12 months. A 53-week year, a short first year and a year to date then need no special case |
-| The fiscal year | Read from the dates of the statements' figures. The cover data is a check, not the source |
-| Trailing twelve months | The last fiscal year, plus the year to date, less the year to date of the year before. All three are stated; nothing is estimated |
-| An amended report | Treated as a later report of the same period |
-| Two currencies in one report | The currency most figures are in is the report's. The other is a translation and is not read |
+| The convention | The statement tables hold in-period figures, for every source. A source's reader delivers to the convention; a metric sees only the convention |
+| The rows of a flow figure | Never overlap, and together cover the time line. A fiscal year known only from its yearly report is one row of 12 months. With quarterly reports it is four rows of 3 months, with half-yearly reports two of 6 |
+| How a row is made | By the load: one year-to-date figure less the one before it in the same fiscal year. The first row of a year is the stated figure itself. Where a report also states the period directly, as the SEC's income statements state the three months, that figure is a check only, and the load reports a difference. So the rows of a year always add up to the stated year, also in a year when a business was sold. Each row says whether it was stated or worked out |
+| Which year-to-date figure | The newest report's, as decided for a restated year |
+| A missing report | Makes a longer row, not a wrong one: 3, 6 and 3 months when the second quarter's report is absent |
+| First and last day | Every row is stored with both. Its length in months is worked out from them, so a 53-week year and a short year need no special case |
+| The fiscal year | Read from the dates of the statements' figures; the cover data is a check, not the source. Each row knows the fiscal year it belongs to. No fiscal-year number is stored: years are put in order by their last day |
+| A fiscal year's figure | The sum of the rows of that fiscal year, given by a view. It is not stored a second time |
+| Trailing twelve months | The sum of the newest rows whose months make 12. When they do not land exactly on 12, it falls back to the last fiscal year and says so. A balance-sheet figure is the newest balance sheet |
+| An amended report | Counts as a later report |
+| Currency | Every figure carries its currency. The currency most figures of a report are in is the report's; a second one in the same report is a translation and is not read. Nothing is converted |
+
+**What a report states, which the load has to turn into rows.** Only the SEC's row is measured on files; the others come from each market's reporting rules and from ADR 0040's finding that Europe has no tagged interim data. Each is checked when that source's interim reports are first read.
+
+| Source | Interim reports | Income statement states | Cash-flow statement states |
+|---|---|---|---|
+| SEC, US companies | Quarterly | Three months, and the year to date | The year to date only |
+| SEC, foreign companies | None in this form | | |
+| Japan (EDINET) | Half-yearly since April 2024, quarterly before | The year to date; the quarter alone was optional | The year to date; required only at the half-year |
+| Europe (the ESEF store) | Half-year reports, as documents, not tagged | The period, and the year to date | The year to date |
+| Korea (DART) | Quarterly | Three months, and the year to date | The year to date |
+
+No report of any source states a last quarter or a second half. The year to date is the one period every source states for every flow figure, which is why the load starts from it.
+
+**The sum is the same whichever way it is reached.** For Home Depot after its report for the nine months to 1 November 2026, net income over twelve months is 14,339 million dollars as four rows (2,571 + 3,289 + 4,766 + 3,713) and as the last fiscal year plus this year to date less last year's (14,156 + 11,768 - 11,585). A single worked-out row is weaker than the sum: it takes up every revision between two reports.
 
 ### 4. The shape of the tables
 

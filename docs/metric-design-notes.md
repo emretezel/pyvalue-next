@@ -48,17 +48,24 @@ Each decision kept figures apart and left the choice among them to the metric. T
 | **Current assets; current liabilities** | What a working-capital measure does without them | Not discussed yet | 341 US reports of 48 companies print a balance sheet without the split: brokers, home builders, Berkshire Hathaway. Inventory, receivables and payables were left out of the figures until a metric asks for them |
 | **Stock-based compensation; goodwill; other intangible assets** | Whether to use them | They were taken so a metric can: free cash flow after pay in shares, and the return on tangible capital | Stock-based compensation is stated in 93% of US reports and 79% of international ones. The legacy dropped its gate only because the vendor had the figure for 15% of companies |
 
-## Trailing twelve months
+## Periods and trailing twelve months
 
-| Point | Finding |
+The author decided the convention on 2026-12-07 (`docs/sec-tags.md`, proposal 3): the statement tables hold in-period figures for every source, made by the load.
+
+| Point | What a metric has to know |
 |---|---|
-| The arithmetic | The last fiscal year, plus this year to date, less the year to date of the year before. Built in every case on 85 quarterly reports of 29 companies. Proposed in step 3 of the walk-through; the author has not decided the period model yet |
-| What a quarterly report states | The income statement: three months, and from the second quarter the year to date. The cash-flow statement: the year to date only. No report covers a fourth quarter |
-| Where the figures come from | The newest quarterly report states both year-to-date figures. The fiscal year is in the newest yearly report |
+| A flow figure's rows | Never overlap, and together cover the time line. A year known only from its yearly report is one row of 12 months; with quarterly reports four rows of 3; with half-yearly reports two of 6 |
+| Trailing twelve months | Add the newest rows until their months make 12. One function does it for every metric |
+| When the rows do not land on 12 | A missing report makes a longer row (3, 6 and 3 months). Trailing twelve months then falls back to the last fiscal year, and the result says so |
+| A fiscal year's figure | Read from the view that adds the rows of each fiscal year. Most gates read fiscal years |
 | A balance-sheet figure | The newest balance sheet, quarterly or yearly |
-| Two bases in one sum | In the year a business is sold, the year to date is without it and the last fiscal year still with it. The report of changes above 5% shows it; a measure can then fall back to the fiscal year |
-| Foreign companies | They file no quarterly report in this form. The fiscal year is the fallback, as decided for the screen earlier |
+| A single row is weaker than a sum | All rows but the first of a year are worked out by subtraction, so one row takes up every revision between two reports and can even be negative in a year when a business was sold. The sums are exact. No QARP metric reads a single row; one that ever does has to know this |
+| Two bases in one sum | In the year a business is sold, the rows of the running year can be without it while the last quarter of the year before is still with it. The report of changes above 5% shows it; a measure can then fall back to the fiscal year |
+| The average diluted share count | Is not a flow: it cannot be added or subtracted across periods. It is kept for the period a report states it for |
+| Companies without interim reports | Foreign companies at the SEC file no quarterly report in this form, and Europe has no tagged interim data. Their trailing twelve months is the fiscal year |
 | Quarterly reports | Not downloaded yet. Until they are, every measure reads the fiscal year |
+
+The arithmetic was tested on 85 quarterly reports of 29 companies: the sum over twelve months could be built in every case where the figure was found.
 
 ## Two sets of rules
 
