@@ -24,7 +24,7 @@ from pyvalue.sources import openfigi
 from pyvalue.sources.errors import NotAtSourceError
 from pyvalue.sources.pace import Pace
 from pyvalue.sources.sec.companies import read_ticker_list
-from pyvalue.sources.sec.index import Quarter, YearlyFiling, is_final, quarters, read_index
+from pyvalue.sources.sec.index import Filing, Quarter, is_final, quarters, read_index
 from pyvalue.sources.sec.source import SOURCE_FOLDER, Fetch
 from pyvalue.sources.store import list_file, read_packed, save_packed, unpacked
 
@@ -43,8 +43,8 @@ class Lists:
     """What the three lists say, after they were brought up to date.
 
     Attributes:
-        filings: Every yearly report the indexes list, each company's
-            filing once.
+        filings: Every yearly and quarterly report the indexes list, each
+            company's filing once.
         ticker_list: The SEC's numbers under each ticker.
         tickers_of: The US tickers OpenFIGI names for each ISIN.
         indexes: How many quarterly indexes there are.
@@ -52,7 +52,7 @@ class Lists:
         asked_of_openfigi: How many securities this run asked OpenFIGI about.
     """
 
-    filings: tuple[YearlyFiling, ...]
+    filings: tuple[Filing, ...]
     ticker_list: Mapping[str, frozenset[str]]
     tickers_of: Mapping[str, frozenset[str]]
     indexes: int
@@ -72,8 +72,8 @@ def ticker_list_file(sources_dir: Path) -> Path:
 
 def _quarter_filings(
     sources_dir: Path, quarter: Quarter, newest: bool, get: Callable[[str], bytes]
-) -> tuple[tuple[YearlyFiling, ...], bool]:
-    """Return the yearly reports of one quarter, fetching its index if needed.
+) -> tuple[tuple[Filing, ...], bool]:
+    """Return the reports of one quarter, fetching its index if needed.
 
     Returns:
         The reports, and whether the index was fetched.
@@ -140,7 +140,7 @@ def bring_up_to_date(
     def get(address: str) -> bytes:
         return sec_pace.run(partial(fetch, address, contact))
 
-    filings: dict[tuple[str, str], YearlyFiling] = {}
+    filings: dict[tuple[str, str], Filing] = {}
     indexes_fetched = 0
     for quarter in every_quarter:
         listed, fetched = _quarter_filings(sources_dir, quarter, quarter == every_quarter[-1], get)

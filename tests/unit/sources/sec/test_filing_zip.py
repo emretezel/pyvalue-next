@@ -13,7 +13,7 @@ import pytest
 
 from pyvalue.sources import SourceError
 from pyvalue.sources.sec.folder import Kind
-from pyvalue.sources.sec.index import YearlyFiling
+from pyvalue.sources.sec.index import Filing
 from pyvalue.sources.sec.package import (
     FORMAT,
     MANIFEST_NAME,
@@ -24,7 +24,7 @@ from pyvalue.sources.sec.package import (
     read_manifest,
 )
 
-_FILING = YearlyFiling(
+_FILING = Filing(
     cik="0000001001",
     company="ALPHA CORP",
     form="10-K",

@@ -25,7 +25,7 @@ from pathlib import Path
 
 from pyvalue.sources.errors import SourceError
 from pyvalue.sources.sec.folder import LISTING_NAME, TAGGED_KINDS, Kind, folder_address
-from pyvalue.sources.sec.index import YearlyFiling
+from pyvalue.sources.sec.index import Filing
 from pyvalue.sources.sec.source import SOURCE_CODE
 
 # The name of the description inside a zip.
@@ -136,7 +136,7 @@ def _manifest_text(manifest: Manifest) -> bytes:
 
 
 def build_package(
-    filing: YearlyFiling, fetched_on: date, listing: bytes, members: Sequence[Member]
+    filing: Filing, fetched_on: date, listing: bytes, members: Sequence[Member]
 ) -> bytes:
     """Build the zip of one filing.
 

@@ -238,6 +238,34 @@ _FOLDERS: dict[tuple[int, str], dict[str, bytes | None]] = {
     (1007, "0001007007-16-000007"): {"eta-20150930.xml": _INSTANCE, "eta-20150930.xsd": _SCHEMA},
 }
 
+# Quarterly reports (ADR 0054), added to the made-up SEC only where a test asks
+# for them: Alpha's report and its amendment, and Gamma's, whose number files
+# no yearly report and so is never one of the companies found.
+_QUARTERLY_ROWS: dict[int, tuple[str, ...]] = {
+    2: (
+        "1001|ALPHA CORP /DE/|10-Q|2016-05-10|edgar/data/1001/0001001001-16-000010.txt",
+        "1003|GAMMA INC|10-Q|2016-05-11|edgar/data/1003/0001003003-16-000011.txt",
+        "1003|GAMMA INC|NT 10-Q|2016-05-12|edgar/data/1003/0001003003-16-000012.txt",
+    ),
+    3: ("1001|ALPHA CORP /DE/|10-Q/A|2016-08-01|edgar/data/1001/0001001001-16-000013.txt",),
+}
+_QUARTERLY_FOLDERS: dict[tuple[int, str], dict[str, bytes | None]] = {
+    (1001, "0001001001-16-000010"): {
+        "alph-20160331_htm.xml": _INSTANCE,
+        "alph-20160331.xsd": _SCHEMA,
+        "alph-20160331_pre.xml": _LINKBASE,
+    },
+    (1003, "0001003003-16-000011"): {
+        "gamm-20160331_htm.xml": _INSTANCE,
+        "gamm-20160331.xsd": _SCHEMA,
+    },
+    # An amended quarterly report without tagged data: its pages are kept.
+    (1001, "0001001001-16-000013"): {
+        "0001001001-16-000013-index-headers.html": _DOCUMENTS_PAGE,
+        "alph10qa.htm": _REPORT_PAGE,
+    },
+}
+
 # The folders of the two filings without tagged statements.
 _ALPHA_AMENDED: str = f"{_ARCHIVES}edgar/data/1001/000100100116000002/"
 _ZETA_AMENDED: str = f"{_ARCHIVES}edgar/data/1006/000100600616000009/"
@@ -260,14 +288,18 @@ def _folder_url(cik: int, accession: str) -> str:
 class _FakeSec:
     """Stands in for ``www.sec.gov``: serves the made-up world and records every request."""
 
-    def __init__(self) -> None:
+    def __init__(self, quarterly: bool = False) -> None:
+        """Serve the made-up world, with its quarterly reports when ``quarterly`` is true."""
         self.pages: dict[str, bytes] = {_TICKERS_URL: json.dumps(_TICKERS).encode()}
+        folders = {**_FOLDERS, **(_QUARTERLY_FOLDERS if quarterly else {})}
         for quarter, (last, rows) in _QUARTERS.items():
+            if quarterly:
+                rows = (*rows, *_QUARTERLY_ROWS.get(quarter, ()))
             text = (_INDEX_HEADER.format(last=last) + "".join(f"{row}\n" for row in rows)).encode()
             # The first quarter arrives as the gzip file it is; the others as
             # text, as if only the journey had been compressed. Both are kept.
             self.pages[_index_url(quarter)] = gzip.compress(text) if quarter == 1 else text
-        for (cik, accession), files in _FOLDERS.items():
+        for (cik, accession), files in folders.items():
             folder = _folder_url(cik, accession)
             listing = {"directory": {"item": [{"name": name, "size": ""} for name in files]}}
             self.pages[folder + "index.json"] = json.dumps(listing).encode()
@@ -364,18 +396,18 @@ def _tree(folder: Path) -> list[str]:
 
 _SECURITIES_REPORT: str = (
     "isin,company,us_tickers,sec_number,found_by,sec_name,"
-    "first_yearly_filing,last_yearly_filing,yearly_filings,note\n"
-    f"{_A},Alpha Corp,ALPH,0000001001,ticker,ALPHA CORP /DE/,2016-02-01,2016-05-02,2,\n"
-    f'{_B},Beta Plc,BETA,0000001002,ticker,"BETA, PLC",2016-04-15,2016-05-20,2,\n'
-    f"{_C},Gamma Inc,GAMM,,,,,,0,no yearly report is filed under the ticker's number\n"
-    f"{_D},Delta Ltd,,0000001004,decision,DELTA LTD,2016-07-20,2016-07-20,1,"
+    "first_yearly_filing,last_yearly_filing,yearly_filings,quarterly_filings,note\n"
+    f"{_A},Alpha Corp,ALPH,0000001001,ticker,ALPHA CORP /DE/,2016-02-01,2016-05-02,2,0,\n"
+    f'{_B},Beta Plc,BETA,0000001002,ticker,"BETA, PLC",2016-04-15,2016-05-20,2,0,\n'
+    f"{_C},Gamma Inc,GAMM,,,,,,0,0,no yearly report is filed under the ticker's number\n"
+    f"{_D},Delta Ltd,,0000001004,decision,DELTA LTD,2016-07-20,2016-07-20,1,0,"
     "OpenFIGI names no US ticker\n"
-    f"{_E},Epsilon Co,EPS/B,0000001005,ticker,EPSILON CO,2016-03-10,2016-03-10,1,\n"
-    f"{_F1},Zeta Inc,ZETA,0000001006,ticker,ZETA INC,2016-05-20,2016-06-10,2,\n"
-    f"{_F2},Zeta Inc,ZETAP,0000001006,ticker,ZETA INC,2016-05-20,2016-06-10,2,\n"
-    f"{_G},Eta Holdings,ETA,0000001007,decision,ETA HOLDINGS OLD,2016-01-15,2016-01-15,1,"
+    f"{_E},Epsilon Co,EPS/B,0000001005,ticker,EPSILON CO,2016-03-10,2016-03-10,1,0,\n"
+    f"{_F1},Zeta Inc,ZETA,0000001006,ticker,ZETA INC,2016-05-20,2016-06-10,2,0,\n"
+    f"{_F2},Zeta Inc,ZETAP,0000001006,ticker,ZETA INC,2016-05-20,2016-06-10,2,0,\n"
+    f"{_G},Eta Holdings,ETA,0000001007,decision,ETA HOLDINGS OLD,2016-01-15,2016-01-15,1,0,"
     "no yearly report is filed under the ticker's number\n"
-    f"{_H},Theta SA,THET,,,,,,0,the ticker is not in the SEC's list\n"
+    f"{_H},Theta SA,THET,,,,,,0,0,the ticker is not in the SEC's list\n"
 )
 
 _FILINGS_HEADER: str = (
@@ -629,6 +661,54 @@ def test_the_two_reports_say_how_each_security_was_found_and_what_is_saved(
         + "0000001005,EPSILON CO,0001005005-16-000005,40-F,2016-03-10,failed,0,0,"
         + f"cannot download {_FAILING}: the server is busy\n"
         + _FILINGS_AFTER_EPSILON
+    )
+
+
+def test_a_found_companys_quarterly_reports_are_saved_and_listed_with_its_yearly_ones(
+    universe: Database, tmp_path: Path
+) -> None:
+    """ADR 0054: 10-Q and 10-Q/A, saved as a yearly report is; never NT 10-Q."""
+    sec = _FakeSec(quarterly=True)
+
+    outcome = _run(universe, tmp_path, sec, _FakeOpenFigi())
+
+    # Alpha's two quarterly reports join the nine reports of the companies
+    # found. Gamma files a quarterly report but no yearly one: still not found.
+    assert (len(outcome.outcomes), outcome.yearly, outcome.quarterly) == (11, 9, 2)
+    assert (outcome.companies_found, outcome.numbers) == (6, 6)
+    assert not any(each.filing.cik == "0000001003" for each in outcome.outcomes)
+    assert not any("/edgar/data/1003/" in url for url in sec.urls)
+
+    filings = tmp_path / "sources" / "sec" / "filings" / "0000001001"
+    with zipfile.ZipFile(filings / "0001001001-16-000010.zip") as archive:
+        assert archive.namelist() == [
+            "manifest.json",
+            "index.json",
+            "alph-20160331_htm.xml",
+            "alph-20160331.xsd",
+            "alph-20160331_pre.xml",
+        ]
+        manifest = json.loads(archive.read("manifest.json"))
+    assert (manifest["form"], manifest["filed_on"]) == ("10-Q", "2016-05-10")
+    # ADR 0046 holds for a quarterly report too: no tagged data, so its pages.
+    with zipfile.ZipFile(filings / "0001001001-16-000013.zip") as archive:
+        assert archive.namelist() == [
+            "manifest.json",
+            "index.json",
+            "0001001001-16-000013-index-headers.html",
+            "alph10qa.htm",
+        ]
+
+    rows = outcome.reports.filings.read_text(encoding="utf-8").splitlines()
+    assert [row for row in rows if ",10-Q" in row] == [
+        "0000001001,ALPHA CORP /DE/,0001001001-16-000010,10-Q,2016-05-10,saved,3,0,",
+        "0000001001,ALPHA CORP /DE/,0001001001-16-000013,10-Q/A,2016-08-01,no_tagged_data,0,1,",
+    ]
+    securities = outcome.reports.securities.read_text(encoding="utf-8").splitlines()
+    # The days and the count of yearly reports are as before; the quarterly
+    # ones are counted apart.
+    assert f"{_A},Alpha Corp,ALPH,0000001001,ticker,ALPHA CORP /DE/,2016-02-01,2016-05-02,2,2," in (
+        securities
     )
 
 

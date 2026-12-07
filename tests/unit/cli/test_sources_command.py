@@ -17,12 +17,12 @@ from pyvalue.cli import main
 from pyvalue.db import Database
 from pyvalue.sources import DEFAULT_REPORTS_DIR, DEFAULT_SOURCES_DIR, FilingStatus, SecDownload
 from pyvalue.sources.sec import (
+    Filing,
     FilingOutcome,
     Finding,
     FoundBy,
     ReportFiles,
     Security,
-    YearlyFiling,
 )
 
 _REPORTS = ReportFiles(
@@ -31,12 +31,12 @@ _REPORTS = ReportFiles(
 )
 
 
-def _filing(number: int) -> YearlyFiling:
-    """Return a made-up yearly report."""
-    return YearlyFiling(
+def _filing(number: int) -> Filing:
+    """Return a made-up report: a yearly one for an odd number, a quarterly one for an even."""
+    return Filing(
         cik="0000001001",
         company="ALPHA CORP",
-        form="10-K",
+        form="10-K" if number % 2 else "10-Q",
         filed_on=date(2016, 2, 1),
         accession=f"0001001001-16-{number:06d}",
     )
@@ -126,7 +126,8 @@ def test_the_command_prints_its_counts_once(
         "Securities asked of OpenFIGI this run: 1",
         "Securities found at the SEC: 2, of them 1 by a decision alone",
         "Companies found at the SEC: 2, under 2 of the SEC's numbers",
-        "Yearly filings listed: 7",
+        # ADR 0054: the yearly and the quarterly reports apart.
+        "Filings listed: 7: 4 yearly, 3 quarterly",
         "Filings this run was to have: 7",
         "Downloaded in this run: 2",
         "Saved with tagged statements: 2",
@@ -138,7 +139,7 @@ def test_the_command_prints_its_counts_once(
         "Failed in this run: 0",
         "Not downloaded yet: 1",
         f"How each security was found: {_REPORTS.securities}",
-        f"Every yearly filing: {_REPORTS.filings}",
+        f"Every filing: {_REPORTS.filings}",
     ]
 
 

@@ -12,8 +12,8 @@ from hypothesis import strategies as st
 from pyvalue.sources import SourceError
 from pyvalue.sources.sec.index import (
     FIRST_YEAR,
+    Filing,
     Quarter,
-    YearlyFiling,
     is_final,
     quarters,
     read_index,
@@ -37,7 +37,7 @@ def _index(*rows: str, last: str = "March 31, 2016") -> bytes:
 
 
 def test_the_quarters_run_from_the_first_collected_year_to_today() -> None:
-    """ADR 0045: yearly reports filed since 1 January 2016."""
+    """ADR 0045, ADR 0054: yearly and quarterly reports filed since 1 January 2016."""
     assert FIRST_YEAR == 2016
     assert quarters(date(2016, 1, 1)) == (Quarter(2016, 1),)
     assert quarters(date(2016, 8, 10)) == (Quarter(2016, 1), Quarter(2016, 2), Quarter(2016, 3))
@@ -76,8 +76,8 @@ def test_today_always_lies_in_the_last_quarter_and_no_quarter_is_skipped(today: 
     assert quarters(last.last_day + timedelta(days=1))[-1] != last
 
 
-def test_the_yearly_forms_are_read_and_everything_else_is_passed_over() -> None:
-    """ADR 0045: 10-K, 10-KT, 20-F and 40-F, and the amended form of each."""
+def test_the_yearly_and_quarterly_forms_are_read_and_everything_else_is_passed_over() -> None:
+    """ADR 0045: 10-K, 10-KT, 20-F and 40-F; ADR 0054: 10-Q; and the amended form of each."""
     text = _index(
         "1001|ALPHA CORP|10-K|2016-02-01|edgar/data/1001/0001001001-16-000001.txt",
         "1001|ALPHA CORP|8-K|2016-02-02|edgar/data/1001/0001001001-16-000002.txt",
@@ -88,17 +88,42 @@ def test_the_yearly_forms_are_read_and_everything_else_is_passed_over() -> None:
         "1006|ZETA INC|10-K405|2016-03-05|edgar/data/1006/0001006006-16-000007.txt",
         "1007|ETA FUND|N-CSR|2016-03-06|edgar/data/1007/0001007007-16-000008.txt",
         "1008|THETA INC|10-Q|2016-03-07|edgar/data/1008/0001008008-16-000009.txt",
+        "1009|IOTA INC|NT 10-Q|2016-03-08|edgar/data/1009/0001009009-16-000010.txt",
+        "1010|KAPPA INC|10-Q/A|2016-03-09|edgar/data/1010/0001010010-16-000011.txt",
+        "1011|LAMBDA PLC|6-K|2016-03-10|edgar/data/1011/0001011011-16-000012.txt",
+        "1012|MU INC|10-QT|2016-03-11|edgar/data/1012/0001012012-16-000013.txt",
     )
 
     index = read_index(text, "the index")
 
     assert index.last_data == date(2016, 3, 31)
     assert index.filings == (
-        YearlyFiling("0000001001", "ALPHA CORP", "10-K", date(2016, 2, 1), "0001001001-16-000001"),
-        YearlyFiling("0000001002", "BETA PLC", "20-F", date(2016, 3, 1), "0001002002-16-000003"),
-        YearlyFiling("0000001004", "DELTA LTD", "40-F/A", date(2016, 3, 3), "0001004004-16-000005"),
-        YearlyFiling("0000001005", "EPSILON CO", "10-KT", date(2016, 3, 4), "0001005005-16-000006"),
+        Filing("0000001001", "ALPHA CORP", "10-K", date(2016, 2, 1), "0001001001-16-000001"),
+        Filing("0000001002", "BETA PLC", "20-F", date(2016, 3, 1), "0001002002-16-000003"),
+        Filing("0000001004", "DELTA LTD", "40-F/A", date(2016, 3, 3), "0001004004-16-000005"),
+        Filing("0000001005", "EPSILON CO", "10-KT", date(2016, 3, 4), "0001005005-16-000006"),
+        Filing("0000001008", "THETA INC", "10-Q", date(2016, 3, 7), "0001008008-16-000009"),
+        Filing("0000001010", "KAPPA INC", "10-Q/A", date(2016, 3, 9), "0001010010-16-000011"),
     )
+
+
+@pytest.mark.parametrize(
+    ("form", "yearly"),
+    [
+        ("10-K", True),
+        ("10-K/A", True),
+        ("10-KT", True),
+        ("20-F", True),
+        ("40-F/A", True),
+        ("10-Q", False),
+        ("10-Q/A", False),
+    ],
+)
+def test_a_filing_says_whether_it_is_a_yearly_report(form: str, yearly: bool) -> None:
+    """A number counts by its yearly reports; its quarterly ones come with it (ADR 0054)."""
+    filing = Filing("0000001001", "ALPHA CORP", form, date(2016, 2, 1), "0001001001-16-000001")
+
+    assert filing.is_yearly is yearly
 
 
 def test_a_company_name_with_a_bar_or_an_old_encoding_does_not_break_its_row() -> None:

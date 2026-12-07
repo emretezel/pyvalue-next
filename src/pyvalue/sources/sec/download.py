@@ -1,9 +1,9 @@
-"""The download of the SEC's yearly reports, from start to finish (ADR 0045, ADR 0046).
+"""The download of the SEC's reports, from start to finish (ADR 0045, ADR 0046, ADR 0054).
 
 This is the one function the command line calls. It reads the securities of
 the universe from the database, brings the lists up to date, finds the
-companies, downloads the tagged data of every yearly report that is not saved
-yet, and writes the two report files. For a report without tagged statements
+companies, downloads the tagged data of every yearly and quarterly report that
+is not saved yet, and writes the two report files. For a report without tagged statements
 it downloads the company's pages as well, for an agent to read later.
 
 It writes no table: a download saves files and never the database (ADR 0041).
@@ -38,7 +38,7 @@ from pyvalue.sources.sec.folder import (
     read_listing,
 )
 from pyvalue.sources.sec.folder import tagged_files as choose_tagged_files
-from pyvalue.sources.sec.index import YearlyFiling
+from pyvalue.sources.sec.index import Filing
 from pyvalue.sources.sec.lists import Progress, bring_up_to_date
 from pyvalue.sources.sec.package import Member, build_package, read_manifest
 from pyvalue.sources.sec.report import FilingOutcome, FilingStatus, ReportFiles, write_reports
@@ -61,8 +61,8 @@ class SecDownload:
         asked_of_openfigi: How many securities this run asked OpenFIGI about.
         findings: What was found for each security, in the order of the
             ISINs.
-        outcomes: Every yearly report of the companies found, with what is
-            saved for it.
+        outcomes: Every yearly and quarterly report of the companies found,
+            with what is saved for it.
         chosen: How many of those reports this run was to have. All of them,
             unless the run was limited to some companies.
         downloaded: How many this run fetched and saved.
@@ -112,12 +112,22 @@ class SecDownload:
         """How many pages are saved, over all reports without tagged statements."""
         return sum(each.documents for each in self.outcomes)
 
+    @property
+    def yearly(self) -> int:
+        """How many of the reports listed are yearly ones."""
+        return sum(1 for each in self.outcomes if each.filing.is_yearly)
+
+    @property
+    def quarterly(self) -> int:
+        """How many of the reports listed are quarterly ones."""
+        return len(self.outcomes) - self.yearly
+
     def count(self, status: FilingStatus) -> int:
-        """Return how many yearly reports are in one state."""
+        """Return how many reports are in one state."""
         return sum(1 for each in self.outcomes if each.status is status)
 
 
-def package_file(sources_dir: Path, filing: YearlyFiling) -> Path:
+def package_file(sources_dir: Path, filing: Filing) -> Path:
     """Return where the zip of one filing is kept."""
     return filing_file(sources_dir, source.SOURCE_FOLDER, filing.cik, filing.accession, ".zip")
 
@@ -147,7 +157,7 @@ def _spread(numbers: Sequence[str], limit: int | None) -> tuple[str, ...]:
 
 
 def _download_filing(
-    filing: YearlyFiling, destination: Path, fetched_on: date, get: Callable[[str], bytes]
+    filing: Filing, destination: Path, fetched_on: date, get: Callable[[str], bytes]
 ) -> None:
     """Fetch what is kept of one filing and keep it as one zip.
 
@@ -186,8 +196,8 @@ def _download_filing(
     save_whole(build_package(filing, fetched_on, listing, members), destination)
 
 
-def _outcome(sources_dir: Path, filing: YearlyFiling, failure: str | None) -> FilingOutcome:
-    """Say what is on disk for one yearly report after the run."""
+def _outcome(sources_dir: Path, filing: Filing, failure: str | None) -> FilingOutcome:
+    """Say what is on disk for one report after the run."""
     path = package_file(sources_dir, filing)
     if failure is not None:
         return FilingOutcome(filing, FilingStatus.FAILED, 0, 0, failure)
@@ -222,7 +232,7 @@ def download_sec(
     lists_progress: Progress | None = None,
     filings_progress: Progress | None = None,
 ) -> SecDownload:
-    """Download the yearly reports of the universe's companies from the SEC.
+    """Download the yearly and quarterly reports of the universe's companies from the SEC.
 
     Args:
         database: The database the universe is read from. Nothing is
@@ -284,14 +294,19 @@ def download_sec(
         lists_progress,
     )
 
-    filings_of: dict[str, list[YearlyFiling]] = {}
+    filings_of: dict[str, list[Filing]] = {}
     for filing in lists.filings:
         filings_of.setdefault(filing.cik, []).append(filing)
     for reports in filings_of.values():
         reports.sort(key=lambda each: (each.filed_on, each.accession))
 
+    # A number counts only when it files a yearly report (ADR 0045). Its
+    # quarterly reports are taken with it, never on their own (ADR 0054).
+    yearly_filers = {
+        number for number, reports in filings_of.items() if any(each.is_yearly for each in reports)
+    }
     findings = find_companies(
-        securities, lists.tickers_of, lists.ticker_list, filings_of.keys(), decisions
+        securities, lists.tickers_of, lists.ticker_list, yearly_filers, decisions
     )
     numbers = sorted({number for each in findings for number, _ in each.numbers})
     chosen = [filing for number in _spread(numbers, limit) for filing in filings_of.get(number, ())]

@@ -1,8 +1,8 @@
-"""The two files the SEC download writes for a person to read (ADR 0045, ADR 0046).
+"""The two files the SEC download writes for a person to read (ADR 0045, ADR 0046, ADR 0054).
 
 ``securities.csv`` says how each security of the universe was found at the
-SEC, or why it was not. ``filings.csv`` lists every yearly report of the
-companies that were found, with what is saved for it. Both are rewritten by
+SEC, or why it was not. ``filings.csv`` lists every yearly and quarterly report
+of the companies that were found, with what is saved for it. Both are rewritten by
 every run and describe what is on disk after it, not only what that run did.
 
 A row names a security by its ISIN and a company by the SEC's number, never by
@@ -19,7 +19,7 @@ from pathlib import Path
 from pyvalue.csv_file import write_csv
 from pyvalue.sources.errors import SourceError
 from pyvalue.sources.sec.companies import Finding
-from pyvalue.sources.sec.index import YearlyFiling
+from pyvalue.sources.sec.index import Filing
 
 _SECURITIES_FILE: str = "securities.csv"
 _FILINGS_FILE: str = "filings.csv"
@@ -34,6 +34,7 @@ _SECURITIES_HEADER: tuple[str, ...] = (
     "first_yearly_filing",
     "last_yearly_filing",
     "yearly_filings",
+    "quarterly_filings",
     "note",
 )
 
@@ -51,7 +52,7 @@ _FILINGS_HEADER: tuple[str, ...] = (
 
 
 class FilingStatus(StrEnum):
-    """What is on disk for one yearly report after a run."""
+    """What is on disk for one report after a run."""
 
     # A zip with a data file that tags statements: the report's figures are
     # saved.
@@ -72,7 +73,7 @@ class FilingStatus(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class FilingOutcome:
-    """One yearly report and what is saved for it.
+    """One yearly or quarterly report and what is saved for it.
 
     Attributes:
         filing: The report, as the index names it.
@@ -83,7 +84,7 @@ class FilingOutcome:
         detail: Why a download failed; empty otherwise.
     """
 
-    filing: YearlyFiling
+    filing: Filing
     status: FilingStatus
     tagged_files: int
     documents: int
@@ -96,7 +97,7 @@ class ReportFiles:
 
     Attributes:
         securities: One row per security: how it was found at the SEC.
-        filings: One row per yearly report: what is saved for it.
+        filings: One row per report: what is saved for it.
     """
 
     securities: Path
@@ -104,7 +105,7 @@ class ReportFiles:
 
 
 def _security_rows(
-    findings: Sequence[Finding], filings_of: Mapping[str, Sequence[YearlyFiling]]
+    findings: Sequence[Finding], filings_of: Mapping[str, Sequence[Filing]]
 ) -> list[tuple[str, ...]]:
     """Build the rows of ``securities.csv``: one per security and number."""
     rows: list[tuple[str, ...]] = []
@@ -112,11 +113,14 @@ def _security_rows(
         security = finding.security
         start = (security.isin, security.company, " ".join(finding.tickers))
         if not finding.numbers:
-            rows.append((*start, "", "", "", "", "", "0", finding.note))
+            rows.append((*start, "", "", "", "", "", "0", "0", finding.note))
             continue
         for number, found_by in finding.numbers:
             reports = filings_of.get(number, ())
-            days = sorted(each.filed_on for each in reports)
+            # The days and the count of the yearly reports say when a number
+            # filed: a quarterly report is never taken without them (ADR 0054).
+            yearly = [each for each in reports if each.is_yearly]
+            days = sorted(each.filed_on for each in yearly)
             # The SEC's own name, from the newest report. Beside ours it
             # shows at a glance a ticker that led to another company.
             name = max(reports, key=lambda each: each.filed_on).company if reports else ""
@@ -130,7 +134,8 @@ def _security_rows(
                     # probably filed the earlier ones under a former number.
                     days[0].isoformat() if days else "",
                     days[-1].isoformat() if days else "",
-                    str(len(reports)),
+                    str(len(yearly)),
+                    str(len(reports) - len(yearly)),
                     finding.note,
                 )
             )
@@ -138,7 +143,7 @@ def _security_rows(
 
 
 def _filing_rows(outcomes: Sequence[FilingOutcome]) -> list[tuple[str, ...]]:
-    """Build the rows of ``filings.csv``: one per yearly report."""
+    """Build the rows of ``filings.csv``: one per report."""
     ordered = sorted(
         outcomes, key=lambda each: (each.filing.cik, each.filing.filed_on, each.filing.accession)
     )
@@ -161,7 +166,7 @@ def _filing_rows(outcomes: Sequence[FilingOutcome]) -> list[tuple[str, ...]]:
 def write_reports(
     reports_dir: Path,
     findings: Sequence[Finding],
-    filings_of: Mapping[str, Sequence[YearlyFiling]],
+    filings_of: Mapping[str, Sequence[Filing]],
     outcomes: Sequence[FilingOutcome],
 ) -> ReportFiles:
     """Write the two report files, replacing those of the run before.
@@ -170,9 +175,9 @@ def write_reports(
         reports_dir: The folder of the SEC's reports.
         findings: What was found for each security, in the order of the
             ISINs.
-        filings_of: The yearly reports under each SEC number.
-        outcomes: Every yearly report of the companies found, with what is
-            saved for it.
+        filings_of: The yearly and quarterly reports under each SEC number.
+        outcomes: Every yearly and quarterly report of the companies found,
+            with what is saved for it.
 
     Raises:
         SourceError: If a file cannot be written.

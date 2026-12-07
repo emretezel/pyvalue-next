@@ -1,11 +1,10 @@
-"""The SEC's quarterly index: every filing made in one quarter (ADR 0045).
+"""The SEC's quarterly index: every filing made in one quarter (ADR 0045, ADR 0054).
 
-The index is how pyvalue learns which yearly reports a company has filed. One
-file lists every filing of every kind made in three months: the company's
-number and name, the form, the day filed, and where the filing is kept. The
-rows of the yearly forms are picked out here; nothing else is read from it
-today, and the same files will list the quarterly reports when their turn
-comes.
+The index is how pyvalue learns which reports a company has filed. One file
+lists every filing of every kind made in three months: the company's number
+and name, the form, the day filed, and where the filing is kept. The rows of
+the yearly and the quarterly reports are picked out here; nothing else is read
+from it.
 
 A row gives the day a report was filed, not the fiscal year it is for. So what
 is collected is cut by the day filed.
@@ -20,7 +19,7 @@ from datetime import date
 from pyvalue.sources.errors import SourceError
 from pyvalue.sources.sec.source import ARCHIVES
 
-# The first year whose yearly reports are collected (ADR 0040, ADR 0045).
+# The first year whose reports are collected (ADR 0040, ADR 0045, ADR 0054).
 FIRST_YEAR: int = 2016
 
 # The month names the index writes its dates with. A fixed list, so that
@@ -51,18 +50,22 @@ _COLUMNS: bytes = b"CIK|Company Name|Form Type|Date Filed|Filename"
 # How far into the file the header is looked for.
 _HEADER_BYTES: int = 4096
 
-# One row of a yearly form. The form is named exactly, so a notice of a late
-# filing ("NT 10-K") never counts; the company's name may hold a bar of its
-# own; and the filing's number has to have its shape before it is ever used
-# as a file name.
+# One row of a yearly or a quarterly report. The form is named exactly, so a
+# notice of a late filing ("NT 10-K", "NT 10-Q") never counts; the company's
+# name may hold a bar of its own; and the filing's number has to have its
+# shape before it is ever used as a file name.
 _ROW: re.Pattern[str] = re.compile(
-    r"(\d{1,10})\|(.*)\|(10-K|10-KT|20-F|40-F)(/A)?\|(\d{4}-\d\d-\d\d)"
+    r"(\d{1,10})\|(.*)\|(10-K|10-KT|20-F|40-F|10-Q)(/A)?\|(\d{4}-\d\d-\d\d)"
     r"\|edgar/data/\d+/(\d{10}-\d\d-\d{6})\.txt"
 )
 
-# A row of a yearly form holds one of these. Looking for them first spares
-# the pattern on the other 98 rows in a hundred.
-_HINTS: tuple[bytes, ...] = (b"|10-K", b"|20-F", b"|40-F")
+# A row of a report the download takes holds one of these. Looking for them
+# first spares the pattern on the many rows of other forms.
+_HINTS: tuple[bytes, ...] = (b"|10-K", b"|20-F", b"|40-F", b"|10-Q")
+
+# The forms of a yearly report, without the mark of an amended one. The
+# quarterly report, 10-Q, is the one other form taken (ADR 0054).
+YEARLY_FORMS: frozenset[str] = frozenset({"10-K", "10-KT", "20-F", "40-F"})
 
 
 @dataclass(frozen=True, slots=True, order=True)
@@ -95,14 +98,15 @@ class Quarter:
 
 
 @dataclass(frozen=True, slots=True)
-class YearlyFiling:
-    """One yearly report, as a row of the index names it.
+class Filing:
+    """One yearly or quarterly report, as a row of the index names it.
 
     Attributes:
         cik: The SEC's number for the company that filed it, ten digits.
         company: The company's name as the SEC writes it in the index.
-        form: The form: ``10-K``, ``10-KT``, ``20-F`` or ``40-F``, with
-            ``/A`` where the report is an amended one.
+        form: The form: ``10-K``, ``10-KT``, ``20-F`` or ``40-F`` for a
+            yearly report, ``10-Q`` for a quarterly one, with ``/A`` where
+            the report is an amended one.
         filed_on: The day it was filed.
         accession: The SEC's number for the filing, with its dashes.
     """
@@ -113,6 +117,11 @@ class YearlyFiling:
     filed_on: date
     accession: str
 
+    @property
+    def is_yearly(self) -> bool:
+        """Whether it is a yearly report, amended or not."""
+        return self.form.removesuffix("/A") in YEARLY_FORMS
+
 
 @dataclass(frozen=True, slots=True)
 class QuarterIndex:
@@ -121,12 +130,12 @@ class QuarterIndex:
     Attributes:
         last_data: The day of the last filing the index holds, as its own
             header states it.
-        filings: The yearly reports it lists, in the order of the file,
-            each company's filing once.
+        filings: The yearly and quarterly reports it lists, in the order of
+            the file, each company's filing once.
     """
 
     last_data: date
-    filings: tuple[YearlyFiling, ...]
+    filings: tuple[Filing, ...]
 
 
 def quarters(today: date) -> tuple[Quarter, ...]:
@@ -156,21 +165,21 @@ def _last_data(text: bytes, where: str) -> date:
 
 
 def read_index(text: bytes, where: str) -> QuarterIndex:
-    """Read the yearly reports out of one quarterly index.
+    """Read the yearly and quarterly reports out of one quarterly index.
 
     Args:
         text: The index as plain bytes, not gzipped.
         where: What to call the file in a message.
 
     Returns:
-        How far the index reaches, and its yearly reports.
+        How far the index reaches, and its yearly and quarterly reports.
 
     Raises:
         SourceError: If the bytes are not a quarterly index, or a row of a
-            yearly form states a day that is not a date.
+            report it takes states a day that is not a date.
     """
     last_data = _last_data(text, where)
-    filings: list[YearlyFiling] = []
+    filings: list[Filing] = []
     seen: set[tuple[str, str]] = set()
     for raw in text.splitlines():
         if not any(hint in raw for hint in _HINTS):
@@ -190,7 +199,7 @@ def read_index(text: bytes, where: str) -> QuarterIndex:
         except ValueError as failure:
             raise SourceError(f"{where}: '{filed_on}' is not a date") from failure
         filings.append(
-            YearlyFiling(
+            Filing(
                 cik=cik,
                 company=company.strip(),
                 form=form + (amended or ""),

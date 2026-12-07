@@ -13,11 +13,11 @@ The EODHD code was removed the same day: the listings, the download and the load
 | Today | Where it is going |
 |---|---|
 | 1,078 large and mid-sized companies of the developed markets: the iShares MSCI World fund (URTH) without funds, property trusts, banks, insurers and other lenders, plus SK hynix from a list kept by hand (ADR 0039) | The same. The fund moves to its newest filing once a quarter |
-| No statements: the four statement tables are empty | Ten fiscal years of yearly statements first; interim periods later. Companies with no tagged source are read last |
-| One source, saved and not yet read: the yearly reports of the companies that file at the SEC, one zip of tagged data per filing (ADR 0045) | Official sources, in this order: the regulator's tagged data, the filed report in an official document store, the company's own website. One adapter per source behind one interface |
+| No statements: the four statement tables are empty | Ten fiscal years of yearly statements first; interim periods later, but the SEC's quarterly reports before the load is built (ADR 0054). Companies with no tagged source are read last |
+| One source, saved and not yet read: the yearly and quarterly reports of the companies that file at the SEC, one zip of tagged data per filing (ADR 0045, ADR 0054) | Official sources, in this order: the regulator's tagged data, the filed report in an official document store, the company's own website. One adapter per source behind one interface |
 | The statement tables alone | Three layers: the documents as downloaded, the figures as each document states them, the normalised figures. Each is rebuilt from the one before. The normalised figures are 43, in one table of figures, one row per company, figure and period, with tables of fiscal years and share counts (ADR 0048 to ADR 0052) |
 | Eight tables | Five more: `source`, `company_source` (the identifier a source knows a company by), `document` (one downloaded file), `reported_fact` (one figure as a document states it) and `figure_source` (which facts a stored figure rests on). Each is added with the code that first fills it |
-| Downloads under `data/sources/`, by who served them and under the source's own numbers: the fund's filing and the SEC's yearly reports | The same shape for every source. The downloaded files are the lasting layer, and a load fills the tables from them |
+| Downloads under `data/sources/`, by who served them and under the source's own numbers: the fund's filing and the SEC's yearly and quarterly reports | The same shape for every source. The downloaded files are the lasting layer, and a load fills the tables from them |
 | A holding line says in which currency the fund holds a share, and by its SEDOL on which market (ADR 0044). Nothing else says where a security trades | No listing until the source of prices is known. A ticker is asked from OpenFIGI when a source needs one to find a company, and is not stored |
 | Two migration files | Numbered files after them, as before |
 | No agents | Agents written against the Claude API find a document, read an untagged one and look into a finding; code checks every answer before it is stored |
@@ -33,7 +33,7 @@ The order of work is in ADR 0038. Its step 5, the SEC, is done in three parts (A
 | Universe load | `pyvalue.universe` | Gets the SEC holdings filing of the iShares MSCI World fund through `pyvalue.sources`, reads it through the sponsor's adapter, records the fund and the share lines that were loaded in `fund` and `holding`, and fills `company` and `instrument`, applying the decisions files on securities kept out, on securities added by hand, on legal-entity identifiers, on company names and on receipts read as their ordinary share (ADR 0039, ADR 0044, ADR 0017, ADR 0021, ADR 0022, ADR 0006, ADR 0009 to ADR 0015, ADR 0023) | Built |
 | Settings | `pyvalue.config` | Reads `private/config.toml` | Built: the SEC contact line |
 | Statements | `pyvalue.statements` | pyvalue's own view of a company's statements: the figures under pyvalue's names, the rules that work a figure out from others, and the checks that judge a figure by itself (ADR 0048, ADR 0049, ADR 0053) | Built: the 28 names of ADR 0029 and the checks of ADR 0030. They become the 43 figures, the rules and the checks of the new records with part 3 of the SEC's work. Nothing calls the checks until the load of the first source is built |
-| Sources | `pyvalue.sources` | Everything that is downloaded: the one package that makes a request (ADR 0047). One adapter per source: find the company, list its filings, download them, read the tagged facts (ADR 0038, ADR 0041) | Built in part: the SEC's yearly reports are found, listed and downloaded (ADR 0045). Not built: reading the tagged facts, the other sources, and the interface they share, which is written when a second source gives it a second case |
+| Sources | `pyvalue.sources` | Everything that is downloaded: the one package that makes a request (ADR 0047). One adapter per source: find the company, list its filings, download them, read the tagged facts (ADR 0038, ADR 0041) | Built in part: the SEC's yearly and quarterly reports are found, listed and downloaded (ADR 0045, ADR 0054). Not built: reading the tagged facts, the other sources, and the interface they share, which is written when a second source gives it a second case |
 | Agents | | Find a document, read an untagged document, look into a finding; each a call to the Claude API whose answer code accepts or refuses (ADR 0038) | Designed, not built |
 | Prices, metrics, screens | | | Not designed yet |
 
@@ -111,22 +111,22 @@ The rows of `excluded.csv` that the fund does not meet were written for the Vang
 
 The records are ADR 0039 and ADR 0044 for the fund and how its filing is read, and ADR 0006, ADR 0009 to ADR 0015, ADR 0017, ADR 0021, ADR 0022 and ADR 0023 for the rules. ADR 0016's two Vanguard funds, and ADR 0020's reading of Vanguard's own name for a security, are superseded.
 
-## The download of the SEC's yearly reports, as built
+## The download of the SEC's yearly and quarterly reports, as built
 
-`pyvalue sources download` saves files and writes no table (ADR 0045, ADR 0046). It can be run again at any time and fetches only what is missing.
+`pyvalue sources download` saves files and writes no table (ADR 0045, ADR 0046, ADR 0054). It can be run again at any time and fetches only what is missing.
 
 | Step | What happens |
 |---|---|
 | The universe | The securities and their companies are read from the database |
 | The lists | The SEC's quarterly indexes since 2016 say who filed what. A finished quarter's index is fetched once; the current quarter's on every run, until its own header states the quarter's last day. The SEC's list of tickers is fetched on every run |
 | The ticker | OpenFIGI is asked for each security's US ticker, once. It is sent ISINs and nothing else |
-| The company | The ticker gives the SEC's number. A number counts only when the indexes show a yearly report under it. A row of `identifier.csv` adds a number code cannot find, and never takes one away |
-| The filings | Forms 10-K, 10-KT, 20-F and 40-F and the amended form of each, filed since 1 January 2016 |
+| The company | The ticker gives the SEC's number. A number counts only when the indexes show a yearly report under it; its quarterly reports are taken with it, never on their own. A row of `identifier.csv` adds a number code cannot find, and never takes one away |
+| The filings | The yearly forms 10-K, 10-KT, 20-F and 40-F, and the quarterly form 10-Q (ADR 0054), with the amended form of each, filed since 1 January 2016. Foreign companies' interim reports (6-K) carry no tagged statements and are not taken |
 | One filing | The SEC's listing of the folder is fetched, then the tagged files it names: the data file, the company's schema, four companion files. Each is checked to be what its name says. All of it is saved as one zip, whole or not at all |
 | A filing without tagged statements | It has no data file, or a data file that tags the cover page and no figure of a statement; code tells by reading the data file. Its statements are in the pages, which an agent will read, so the pages the company filed are saved in the same zip: every web page and PDF, and the SEC's page that says which file is the report and which is which exhibit. Images are not saved (ADR 0046) |
 | A filing with tagged statements | Its pages are not saved. One can be fetched under the same filing number on the day a check needs it |
 | A failure | A request is tried three times. A filing that still fails is listed and tried again by the next run. Ten failed filings in a row stop the run |
-| The reports | How each security was found, and what is saved for each yearly report |
+| The reports | How each security was found, and what is saved for each yearly and quarterly report |
 
 The requests to the SEC are spaced to five a second, half of what it allows, and those to OpenFIGI to one every 2.6 seconds.
 
@@ -137,7 +137,7 @@ Of the statements only the download of the first source is built (see above). Th
 | Topic | Decision | Record |
 |---|---|---|
 | Where statements come from | Official sources, each read through an adapter; agents for what code cannot read | ADR 0038 |
-| What is collected first | Ten fiscal years of yearly statements, tagged sources before documents | ADR 0040 |
+| What is collected first | Ten fiscal years of yearly statements, tagged sources before documents; the SEC's quarterly reports of the same ten years before its load is built | ADR 0040, ADR 0054 |
 | How it is stored | The downloaded files; the tables `source`, `company_source`, `document`, `reported_fact` and `figure_source`. The four statement tables are replaced by ADR 0052 | ADR 0041 |
 | Where downloads are kept, and how the first source is started | `data/sources/`, one zip per filing under the source's own numbers; the SEC in three parts: save, analyse, then rules and reports | ADR 0045 |
 | What the statements are normalised to | 43 figures, each with one meaning; a figure read two ways is kept as two | ADR 0048 |
@@ -157,9 +157,9 @@ The figures that were read in companies' own reports while the statements came f
 | The downloaded SEC filing | `data/sources/sec/funds/`, one file per filing, named by the fund's code and the filing number (ADR 0045) | No |
 | The load output | `data/reports/universe/lines_not_loaded.csv` and `data/reports/universe/cases_for_agent.csv`, rewritten by every load (ADR 0045) | No |
 | The SEC's lists | `data/sources/sec/lists/`: one quarterly index per quarter since 2016, as the SEC served it, and its list of tickers | No |
-| The yearly reports | `data/sources/sec/filings/<the SEC's company number>/<its filing number>.zip`: the tagged data of one filing, with a description of the download and the SEC's listing of the folder inside (ADR 0045). For a filing without tagged statements, the company's pages as well (ADR 0046) | No |
+| The yearly and quarterly reports | `data/sources/sec/filings/<the SEC's company number>/<its filing number>.zip`: the tagged data of one filing, with a description of the download and the SEC's listing of the folder inside (ADR 0045). For a filing without tagged statements, the company's pages as well (ADR 0046) | No |
 | OpenFIGI's answers | `data/sources/openfigi/tickers/US/`, one file per security | No |
-| The download's reports | `data/reports/sources/sec/securities.csv` (how each security was found at the SEC) and `filings.csv` (what is saved for each yearly report), rewritten by every run | No |
+| The download's reports | `data/reports/sources/sec/securities.csv` (how each security was found at the SEC) and `filings.csv` (what is saved for each yearly and quarterly report), rewritten by every run | No |
 | Identifiers code cannot find | `src/pyvalue/sources/decisions/identifier.csv`, one row per security, shipped inside the package: the identifier a source knows the company by (ADR 0041, ADR 0045). It holds 22 rows, all for the SEC, approved by the author on 2026-12-07: seven companies code does not find, eleven former numbers of companies it finds, and four companies that filed there for some years | Yes |
 | Migrations | `src/pyvalue/db/migrations/`, one numbered SQL file each (ADR 0007, ADR 0042) | Yes |
 | Securities added by hand | `src/pyvalue/universe/decisions/added.csv`, one row per security no fund holds, shipped inside the package. A row states the company's name and its legal-entity identifier itself (ADR 0039, ADR 0044) | Yes |

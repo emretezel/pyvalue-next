@@ -122,7 +122,7 @@ def _universe_load(arguments: argparse.Namespace) -> int:
 
 
 def _sources_download(arguments: argparse.Namespace) -> int:
-    """Download the yearly reports of the universe's companies and say what was done."""
+    """Download the reports of the universe's companies and say what was done."""
     database = Database(arguments.db)
     # Two bars, one after the other: how many filings there are is known only
     # when the lists are in (ADR 0045).
@@ -154,7 +154,10 @@ def _sources_download(arguments: argparse.Namespace) -> int:
         f"Companies found at the SEC: {outcome.companies_found:,}, "
         f"under {outcome.numbers:,} of the SEC's numbers"
     )
-    print(f"Yearly filings listed: {len(outcome.outcomes):,}")
+    print(
+        f"Filings listed: {len(outcome.outcomes):,}: {outcome.yearly:,} yearly, "
+        f"{outcome.quarterly:,} quarterly"
+    )
     print(f"Filings this run was to have: {outcome.chosen:,}")
     print(f"Downloaded in this run: {outcome.downloaded:,}")
     print(f"Saved with tagged statements: {outcome.count(FilingStatus.SAVED):,}")
@@ -168,7 +171,7 @@ def _sources_download(arguments: argparse.Namespace) -> int:
     print(f"Failed in this run: {outcome.count(FilingStatus.FAILED):,}")
     print(f"Not downloaded yet: {outcome.count(FilingStatus.NOT_DOWNLOADED):,}")
     print(f"How each security was found: {outcome.reports.securities}")
-    print(f"Every yearly filing: {outcome.reports.filings}")
+    print(f"Every filing: {outcome.reports.filings}")
 
     if outcome.stopped_early:
         print(
@@ -243,10 +246,10 @@ def build_parser() -> argparse.ArgumentParser:
     sources_commands = sources.add_subparsers(dest="command", required=True, metavar="ACTION")
     sources_download = sources_commands.add_parser(
         "download",
-        help="download the yearly reports of the universe's companies from the SEC",
+        help="download the yearly and quarterly reports of the universe's companies from the SEC",
         description=(
-            "Find each company of the universe at the SEC, list its yearly reports filed "
-            "since 2016, and save the tagged data of each one as a zip under "
+            "Find each company of the universe at the SEC, list its yearly and quarterly "
+            "reports filed since 2016, and save the tagged data of each one as a zip under "
             f"{DEFAULT_SOURCES_DIR}. For a report without tagged statements the company's "
             "pages are saved too. Nothing is written to the database. How each security "
             f"was found, and what is saved for each filing, is written to {DEFAULT_REPORTS_DIR}. "

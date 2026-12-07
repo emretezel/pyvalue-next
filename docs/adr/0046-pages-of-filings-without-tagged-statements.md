@@ -1,6 +1,6 @@
 # ADR 0046: The pages of a filing without tagged statements are saved too
 
-- Status: Accepted. Built on 2026-12-07 in commit `8faf6e2`. The 391 filings were fetched again the same day: 2,605 pages, 1.33 GB as served, and no filing without a page. What was saved is recorded in [`docs/sources.md`](../sources.md), with one finding this record did not foresee: the SEC's site adds a script tag of 109 bytes to each web page it serves, so a saved page is the filed page plus that line. The author decided the same day to leave the pages as served ("leave it.").
+- Status: Accepted. Built on 2026-12-07 in commit `8faf6e2`. The 391 filings were fetched again the same day: 2,605 pages, 1.33 GB as served, and no filing without a page. What was saved is recorded in [`docs/sources.md`](../sources.md), with one finding this record did not foresee: the SEC's site adds a script tag of 109 bytes to each web page it serves, so a saved page is the filed page plus that line. The author decided the same day to leave the pages as served ("leave it."). Applied to quarterly reports too by ADR 0054.
 - Date: 2026-12-07
 - Changes ADR 0045 in one point: of a filing's folder, only the tagged data was kept, and the page a person reads was left for later. For a filing without tagged statements the pages are now kept as well. Everything else of ADR 0045 stands: the folders, one zip per filing, how a company is found, the pace.
 
