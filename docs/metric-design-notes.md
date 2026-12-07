@@ -1,0 +1,120 @@
+# Notes for the design of the metrics
+
+- Status: **working notes, started on 2026-12-07.** This is not a design. It collects what the SEC's filings showed, and what the author decided about the figures, that a metric has to deal with. It is read when the metrics are designed, and added to whenever a later step finds more.
+- The figures and the author's decisions on them are in `docs/metric-inputs.md`. The measurements are in `docs/sec-tags.md`. Where a number here is not in one of those, it was measured during the walk-through of 2026-12-07 on the saved yearly reports, with one-off scripts.
+- "Newest reports" means the newest yearly report of each company: 566 companies, 487 under US rules and 79 under international standards.
+
+## The frame
+
+| Point | What it means for a metric |
+|---|---|
+| The screen narrows the universe to a limited number of companies. The author analyses each one further before a purchase, outside this project | A metric has to sort well, not to be exact. A simple measure that holds for every company beats a fine one that fails for many |
+| The screen for now is QARP. It may change, and others may follow | A metric reads figures by name and says which it reads. No figure blends two meanings to suit one metric |
+| The legacy metrics are a reference, not a template | Each metric is designed again. The legacy's definition is the starting point of the discussion, not its end |
+| Ten fiscal years is the window for every metric (ADR 0040) | No metric may require more. The legacy's growth of owner earnings read 10 to 13 years and has to fit ten |
+
+## What every metric has to handle
+
+| Case | What the filings showed | What a metric has to do |
+|---|---|---|
+| **A figure is absent for a real reason** | A company that prints no cost of sales has no gross profit. One that prints no operating line has no operating income. A balance sheet without a debt line shows a company without debt | Say what an absent figure means for this metric. A gate that fails on every missing value keeps whole kinds of company out for good |
+| **Absent is not zero** | A stated zero is common: 354 reports state zero repurchases, 270 zero short-term debt. No dividend line is found in 23% of US reports, no repurchase line in 18% | Treat a stated zero as a fact. Decide per figure whether no line can be read as zero. The likely answer is yes for debt, dividends and repurchases, because the statement's lines add up to its totals, and no for revenue or operating income |
+| **A figure was worked out, not stated** | Gross profit, EBIT, total liabilities, the parent's equity and total debt can come from a rule. Total liabilities is worked out for a third of US reports | The stored figure says how it was found. Where a metric falls back from one figure to another, its output shows which one a company got |
+| **The reporting currency changes** | 7 of 585 companies changed it in the ten years: Diageo, CRH, Rentokil, argenx, Genmab and Nebius to US dollars, Fresenius Medical Care to euros. Nothing is converted, so their history is in two currencies | A ratio within one year is safe. A measure across years (growth, a spread, a median of amounts) must check that the years share a currency, and otherwise convert or stop at the change. Exchange rates come with prices |
+| **Two currencies in one report** | 20 reports of 6 companies state their figures again in US dollars | Nothing: the load reads only the report's own currency |
+| **A later report changed an earlier year** | The newer report wins (the author's decision). Revenue changed by more than 5% in 4.7% of the periods stated twice, operating income in 6.8% | Know that a history can have a step. A report restates only two years back, so after a business is sold the older years still include it. IBM's revenue of 2020 was 73,620 million as first reported and 55,179 million a year later. The load reports every change above 5% |
+| **The figures of one period rest on different reports** | A later report restates the main statements, not every note | Nothing in most cases. A ratio of two figures of one year may mix a restated and an unrestated figure |
+| **A year is not 12 months** | 135 yearly reports cover a 53-week year. 13 cover a shorter period, down to 98 days: a change of year end, or a first report | Read a 53-week year as a year. Skip a short period in a ten-year series, and do not let it break the chain of years |
+| **Shares were split** | About 60 of 494 companies split their shares in the ten years, most often 2, 3, 4, 5 or 10 for 1. Counts are stored as filed. A later report restates the earlier count, which gives the factor | Put a history of share counts on one basis before measuring its growth |
+| **Classes of share with unequal rights** | Counts come by class in 13% to 21% of reports. Classes add up where rights are equal (Alphabet), not where they are not (Berkshire Hathaway: one A share is 1,500 B shares) | Read a total that respects the ratio. How many such companies there are is not counted yet |
+| **A count is a thousand times off** | In about 10 companies one report states a share count a thousand or a million times off from another's for the same period | Nothing if the load's scale check catches it. A growth of the share count is the measure most exposed |
+| **Negative equity** | Equity is negative in 285 reports, minority interest in 111. Both are real | A return on equity or on capital is meaningless on a negative base. Say what the metric returns then |
+| **Fewer than ten years** | 84 of 566 companies have fewer than ten fiscal years: young listings, spin-offs, earlier reports under a former SEC number, foreign companies that began tagging late | Say how many years a measure needs at least, and what a shorter history gets |
+
+## Figure by figure: what was left to the metric
+
+Each decision kept figures apart and left the choice among them to the metric. The leaning is what was said when the figure was decided; it is not agreed.
+
+| Figures | What a metric has to decide | Leaning | To watch |
+|---|---|---|---|
+| **Debt; lease liabilities charged as depreciation and interest; operating lease liabilities** | Which of the three count as debt, in net debt, enterprise value and invested capital | Count the first two. Leave out operating leases, which exist under US rules only: their rent is still an operating cost, so the capital then matches how operating income was charged | Leases came onto the balance sheet in 2019, so a history that counts them steps up there. 132 of 487 US companies print debt and finance leases as one line. Leases are at least a quarter of borrowings for 87 of 426 US companies and larger than borrowings for 24 |
+| **Cash; short-term investments; long-term marketable securities** | Which count as cash | All three, with the same meaning in every metric. The legacy used two meanings | Apple has net debt of 43,806 million on cash alone and net cash of 56,824 million on all three. For 43 US companies the cash figure found includes restricted cash. International standards have no clean tag for short-term investments. Client money at brokers and exchanges may sit in cash; not measured |
+| **Operating income; EBIT** | Which one a measure of operations reads | The printed operating income; EBIT where a company prints none, shown as such | One company in six prints no operating line. Where both exist they are more than 10% apart in a quarter of the reports, because EBIT takes in gains on investments and associates' profits. EBIT is a little high where no interest income is stated, and wrong for a company with a financing arm unless the rule guards against it. International standards define an operating line from years that begin in 2027 |
+| **Net income of the group; the parent shareholders' part** | Which one a measure reads | The group's against operating cash flow, which covers the whole group. The parent's part for loss years and anything per share | More than 5% apart in 605 US reports of 138 companies and 148 international reports of 38. One is a profit and the other a loss in 18 reports |
+| **Capital expenditure; purchases of intangibles** | Whether a measure subtracts the second | Free cash flow subtracts both: capitalised spending is in neither operating cash flow nor capital expenditure. For owner earnings, decide with its maintenance spending | The intangible line mixes routine spending (capitalised software and development) with lumpy purchases (spectrum, drug rights). 93 of 487 US companies and 13 of 79 international ones print one combined line, which is then in capital expenditure |
+| **Three share counts: balance sheet, cover page, average diluted** | Which count a measure reads | The cover page's for the market value: newest, and stated in 99.7% of reports. The average diluted count for dilution: stated in 94%, and restated for two years back | Splits and classes, above |
+| **Cost of revenue; gross profit** | What happens to a company without them | Another test for such companies, most likely on operating margin | 163 of 566 newest reports give neither; adding up parts printed apart recovers about a quarter. Over ten years 354 companies have gross profit in every report, 98 in some, 114 in none. 27 companies print a cost line that leaves out depreciation |
+| **Interest expense; net interest expense; interest income** | What interest cover reads when only a net figure exists, and what it returns for a company without debt | Not discussed yet | Of 4,978 US reports 894 state no interest expense: 548 state a net figure, 182 only the interest paid in cash, 164 nothing |
+| **Current assets; current liabilities** | What a working-capital measure does without them | Not discussed yet | 341 US reports of 48 companies print a balance sheet without the split: brokers, home builders, Berkshire Hathaway. Inventory, receivables and payables were left out of the figures until a metric asks for them |
+| **Stock-based compensation; goodwill; other intangible assets** | Whether to use them | They were taken so a metric can: free cash flow after pay in shares, and the return on tangible capital | Stock-based compensation is stated in 93% of US reports and 79% of international ones. The legacy dropped its gate only because the vendor had the figure for 15% of companies |
+
+## Trailing twelve months
+
+| Point | Finding |
+|---|---|
+| The arithmetic | The last fiscal year, plus this year to date, less the year to date of the year before. Built in every case on 85 quarterly reports of 29 companies. Proposed in step 3 of the walk-through; the author has not decided the period model yet |
+| What a quarterly report states | The income statement: three months, and from the second quarter the year to date. The cash-flow statement: the year to date only. No report covers a fourth quarter |
+| Where the figures come from | The newest quarterly report states both year-to-date figures. The fiscal year is in the newest yearly report |
+| A balance-sheet figure | The newest balance sheet, quarterly or yearly |
+| Two bases in one sum | In the year a business is sold, the year to date is without it and the last fiscal year still with it. The report of changes above 5% shows it; a measure can then fall back to the fiscal year |
+| Foreign companies | They file no quarterly report in this form. The fiscal year is the fallback, as decided for the screen earlier |
+| Quarterly reports | Not downloaded yet. Until they are, every measure reads the fiscal year |
+
+## Two sets of rules
+
+79 of the 566 companies report under international standards. A metric compares them with companies under US rules, so the differences matter.
+
+| Difference | Effect |
+|---|---|
+| Leases | Under international standards every lease is charged as depreciation and interest. Under US rules that holds for finance leases only; the rent of an operating lease stays an operating cost. Operating income and EBITDA of two like companies differ for that reason alone |
+| The operating line | International standards define none before 2027, so each company draws its own |
+| Development costs | International standards make a company capitalise them when conditions are met; US rules mostly charge them as a cost. Purchases of intangibles are stated apart by 34 of 79 international companies and by 66 of 487 US ones, which fits that |
+| Depreciation with impairment | Some international companies tag depreciation, amortisation and impairment as one line (85 reports in the draft mapping) |
+| Where interest paid is shown | International standards let a company show it under operating or under financing activities, which changes operating cash flow. Both tags occur in the filings; how many companies use each is not measured |
+
+## What the legacy screen reads
+
+For reference when each metric is designed again. Operating income is in 8 of the 14 gates and 5 of the 7 ranking measures.
+
+| Legacy metric | Gate or ranking | Reads | Fiscal years |
+|---|---|---|---|
+| ROIC years above 12%; ROIC minimum | Gates | Operating income after tax, over invested capital | 10, plus one earlier balance sheet |
+| ROIC median | Ranking | The same | 7 |
+| Gross margin | Gate | Gross profit over revenue | Trailing twelve months |
+| Gross margin spread | Gate | The same, per year | 10 |
+| Operating margin minimum | Gate | Operating income over revenue | 7 |
+| Operating margin spread | Ranking | The same | 10 |
+| Cash conversion; its median | Gates | Operating cash flow over net income | Trailing twelve months; up to 10 |
+| Net debt to EBITDA | Gate | Debt less cash, over operating income plus depreciation and amortisation | Trailing twelve months |
+| Interest coverage | Gate, one of two arms | Operating income over interest expense | Trailing twelve months |
+| Loss years | Gate | Net income | 10 |
+| Share count growth | Gate | Shares outstanding | 5, plus one earlier year |
+| Reasonable price | Gate, any of three arms | Owner earnings, operating income, or free cash flow, each over enterprise value | 5 for owner earnings; trailing twelve months for the others |
+| Incremental ROIC | Gate and ranking | Change in operating income after tax over change in invested capital | 5, plus one earlier year |
+| Growth of owner earnings | Gate | Operating income after tax, plus depreciation and amortisation, less maintenance spending | 10 to 13 |
+| Gross profit to assets | Ranking | Gross profit over average total assets | Trailing twelve months |
+| Enterprise value to EBIT | Ranking | Operating income | Trailing twelve months |
+| Shareholder yield | Ranking | Dividends and net buybacks over the market value | Trailing twelve months |
+
+Three things to know about the legacy screen:
+
+- **A missing value failed a gate.** With the vendor's data few values were missing. With filings, absence is often a fact about the company.
+- **EBITDA is used once**, in net debt to EBITDA, as a lender's measure of how much debt a business can carry. It is not used as a measure of earnings.
+- **The ranking was within a sector**, from the vendor's label. That source is gone.
+
+## Not from the statements
+
+| Input | State |
+|---|---|
+| The share price | Not designed (ADR 0042). Every measure on enterprise value or market value waits for it |
+| Exchange rates | With prices. Needed where a company reports in one currency and trades in another, and where its reporting currency changed |
+| The sector | The SEC states an industry code for every company it knows. Whether the ranking stays within a sector is decided with the screen |
+| A depositary receipt's ratio to the ordinary share | Needed for the market value of a company whose only line is a receipt. With prices |
+
+## Not measured yet
+
+- How many companies have classes of share with unequal rights.
+- Whether client money sits in the cash figure of brokers, exchanges and payment processors.
+- How many international companies show interest paid under financing activities.
+- The SEC's figures against the European store's, for the 79 European companies in both (the author's worry of 2026-12-07; it has its own plan in part 2).
+- The 391 yearly reports without tagged statements, which shorten some companies' histories until an agent has read them.

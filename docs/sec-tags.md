@@ -234,18 +234,21 @@ For the author to decide. Each point names what it would change.
 
 ### 1. Complete list first, then the mapping: yes, in this form
 
-| Point | Proposal |
+**Agreed by the author on 2026-12-07**, with two changes the author made: a figure is worked out from the normalised figures and not from tags, and a company's own tag is a row of the same file. The table states what was agreed.
+
+| Point | Agreed |
 |---|---|
 | The complete list | The census is the list. It is rebuilt from the saved files in minutes, and the load of part 3 keeps it true: it reports every statement line it cannot place |
 | The mapping | A committed file, one row per vocabulary and tag: the figure the tag states, or the figure it is a part of. The author reviews it like a decisions file. It starts from the 231 rows of the draft |
 | Which of two lines is the total | Decided by the filing's own sums, then by the order in the file |
-| A figure no tag states | A short, fixed set of rules in code, each marked in the result as worked out: gross profit, operating income, total liabilities, the parent's equity, pretax income |
-| A company's own tag | Not needed when the standard total above it is read, which is the usual case. Where an input is found only under an own tag, a decision row for that company names the tag. An agent may propose the row; code checks it against the filing's sums and label; the author approves it |
+| A figure no tag states | Worked out in a second pass of the load, from the normalised figures of the same period and never from a tag. The rules are a short, fixed set in code, kept with the figures in `pyvalue.statements`, so they are the same for every source. A figure they give is marked as worked out. Every input of a rule is itself a normalised figure, which adds three that no metric reads: the total of liabilities and equity, the group's total equity, and the line some US companies print between liabilities and equity (185 of the 1,420 US reports without a total of liabilities carry one). Which figures get a rule is decided with the figures, in proposal 2 |
+| A figure printed only in parts | Not such a rule. The parts are tags, so they are added in the first pass, from the rows of the file that name a tag as a part of a figure |
+| A company's own tag | Not needed when the standard total above it is read, which is the usual case. Where a figure is found only under an own tag, a row of the same mapping file names the tag and the company, by the SEC's number: an own tag's name means something only inside one company (of the 12,189 own-tag names on the main statements, 11,597 are used by a single company), so no own tag is mapped by its name alone. Such a row is needed for about 170 pairs of a company and a figure, in 131 companies; the count rests on a name pattern and is a lower bound. An agent may propose the row; code checks it against the filing's sums and label; the author approves it |
 | A new tag | Shows up as a line the load cannot place. It is settled by a new row in the file, as the author prefers: in the repository, not by an agent at run time |
 
 ### 2. The figures
 
-The list of `metric-inputs.md`, with the eight choices there for the author. What the measurements add to those choices:
+**Decided by the author on 2026-12-07**, one choice at a time: 43 figures in place of 28. The decisions are in `metric-inputs.md`, under "What the author decided", and they replace what this table proposed wherever the two differ (operating income and EBIT are kept apart; the newer report wins for a restated year). What the measurements had added to the choices before they were decided:
 
 | Choice | What was measured |
 |---|---|
@@ -289,7 +292,7 @@ One change to ADR 0041: a figure with a breakdown is also kept when its tag is a
 | Case | How often | Who settles it |
 |---|---|---|
 | A statement line neither read nor placed by the filing's sums | To be counted by the load | A row in the mapping file |
-| An input found only under a company's own tag | About 1% to 2% of the reports for most inputs; 9% for capital expenditure and 14% for buybacks under international standards | A decision row for the company, which an agent may propose |
+| An input found only under a company's own tag | About 1% to 2% of the reports for most inputs; 9% for capital expenditure and 14% for buybacks under international standards | A row of the mapping file that names the company, which an agent may propose |
 | A line shown only split up | 2% of the lines | Code: the parts are added |
 | One of the filing's own sums does not hold | At most 3.2% of the sums | Reported. An agent looks into the large ones |
 | A later report changes a year by more than 5% | 1% to 7% of the figures stated twice, by figure | Reported |
