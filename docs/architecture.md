@@ -64,6 +64,8 @@ flowchart LR
 
 An arrow means "calls". Nothing calls back up the arrows. `pyvalue.statements` is not in the picture: nothing calls it yet. The sources component reads the universe from the database and writes nothing to it. Only the sources component makes a request: the universe load gets the fund's filing through it (ADR 0047). Five small modules are left out because more than one package needs them: `pyvalue.errors`, the base of pyvalue's own errors; `pyvalue.config`, the settings, which the command line alone reads; `pyvalue.identifiers`, the checks of an ISIN, of a legal-entity identifier and of a SEDOL; `pyvalue.csv_file`, the reader every committed file starts with and the writer of every generated one; and `pyvalue.decision_file`, what the decisions files share. None of them imports a package.
 
+Inside `pyvalue.universe` three sub-packages hold the groups its modules fall into (ADR 0047): `filing` gets the fund's pinned filing and reads it, `decisions` holds the decisions files with the reader of each beside it, and `load` holds the load along its three parts: sorting the lines, placing each with its company, and recording the fund and its lines. Inside `pyvalue.sources`, `sec` holds the first source and `decisions` its decisions file; what every source shares sits beside them.
+
 The pattern for database access is Repository with Unit of Work (ADR 0008). The working rules, with what to flag in review, are in the **Database Access** section of [`CLAUDE.md`](../CLAUDE.md).
 
 ## Rules

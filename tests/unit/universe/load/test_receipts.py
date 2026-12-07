@@ -1,4 +1,4 @@
-"""Tests for ``pyvalue.universe.receipts``: the receipt check of ADR 0006.
+"""Tests for ``pyvalue.universe.load.receipts``: the receipt check of ADR 0006.
 
 Author: Emre Tezel
 """
@@ -8,7 +8,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from pyvalue.universe import HoldingLine
-from pyvalue.universe.receipts import RECEIPT_LABELS, is_receipt
+from pyvalue.universe.load.receipts import RECEIPT_LABELS, is_receipt
 
 # Words that say nothing about receipts, for building names that must pass.
 _PLAIN_WORDS: tuple[str, ...] = (
