@@ -150,7 +150,7 @@ def test_every_repository_owns_one_existing_table(migrated_db: sqlite3.Connectio
 
 
 def test_a_repository_is_named_after_its_table() -> None:
-    """The class for ``reporting_period`` is ``ReportingPeriodRepository``."""
+    """The class for ``company_source`` is ``CompanySourceRepository``."""
     for repository in Repository.__subclasses__():
         expected = "".join(part.capitalize() for part in repository.table.split("_")) + "Repository"
 
@@ -164,13 +164,15 @@ _NETWORK_LIBRARIES: frozenset[str] = frozenset({"urllib.request", "http.client",
 _THE_MODULE_THAT_DOWNLOADS: Path = _SOURCE / "sources" / "http.py"
 
 # Which package may call which. An arrow is added here on purpose and never as
-# a side effect of a change elsewhere: a new one is a decision (ADR 0047).
+# a side effect of a change elsewhere: a new one is a decision (ADR 0047). The
+# statements load calls the database and the sources, as the universe load
+# does, and the command line calls it (ADR 0055).
 _ARROWS: dict[str, frozenset[str]] = {
-    "cli": frozenset({"db", "sources", "universe"}),
+    "cli": frozenset({"db", "sources", "statements", "universe"}),
     "universe": frozenset({"db", "sources"}),
+    "statements": frozenset({"db", "sources"}),
     "sources": frozenset({"db"}),
     "db": frozenset(),
-    "statements": frozenset(),
 }
 
 # The one module at the top level that a single package uses: the settings

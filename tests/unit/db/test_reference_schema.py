@@ -39,28 +39,43 @@ def seeded(migrated_db: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
 
 
 def test_schema_has_exactly_the_agreed_tables(migrated_db: sqlite3.Connection) -> None:
-    """The one migration creates the eight tables of ADR 0042, two indexes and no view.
+    """The migrations create the tables of ADR 0042, ADR 0041 and ADR 0052, their indexes and views.
 
     The constraints of ``fund`` and ``holding`` are tested in
-    ``test_fund_holding_schema.py``, those of the four statement tables in
-    ``test_statement_tables_schema.py``.
+    ``universe/test_fund_holding_schema.py``, those of the documents and the
+    statements in ``documents/`` and ``statements/``.
     """
     rows = migrated_db.execute(
         "SELECT type, name FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name"
     ).fetchall()
 
     assert rows == [
+        ("index", "company_source_company_id"),
+        ("index", "document_filer"),
+        ("index", "figure_source_fact_id"),
+        ("index", "fiscal_year_running"),
         ("index", "holding_instrument_id"),
         ("index", "instrument_company_id"),
-        ("table", "balance_sheet"),
-        ("table", "cash_flow_statement"),
+        ("index", "reported_fact_once"),
+        ("index", "share_count_fact_id"),
+        ("index", "share_count_once"),
         ("table", "company"),
+        ("table", "company_source"),
+        ("table", "document"),
+        ("table", "figure_source"),
+        ("table", "fiscal_year"),
         ("table", "fund"),
         ("table", "holding"),
-        ("table", "income_statement"),
         ("table", "instrument"),
-        ("table", "reporting_period"),
+        ("table", "reported_fact"),
         ("table", "schema_migration"),
+        ("table", "share_count"),
+        ("table", "source"),
+        ("table", "statement_figure"),
+        ("view", "balance_sheet"),
+        ("view", "cash_flow_statement"),
+        ("view", "fiscal_year_figure"),
+        ("view", "income_statement"),
     ]
 
 
@@ -75,7 +90,7 @@ def test_every_table_is_strict(migrated_db: sqlite3.Connection) -> None:
         "WHERE schema = 'main' AND type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
     ).fetchall()
 
-    assert len(tables) == 9
+    assert len(tables) == 13
     assert [name for name, strict in tables if not strict] == []
 
 

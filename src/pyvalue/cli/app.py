@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from pyvalue import __version__
-from pyvalue.cli.progress import SuccessiveBars
+from pyvalue.cli.progress import ProgressBar, SuccessiveBars
 from pyvalue.config import sec_user_agent
 from pyvalue.db import DEFAULT_DATABASE_PATH, Database, migrate
 from pyvalue.errors import PyvalueError
@@ -22,6 +22,8 @@ from pyvalue.sources import (
     FilingStatus,
     download_sec,
 )
+from pyvalue.statements import DEFAULT_REPORTS_DIR as STATEMENTS_REPORTS_DIR
+from pyvalue.statements import FindingKind, load_statements
 from pyvalue.universe import (
     DEFAULT_FILINGS_DIR,
     DEFAULT_OUTPUT_DIR,
@@ -186,6 +188,50 @@ def _sources_download(arguments: argparse.Namespace) -> int:
     return 1 if outcome.count(FilingStatus.FAILED) else 0
 
 
+def _statements_load(arguments: argparse.Namespace) -> int:
+    """Load the saved reports into the documents, facts and figures, and say what was done."""
+    database = Database(arguments.db)
+    bar = ProgressBar(sys.stderr, label="Reports")
+    try:
+        outcome = load_statements(
+            database,
+            DEFAULT_SOURCES_DIR,
+            STATEMENTS_REPORTS_DIR,
+            processes=arguments.processes,
+            progress=bar.update,
+        )
+    finally:
+        bar.finish()
+
+    counts = outcome.counts
+    print(f"Database: {database.path}")
+    print(f"Companies found at the SEC: {counts.companies:,}")
+    print(f"Reports read: {counts.reports:,}")
+    print(f"Reports without tagged statements, left to the agent: {counts.without_statements:,}")
+    print(f"Reports not read: {counts.not_read:,}")
+    print(f"Documents: {counts.documents:,}")
+    print(f"Facts: {counts.facts:,}, of them {counts.rounded:,} amounts rounded to whole units")
+    print(f"Fiscal years: {counts.fiscal_years:,}")
+    print(f"Figures: {counts.figures:,}, of them {counts.worked_out:,} worked out")
+    print(f"Share counts: {counts.share_counts:,}")
+    for kind in FindingKind:
+        print(f"Findings {kind.value}: {outcome.findings[kind]:,}")
+    print(f"Every finding: {outcome.findings_file}")
+    print(f"Time: {outcome.seconds:,.0f} seconds")
+    return 0
+
+
+def _process_count(text: str) -> int:
+    """Read the number of processes that read the reports, which must be at least one."""
+    try:
+        count = int(text)
+    except ValueError:
+        count = 0
+    if count < 1:
+        raise argparse.ArgumentTypeError(f"'{text}' is not a number of processes (1 or more)")
+    return count
+
+
 def _company_count(text: str) -> int:
     """Read the number of companies of a trial run, which must be at least one."""
     try:
@@ -268,6 +314,29 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     sources_download.set_defaults(run=_sources_download)
+
+    statements = groups.add_parser("statements", help="load companies' statements")
+    statements_commands = statements.add_subparsers(dest="command", required=True, metavar="ACTION")
+    statements_load = statements_commands.add_parser(
+        "load",
+        help="read the saved SEC reports into documents, facts and figures",
+        description=(
+            f"Read every saved report with tagged statements under {DEFAULT_SOURCES_DIR} and "
+            "fill the documents, the facts they state, the fiscal years, the figures and the "
+            "share counts, in one transaction: the tables are emptied and filled again. "
+            "Nothing is downloaded. What a person or an agent has to look at is written to "
+            f"{STATEMENTS_REPORTS_DIR}. Running it again gives the same tables."
+        ),
+    )
+    _add_database_option(statements_load)
+    statements_load.add_argument(
+        "--processes",
+        type=_process_count,
+        default=None,
+        metavar="N",
+        help="read the reports in N processes (default: one per core)",
+    )
+    statements_load.set_defaults(run=_statements_load)
     return parser
 
 

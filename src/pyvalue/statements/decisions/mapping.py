@@ -1,0 +1,216 @@
+"""The mapping file: which tag states which figure (ADR 0049, ADR 0055).
+
+A committed file, ``mapping.csv`` beside this reader, that the author reviews
+like a decisions file. One row names a tag and the figure it states, or the
+figure it is a part of, in an order of preference. Its columns:
+
+- tag: the tag with its vocabulary, `us-gaap:Revenues`. A company's own tag
+  with any prefix: it is matched by its name and the company.
+- figure: one of the 43 figures (``pyvalue.statements.figures``).
+- kind: `states`, the tag states the figure; `part`, it is a part of it.
+- order: among a figure's rows, which is read first. Parts with one order
+  form one group, added together.
+- at_least: for a group of parts, how many must be shown for their sum to
+  count. Empty means 1.
+- direction: `same`, or `opposite` where the tag's sign is the figure's
+  reverse. Empty means `same`.
+- company: empty for a standard tag; `SEC:` and the company's number for a
+  company's own tag, or its sign row.
+- sign: empty, or `negative_is_error`: a negative under this company's tag
+  is a sign typed wrong.
+- note: what kind of line it is, where that matters.
+- date: when the row was added.
+- evidence: why. The census count for a standard row; the filing and its
+  printed label for a company's row.
+
+Author: Emre Tezel
+"""
+
+import re
+from dataclasses import dataclass
+from datetime import date
+from enum import StrEnum
+from pathlib import Path
+
+from pyvalue.csv_file import read_csv
+from pyvalue.decision_file import read_packaged, valid_day
+from pyvalue.statements.errors import StatementsError
+from pyvalue.statements.figures import NEVER_NEGATIVE, Figure
+
+# The columns of the file, in order.
+_HEADER: tuple[str, ...] = (
+    "tag",
+    "figure",
+    "kind",
+    "order",
+    "at_least",
+    "direction",
+    "company",
+    "sign",
+    "note",
+    "date",
+    "evidence",
+)
+
+# The standard vocabularies, as ``pyvalue.sources.xbrl`` names them. A tag of
+# any other vocabulary is a company's own, and needs a company.
+STANDARD_VOCABULARIES: frozenset[str] = frozenset({"us-gaap", "ifrs-full", "dei", "srt"})
+
+# A tag: a vocabulary, a colon and a name.
+_TAG: re.Pattern[str] = re.compile(r"[A-Za-z][\w.-]*:[A-Za-z_][\w.-]*")
+
+# A company as the mapping names it: the source and its identifier.
+_COMPANY: re.Pattern[str] = re.compile(r"SEC:[0-9]{10}")
+
+
+class Kind(StrEnum):
+    """Whether a tag states a figure, or is a part of it."""
+
+    STATES = "states"
+    PART = "part"
+
+
+class Direction(StrEnum):
+    """Whether a tag's sign is the figure's, or its reverse."""
+
+    SAME = "same"
+    OPPOSITE = "opposite"
+
+
+class Sign(StrEnum):
+    """What a sign row says (ADR 0049)."""
+
+    NEGATIVE_IS_ERROR = "negative_is_error"
+
+
+@dataclass(frozen=True, slots=True)
+class MappingRow:
+    """One row of the mapping file.
+
+    Attributes:
+        tag: The tag, `us-gaap:Revenues`.
+        figure: The figure it states, or is a part of.
+        kind: Whether it states the figure or is a part of it.
+        order: Its place among the rows of its figure.
+        at_least: For a part, how many parts of its group must be shown.
+        direction: Whether the tag's sign is the figure's or its reverse.
+        company: The company a row of its own is for, `SEC:0000320193`;
+            None for a standard row.
+        sign: What a sign row says; None for any other row.
+        note: What kind of line it is, where that matters.
+        decided_on: When the row was added.
+        evidence: Why.
+    """
+
+    tag: str
+    figure: Figure
+    kind: Kind
+    order: int
+    at_least: int
+    direction: Direction
+    company: str | None
+    sign: Sign | None
+    note: str
+    decided_on: date
+    evidence: str
+
+    @property
+    def vocabulary(self) -> str:
+        """The vocabulary of the tag: `us-gaap`, or a company's own prefix."""
+        return self.tag.partition(":")[0]
+
+    @property
+    def name(self) -> str:
+        """The tag's name without its vocabulary."""
+        return self.tag.partition(":")[2]
+
+    @property
+    def is_own_tag(self) -> bool:
+        """Whether the tag is a company's own, matched by its name alone."""
+        return self.vocabulary not in STANDARD_VOCABULARIES
+
+
+def _number(text: str, where: str, column: str, default: int) -> int:
+    """Read a whole number of at least one, or take the default for an empty cell."""
+    if not text:
+        return default
+    if not text.isdigit() or int(text) < 1:
+        raise StatementsError(f"{where}: {column} must be a whole number of at least 1")
+    return int(text)
+
+
+def _enum[E: StrEnum](kind: type[E], text: str, where: str, column: str) -> E:
+    """Read a word that must be one of an enumeration's values."""
+    try:
+        return kind(text)
+    except ValueError:
+        allowed = ", ".join(each.value for each in kind)
+        raise StatementsError(f"{where}: {column} must be one of {allowed}") from None
+
+
+def _row(where: str, cells: list[str]) -> MappingRow:
+    """Read and check one row."""
+    tag, figure, kind, order, at_least, direction, company, sign, note, day, evidence = (
+        cell.strip() for cell in cells
+    )
+    if not _TAG.fullmatch(tag):
+        raise StatementsError(f"{where}: '{tag}' is not a tag with its vocabulary")
+    if company and not _COMPANY.fullmatch(company):
+        raise StatementsError(f"{where}: a company is written SEC: and its ten-digit number")
+    row = MappingRow(
+        tag=tag,
+        figure=_enum(Figure, figure, where, "figure"),
+        kind=_enum(Kind, kind, where, "kind"),
+        order=_number(order, where, "order", 0),
+        at_least=_number(at_least, where, "at_least", 1),
+        direction=_enum(Direction, direction or Direction.SAME.value, where, "direction"),
+        company=company or None,
+        sign=_enum(Sign, sign, where, "sign") if sign else None,
+        note=note,
+        decided_on=valid_day(day, where, StatementsError),
+        evidence=evidence,
+    )
+    if row.order == 0:
+        raise StatementsError(f"{where}: order is required")
+    if not evidence:
+        raise StatementsError(f"{where}: every row says why it is there")
+    if row.is_own_tag and row.company is None:
+        raise StatementsError(f"{where}: a company's own tag needs the company it is for")
+    if row.sign is not None and (row.company is None or row.figure not in NEVER_NEGATIVE):
+        # A sign row is for one company, and only for a figure that cannot be
+        # negative by its meaning (ADR 0049).
+        raise StatementsError(
+            f"{where}: a sign row needs a company and a figure that cannot be negative"
+        )
+    if row.kind is Kind.STATES and row.at_least != 1:
+        raise StatementsError(f"{where}: at_least is for parts only")
+    return row
+
+
+def read_mapping(path: Path) -> tuple[MappingRow, ...]:
+    """Read a mapping file.
+
+    Raises:
+        StatementsError: If the file cannot be read, a row is not valid, or
+            two rows name one tag for one figure, one company and one order.
+    """
+    rows = tuple(
+        _row(where, cells)
+        for where, cells in read_csv(path, _HEADER, StatementsError, "the mapping file")
+    )
+    # A part may stand in two groups of a figure, such as amortization beside
+    # either kind of depreciation; within one order a tag is named once.
+    seen: set[tuple[str, Figure, str | None, int]] = set()
+    for row in rows:
+        key = (row.tag, row.figure, row.company, row.order)
+        if key in seen:
+            raise StatementsError(
+                f"{path}: {row.tag} is mapped to {row.figure.value} twice in one order"
+            )
+        seen.add(key)
+    return rows
+
+
+def packaged_mapping() -> tuple[MappingRow, ...]:
+    """Read the mapping file shipped beside this reader."""
+    return read_packaged(__name__, read_mapping)

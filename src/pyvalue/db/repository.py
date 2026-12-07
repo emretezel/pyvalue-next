@@ -9,7 +9,7 @@ Author: Emre Tezel
 """
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import ClassVar
 
 from pyvalue.db.errors import ConstraintError, DatabaseError
@@ -42,8 +42,8 @@ class Repository:
     def _execute(self, sql: str, parameters: Sequence[str | int | None] = ()) -> sqlite3.Cursor:
         """Run one statement of this repository.
 
-        Every statement goes through here so that no ``sqlite3`` exception
-        reaches a component.
+        Every statement goes through here or through ``_execute_many``, so
+        that no ``sqlite3`` exception reaches a component.
 
         Args:
             sql: The statement, with ``?`` for each value.
@@ -58,8 +58,30 @@ class Repository:
             DatabaseError: If the statement fails for any other reason, for
                 example because the unit of work has already ended.
         """
+        return self._run(lambda: self._connection.execute(sql, parameters))
+
+    def _execute_many(self, sql: str, rows: Iterable[Sequence[str | int | None]]) -> None:
+        """Run one statement once for each row, as one call to the database.
+
+        For a load that writes millions of rows: one call spares the cost of
+        a call per row. A row the schema refuses stops the call, as one
+        statement would.
+
+        Args:
+            sql: The statement, with ``?`` for each value.
+            rows: The values of each run, in order.
+
+        Raises:
+            ConstraintError: If the schema refuses a row, or a whole number
+                is too large for the database.
+            DatabaseError: If the statement fails for any other reason.
+        """
+        self._run(lambda: self._connection.executemany(sql, rows))
+
+    def _run(self, call: Callable[[], sqlite3.Cursor]) -> sqlite3.Cursor:
+        """Run a call on the connection, turning every ``sqlite3`` error into pyvalue's own."""
         try:
-            return self._connection.execute(sql, parameters)
+            return call()
         except sqlite3.IntegrityError as error:
             # SQLite has already undone this one statement. The transaction is
             # still open, so the component decides whether the whole unit of

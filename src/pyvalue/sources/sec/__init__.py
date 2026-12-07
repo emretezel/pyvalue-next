@@ -9,11 +9,21 @@ Author: Emre Tezel
 from pyvalue.sources.sec.companies import Finding, FoundBy, Security
 from pyvalue.sources.sec.download import SecDownload, download_sec
 from pyvalue.sources.sec.index import Filing
-from pyvalue.sources.sec.reading import SavedReport, Statement, StatementKind, read_saved_report
+from pyvalue.sources.sec.reading import (
+    READER,
+    SavedReport,
+    Statement,
+    StatementKind,
+    read_saved_report,
+)
 from pyvalue.sources.sec.report import FilingOutcome, FilingStatus, ReportFiles
 from pyvalue.sources.sec.saved import SavedAtSec, SavedCompany, SavedFiling, saved_at_sec
+from pyvalue.sources.sec.source import SOURCE_CODE, SOURCE_NAME
 
 __all__ = [
+    "READER",
+    "SOURCE_CODE",
+    "SOURCE_NAME",
     "Filing",
     "FilingOutcome",
     "FilingStatus",

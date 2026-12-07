@@ -1,0 +1,121 @@
+"""Tests for ``pyvalue.statements.decisions.mapping``: the mapping file (ADR 0049, ADR 0055).
+
+Author: Emre Tezel
+"""
+
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from pyvalue.statements import StatementsError
+from pyvalue.statements.decisions.mapping import (
+    Direction,
+    Kind,
+    MappingRow,
+    Sign,
+    packaged_mapping,
+    read_mapping,
+)
+from pyvalue.statements.figures import Figure
+
+_HEADER: str = "tag,figure,kind,order,at_least,direction,company,sign,note,date,evidence\n"
+
+
+def _file(tmp_path: Path, *rows: str) -> Path:
+    """Write a mapping file with the given rows."""
+    path = tmp_path / "mapping.csv"
+    path.write_text(_HEADER + "".join(f"{row}\n" for row in rows), encoding="utf-8")
+    return path
+
+
+def test_the_rows_are_read_with_their_defaults(tmp_path: Path) -> None:
+    """An empty at_least is 1, an empty direction is `same`, an empty company is a standard row."""
+    path = _file(
+        tmp_path,
+        "us-gaap:Revenues,revenue,states,1,,,,,,2026-12-07,census: 2312 reports",
+        "us-gaap:InterestIncomeExpenseNonoperatingNet,net_interest_expense,states,2,,opposite,,,"
+        "income less expense,2026-12-07,census",
+        "us-gaap:Depreciation,depreciation_amortization,part,5,2,,,,,2026-12-07,census",
+        "dge:PurchaseOfPropertyPlantAndEquipmentAndComputerSoftware,capital_expenditure,states,1,,,"
+        "SEC:0000835403,,,2026-12-07,Diageo 2025: Purchase of property and computer software",
+        "us-gaap:InterestExpense,interest_expense,states,1,,,SEC:0001744489,negative_is_error,,"
+        "2026-12-07,Disney 2023 to 2026: the right size with the wrong sign",
+    )
+
+    rows = read_mapping(path)
+
+    assert rows[0] == MappingRow(
+        "us-gaap:Revenues",
+        Figure.REVENUE,
+        Kind.STATES,
+        1,
+        1,
+        Direction.SAME,
+        None,
+        None,
+        "",
+        date(2026, 12, 7),
+        "census: 2312 reports",
+    )
+    assert rows[1].direction is Direction.OPPOSITE
+    assert (rows[2].kind, rows[2].at_least) == (Kind.PART, 2)
+    assert (
+        rows[3].is_own_tag
+        and rows[3].name == "PurchaseOfPropertyPlantAndEquipmentAndComputerSoftware"
+    )
+    assert (rows[4].company, rows[4].sign) == ("SEC:0001744489", Sign.NEGATIVE_IS_ERROR)
+    assert not rows[4].is_own_tag
+
+
+@pytest.mark.parametrize(
+    ("row", "message"),
+    [
+        ("Revenues,revenue,states,1,,,,,,2026-12-07,census", "not a tag"),
+        ("us-gaap:Revenues,sales,states,1,,,,,,2026-12-07,census", "figure"),
+        ("us-gaap:Revenues,revenue,maybe,1,,,,,,2026-12-07,census", "kind"),
+        ("us-gaap:Revenues,revenue,states,,,,,,,2026-12-07,census", "order is required"),
+        ("us-gaap:Revenues,revenue,states,0,,,,,,2026-12-07,census", "order"),
+        ("us-gaap:Revenues,revenue,states,1,2,,,,,2026-12-07,census", "parts only"),
+        ("us-gaap:Revenues,revenue,states,1,,sideways,,,,2026-12-07,census", "direction"),
+        ("us-gaap:Revenues,revenue,states,1,,,0000320193,,,2026-12-07,census", "ten-digit"),
+        ("aapl:Things,revenue,states,1,,,,,,2026-12-07,census", "needs the company"),
+        (
+            "us-gaap:Revenues,revenue,states,1,,,SEC:0000320193,negative_is_error,,2026-12-07,x",
+            "sign",
+        ),
+        (
+            "us-gaap:InterestExpense,interest_expense,states,1,,,,negative_is_error,,2026-12-07,x",
+            "sign",
+        ),
+        ("us-gaap:Revenues,revenue,states,1,,,,,,07/12/2026,census", "date"),
+        ("us-gaap:Revenues,revenue,states,1,,,,,,2026-12-07,", "why"),
+    ],
+)
+def test_a_row_that_is_not_valid_is_refused_with_its_place(
+    tmp_path: Path, row: str, message: str
+) -> None:
+    """The message names the file and the row."""
+    with pytest.raises(StatementsError, match=message) as refused:
+        read_mapping(_file(tmp_path, row))
+    assert "row 2" in str(refused.value) or "mapping.csv" in str(refused.value)
+
+
+def test_a_tag_named_twice_for_one_figure_in_one_order_is_refused(tmp_path: Path) -> None:
+    """A part may stand in two groups; within one order it is named once."""
+    part = "us-gaap:AmortizationOfIntangibleAssets,depreciation_amortization,part"
+    rows = read_mapping(
+        _file(tmp_path, f"{part},5,2,,,,,2026-12-07,census", f"{part},6,2,,,,,2026-12-07,census")
+    )
+    assert [row.order for row in rows] == [5, 6]
+
+    with pytest.raises(StatementsError, match="twice in one order"):
+        read_mapping(
+            _file(tmp_path, f"{part},5,2,,,,,2026-12-07,census", f"{part},5,2,,,,,2026-12-07,x")
+        )
+
+
+def test_the_shipped_file_reads() -> None:
+    """The file beside the reader, shipped with the package, is a valid mapping."""
+    for row in packaged_mapping():
+        assert row.evidence

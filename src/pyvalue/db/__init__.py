@@ -9,15 +9,16 @@ repositories of that unit of work.
 Author: Emre Tezel
 """
 
-from pyvalue.db.balance_sheet import BalanceSheet, BalanceSheetRepository
-from pyvalue.db.cash_flow_statement import CashFlowStatement, CashFlowStatementRepository
-from pyvalue.db.company import Company, CompanyRepository
 from pyvalue.db.connection import DEFAULT_DATABASE_PATH
+from pyvalue.db.documents.company_source import CompanySource, CompanySourceRepository
+from pyvalue.db.documents.document import Document, DocumentKind, DocumentRepository
+from pyvalue.db.documents.reported_fact import (
+    Consolidation,
+    ReportedFact,
+    ReportedFactRepository,
+)
+from pyvalue.db.documents.source import Source, SourceRepository
 from pyvalue.db.errors import ConstraintError, DatabaseError
-from pyvalue.db.fund import Fund, FundRepository
-from pyvalue.db.holding import Holding, HoldingRepository
-from pyvalue.db.income_statement import IncomeStatement, IncomeStatementRepository
-from pyvalue.db.instrument import Instrument, InstrumentRepository
 from pyvalue.db.migrate import (
     Migration,
     MigrationError,
@@ -26,34 +27,55 @@ from pyvalue.db.migrate import (
     migrate,
     packaged_migrations,
 )
-from pyvalue.db.reporting_period import PeriodKind, ReportingPeriod, ReportingPeriodRepository
+from pyvalue.db.statements.figure_source import FigureSource, FigureSourceRepository
+from pyvalue.db.statements.fiscal_year import FiscalYear, FiscalYearRepository
+from pyvalue.db.statements.share_count import ShareCount, ShareCountRepository
+from pyvalue.db.statements.statement_figure import (
+    FoundAs,
+    StatementFigure,
+    StatementFigureRepository,
+)
 from pyvalue.db.unit_of_work import Database, UnitOfWork
+from pyvalue.db.universe.company import Company, CompanyRepository
+from pyvalue.db.universe.fund import Fund, FundRepository
+from pyvalue.db.universe.holding import Holding, HoldingRepository
+from pyvalue.db.universe.instrument import Instrument, InstrumentRepository
 
 __all__ = [
     "DEFAULT_DATABASE_PATH",
-    "BalanceSheet",
-    "BalanceSheetRepository",
-    "CashFlowStatement",
-    "CashFlowStatementRepository",
     "Company",
     "CompanyRepository",
+    "CompanySource",
+    "CompanySourceRepository",
+    "Consolidation",
     "ConstraintError",
     "Database",
     "DatabaseError",
+    "Document",
+    "DocumentKind",
+    "DocumentRepository",
+    "FigureSource",
+    "FigureSourceRepository",
+    "FiscalYear",
+    "FiscalYearRepository",
+    "FoundAs",
     "Fund",
     "FundRepository",
     "Holding",
     "HoldingRepository",
-    "IncomeStatement",
-    "IncomeStatementRepository",
     "Instrument",
     "InstrumentRepository",
     "Migration",
     "MigrationError",
     "MigrationReport",
-    "PeriodKind",
-    "ReportingPeriod",
-    "ReportingPeriodRepository",
+    "ReportedFact",
+    "ReportedFactRepository",
+    "ShareCount",
+    "ShareCountRepository",
+    "Source",
+    "SourceRepository",
+    "StatementFigure",
+    "StatementFigureRepository",
     "UnitOfWork",
     "load_migrations",
     "migrate",

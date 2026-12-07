@@ -26,6 +26,9 @@ SOURCE_CODE: str = "SEC"
 # The SEC's folder under `data/sources` (ADR 0045).
 SOURCE_FOLDER: str = "sec"
 
+# What the SEC is called in the table of sources (ADR 0041).
+SOURCE_NAME: str = "The SEC's EDGAR"
+
 # Where the SEC keeps its filings and its lists of them.
 ARCHIVES: str = f"https://{SEC_HOST}/Archives/"
 

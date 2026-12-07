@@ -35,7 +35,10 @@ The table is `STRICT`: a value of the wrong kind is refused, not stored as it ca
 | Direction | Table | Through | On delete |
 |---|---|---|---|
 | Referenced by | [`instrument`](instrument.md) | `instrument.company_id` | Refused while instruments remain |
-| Referenced by | [`reporting_period`](reporting_period.md) | `reporting_period.company_id` | Refused while reporting periods remain |
+| Referenced by | [`company_source`](company_source.md) | `company_source.company_id` | Refused while a source knows the company |
+| Referenced by | [`fiscal_year`](fiscal_year.md) | `fiscal_year.company_id` | Refused while it has fiscal years |
+| Referenced by | [`statement_figure`](statement_figure.md) | `statement_figure.company_id` | Refused while it has figures |
+| Referenced by | [`share_count`](share_count.md) | `share_count.company_id` | Refused while it has share counts |
 
 ## Indexes
 
@@ -48,4 +51,4 @@ There is no index on `name`. The load of ADR 0006 looks companies up by name; an
 
 ## Views
 
-None.
+`fiscal_year_figure`, `income_statement`, `cash_flow_statement` and `balance_sheet` give a company's figures by its `company_id` (see [`statement_figure`](statement_figure.md)).

@@ -81,10 +81,10 @@ def _accepted(connection: sqlite3.Connection, statement: str, value: str) -> boo
 
 @given(value=_candidates(_CURRENCY, 3))
 def test_currency_shape(shapes_db: sqlite3.Connection, value: str) -> None:
-    """Exactly three upper-case letters (ADR 0029)."""
+    """Exactly three upper-case letters (ADR 0052)."""
     statement = (
-        "INSERT INTO reporting_period (company_id, period_end, currency, kind) "
-        "VALUES (1, '2026-06-30', ?, 'fiscal_year_end')"
+        "INSERT INTO statement_figure (company_id, figure, first_day, last_day, amount, "
+        "currency, found_as) VALUES (1, 'revenue', '2025-07-01', '2026-06-30', 1, ?, 'stated')"
     )
 
     assert _accepted(shapes_db, statement, value) == bool(_CURRENCY.fullmatch(value))

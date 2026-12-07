@@ -53,6 +53,7 @@ pyvalue = [
     "db/migrations/*.sql",
     "universe/decisions/*.csv",
     "sources/decisions/*.csv",
+    "statements/decisions/*.csv",
 ]
 
 [tool.pytest.ini_options]

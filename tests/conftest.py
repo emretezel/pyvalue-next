@@ -10,13 +10,17 @@ Author: Emre Tezel
 import shutil
 import sqlite3
 import urllib.request
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Mapping
+from datetime import date
 from pathlib import Path
 
 import pytest
 
 from pyvalue.db import Database, migrate
 from pyvalue.db.connection import connect
+from pyvalue.sources.sec.folder import Kind
+from pyvalue.sources.sec.index import Filing
+from pyvalue.sources.sec.package import Member, build_package
 from pyvalue.universe import FUNDS
 
 # The checked-in sample data: tests/fixtures.
@@ -93,6 +97,46 @@ def xbrl_samples() -> Path:
     the folder's README.
     """
     return _FIXTURES / "xbrl"
+
+
+# Packs the sample tagged report into a saved zip: (folder, form, filed on,
+# filing number, replacements in the data file) -> the zip.
+type SaveSample = Callable[[Path, str, date, str, Mapping[bytes, bytes]], Path]
+
+# The sample's files, by the kind the download gives each.
+_SAMPLE_FILES: tuple[tuple[str, Kind], ...] = (
+    ("alph-20251231_htm.xml", Kind.INSTANCE),
+    ("alph-20251231.xsd", Kind.SCHEMA),
+    ("alph-20251231_cal.xml", Kind.CALCULATION),
+    ("alph-20251231_pre.xml", Kind.PRESENTATION),
+)
+
+
+@pytest.fixture
+def save_sample(xbrl_samples: Path) -> SaveSample:
+    """Return a function that saves the sample report as the download saves a filing.
+
+    The report is Alpha Corp's, SEC number 0000001001. A test may change its
+    data file by replacing bytes, to make a later report that restates it.
+    """
+
+    def save(
+        folder: Path, form: str, filed_on: date, accession: str, change: Mapping[bytes, bytes]
+    ) -> Path:
+        members: list[Member] = []
+        for name, kind in _SAMPLE_FILES:
+            body = (xbrl_samples / name).read_bytes()
+            if kind is Kind.INSTANCE:
+                for old, new in change.items():
+                    body = body.replace(old, new)
+            members.append(Member(name, kind, body))
+        filing = Filing("0000001001", "ALPHA CORP", form, filed_on, accession)
+        path = folder / f"{accession}.zip"
+        folder.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(build_package(filing, date(2026, 12, 7), b"{}", members))
+        return path
+
+    return save
 
 
 @pytest.fixture

@@ -14,17 +14,21 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Final
 
-from pyvalue.db.balance_sheet import BalanceSheetRepository
-from pyvalue.db.cash_flow_statement import CashFlowStatementRepository
-from pyvalue.db.company import CompanyRepository
 from pyvalue.db.connection import connect
+from pyvalue.db.documents.company_source import CompanySourceRepository
+from pyvalue.db.documents.document import DocumentRepository
+from pyvalue.db.documents.reported_fact import ReportedFactRepository
+from pyvalue.db.documents.source import SourceRepository
 from pyvalue.db.errors import DatabaseError
-from pyvalue.db.fund import FundRepository
-from pyvalue.db.holding import HoldingRepository
-from pyvalue.db.income_statement import IncomeStatementRepository
-from pyvalue.db.instrument import InstrumentRepository
 from pyvalue.db.migrate import require_current_schema
-from pyvalue.db.reporting_period import ReportingPeriodRepository
+from pyvalue.db.statements.figure_source import FigureSourceRepository
+from pyvalue.db.statements.fiscal_year import FiscalYearRepository
+from pyvalue.db.statements.share_count import ShareCountRepository
+from pyvalue.db.statements.statement_figure import StatementFigureRepository
+from pyvalue.db.universe.company import CompanyRepository
+from pyvalue.db.universe.fund import FundRepository
+from pyvalue.db.universe.holding import HoldingRepository
+from pyvalue.db.universe.instrument import InstrumentRepository
 
 
 class UnitOfWork:
@@ -39,10 +43,14 @@ class UnitOfWork:
         instruments: The repository of the ``instrument`` table.
         funds: The repository of the ``fund`` table.
         holdings: The repository of the ``holding`` table.
-        reporting_periods: The repository of the ``reporting_period`` table.
-        income_statements: The repository of the ``income_statement`` table.
-        cash_flow_statements: The repository of the ``cash_flow_statement`` table.
-        balance_sheets: The repository of the ``balance_sheet`` table.
+        sources: The repository of the ``source`` table.
+        company_sources: The repository of the ``company_source`` table.
+        documents: The repository of the ``document`` table.
+        reported_facts: The repository of the ``reported_fact`` table.
+        fiscal_years: The repository of the ``fiscal_year`` table.
+        statement_figures: The repository of the ``statement_figure`` table.
+        share_counts: The repository of the ``share_count`` table.
+        figure_sources: The repository of the ``figure_source`` table.
     """
 
     def __init__(self, connection: sqlite3.Connection) -> None:
@@ -51,16 +59,16 @@ class UnitOfWork:
         self.instruments: Final[InstrumentRepository] = InstrumentRepository(connection)
         self.funds: Final[FundRepository] = FundRepository(connection)
         self.holdings: Final[HoldingRepository] = HoldingRepository(connection)
-        self.reporting_periods: Final[ReportingPeriodRepository] = ReportingPeriodRepository(
+        self.sources: Final[SourceRepository] = SourceRepository(connection)
+        self.company_sources: Final[CompanySourceRepository] = CompanySourceRepository(connection)
+        self.documents: Final[DocumentRepository] = DocumentRepository(connection)
+        self.reported_facts: Final[ReportedFactRepository] = ReportedFactRepository(connection)
+        self.fiscal_years: Final[FiscalYearRepository] = FiscalYearRepository(connection)
+        self.statement_figures: Final[StatementFigureRepository] = StatementFigureRepository(
             connection
         )
-        self.income_statements: Final[IncomeStatementRepository] = IncomeStatementRepository(
-            connection
-        )
-        self.cash_flow_statements: Final[CashFlowStatementRepository] = CashFlowStatementRepository(
-            connection
-        )
-        self.balance_sheets: Final[BalanceSheetRepository] = BalanceSheetRepository(connection)
+        self.share_counts: Final[ShareCountRepository] = ShareCountRepository(connection)
+        self.figure_sources: Final[FigureSourceRepository] = FigureSourceRepository(connection)
 
 
 class Database:

@@ -31,6 +31,10 @@ from pyvalue.sources.sec.index import YEARLY_FORMS
 from pyvalue.sources.sec.package import read_manifest
 from pyvalue.sources.xbrl import Instance, Section, read_instance, read_sections
 
+# What reads a tagged report of the SEC, and its version: written into
+# `document.read_by` (ADR 0041).
+READER: str = "xbrl-instance/1"
+
 # The cover page's tag for the SEC's number of the company that files.
 _FILER_TAG: str = "dei:EntityCentralIndexKey"
 

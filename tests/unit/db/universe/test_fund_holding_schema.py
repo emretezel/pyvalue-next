@@ -311,7 +311,7 @@ def test_the_second_migration_keeps_the_rows_and_drops_four_columns(database_pat
     The only database that existed was empty, but the migration is written
     for any: the four columns go, and what the other columns hold stays.
     """
-    first, *_ = packaged_migrations()
+    first, second, *_ = packaged_migrations()
     migrate(database_path, [first])
     connection = connect(database_path)
     try:
@@ -331,7 +331,7 @@ def test_the_second_migration_keeps_the_rows_and_drops_four_columns(database_pat
     finally:
         connection.close()
 
-    report = migrate(database_path)
+    report = migrate(database_path, [first, second])
 
     assert [migration.version for migration in report.applied] == [2]
     connection = connect(database_path)

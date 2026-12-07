@@ -32,7 +32,7 @@ The order of work is in ADR 0038. Its step 5, the SEC, is done in three parts (A
 | Command line | `pyvalue.cli` | Thin commands that call the components | Built: `pyvalue db migrate`, `pyvalue universe load`, `pyvalue sources download`. A command that runs for a while shows a progress bar, redrawn in place (`pyvalue.cli.progress`). The download shows two, one after the other: one for the lists, one for the filings |
 | Universe load | `pyvalue.universe` | Gets the SEC holdings filing of the iShares MSCI World fund through `pyvalue.sources`, reads it through the sponsor's adapter, records the fund and the share lines that were loaded in `fund` and `holding`, and fills `company` and `instrument`, applying the decisions files on securities kept out, on securities added by hand, on legal-entity identifiers, on company names and on receipts read as their ordinary share (ADR 0039, ADR 0044, ADR 0017, ADR 0021, ADR 0022, ADR 0006, ADR 0009 to ADR 0015, ADR 0023) | Built |
 | Settings | `pyvalue.config` | Reads `private/config.toml` | Built: the SEC contact line |
-| Statements | `pyvalue.statements` | pyvalue's own view of a company's statements: the figures under pyvalue's names, the rules that work a figure out from others, and the checks that judge a figure by itself (ADR 0048, ADR 0049, ADR 0053) | Built: the 28 names of ADR 0029 and the checks of ADR 0030. They become the 43 figures, the rules and the checks of the new records with part 3 of the SEC's work. Nothing calls the checks until the load of the first source is built |
+| Statements | `pyvalue.statements` | pyvalue's own view of a company's statements, and the load that makes them: the 43 figures under pyvalue's names, the mapping file of tags to figures, how a year's rows are made from what each report states, the rules that work a figure out from others, the checks that judge a figure by itself, and the load that fills the documents, facts and figures from the saved reports (ADR 0048 to ADR 0055) | Built: `pyvalue statements load` reads the SEC's saved reports in parallel and writes every company in one transaction, with a findings file. The mapping file holds its header only until the author has reviewed its rows (part 3, step 4) |
 | Sources | `pyvalue.sources` | Everything that is downloaded: the one package that makes a request (ADR 0047). One adapter per source: find the company, list its filings, download them, read the tagged facts (ADR 0038, ADR 0041) | Built in part: the SEC's yearly and quarterly reports are found, listed and downloaded (ADR 0045, ADR 0054), and a saved report is read without a request: its figures, the lines of its statements and its sums (`sources/xbrl/`, `sources/sec/reading.py`, ADR 0055). Not built: the load that writes the facts, the other sources, and the interface they share, which is written when a second source gives it a second case |
 | Agents | | Find a document, read an untagged document, look into a finding; each a call to the Claude API whose answer code accepts or refuses (ADR 0038) | Designed, not built |
 | Prices, metrics, screens | | | Not designed yet |
@@ -43,6 +43,7 @@ The order of work is in ADR 0038. Its step 5, the SEC, is done in three parts (A
 flowchart LR
     cli["Command line<br/>pyvalue.cli"]
     universe["Universe load<br/>pyvalue.universe"]
+    statements["Statements load<br/>pyvalue.statements"]
     db["Database<br/>pyvalue.db"]
     sources["Sources<br/>pyvalue.sources"]
     file[("data/pyvalue.db")]
@@ -53,6 +54,9 @@ flowchart LR
     cli --> db
     cli --> universe
     cli --> sources
+    cli --> statements
+    statements --> db
+    statements --> sources
     universe --> db
     universe --> sources
     sources --> db
@@ -62,7 +66,7 @@ flowchart LR
     db --> file
 ```
 
-An arrow means "calls". Nothing calls back up the arrows. `pyvalue.statements` is not in the picture: nothing calls it yet. The sources component reads the universe from the database and writes nothing to it. Only the sources component makes a request: the universe load gets the fund's filing through it (ADR 0047). Five small modules are left out because more than one package needs them: `pyvalue.errors`, the base of pyvalue's own errors; `pyvalue.config`, the settings, which the command line alone reads; `pyvalue.identifiers`, the checks of an ISIN, of a legal-entity identifier and of a SEDOL; `pyvalue.csv_file`, the reader every committed file starts with and the writer of every generated one; and `pyvalue.decision_file`, what the decisions files share. None of them imports a package.
+An arrow means "calls". Nothing calls back up the arrows. The statements load reads the saved reports through the sources component, which finds them without a request, and writes the documents, facts and figures (ADR 0055). The sources component reads the universe from the database and writes nothing to it. Only the sources component makes a request: the universe load gets the fund's filing through it (ADR 0047). Five small modules are left out because more than one package needs them: `pyvalue.errors`, the base of pyvalue's own errors; `pyvalue.config`, the settings, which the command line alone reads; `pyvalue.identifiers`, the checks of an ISIN, of a legal-entity identifier and of a SEDOL; `pyvalue.csv_file`, the reader every committed file starts with and the writer of every generated one; and `pyvalue.decision_file`, what the decisions files share. None of them imports a package.
 
 Inside `pyvalue.universe` three sub-packages hold the groups its modules fall into (ADR 0047): `filing` gets the fund's pinned filing and reads it, `decisions` holds the decisions files with the reader of each beside it, and `load` holds the load along its three parts: sorting the lines, placing each with its company, and recording the fund and its lines. Inside `pyvalue.sources`, `sec` holds the first source and `decisions` its decisions file; `xbrl` reads the format the tagged sources share; what every source shares sits beside them.
 
@@ -182,7 +186,7 @@ Keep the database out of folders that a sync service copies while files are open
 ## The database
 
 - **Schema.** Defined by the migration files. The tables are documented one per file under [`docs/database/`](database/).
-- **Migrations.** `pyvalue db migrate` creates the database if it is missing and applies every migration it has not yet received, each in its own transaction. Applied migrations are recorded in the `schema_migration` table and are never edited afterwards. To change the schema, add the next numbered file to `src/pyvalue/db/migrations/`, update the table's file under `docs/database/`, and say in the commit message what the migration does to a local database. There are two files today. The first replaced the ten files of the first schema when the EODHD code was removed, the one time applied files were replaced (ADR 0042); every table it creates is strict (ADR 0043). The second takes four columns off `fund` and `holding` (ADR 0044). A database made by the old ten files is refused; it is set aside and a new one is created.
+- **Migrations.** `pyvalue db migrate` creates the database if it is missing and applies every migration it has not yet received, each in its own transaction. Applied migrations are recorded in the `schema_migration` table and are never edited afterwards. To change the schema, add the next numbered file to `src/pyvalue/db/migrations/`, update the table's file under `docs/database/`, and say in the commit message what the migration does to a local database. There are three files today. The first replaced the ten files of the first schema when the EODHD code was removed, the one time applied files were replaced (ADR 0042); every table it creates is strict (ADR 0043). The second takes four columns off `fund` and `holding` (ADR 0044). A database made by the old ten files is refused; it is set aside and a new one is created. The third creates the tables of the documents, the facts and the figures, with their views, and drops the four statement tables of ADR 0029, which were never filled (ADR 0052, ADR 0055).
 
 ### How a component uses the database
 
@@ -196,7 +200,7 @@ with database.unit_of_work() as work:
 
 | Topic | How it works |
 |---|---|
-| One module per table | `pyvalue/db/company.py` holds the `Company` record and `CompanyRepository`. The record sits beside its repository. |
+| One module per table | `pyvalue/db/universe/company.py` holds the `Company` record and `CompanyRepository`. The record sits beside its repository. |
 | Which methods exist | Only the ones a component calls. A method is added, with its test, when it is first needed. |
 | Errors | The `Repository` base class turns every `sqlite3` error into a `pyvalue.db` one. A row the schema refuses arrives as `ConstraintError`. |
 | A database that is not ready | `unit_of_work()` refuses a missing file, without creating it, and a database that is not at the latest schema version. The message says to run `pyvalue db migrate`. |
