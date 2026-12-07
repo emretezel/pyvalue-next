@@ -1,6 +1,6 @@
 # ADR 0045: Downloads are kept under `data/sources/`, one zip per filing, and the SEC is the first source saved
 
-- Status: Accepted. Built on 2026-12-06: the two folders moved in commit `2548c73`, and the download with its command in the commit after it. The files were downloaded on 2026-12-07: 6,109 yearly reports of 577 companies, 2.94 GB, of which 150 reports of 22 numbers come from the decision rows the author approved that day. What the download found is recorded in [`docs/sources.md`](../sources.md).
+- Status: Accepted. Built on 2026-12-06: the two folders moved in commit `2548c73`, and the download with its command in the commit after it. The files were downloaded on 2026-12-07: 6,109 yearly reports of 577 companies, 2.94 GB, of which 150 reports of 22 numbers come from the decision rows the author approved that day. What the download found is recorded in [`docs/sources.md`](../sources.md). Changed in one point by ADR 0046: for a filing without tagged statements the pages are saved too.
 - Date: 2026-12-06
 - Settles: three points ADR 0041 left to the first adapter: how saved files are named, what the download saves about each file, and which of the SEC's services lists a company's filings. It also settles how step 5 of ADR 0038 is cut into parts.
 - Differs from ADR 0041 in two points, both about where a fact is kept and neither about a table: what the download knows about a file is kept inside the zip, not beside the file; and the period a report covers is read from the file by the load, not saved by the download.
