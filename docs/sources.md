@@ -6,7 +6,7 @@ The SEC is the first source and the only one so far (ADR 0038, ADR 0045).
 
 ## The SEC: yearly reports
 
-The state on 2026-12-07, after the first full run and after the 22 decision rows of that day. Nothing was read into the database: the files are saved as the SEC served them, and the analysis of what they hold is the next part of the work (ADR 0045).
+The state on 2026-12-07, after the first full run, after the 22 decision rows of that day, and after the pages of the reports without tagged statements were saved (ADR 0046). Nothing was read into the database: the files are saved as the SEC served them, and the analysis of what they hold is the next part of the work (ADR 0045).
 
 ### In short
 
@@ -16,10 +16,12 @@ The state on 2026-12-07, after the first full run and after the 22 decision rows
 | Securities found at the SEC | 580 |
 | Companies found at the SEC | 577, under 588 of the SEC's numbers |
 | Yearly reports filed under those numbers since 1 January 2016 | 6,109 |
-| Saved with a data file | 5,826 |
+| Saved with tagged statements | 5,718 |
+| Saved with a data file that holds the cover page only | 108 |
 | Saved without tagged data: the filing's folder holds none | 283 |
+| Pages saved for those 391 reports without tagged statements | 2,605 |
 | Failed, or not downloaded | 0 |
-| Size of the 6,109 zips | 2.94 GB; the same files as served are 51.3 GB |
+| Size of the 6,109 zips | 3.05 GB; the same files as served are 52.6 GB |
 
 ADR 0040 expected about 567 companies. Code found 566, and the decision rows added 11.
 
@@ -31,8 +33,10 @@ ADR 0040 expected about 567 companies. Code found 566, and the decision rows add
 | Full run, 2026-12-07 | From 00:18 to 04:31, 4 hours 13 minutes. 5,714 filings saved. 34 failed: the SEC answered a file with a gateway error (HTTP 502 or 504) three times in a row |
 | Second run, the same morning | The 34 were saved; none failed. It fetched the current quarter's index and the list of tickers and nothing else |
 | Run after the decision rows, the same morning | The 150 filings under the 22 added numbers were saved in 8 minutes; none failed |
+| Pages run, the same morning | From 09:00 to 09:47. The zips of the 391 reports without tagged statements were set aside, and the reports were fetched again with their pages (ADR 0046). 383 saved. 8 failed, again with a gateway error three times in a row |
+| Run after it | The 8 were saved in a minute; none failed |
 
-The filings took 40,430 requests to `www.sec.gov`: the listing of each filing's folder, and 34,321 tagged files. The pace was five requests a second at most.
+The tagged data took 40,430 requests to `www.sec.gov`: the listing of each filing's folder, and 34,321 tagged files. The pages run took about 3,900 more. The pace was five requests a second at most.
 
 ### How the securities were found
 
@@ -124,52 +128,80 @@ The former numbers were found by searching the indexes for a like name, among th
 
 ### The filings by form
 
-| Form | Filings | With a data file | Without tagged data |
-|---|---|---|---|
-| 10-K | 4,721 | 4,715 | 6 |
-| 10-K/A | 199 | 131 | 68 |
-| 10-KT | 4 | 4 | 0 |
-| 10-KT/A | 1 | 0 | 1 |
-| 20-F | 720 | 616 | 104 |
-| 20-F/A | 68 | 34 | 34 |
-| 40-F | 374 | 317 | 57 |
-| 40-F/A | 22 | 9 | 13 |
-| **All** | **6,109** | **5,826** | **283** |
+The three states are the three values of `status` in `filings.csv`: `saved`, `no_tagged_statements` and `no_tagged_data`.
+
+| Form | Filings | With tagged statements | Cover page only | Without tagged data |
+|---|---|---|---|---|
+| 10-K | 4,721 | 4,714 | 1 | 6 |
+| 10-K/A | 199 | 45 | 86 | 68 |
+| 10-KT | 4 | 4 | 0 | 0 |
+| 10-KT/A | 1 | 0 | 0 | 1 |
+| 20-F | 720 | 615 | 1 | 104 |
+| 20-F/A | 68 | 27 | 7 | 34 |
+| 40-F | 374 | 308 | 9 | 57 |
+| 40-F/A | 22 | 5 | 4 | 13 |
+| **All** | **6,109** | **5,718** | **108** | **283** |
 
 ### The filings by the year they were filed
 
-| Year | Filings | With a data file | Without tagged data |
-|---|---|---|---|
-| 2016 | 514 | 421 | 93 |
-| 2017 | 517 | 426 | 91 |
-| 2018 | 543 | 508 | 35 |
-| 2019 | 542 | 512 | 30 |
-| 2020 | 552 | 541 | 11 |
-| 2021 | 561 | 551 | 10 |
-| 2022 | 567 | 564 | 3 |
-| 2023 | 577 | 576 | 1 |
-| 2024 | 585 | 576 | 9 |
-| 2025 | 578 | 578 | 0 |
-| 2026 | 573 | 573 | 0 |
+| Year | Filings | With tagged statements | Cover page only | Without tagged data |
+|---|---|---|---|---|
+| 2016 | 514 | 421 | 0 | 93 |
+| 2017 | 517 | 426 | 0 | 91 |
+| 2018 | 543 | 508 | 0 | 35 |
+| 2019 | 542 | 512 | 0 | 30 |
+| 2020 | 552 | 525 | 16 | 11 |
+| 2021 | 561 | 540 | 11 | 10 |
+| 2022 | 567 | 547 | 17 | 3 |
+| 2023 | 577 | 560 | 16 | 1 |
+| 2024 | 585 | 556 | 20 | 9 |
+| 2025 | 578 | 564 | 14 | 0 |
+| 2026 | 573 | 559 | 14 | 0 |
+
+A data file with the cover page only appears from 2020 on: since then the SEC has the cover page of a yearly report tagged, so an amendment or a report whose statements are filed elsewhere carries tags for its cover and for nothing else (the SEC's rule as I know it, not something measured here).
 
 ### What a zip holds
 
-Every zip holds its description (`manifest.json`) and the SEC's listing of the folder (`index.json`). The 5,826 with a data file hold one data file each, and these companion files:
+Every zip holds its description (`manifest.json`) and the SEC's listing of the folder (`index.json`).
+
+**A report with tagged statements** (5,718) holds one data file and these companion files, and no page:
 
 | Tagged files in the zip | Filings |
 |---|---|
-| The data file, the schema and all four companion files | 5,622 |
-| The data file and the schema only | 136 |
-| All but the file of sums | 45 |
-| The data file, the schema, the labels and the order of lines | 23 |
+| The data file, the schema and all four companion files | 5,583 |
+| The data file and the schema only | 131 |
+| All but the file of sums | 4 |
 
-Of the 136 with the data file and the schema only, 131 are full reports whose company folds the companion files into the schema. The other five are amended reports with a small data file, under 100 KB.
+The 131 with the data file and the schema only are full reports whose company folds the companion files into the schema. Such a zip is 0.51 MB on average, 0.45 MB at the median, and 3.9 MB at most.
 
-A zip with a data file is 0.50 MB on average, 0.45 MB at the median, and 3.9 MB at most.
+**A report without tagged statements** (391) holds its tagged files where it has any, and its pages (ADR 0046):
 
-### The 283 filings without tagged data
+| In the 391 zips | Files |
+|---|---|
+| The SEC's page of the filing's documents, which states what each file is | 391, one per filing |
+| Web pages the company filed | 2,596 |
+| PDFs the company filed | 9 |
+| Tagged files of the 108 reports with a cover page only | 541 |
 
-No tagged data does not mean no statements. The statements are in the filing as pages without tags, or in another filing the report points to. The folder of each of the 283 was looked at again in the saved listing: none holds a tagged file. They fall into three groups.
+- The 2,605 pages are 1.33 GB as served, and the 391 zips are 0.11 GB.
+- Such a zip is 0.28 MB on average and 4.5 MB at most. The largest page is Royal Dutch Shell's report for 2016, 24 MB.
+- No filing among the 391 is without a page.
+- Images are not saved (ADR 0046). The saved listing names them.
+
+### The 391 filings without tagged statements
+
+No tagged statements does not mean no statements. The statements are in the filing as pages without tags, or in another filing the report points to. Since the pages run, the pages are saved, for an agent to read later.
+
+**108 have a data file that holds the cover page and nothing else:** the company's name, its fiscal year, its shares.
+
+| Kind | Reports |
+|---|---|
+| Amended reports | 97 |
+| Original reports | 11: Canadian National 2021 to 2026, Descartes 2023 to 2025, GE HealthCare 2023, Genmab 2025 |
+
+For the eleven the statements have to be found in another filing.
+
+**283 have no tagged data at all.** The folder of each was looked at again in the saved listing: none holds a tagged file. They fall into three groups.
 
 | Group | Filings | What it is |
 |---|---|---|
@@ -189,41 +221,60 @@ The 36 other reports:
 
 Novo Nordisk's report filed in 2021 was opened to confirm the second case. It says that the financial statements "accompany this annual report in the form of our Annual Report 2020", which the company filed at the SEC on another form.
 
-Eleven more reports have a data file that holds the cover page and no statements: Canadian National 2021 to 2026, Descartes 2023 to 2025, GE HealthCare 2023 and Genmab 2025. They count as saved with a data file. For these too the statements have to be found in another filing.
-
 ### How many years a company covers
 
-Counted on reports that are not amendments and have a data file, by the year they were filed. A company with two numbers is counted once.
+Counted on reports that are not amendments and have tagged statements, by the year they were filed. A company with two numbers is counted once.
 
 | Years with such a report, of the eleven from 2016 to 2026 | Companies |
 |---|---|
-| 11 | 400 |
+| 11 | 399 |
 | 10 | 19 |
 | 9 | 57 |
-| 8 | 28 |
-| 5 to 7 | 41 |
+| 8 | 29 |
+| 5 to 7 | 40 |
 | 1 to 4 | 30 |
-| 0 | 2 |
+| 0 | 3 |
 
-- 411 companies have such a report in each of the ten years 2016 to 2025.
+- 410 companies have such a report in each of the ten years 2016 to 2025.
 - 567 of the 577 filed a yearly report in 2025 or 2026. The ten that stopped: ARC Resources, MinebeaMitsumi and NTT (last report 2017), Kyocera (2018), BT Group (2020), AltaGas, Canon and Sands China (2023), ABB and Orange (2024).
-- The two companies without any such report are MinebeaMitsumi and ARC Resources: their reports are from 2016 and 2017 and untagged.
+- Three companies have no such report. MinebeaMitsumi and ARC Resources filed in 2016 and 2017 only, untagged. Canadian National files every year, and in no year are its statements tagged in the yearly form: untagged until 2018, in another filing since.
 - 87 companies filed their first yearly report after mid-2017. Most were listed or spun off later. Some may have filed earlier under a former number that the name search did not find.
 
 ### Checks made on the saved files
 
 | Check | Result |
 |---|---|
-| Every zip opens, and every file in it has the size and the checksum its description states | All 6,109 zips, 40,430 files |
+| Every zip opens, and every file in it has the size and the checksum its description states | All 6,109 zips, 43,426 files |
 | Every row of `filings.csv` has its zip, and every zip its row | Yes |
 | The size of each tagged file against the size the SEC's listing states | Equal for all but one. For Allegion's report of 2025-02-18 the listing states six bytes more than the SEC serves; the file was fetched again and is the same |
+| The size of each page against the size the SEC's listing states | The 9 PDFs and 41 web pages are equal. 2,555 web pages are 109 bytes longer than listed, each by the same script tag (see below) |
 | A tagged file in a folder that was not saved | None. The only other `.xml` in the folders is the SEC's own summary of the rendered pages, `FilingSummary.xml` |
-| Three filings fetched again whole: Apple 2016, Allegion 2025, an amended report of Canadian Pacific Kansas City 2026 | The same bytes, file by file |
+| Three filings fetched again whole after the first run: Apple 2016, Allegion 2025, an amended report of Canadian Pacific Kansas City 2026 | The same bytes, file by file |
+| Three of the 391 fetched again whole after the pages run: Novo Nordisk 2021, Canadian National 2026, an amended report of eBay 2025 | The same bytes, file by file, pages included |
+| The 5,718 zips of reports with tagged statements, before and after the pages run | Unchanged: the same files, the same day of download, the same size |
+| The 391 zips fetched again, against the ones set aside | The same tagged files and the same listing; the pages are new |
+| A report with tagged statements that has a page, or one without that has none | None |
 | The database | Not written: last changed on 2026-12-06, before the first download |
+
+### The script tag in the saved web pages
+
+The SEC's site adds one line to a web page as it serves it: a script tag of 109 bytes, put just before the end of the page's body. It is not part of what the company filed.
+
+| Measure | Result |
+|---|---|
+| Web pages with the tag | 2,555 of 2,596, once each |
+| Web pages without it | 41. None has a page body: they are plain text under a `.htm` name |
+| The tag itself | The same in every page, and the same when three filings were fetched again |
+| Other script tags in the pages | None in any of the 2,596 |
+| The SEC's page of the filing's documents | Has the tag too, in all 391 |
+| Tagged files, PDFs, the folder listing | Never: their sizes are as listed |
+
+The pages are kept as the SEC served them, which is the rule for every saved file (ADR 0045), so the tag is in the zips. Without it each page has exactly the size the SEC's listing states.
 
 ### What is open
 
-- **Statements in another filing.** Canadian National, Novo Nordisk, Genmab and Descartes file a yearly form that refers to statements filed elsewhere. Where they are is looked at in the analysis.
+- **The script tag.** It is noise, not content, and it can be told apart exactly. Whether code removes it when a page is prepared for an agent, or already when the page is saved, is for the author to decide. Until then nothing reads the pages.
+- **Statements in another filing.** Canadian National, Novo Nordisk, Genmab and Descartes file a yearly form that refers to statements filed elsewhere. The saved pages say where. Finding those filings is looked at in the analysis.
 - **Untagged foreign reports before 2018.** They are read from documents later, like every company without tagged data (ADR 0040).
 - **Two sources for one European company.** 79 European companies are found at the SEC, and the SEC comes before the European store (ADR 0041). 44 of them file their statements there under international standards, 32 under US rules, and 3 changed from one to the other. Whether the two stores give the same figures for the same year is compared in the analysis.
 - **Former numbers not found.** See the end of the section on the decision rows.
