@@ -21,6 +21,7 @@ Author: Emre Tezel
 
 import io
 import re
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
@@ -106,6 +107,10 @@ class Instance:
             order of the file.
         cover: The cover page's text figures for the company as a whole,
             by tag: `dei:EntityCentralIndexKey` and the like.
+        entity: The identifier the contexts give the company that reports,
+            the one most of them give; None where none does. At the SEC it
+            is the filer's number, also in the older reports whose cover
+            page does not name it.
         prefixes: The prefix the file declares for each vocabulary's
             address. A company's own tags in the linkbases are written with
             them, as here.
@@ -117,6 +122,7 @@ class Instance:
 
     facts: tuple[Fact, ...]
     cover: Mapping[str, str]
+    entity: str | None
     prefixes: Mapping[str, str]
     rounded: int
     too_large: int
@@ -175,6 +181,16 @@ def _day(text: str | None) -> date | None:
         return date.fromisoformat((text or "").strip()[:10])
     except ValueError:
         return None
+
+
+def _entity(root: ET.Element) -> str | None:
+    """Return the identifier most contexts give the company that reports."""
+    identifiers = Counter(
+        text
+        for identifier in root.iter(f"{{{_XBRLI}}}identifier")
+        if (text := (identifier.text or "").strip())
+    )
+    return identifiers.most_common(1)[0][0] if identifiers else None
 
 
 def _contexts(
@@ -326,6 +342,7 @@ def read_instance(body: bytes, where: str) -> Instance:
     return Instance(
         facts=tuple(facts),
         cover=cover,
+        entity=_entity(root),
         prefixes=prefixes,
         rounded=rounded,
         too_large=too_large,

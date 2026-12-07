@@ -125,6 +125,11 @@ def test_the_cover_page_gives_its_text_for_the_company_as_a_whole(sample: Instan
     }
 
 
+def test_the_company_that_reports_is_the_identifier_of_its_contexts(sample: Instance) -> None:
+    """At the SEC, the filer's number: older reports name it nowhere else (ADR 0055)."""
+    assert sample.entity == "0000001001"
+
+
 def test_an_amount_with_a_fraction_is_rounded_to_whole_units_and_counted(
     sample: Instance,
 ) -> None:

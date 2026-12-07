@@ -111,13 +111,17 @@ class SavedReport:
 
     @property
     def named_filer(self) -> str | None:
-        """The SEC's number its cover page names for the company that files it.
+        """The SEC's number the report names for the company that files it.
 
         A report two companies file together, such as Rio Tinto's, names
-        one; it is read for that company only (ADR 0055).
+        one; it is read for that company only (ADR 0055). The cover page
+        names it in the reports since 2019; before, only the contexts do,
+        and in every saved report they give one number.
         """
-        number = self.instance.cover.get(_FILER_TAG, "").strip()
-        return number.zfill(10) if number.isdigit() else None
+        for number in (self.instance.cover.get(_FILER_TAG, ""), self.instance.entity or ""):
+            if number.strip().isdigit():
+                return number.strip().zfill(10)
+        return None
 
 
 def _title_kind(definition: str) -> StatementKind | str | None:

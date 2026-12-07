@@ -83,6 +83,35 @@ def test_a_saved_report_gives_its_details_its_figures_and_its_statements(
     ]
 
 
+@pytest.mark.parametrize(
+    ("cover", "named"),
+    [
+        # Since 2019 the cover page names the filer: it wins.
+        (
+            '<dei:EntityCentralIndexKey contextRef="FY2025">0000002002</dei:EntityCentralIndexKey>',
+            "0000002002",
+        ),
+        # Before, only the contexts do, as in Rio Tinto's reports of 2021 to 2023.
+        ("", "0000001001"),
+    ],
+)
+def test_the_filer_a_report_names_comes_from_its_cover_or_else_its_contexts(
+    tmp_path: Path, xbrl_samples: Path, cover: str, named: str
+) -> None:
+    """ADR 0055: a report two companies file together is read for the one it names."""
+    members = _members(xbrl_samples)
+    instance = members[0].body.replace(
+        b'<dei:EntityCentralIndexKey contextRef="FY2025">0000001001</dei:EntityCentralIndexKey>',
+        cover.encode(),
+    )
+    members[0] = Member(members[0].name, members[0].kind, instance)
+
+    report = read_saved_report(_save(tmp_path, members))
+
+    assert report is not None
+    assert report.named_filer == named
+
+
 def test_a_quarterly_report_is_not_yearly(tmp_path: Path, xbrl_samples: Path) -> None:
     """ADR 0054: a 10-Q and its amendment are quarterly reports."""
     filing = Filing("0000001001", "ALPHA CORP", "10-Q/A", date(2026, 5, 1), "0001001001-26-000009")

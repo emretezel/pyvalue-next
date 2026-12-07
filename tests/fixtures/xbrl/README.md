@@ -8,6 +8,7 @@ The data file holds one case of everything the reader has to tell apart:
 |---|---|
 | A vocabulary declared under an unusual prefix | The US vocabulary is declared as `gaap`; the reader writes `us-gaap` |
 | The cover page | `dei:EntityCentralIndexKey` and `dei:DocumentType`; a registrant name for a subsidiary, under `dei:LegalEntityAxis`, which is not the company's |
+| The company that reports | 0000001001, the identifier of every context; older reports name their filer only there |
 | A line shown only split up | Cost of sales by product (400) and by service (200), with no total |
 | A figure stated twice, equally | Revenue of 2025, twice at 1,000: kept once |
 | A figure stated twice, differently | Liabilities at 3,000 and 3,100, both in millions: neither kept |
