@@ -1,4 +1,4 @@
-"""Tests for ``pyvalue.universe.name_decisions``: reading the names file of ADR 0012.
+"""Tests for ``pyvalue.universe.decisions.name``: reading the names file of ADR 0012.
 
 What the file shares with the other decisions file, such as a missing file or
 an unreadable one, is checked once more here, because a reader that forgot to
@@ -14,7 +14,7 @@ import pytest
 
 from pyvalue.identifiers import is_valid_isin
 from pyvalue.universe import NameDecision, UniverseError
-from pyvalue.universe.name_decisions import packaged_name_decisions, read_name_decisions
+from pyvalue.universe.decisions.name import packaged_name_decisions, read_name_decisions
 
 _HEADER: str = "isin,name,decided_on,evidence\n"
 _GOOD_ROW: str = "DE00000T0019,Theta AG,2026-11-21,Another fund files this name\n"

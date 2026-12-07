@@ -19,8 +19,8 @@ from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from enum import StrEnum
 
+from pyvalue.sources.decisions.identifier import IdentifierDecision
 from pyvalue.sources.errors import SourceError
-from pyvalue.sources.identifier_decisions import IdentifierDecision
 from pyvalue.sources.sec.source import SOURCE_CODE
 
 # Why code found no number for a security. The words go into the report.

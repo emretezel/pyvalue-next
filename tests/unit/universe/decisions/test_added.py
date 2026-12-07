@@ -1,4 +1,4 @@
-"""Tests for ``pyvalue.universe.additions``: reading the hand-kept list (ADR 0039, ADR 0044).
+"""Tests for ``pyvalue.universe.decisions.added``: reading the hand-kept list (ADR 0039, ADR 0044).
 
 Author: Emre Tezel
 """
@@ -10,11 +10,11 @@ import pytest
 
 from pyvalue.identifiers import is_valid_isin, is_valid_lei
 from pyvalue.universe import Addition, UniverseError
-from pyvalue.universe.additions import packaged_additions, read_additions
-from pyvalue.universe.exclusions import packaged_exclusions
-from pyvalue.universe.lei_decisions import packaged_lei_decisions
-from pyvalue.universe.name_decisions import packaged_name_decisions
-from pyvalue.universe.ordinary_shares import packaged_ordinary_shares
+from pyvalue.universe.decisions.added import packaged_additions, read_additions
+from pyvalue.universe.decisions.excluded import packaged_exclusions
+from pyvalue.universe.decisions.lei import packaged_lei_decisions
+from pyvalue.universe.decisions.name import packaged_name_decisions
+from pyvalue.universe.decisions.ordinary_share import packaged_ordinary_shares
 
 _HEADER: str = "isin,name,lei,decided_on,evidence\n"
 _LEI: str = "549300PI000000000010"

@@ -17,9 +17,6 @@ from pyvalue.decision_file import read_decisions, read_packaged, valid_day, vali
 from pyvalue.identifiers import is_valid_lei
 from pyvalue.universe.errors import UniverseError
 
-# The component whose `decisions` folder holds the file.
-_PACKAGE: str = "pyvalue.universe"
-
 # The columns of the file, in order.
 _HEADER: tuple[str, ...] = ("isin", "lei", "company", "decided_on", "evidence")
 
@@ -83,4 +80,4 @@ def read_lei_decisions(path: Path) -> tuple[LeiDecision, ...]:
 
 def packaged_lei_decisions() -> tuple[LeiDecision, ...]:
     """Read the decisions shipped inside the installed package."""
-    return read_packaged(_PACKAGE, "lei.csv", read_lei_decisions)
+    return read_packaged(__name__, read_lei_decisions)

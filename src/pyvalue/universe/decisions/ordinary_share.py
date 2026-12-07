@@ -18,9 +18,6 @@ from pathlib import Path
 from pyvalue.decision_file import read_decisions, read_packaged, valid_day, valid_isin
 from pyvalue.universe.errors import UniverseError
 
-# The component whose `decisions` folder holds the file.
-_PACKAGE: str = "pyvalue.universe"
-
 # The columns of the file, in order.
 _HEADER: tuple[str, ...] = ("isin", "ordinary_isin", "company", "decided_on", "evidence")
 
@@ -87,4 +84,4 @@ def read_ordinary_shares(path: Path) -> tuple[OrdinaryShare, ...]:
 
 def packaged_ordinary_shares() -> tuple[OrdinaryShare, ...]:
     """Read the decisions shipped inside the installed package."""
-    return read_packaged(_PACKAGE, "ordinary_share.csv", read_ordinary_shares)
+    return read_packaged(__name__, read_ordinary_shares)

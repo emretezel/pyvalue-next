@@ -11,13 +11,15 @@ ADR 0013. How a depositary receipt is read as its ordinary share is ADR 0015.
 Author: Emre Tezel
 """
 
-from pyvalue.universe.additions import Addition
+from pyvalue.universe.decisions.added import Addition
+from pyvalue.universe.decisions.excluded import Exclusion
+from pyvalue.universe.decisions.lei import LeiDecision
+from pyvalue.universe.decisions.name import NameDecision
+from pyvalue.universe.decisions.ordinary_share import OrdinaryShare
 from pyvalue.universe.errors import FilingError, UniverseError
-from pyvalue.universe.exclusions import Exclusion
 from pyvalue.universe.funds import FUNDS, FundDefinition, Sponsor
 from pyvalue.universe.holdings import FundHoldings, HoldingLine, SponsorAdapter
 from pyvalue.universe.ishares import ishares_holdings
-from pyvalue.universe.lei_decisions import LeiDecision
 from pyvalue.universe.load import (
     AgentCase,
     AgentCaseReason,
@@ -26,9 +28,7 @@ from pyvalue.universe.load import (
     NotLoadedReason,
     load_holdings,
 )
-from pyvalue.universe.name_decisions import NameDecision
 from pyvalue.universe.nport import FiledLine
-from pyvalue.universe.ordinary_shares import OrdinaryShare
 from pyvalue.universe.output import OutputFiles
 from pyvalue.universe.pipeline import (
     ADAPTERS,

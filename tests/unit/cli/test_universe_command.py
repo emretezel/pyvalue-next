@@ -15,7 +15,7 @@ import pytest
 
 from pyvalue.cli import main
 from pyvalue.universe import DEFAULT_FILINGS_DIR, DEFAULT_OUTPUT_DIR, FUNDS, Exclusion
-from pyvalue.universe.additions import read_additions
+from pyvalue.universe.decisions.added import read_additions
 
 
 @pytest.fixture

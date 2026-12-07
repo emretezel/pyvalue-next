@@ -22,8 +22,8 @@ from pathlib import Path
 
 from pyvalue.db import Database
 from pyvalue.sources import openfigi
+from pyvalue.sources.decisions.identifier import IdentifierDecision, packaged_identifier_decisions
 from pyvalue.sources.errors import SourceError
-from pyvalue.sources.identifier_decisions import IdentifierDecision, packaged_identifier_decisions
 from pyvalue.sources.pace import Pace
 from pyvalue.sources.sec import source
 from pyvalue.sources.sec.companies import Finding, FoundBy, Security, find_companies

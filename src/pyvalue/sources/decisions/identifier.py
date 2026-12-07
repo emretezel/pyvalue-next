@@ -22,9 +22,6 @@ from pathlib import Path
 from pyvalue.decision_file import read_decisions, read_packaged, valid_day, valid_isin
 from pyvalue.sources.errors import SourceError
 
-# The component whose `decisions` folder holds the file.
-_PACKAGE: str = "pyvalue.sources"
-
 # The columns of the file, in order.
 _HEADER: tuple[str, ...] = ("isin", "company", "source", "identifier", "decided_on", "evidence")
 
@@ -100,4 +97,4 @@ def read_identifier_decisions(path: Path) -> tuple[IdentifierDecision, ...]:
 
 def packaged_identifier_decisions() -> tuple[IdentifierDecision, ...]:
     """Read the decisions shipped inside the installed package."""
-    return read_packaged(_PACKAGE, "identifier.csv", read_identifier_decisions)
+    return read_packaged(__name__, read_identifier_decisions)

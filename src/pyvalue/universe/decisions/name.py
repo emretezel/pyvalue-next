@@ -16,9 +16,6 @@ from pathlib import Path
 from pyvalue.decision_file import read_decisions, read_packaged, valid_day, valid_isin
 from pyvalue.universe.errors import UniverseError
 
-# The component whose `decisions` folder holds the file.
-_PACKAGE: str = "pyvalue.universe"
-
 # The columns of the file, in order.
 _HEADER: tuple[str, ...] = ("isin", "name", "decided_on", "evidence")
 
@@ -83,4 +80,4 @@ def read_name_decisions(path: Path) -> tuple[NameDecision, ...]:
 
 def packaged_name_decisions() -> tuple[NameDecision, ...]:
     """Read the decisions shipped inside the installed package."""
-    return read_packaged(_PACKAGE, "name.csv", read_name_decisions)
+    return read_packaged(__name__, read_name_decisions)

@@ -1,4 +1,4 @@
-"""Tests for ``pyvalue.sources.identifier_decisions``: the file for what code cannot find.
+"""Tests for ``pyvalue.sources.decisions.identifier``: the file for what code cannot find.
 
 Author: Emre Tezel
 """

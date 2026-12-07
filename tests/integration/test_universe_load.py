@@ -20,11 +20,11 @@ import pytest
 
 from pyvalue.db import Company, Database, Fund, Holding, Instrument, migrate
 from pyvalue.universe import NotLoadedReason, UniverseError, load_universe
-from pyvalue.universe.additions import read_additions
-from pyvalue.universe.exclusions import read_exclusions
-from pyvalue.universe.lei_decisions import read_lei_decisions
-from pyvalue.universe.name_decisions import read_name_decisions
-from pyvalue.universe.ordinary_shares import read_ordinary_shares
+from pyvalue.universe.decisions.added import read_additions
+from pyvalue.universe.decisions.excluded import read_exclusions
+from pyvalue.universe.decisions.lei import read_lei_decisions
+from pyvalue.universe.decisions.name import read_name_decisions
+from pyvalue.universe.decisions.ordinary_share import read_ordinary_shares
 
 pytestmark = pytest.mark.integration
 

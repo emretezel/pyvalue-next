@@ -106,15 +106,15 @@ def test_a_cell_that_is_not_a_date_is_refused_with_its_row(text: str) -> None:
         valid_day(text, "row 2", _FileError)
 
 
-def test_a_packaged_file_is_found_in_the_decisions_folder_of_its_component() -> None:
-    """The reader is handed a real path to the shipped file."""
+def test_a_packaged_file_is_found_beside_its_reader_under_the_same_name() -> None:
+    """ADR 0047: ``excluded.py`` reads ``excluded.csv``; the reader gets a real path."""
     seen: list[Path] = []
 
     def read(path: Path) -> tuple[str, ...]:
         seen.append(path)
         return (path.read_text(encoding="utf-8").splitlines()[0],)
 
-    assert read_packaged("pyvalue.universe", "excluded.csv", read) == (
+    assert read_packaged("pyvalue.universe.decisions.excluded", read) == (
         "isin,company,decided_on,evidence",
     )
     assert [path.name for path in seen] == ["excluded.csv"]

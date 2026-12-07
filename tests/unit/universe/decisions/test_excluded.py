@@ -1,4 +1,4 @@
-"""Tests for ``pyvalue.universe.exclusions``: reading the file of ADR 0013.
+"""Tests for ``pyvalue.universe.decisions.excluded``: reading the file of ADR 0013.
 
 Author: Emre Tezel
 """
@@ -10,9 +10,9 @@ import pytest
 
 from pyvalue.identifiers import is_valid_isin
 from pyvalue.universe import Exclusion, UniverseError
-from pyvalue.universe.exclusions import packaged_exclusions, read_exclusions
-from pyvalue.universe.lei_decisions import packaged_lei_decisions
-from pyvalue.universe.name_decisions import packaged_name_decisions
+from pyvalue.universe.decisions.excluded import packaged_exclusions, read_exclusions
+from pyvalue.universe.decisions.lei import packaged_lei_decisions
+from pyvalue.universe.decisions.name import packaged_name_decisions
 
 _HEADER: str = "isin,company,decided_on,evidence\n"
 _GOOD_ROW: str = "US00000H0017,Eta Holdings Ltd,2026-11-21,A receipt; the share is listed at home\n"

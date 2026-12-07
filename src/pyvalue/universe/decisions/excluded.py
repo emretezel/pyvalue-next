@@ -17,9 +17,6 @@ from pathlib import Path
 from pyvalue.decision_file import read_decisions, read_packaged, valid_day, valid_isin
 from pyvalue.universe.errors import UniverseError
 
-# The component whose `decisions` folder holds the file.
-_PACKAGE: str = "pyvalue.universe"
-
 # The columns of the file, in order.
 _HEADER: tuple[str, ...] = ("isin", "company", "decided_on", "evidence")
 
@@ -78,4 +75,4 @@ def read_exclusions(path: Path) -> tuple[Exclusion, ...]:
 
 def packaged_exclusions() -> tuple[Exclusion, ...]:
     """Read the exclusions shipped inside the installed package."""
-    return read_packaged(_PACKAGE, "excluded.csv", read_exclusions)
+    return read_packaged(__name__, read_exclusions)

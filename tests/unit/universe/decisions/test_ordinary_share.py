@@ -1,4 +1,4 @@
-"""Tests for ``pyvalue.universe.ordinary_shares``: reading the file of ADR 0015.
+"""Tests for ``pyvalue.universe.decisions.ordinary_share``: reading the file of ADR 0015.
 
 Author: Emre Tezel
 """
@@ -10,10 +10,10 @@ import pytest
 
 from pyvalue.identifiers import is_valid_isin
 from pyvalue.universe import OrdinaryShare, UniverseError
-from pyvalue.universe.exclusions import packaged_exclusions
-from pyvalue.universe.lei_decisions import packaged_lei_decisions
-from pyvalue.universe.name_decisions import packaged_name_decisions
-from pyvalue.universe.ordinary_shares import packaged_ordinary_shares, read_ordinary_shares
+from pyvalue.universe.decisions.excluded import packaged_exclusions
+from pyvalue.universe.decisions.lei import packaged_lei_decisions
+from pyvalue.universe.decisions.name import packaged_name_decisions
+from pyvalue.universe.decisions.ordinary_share import packaged_ordinary_shares, read_ordinary_shares
 
 _HEADER: str = "isin,ordinary_isin,company,decided_on,evidence\n"
 _GOOD_ROW: str = (

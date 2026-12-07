@@ -39,14 +39,14 @@ from enum import StrEnum
 from pyvalue.db import Company, Database, Fund, Holding, UnitOfWork
 from pyvalue.errors import REBUILD_STEPS
 from pyvalue.identifiers import is_valid_isin, is_valid_lei
-from pyvalue.universe.additions import Addition
+from pyvalue.universe.decisions.added import Addition
+from pyvalue.universe.decisions.excluded import Exclusion
+from pyvalue.universe.decisions.lei import LeiDecision
+from pyvalue.universe.decisions.name import NameDecision
+from pyvalue.universe.decisions.ordinary_share import OrdinaryShare
 from pyvalue.universe.errors import UniverseError
-from pyvalue.universe.exclusions import Exclusion
 from pyvalue.universe.holdings import FundHoldings, HoldingLine
-from pyvalue.universe.lei_decisions import LeiDecision
-from pyvalue.universe.name_decisions import NameDecision
 from pyvalue.universe.nport import CONDITIONAL_CATEGORY
-from pyvalue.universe.ordinary_shares import OrdinaryShare
 from pyvalue.universe.receipts import is_receipt
 
 # The form's category codes for debt and for the six kinds of derivative. A

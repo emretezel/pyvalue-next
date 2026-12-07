@@ -13,15 +13,15 @@ from pyvalue.db import Database
 from pyvalue.sources.sec.source import SOURCE_FOLDER, Fetch
 from pyvalue.sources.sec.source import fetch as fetch_from_sec
 from pyvalue.sources.store import DEFAULT_SOURCES_DIR, funds_folder
-from pyvalue.universe.additions import Addition, packaged_additions
-from pyvalue.universe.exclusions import Exclusion, packaged_exclusions
+from pyvalue.universe.decisions.added import Addition, packaged_additions
+from pyvalue.universe.decisions.excluded import Exclusion, packaged_exclusions
+from pyvalue.universe.decisions.lei import LeiDecision, packaged_lei_decisions
+from pyvalue.universe.decisions.name import NameDecision, packaged_name_decisions
+from pyvalue.universe.decisions.ordinary_share import OrdinaryShare, packaged_ordinary_shares
 from pyvalue.universe.funds import FUNDS, FundDefinition, Sponsor
 from pyvalue.universe.holdings import FundHoldings, SponsorAdapter
 from pyvalue.universe.ishares import ishares_holdings
-from pyvalue.universe.lei_decisions import LeiDecision, packaged_lei_decisions
 from pyvalue.universe.load import LoadResult, load_holdings
-from pyvalue.universe.name_decisions import NameDecision, packaged_name_decisions
-from pyvalue.universe.ordinary_shares import OrdinaryShare, packaged_ordinary_shares
 from pyvalue.universe.output import OutputFiles, write_output
 from pyvalue.universe.sec import download_filing, read_pinned_filing
 

@@ -33,7 +33,7 @@ from pyvalue.universe import (
     UniverseError,
     load_universe,
 )
-from pyvalue.universe.additions import packaged_additions
+from pyvalue.universe.decisions.added import packaged_additions
 from pyvalue.universe.sec import filing_address
 
 _CONTACT: str = "Sample Person sample@example.org"

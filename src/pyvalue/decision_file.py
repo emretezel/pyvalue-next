@@ -116,22 +116,22 @@ def read_decisions[D: Decision](
     return tuple(decisions)
 
 
-def read_packaged[D](
-    package: str, file_name: str, read: Callable[[Path], tuple[D, ...]]
-) -> tuple[D, ...]:
-    """Read a decisions file shipped inside the installed package.
+def read_packaged[D](module: str, read: Callable[[Path], tuple[D, ...]]) -> tuple[D, ...]:
+    """Read the decisions file shipped beside its reader inside the installed package.
+
+    A reader sits beside the file it reads, under the same name (ADR 0047):
+    ``decisions/lei.py`` reads ``decisions/lei.csv``. So the reader's own name
+    says where its file is, and the two cannot drift apart.
 
     Args:
-        package: The component the file belongs to, such as
-            ``pyvalue.universe``. Its decisions are in its ``decisions``
-            folder.
-        file_name: The file's name in that folder.
+        module: The dotted name of the reader's module, its ``__name__``.
         read: The reader of that kind of file.
 
     Returns:
         What the reader returns for the shipped file.
     """
-    packaged = resources.files(package).joinpath("decisions", file_name)
+    # Given a module, ``files`` answers with the folder of its package.
+    packaged = resources.files(module).joinpath(module.rpartition(".")[2] + ".csv")
     # as_file gives a real file even if the package were installed zipped.
     with resources.as_file(packaged) as path:
         return read(path)

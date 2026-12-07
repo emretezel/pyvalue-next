@@ -1,4 +1,4 @@
-"""Tests for ``pyvalue.universe.lei_decisions``: reading the decisions file of ADR 0010.
+"""Tests for ``pyvalue.universe.decisions.lei``: reading the decisions file of ADR 0010.
 
 Author: Emre Tezel
 """
@@ -10,7 +10,7 @@ import pytest
 
 from pyvalue.identifiers import is_valid_isin, is_valid_lei
 from pyvalue.universe import LeiDecision, UniverseError
-from pyvalue.universe.lei_decisions import packaged_lei_decisions, read_lei_decisions
+from pyvalue.universe.decisions.lei import packaged_lei_decisions, read_lei_decisions
 
 _HEADER: str = "isin,lei,company,decided_on,evidence\n"
 _GOOD_ROW: str = "DE00000T0019,549300THET2000000069,Theta AG,2026-11-20,The register says so\n"

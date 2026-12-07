@@ -21,9 +21,6 @@ from pyvalue.decision_file import read_decisions, read_packaged, valid_day, vali
 from pyvalue.identifiers import is_valid_lei
 from pyvalue.universe.errors import UniverseError
 
-# The component whose `decisions` folder holds the file.
-_PACKAGE: str = "pyvalue.universe"
-
 # The columns of the file, in order.
 _HEADER: tuple[str, ...] = ("isin", "name", "lei", "decided_on", "evidence")
 
@@ -99,4 +96,4 @@ def read_additions(path: Path) -> tuple[Addition, ...]:
 
 def packaged_additions() -> tuple[Addition, ...]:
     """Read the additions shipped inside the installed package."""
-    return read_packaged(_PACKAGE, "added.csv", read_additions)
+    return read_packaged(__name__, read_additions)
