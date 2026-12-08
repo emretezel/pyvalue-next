@@ -14,8 +14,14 @@ Of the checks of ADR 0030, two went: whether the two sides of a balance sheet
 agree, which the filing's own sums check, and a zero interest expense beside
 debt, which was usually real.
 
+Three more are of a sign (ADR 0059): how far a sum of rounded amounts may be
+off, in which one way pretax income less income tax gives net income, and
+whether a later report gives a figure with the reverse sign.
+
 Author: Emre Tezel
 """
+
+from enum import StrEnum
 
 from pyvalue.statements.figures import ABOVE_ZERO, NEVER_NEGATIVE, Figure
 
@@ -101,3 +107,69 @@ def is_restated(first: int, newest: int) -> bool:
     first amount of zero is restated by any other amount.
     """
     return abs(newest - first) * 100 > abs(first) * RESTATED_PERCENT
+
+
+def is_sign_reversal(first: int, newest: int) -> bool:
+    """Say whether a later report gives a figure's first amount with the reverse sign.
+
+    No company restates a figure to exactly its negative: one of the two
+    reports typed the sign wrong (ADR 0059).
+    """
+    return first != 0 and newest == -first
+
+
+def sum_tolerance(coarsest: int, parts: int) -> int:
+    """How far a sum may be from its stated total when every amount is rounded.
+
+    Each amount is off by up to half its rounding, the total as well as the
+    parts, and one unit more covers a rounding of an odd size.
+
+    Args:
+        coarsest: The coarsest rounding among the total and its parts, in
+            whole units; 1 for exact amounts.
+        parts: How many parts the sum has.
+    """
+    return coarsest * (parts + 1) // 2 + 1
+
+
+class ProfitSum(StrEnum):
+    """A way pretax income less income tax gives net income (ADR 0059)."""
+
+    AS_TYPED = "as_typed"
+    PRETAX_TURNED = "pretax_turned"
+    TAX_TURNED = "tax_turned"
+    NET_TURNED = "net_turned"
+
+
+def profit_sum(pretax: int, tax: int, net: int, tolerance: int) -> ProfitSum | None:
+    """Say the one way pretax income less income tax gives net income.
+
+    The sum holds as typed in most columns of most reports. Where it holds
+    only with the sign of one of the three turned, the report may have typed
+    that line with the reverse sign; the caller asks for more evidence,
+    because another line between the two profits can make it so by
+    coincidence (ADR 0059).
+
+    Args:
+        pretax: Pretax income.
+        tax: Income tax, an expense when positive.
+        net: Net income.
+        tolerance: How far the sum may be off and still hold.
+
+    Returns:
+        The way the sum holds; None where it holds in no way, as with a
+        discontinued business between the two profits, or in more than one,
+        as with a tax line of zero.
+    """
+    ways = [
+        way
+        for way, computed in (
+            (ProfitSum.AS_TYPED, pretax - tax),
+            (ProfitSum.PRETAX_TURNED, -pretax - tax),
+            (ProfitSum.TAX_TURNED, pretax + tax),
+            # Net income typed reversed: pretax less tax gives minus what is typed.
+            (ProfitSum.NET_TURNED, tax - pretax),
+        )
+        if abs(computed - net) <= tolerance
+    ]
+    return ways[0] if len(ways) == 1 else None

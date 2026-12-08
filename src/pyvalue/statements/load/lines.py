@@ -19,6 +19,7 @@ import re
 from collections.abc import Mapping, Sequence
 from datetime import date
 
+from pyvalue.statements.checks import sum_tolerance
 from pyvalue.statements.decisions.mapping import CompanyMapping, own_name
 from pyvalue.statements.figures import Figure
 from pyvalue.statements.load.report_view import STATEMENT_OF, ReportView, rounding
@@ -145,7 +146,7 @@ def _sums(view: ReportView, placed: set[str]) -> list[Finding]:
                         continue
                     computed = sum(weight * part.value for weight, part in present)
                     coarsest = max([rounding(fact)] + [rounding(part) for _, part in present])
-                    if abs(fact.value - computed) > coarsest * (len(present) + 1) // 2 + 1:
+                    if abs(fact.value - computed) > sum_tolerance(coarsest, len(present)):
                         reported.add(key)
                         found.append(
                             view.finding(

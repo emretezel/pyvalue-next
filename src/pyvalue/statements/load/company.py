@@ -1,10 +1,11 @@
 """One company: its reports put together into facts, years, figures and counts (ADR 0055).
 
 Each report's first pass is ``reports``. Here the reports of one company
-meet: they are put in order of newness, numbered, and turned into rows, the
-newer report winning (ADR 0050, ``periods``); then the second pass works out
-what no tag states (``rules``), and the checks of ADR 0053 are applied to
-what is stored.
+meet: they are put in order of newness and numbered; a sign a report types
+reversed is turned (ADR 0059, ``signs``); the figures are turned into rows,
+the newer report winning (ADR 0050, ``periods``); then the second pass works
+out what no tag states (``rules``), and the checks of ADR 0053 are applied
+to what is stored.
 
 Everything is worked out in memory and returned as the records of the
 tables, so the load writes a company in a few calls.
@@ -34,11 +35,13 @@ from pyvalue.statements.checks import (
     is_impossible,
     is_restated,
     is_scale_outlier,
+    is_sign_reversal,
 )
 from pyvalue.statements.decisions.mapping import CompanyMapping
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, NEVER_NEGATIVE, Figure
 from pyvalue.statements.load.reports import ReadReport, read_report
 from pyvalue.statements.load.result import Finding, FindingKind
+from pyvalue.statements.load.signs import settle_signs
 from pyvalue.statements.load.tags import Counted
 from pyvalue.statements.load.years import Year, YearlyPeriods, fiscal_years
 from pyvalue.statements.periods import Restated, Row, Stated, balance_rows, flow_rows
@@ -305,10 +308,12 @@ def load_company(
             _finding(company.name, FindingKind.SHORT_HISTORY, "", None, None, len(closed))
         )
 
-    # What every report states of each figure, numbered as stored.
+    # What every report states of each figure, numbered as stored. A sign a
+    # report types reversed is turned first, so that the newer report does
+    # not win with it (ADR 0059).
     stated: dict[Figure, list[Stated]] = {}
-    for rank, got in enumerate(read):
-        for each in got.figures:
+    for rank, figured in enumerate(settle_signs([got.figures for got in read])):
+        for each in figured:
             stated.setdefault(each.figure, []).append(
                 Stated(
                     rank,
@@ -336,11 +341,15 @@ def load_company(
                 rows[figure].extend(year_rows)
                 restated = (*restated, *year_restated)
         for change in restated:
-            if is_restated(change.first, change.newest):
+            # The same amount with the reverse sign is no restatement: one of
+            # the two reports typed it wrong, and nothing settled which
+            # (ADR 0059). The newer one is stored, as for any change.
+            reversed_sign = is_sign_reversal(change.first, change.newest)
+            if reversed_sign or is_restated(change.first, change.newest):
                 findings.append(
                     _finding(
                         company.name,
-                        FindingKind.RESTATED,
+                        FindingKind.SIGN_DIFFERS if reversed_sign else FindingKind.RESTATED,
                         figure.value,
                         change.first_day,
                         change.last_day,

@@ -1,4 +1,4 @@
-"""What the statements load reports: its findings and its counts (ADR 0053, ADR 0055).
+"""What the statements load reports: its findings and its counts (ADR 0053, ADR 0055, ADR 0059).
 
 Author: Emre Tezel
 """
@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 class FindingKind(StrEnum):
-    """What a finding is about, by the name ADR 0053 and ADR 0055 give it."""
+    """What a finding is about, by the name ADR 0053, ADR 0055 and ADR 0059 give it."""
 
     # For a row of the mapping file.
     UNPLACED_LINE = "unplaced_line"
@@ -19,6 +19,7 @@ class FindingKind(StrEnum):
     # For a person.
     FILING_SUM_DIFFERS = "filing_sum_differs"
     RESTATED = "restated"
+    SIGN_DIFFERS = "sign_differs"
     SUBTRACTED_NEGATIVE = "subtracted_negative"
     SHORT_HISTORY = "short_history"
     YEAR_DIFFERS = "year_differs"

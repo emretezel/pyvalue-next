@@ -21,7 +21,7 @@ The table is `STRICT`: a value of the wrong kind is refused, not stored as it ca
 | `found_as` | Meaning |
 |---|---|
 | `stated` | A report states it under a mapped tag, for this period |
-| `sign_corrected` | Stated, with its sign turned by a sign row of the mapping file (ADR 0049) |
+| `sign_corrected` | Stated, with its sign turned: by a sign row of the mapping file (ADR 0049), or by the load where the report's own arithmetic shows that it typed the line with the reverse sign (ADR 0059) |
 | `sum_of_parts` | The sum of the parts of a line a report shows only split up (ADR 0051) |
 | `worked_out` | A rule of the second pass, from other figures of the same period (ADR 0049) |
 | `subtracted` | The difference of two years to date (ADR 0050) |

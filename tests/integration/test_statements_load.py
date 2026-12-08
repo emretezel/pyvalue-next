@@ -1,10 +1,10 @@
 """The statements load end to end: saved reports into documents, facts and figures (ADR 0055).
 
 Alpha Corp's yearly report of 2025 (``tests/fixtures/xbrl``) and an amended
-one filed a month later that restates its revenue. The reports are read and
-written as the load does; the lists the download keeps are not needed for
-this, so the companies and their filings are given as ``saved_at_sec`` would
-give them.
+one filed a month later that restates its revenue, or types its income tax
+with the reverse sign (ADR 0059). The reports are read and written as the
+load does; the lists the download keeps are not needed for this, so the
+companies and their filings are given as ``saved_at_sec`` would give them.
 
 Author: Emre Tezel
 """
@@ -78,18 +78,18 @@ def alpha(database: Database) -> int:
         return work.companies.add("Alpha Corp", None).company_id
 
 
-@pytest.fixture
-def saved(tmp_path: Path, save_sample: SaveSample, alpha: int) -> SavedAtSec:
-    """Alpha's yearly report, and the amendment that restates its revenue of 2025 by 10%."""
+def _saved(
+    tmp_path: Path,
+    save_sample: SaveSample,
+    alpha: int,
+    original: Mapping[bytes, bytes],
+    amendment: Mapping[bytes, bytes],
+) -> SavedAtSec:
+    """Alpha's yearly report and its amendment of a month later, each the sample with changes."""
     folder = tmp_path / "sources" / "sec" / "filings" / _ALPHA
     reports = [
-        ("10-K", date(2026, 2, 20), "0001001001-26-000001", {}),
-        (
-            "10-K/A",
-            date(2026, 3, 20),
-            "0001001001-26-000002",
-            {b">1000000000</gaap:Revenues>": b">1100000000</gaap:Revenues>"},
-        ),
+        ("10-K", date(2026, 2, 20), "0001001001-26-000001", original),
+        ("10-K/A", date(2026, 3, 20), "0001001001-26-000002", amendment),
     ]
     filings = tuple(
         SavedFiling(
@@ -104,11 +104,23 @@ def saved(tmp_path: Path, save_sample: SaveSample, alpha: int) -> SavedAtSec:
     )
 
 
-def _load(database: Database, saved: SavedAtSec, alpha: int) -> tuple[LoadCounts, list[Finding]]:
+@pytest.fixture
+def saved(tmp_path: Path, save_sample: SaveSample, alpha: int) -> SavedAtSec:
+    """Alpha's yearly report, and the amendment that restates its revenue of 2025 by 10%."""
+    restated = {b">1000000000</gaap:Revenues>": b">1100000000</gaap:Revenues>"}
+    return _saved(tmp_path, save_sample, alpha, {}, restated)
+
+
+def _load(
+    database: Database,
+    saved: SavedAtSec,
+    alpha: int,
+    mapping: tuple[MappingRow, ...] = _MAPPING,
+) -> tuple[LoadCounts, list[Finding]]:
     """Run the writing of the load, as the pipeline does with one process."""
     jobs = [Job(alpha, filing) for filing in saved.filings]
     outcomes: list[ReadOutcome] = [read_saved_report(job.filing.path) for job in jobs]
-    return write_statements(database, saved, {alpha: "Alpha Corp"}, jobs, iter(outcomes), _MAPPING)
+    return write_statements(database, saved, {alpha: "Alpha Corp"}, jobs, iter(outcomes), mapping)
 
 
 type Value = str | int | None
@@ -270,3 +282,100 @@ def test_nothing_is_written_when_the_schema_refuses_a_row(
     with pytest.raises(ConstraintError, match="document"):
         _load(database, saved, alpha)
     assert _dump(database) == before
+
+
+# The sample's revenue of 2024, after which a test adds lines to the data file.
+_REVENUE_2024: bytes = (
+    b'<gaap:Revenues contextRef="FY2024" unitRef="U_USD" decimals="-6">900000000</gaap:Revenues>'
+)
+
+_PROFIT_MAPPING: tuple[MappingRow, ...] = (
+    *_MAPPING,
+    _row(
+        "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        Figure.PRETAX_INCOME,
+    ),
+    _row("us-gaap:IncomeTaxExpenseBenefit", Figure.INCOME_TAX),
+    _row("us-gaap:ProfitLoss", Figure.NET_INCOME),
+)
+
+
+def _with_profit(tax_sign: int, *, net_income: bool = True) -> Mapping[bytes, bytes]:
+    """The sample with pretax income, income tax and net income of 2025 and 2024, in millions.
+
+    Pretax income of 300 and 200, tax of 60 and 40, net income of 240 and
+    160; the tax typed with the given sign, and net income left out on
+    request.
+    """
+    lines = [
+        (
+            "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+            300,
+            200,
+        ),
+        ("IncomeTaxExpenseBenefit", tax_sign * 60, tax_sign * 40),
+    ]
+    if net_income:
+        lines.append(("ProfitLoss", 240, 160))
+    added = "".join(
+        f'<gaap:{tag} contextRef="{context}" unitRef="U_USD" decimals="-6">'
+        f"{amount * _M}</gaap:{tag}>"
+        for tag, this_year, last_year in lines
+        for context, amount in (("FY2025", this_year), ("FY2024", last_year))
+    )
+    return {_REVENUE_2024: _REVENUE_2024 + added.encode()}
+
+
+def _income_tax(database: Database) -> list[tuple[Value, ...]]:
+    """The stored rows of income tax."""
+    return _query(
+        database,
+        "SELECT last_day, amount, found_as FROM statement_figure "
+        "WHERE figure = 'income_tax' ORDER BY last_day",
+    )
+
+
+def test_a_newer_report_that_types_a_sign_reversed_does_not_win_with_it(
+    database: Database, tmp_path: Path, save_sample: SaveSample, alpha: int
+) -> None:
+    """ADR 0059: 300 less -60 is not 240 in either column of the amendment, so its tax is turned."""
+    saved = _saved(tmp_path, save_sample, alpha, _with_profit(1), _with_profit(-1))
+
+    _, findings = _load(database, saved, alpha, _PROFIT_MAPPING)
+
+    assert _income_tax(database) == [
+        ("2024-12-31", 40 * _M, "sign_corrected"),
+        ("2025-12-31", 60 * _M, "sign_corrected"),
+    ]
+    # The fact is kept as the amendment typed it, and the figure rests on it.
+    assert _query(
+        database,
+        "SELECT f.value FROM figure_source s JOIN reported_fact f USING (fact_id) "
+        "WHERE s.figure = 'income_tax' ORDER BY s.last_day",
+    ) == [(-40 * _M,), (-60 * _M,)]
+    kinds = {finding.kind for finding in findings if finding.figure == "income_tax"}
+    assert kinds == set()
+
+
+def test_a_reversed_sign_that_nothing_settles_is_reported_and_the_newer_report_wins(
+    database: Database, tmp_path: Path, save_sample: SaveSample, alpha: int
+) -> None:
+    """Without net income the amendment's columns say nothing: the load reports the two signs."""
+    amendment = _with_profit(-1, net_income=False)
+    saved = _saved(tmp_path, save_sample, alpha, _with_profit(1), amendment)
+
+    _, findings = _load(database, saved, alpha, _PROFIT_MAPPING)
+
+    assert _income_tax(database) == [
+        ("2024-12-31", -40 * _M, "stated"),
+        ("2025-12-31", -60 * _M, "stated"),
+    ]
+    about_tax = [
+        (finding.kind, finding.last_day, finding.amount, finding.other)
+        for finding in findings
+        if finding.figure == "income_tax"
+    ]
+    assert about_tax == [
+        (FindingKind.SIGN_DIFFERS, date(2024, 12, 31), -40 * _M, 40 * _M),
+        (FindingKind.SIGN_DIFFERS, date(2025, 12, 31), -60 * _M, 60 * _M),
+    ]
