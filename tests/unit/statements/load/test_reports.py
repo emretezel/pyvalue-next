@@ -305,6 +305,43 @@ _COST_AS_ONE_LINE: Mapping[bytes, bytes] = {
 }
 
 
+# The same line with an amount that revenue less cost of sales does not give.
+_COST_THAT_DOES_NOT_ADD_UP: Mapping[bytes, bytes] = {
+    b'<gaap:GrossProfit contextRef="FY2025"': (
+        b'<gaap:CostOfGoodsAndServicesSold contextRef="FY2025" unitRef="U_USD" decimals="-6">'
+        b"500000000</gaap:CostOfGoodsAndServicesSold>\n  "
+        b'<gaap:GrossProfit contextRef="FY2025"'
+    )
+}
+
+
+@pytest.mark.parametrize(
+    ("change", "found"),
+    [
+        # Cost of sales is stated only split up: a part without an amount is not zero.
+        ({}, []),
+        # 1,000 less 600 is the gross profit of 400.
+        (_COST_AS_ONE_LINE, []),
+        # 1,000 less 500 is not.
+        (_COST_THAT_DOES_NOT_ADD_UP, [(400 * _M, 500 * _M)]),
+    ],
+)
+def test_a_sum_is_judged_only_where_the_report_states_every_part(
+    tmp_path: Path,
+    save_sample: SaveSample,
+    change: Mapping[bytes, bytes],
+    found: list[tuple[int, int]],
+) -> None:
+    """ADR 0058: gross profit's sum is revenue less cost of sales."""
+    read = _read(tmp_path, save_sample, _ROWS, change)
+
+    assert [
+        (each.amount, each.other)
+        for each in read.findings
+        if each.kind is FindingKind.FILING_SUM_DIFFERS and each.figure == "us-gaap:GrossProfit"
+    ] == found
+
+
 def test_a_part_another_part_takes_away_is_added_back(
     tmp_path: Path, save_sample: SaveSample
 ) -> None:

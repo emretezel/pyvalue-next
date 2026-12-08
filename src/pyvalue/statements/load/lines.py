@@ -1,4 +1,4 @@
-"""What one report's lines give a person or an agent to look at (ADR 0053, ADR 0055).
+"""What one report's lines give a person or an agent to look at (ADR 0053, ADR 0055, ADR 0058).
 
 The first pass reports three things about a report's lines, for a row of the
 mapping file or a person to settle:
@@ -9,7 +9,8 @@ mapping file or a person to settle:
   figure, while a line of the company's own on the figure's statement looks
   like it by its name.
 - **A sum of the report's own that does not hold**, where it touches a line
-  a row places, for the report's own period.
+  a row places, for the report's own period. Only a sum whose every part the
+  report gives an amount for is judged.
 
 Author: Emre Tezel
 """
@@ -102,7 +103,11 @@ def _own_tag_only(view: ReportView, figures: Sequence[Figured]) -> list[Finding]
 
 
 def _sums(view: ReportView, placed: set[str]) -> list[Finding]:
-    """A sum of the report's own that does not hold, where it touches a placed line."""
+    """A sum of the report's own that does not hold, where it touches a placed line.
+
+    A sum is judged only where the report states every part of it, for the
+    company as a whole and the total's period (ADR 0058).
+    """
     found: list[Finding] = []
     reported: set[tuple[str, date | None, date]] = set()
     for sections in view.sections.values():
@@ -131,7 +136,12 @@ def _sums(view: ReportView, placed: set[str]) -> list[Finding]:
                         if (part := view.by_tag.get((part_tag, fact.start, fact.end, fact.unit)))
                         is not None
                     ]
-                    if not present:
+                    # A part the report gives no amount for is not zero: most
+                    # often it is a line shown only split up, as cost of sales
+                    # by product and service. Such a sum cannot be judged, and
+                    # counted as nothing its part made nine findings in ten a
+                    # false alarm (ADR 0058).
+                    if len(present) < len(parts):
                         continue
                     computed = sum(weight * part.value for weight, part in present)
                     coarsest = max([rounding(fact)] + [rounding(part) for _, part in present])
