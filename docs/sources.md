@@ -284,3 +284,114 @@ The SEC's site adds one line to a web page as it serves it: a script tag of 109 
 - **Untagged foreign reports before 2018.** They are read from documents later, like every company without tagged data (ADR 0040).
 - **Two sources for one European company.** 79 European companies are found at the SEC, and the SEC comes before the European store (ADR 0041). 44 of them file their statements there under international standards, 32 under US rules, and 3 changed from one to the other. Whether the two stores give the same figures for the same year is compared in the analysis.
 - **Former numbers not found.** See the end of the section on the decision rows.
+
+## The SEC: quarterly reports
+
+The state on 2026-12-08, after the full run of the quarterly reports (ADR 0054) and the runs that saved what had failed. The forms are 10-Q and its amendment 10-Q/A, filed since 1 January 2016 under the 588 numbers the yearly reports are found under. Nothing was read into the database by the download.
+
+### In short
+
+| What | Count |
+|---|---|
+| Companies found at the SEC | 577, the same as for the yearly reports |
+| Of them, companies with quarterly reports | 466: every company that files the yearly form 10-K, and no other |
+| Quarterly reports filed under their numbers since 1 January 2016 | 14,356 |
+| Saved with tagged statements | 14,326 |
+| Saved with a data file that holds the cover page only | 14 |
+| Saved without tagged data | 16 |
+| Pages saved for those 30 reports without tagged statements | 146 |
+| Failed, or not downloaded | 0 |
+| Size of the 14,356 zips | 3.75 GB; the same files as served are 63.1 GB |
+
+The other 111 companies file the yearly forms 20-F or 40-F. Their interim reports are furnished on form 6-K without tagged statements, and are not taken (ADR 0054).
+
+ADR 0054 counted 14,355 quarterly reports in the indexes to 7 December 2026. The one more is Ross Stores' report filed on 7 December, which the current quarter's index listed when it was fetched again.
+
+### The runs
+
+| Run | What happened |
+|---|---|
+| Trial, 2026-12-07 | `--limit 3`: the 99 quarterly reports of Abbott Laboratories, IDEX and Monolithic Power Systems were saved in under four minutes, all with tagged statements |
+| Full run, 2026-12-07 to 2026-12-08 | From 18:04 to 15:59 the next day, 21 hours 55 minutes. 14,014 reports saved. 242, of 185 companies, failed: the SEC answered one of their files with a gateway error three times in a row (HTTP 502 for 116, HTTP 504 for 126) |
+| Second run, 2026-12-08 | Stopped before any request: the database was still at schema version 2, and the code needs version 3 since part 3's tables were added (ADR 0055). The database was brought to version 3 with `pyvalue db migrate`; the four statement tables it drops were empty |
+| Third run | From 16:00 to 16:22. The 242 were saved, with Ross Stores' new report. One failed: Archer-Daniels-Midland's report of 31 July 2018, with a gateway time-out on its file of labels |
+| Fourth run | The one was saved; none failed |
+
+The pace was half the yearly run's. The first two hours saved about 1,000 reports an hour, as fast as the trial; from then on between 480 and 700 an hour, about 640 on average. ADR 0054 expected about 10 hours. What slowed it was not measured: the requests go one at a time, so a slow answer slows the run, and so do the waits of 5 and 60 seconds before a failed request is made again.
+
+The quarterly reports took about 99,200 requests to `www.sec.gov`: 14,356 listings of a filing's folder, 84,709 tagged files, and for the 30 reports without tagged statements 30 pages of the filing's documents and 146 pages.
+
+### The filings by form
+
+| Form | Filings | With tagged statements | Cover page only | Without tagged data |
+|---|---|---|---|---|
+| 10-Q | 14,290 | 14,290 | 0 | 0 |
+| 10-Q/A | 66 | 36 | 14 | 16 |
+| **All** | **14,356** | **14,326** | **14** | **16** |
+
+Every original quarterly report has tagged statements. The 30 without are all amendments.
+
+### The filings by the year they were filed
+
+| Year | Filings | With tagged statements | Cover page only | Without tagged data |
+|---|---|---|---|---|
+| 2016 | 1,198 | 1,192 | 0 | 6 |
+| 2017 | 1,220 | 1,217 | 0 | 3 |
+| 2018 | 1,229 | 1,226 | 0 | 3 |
+| 2019 | 1,274 | 1,268 | 2 | 4 |
+| 2020 | 1,289 | 1,285 | 4 | 0 |
+| 2021 | 1,318 | 1,317 | 1 | 0 |
+| 2022 | 1,338 | 1,338 | 0 | 0 |
+| 2023 | 1,350 | 1,349 | 1 | 0 |
+| 2024 | 1,366 | 1,364 | 2 | 0 |
+| 2025 | 1,394 | 1,391 | 3 | 0 |
+| 2026 | 1,380 | 1,379 | 1 | 0 |
+
+### What a zip holds
+
+**A report with tagged statements** (14,326) holds one data file and these companion files, and no page:
+
+| Tagged files in the zip | Filings |
+|---|---|
+| The data file, the schema and all four companion files | 13,996 |
+| The data file and the schema only | 330 |
+
+Such a zip is 0.26 MB on average, 0.23 MB at the median, and 1.8 MB at most: half the size of a yearly report's.
+
+**A report without tagged statements** (30) holds the SEC's page of the filing's documents, the web pages the company filed (146 in all, no PDF), and, for the 14 with a cover page only, their 73 tagged files.
+
+### The 30 amendments without tagged statements
+
+| Kind | Reports |
+|---|---|
+| A data file with the cover page only, filed 2019 to 2026 | 14: AST SpaceMobile 2025, Coca-Cola 2024, Duke Energy 2020, Expedia 2020, Fair Isaac 2023, Genuine Parts 2019, Hershey 2025 (two), Honeywell 2026, II-VI 2021, Starbucks 2024, Steel Dynamics 2020, T-Mobile US 2020, Zoetis 2019 |
+| No tagged data, filed 2016 to 2019 | 16: Arista Networks 2016 (two), Carnival 2016, Deere 2018, EQT 2016, Fastenal 2017, Fidelity National Information Services 2016, Genuine Parts 2019, Incyte 2017, MercadoLibre 2018, Micron 2016, Natera 2018 and 2019, Take-Two 2017, Vistra 2019 (two) |
+
+As with the yearly amendments, an amendment often adds an exhibit or a missing part and no statements. Their pages are saved for an agent to read later (ADR 0046).
+
+### How many quarterly reports a company files in a year
+
+A company files three quarterly reports a year, and its yearly report for the fourth quarter. Counted on original reports by the year they were filed, from 2016 to 2025:
+
+| Quarterly reports in the year | Company years |
+|---|---|
+| 3 | 4,254 |
+| 1 or 2 | 37, mostly a company's first year of them: after a listing, a spin-off or a merger, or after it moved from the foreign forms to 10-K, as NXP in 2019 and Atlassian in 2022 |
+| 4 to 6 | 19 |
+
+The years with more than three:
+
+- **Two numbers, one company.** Dow Inc. and The Dow Chemical Company file one report together since 2019, saved under both numbers (six a year). Apollo's former number and its current one each filed a report in 2022 and 2023; of two reports filed the same day the one under the current number is the newer (ADR 0055).
+- **Late reports filed together.** Trimble filed three on 16 January 2025 and none in 2024; Super Micro Computer two on 25 February 2025; Marvell two on 21 July 2016.
+- **A fiscal quarter that ends near the turn of the year.** Its report is filed early in one year and late in the next, as for Micron, Nike, Darden, Global Payments and FTAI Aviation.
+
+### Checks made on the saved files
+
+| Check | Result |
+|---|---|
+| Every zip opens, and every file in it has the size and the checksum its description states | All 14,356 quarterly zips, 99,241 files; and the 6,109 yearly zips again, checked in the same run |
+| Every row of `filings.csv` has its zip, and every zip its row | Yes: 20,465 rows and 20,465 zips |
+| The 10-Q and 10-Q/A rows of the saved indexes, under the 588 numbers, filed since 1 January 2016, counted apart from the download's code | 14,356: the same filings as `filings.csv`, none more and none fewer |
+| The 6,109 zips of the yearly reports | Unchanged: none was written after the morning of 2026-12-07 |
+| A report with tagged statements that has a page, or one without that has none | None |
+| The database | Not written by the download. Migrated to schema version 3 on 2026-12-08, before the second run |
