@@ -162,3 +162,72 @@ def test_a_companys_sign_row_stands_in_its_standard_rows_place_once() -> None:
     assert mapping.typed_wrong("us-gaap:PaymentsToAcquireIntangibleAssets")
     assert other.parts[Figure.INTANGIBLE_PURCHASES] == ((standard,),)
     assert not other.typed_wrong("us-gaap:PaymentsToAcquireIntangibleAssets")
+
+
+_EDISON: str = "0000827052"
+_NET_INCOME: str = "us-gaap:NetIncomeLoss"
+_FOR_COMMON: str = "us-gaap:NetIncomeLossAvailableToCommonStockholdersBasic"
+_OWN_PREFERRED: str = "eix:PreferredStockDividendsIncomeStatementImpactAttributableToParent"
+
+
+def _parents_share(
+    tag: str, kind: Kind, order: int, *, at_least: int = 1, company: str | None = None
+) -> MappingRow:
+    """A row of the parent's share of net income, standard or a company's."""
+    return MappingRow(
+        tag,
+        Figure.NET_INCOME_TO_PARENT,
+        kind,
+        order,
+        at_least,
+        Direction.SAME,
+        None if company is None else f"SEC:{company}",
+        None,
+        None,
+        "",
+        date(2026, 12, 8),
+        "test",
+    )
+
+
+def test_a_companys_part_row_takes_the_place_of_the_standard_row_that_states() -> None:
+    """ADR 0057: Edison's net-income tag is the income for common, a part of the parent's share."""
+    standard = _parents_share(_NET_INCOME, Kind.STATES, 1)
+    with_dividends = _parents_share(_NET_INCOME, Kind.PART, 1, at_least=2, company=_EDISON)
+    dividends = _parents_share(_OWN_PREFERRED, Kind.PART, 1, at_least=2, company=_EDISON)
+    alone = _parents_share(_NET_INCOME, Kind.PART, 4, company=_EDISON)
+    rows = (standard, with_dividends, dividends, alone)
+
+    edison = company_mapping(rows, [_EDISON])
+    other = company_mapping(rows, ["0000320193"])
+
+    assert Figure.NET_INCOME_TO_PARENT not in edison.states
+    assert edison.parts[Figure.NET_INCOME_TO_PARENT] == ((dividends, with_dividends), (alone,))
+    assert edison.places(_NET_INCOME)
+    assert other.states[Figure.NET_INCOME_TO_PARENT] == (standard,)
+    assert Figure.NET_INCOME_TO_PARENT not in other.parts
+
+
+def test_a_companys_part_row_leaves_a_standard_part_row_of_another_group() -> None:
+    """ADR 0056: the income for common alone stays the fall-back of a company's add-back group."""
+    standard = _parents_share(_FOR_COMMON, Kind.PART, 3)
+    added_back = _parents_share(_FOR_COMMON, Kind.PART, 2, at_least=2, company=_EDISON)
+
+    mapping = company_mapping((standard, added_back), [_EDISON])
+
+    assert mapping.parts[Figure.NET_INCOME_TO_PARENT] == ((added_back,), (standard,))
+
+
+def test_the_shipped_rows_read_edisons_own_preferred_dividends_first() -> None:
+    """ADR 0057: the net-income tag with Edison's own dividends, before any other way."""
+    edison = company_mapping(packaged_mapping(), [_EDISON])
+    other = company_mapping(packaged_mapping(), ["0000320193"])
+
+    assert _NET_INCOME not in {row.tag for row in edison.states[Figure.NET_INCOME_TO_PARENT]}
+    assert [[row.tag for row in group] for group in edison.parts[Figure.NET_INCOME_TO_PARENT]] == [
+        [_OWN_PREFERRED, _NET_INCOME],
+        [_FOR_COMMON, "us-gaap:PreferredStockDividendsIncomeStatementImpact"],
+        [_FOR_COMMON],
+        [_NET_INCOME],
+    ]
+    assert _NET_INCOME in {row.tag for row in other.states[Figure.NET_INCOME_TO_PARENT]}

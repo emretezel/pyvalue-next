@@ -319,6 +319,23 @@ def test_a_part_another_part_takes_away_is_added_back(
     assert _figures(read)[(Figure.REVENUE, *_FY2025)] == (1000 * _M, FoundAs.SUM_OF_PARTS)
 
 
+def test_a_companys_rows_make_a_tag_a_part_where_the_standard_row_says_it_states(
+    tmp_path: Path, save_sample: SaveSample
+) -> None:
+    """ADR 0057: read as the figure the tag gives 400; as the company's part, 400 + 600."""
+    standard = _row("us-gaap:GrossProfit", Figure.REVENUE)
+    own = tuple(
+        _row(tag, Figure.REVENUE, kind=Kind.PART, at_least=2, company=f"SEC:{_ALPHA}")
+        for tag in ("us-gaap:GrossProfit", "us-gaap:CostOfGoodsAndServicesSold")
+    )
+
+    as_stated = _read(tmp_path, save_sample, (standard,), _COST_AS_ONE_LINE)
+    as_a_part = _read(tmp_path, save_sample, (standard, *own), _COST_AS_ONE_LINE)
+
+    assert _figures(as_stated)[(Figure.REVENUE, *_FY2025)] == (400 * _M, FoundAs.STATED)
+    assert _figures(as_a_part)[(Figure.REVENUE, *_FY2025)] == (1000 * _M, FoundAs.SUM_OF_PARTS)
+
+
 def test_a_part_another_part_adds_in_is_dropped(tmp_path: Path, save_sample: SaveSample) -> None:
     """Rule 16: revenue is inside gross profit's amount, so the group gives gross profit alone."""
     rows = tuple(

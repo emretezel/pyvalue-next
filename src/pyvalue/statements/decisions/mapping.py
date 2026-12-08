@@ -1,10 +1,12 @@
-"""The mapping file: which tag states which figure (ADR 0049, ADR 0055, ADR 0056).
+"""The mapping file: which tag states which figure (ADR 0049, ADR 0055 to ADR 0057).
 
 A committed file, ``mapping.csv`` beside this reader, that the author reviews
 like a decisions file. One row names a tag and the figure it states, or the
 figure it is a part of, in an order of preference. Besides reading the file,
 this module gives the rows that apply to one company, in the order the load
-reads them (``company_mapping``). Its columns:
+reads them (``company_mapping``): the standard rows and its own, without a
+standard row that says a tag states a figure where the company's own row
+makes that tag a part of it (ADR 0057). Its columns:
 
 - tag: the tag with its vocabulary, `us-gaap:Revenues`. A company's own tag
   with any prefix: it is matched by its name and the company.
@@ -31,7 +33,7 @@ Author: Emre Tezel
 """
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -253,7 +255,6 @@ class CompanyMapping:
         parts: For each figure, the groups of parts, in order.
         sign_errors: The tags, or a company's own tags' names, under which
             the company typed a negative sign wrong.
-        rows: Every row that applies, standard and the company's own.
         tags: The standard tags the rows name.
         own_names: The names of the company's own tags the rows name.
     """
@@ -261,7 +262,6 @@ class CompanyMapping:
     states: Mapping[Figure, tuple[MappingRow, ...]]
     parts: Mapping[Figure, tuple[tuple[MappingRow, ...], ...]]
     sign_errors: frozenset[str]
-    rows: tuple[MappingRow, ...]
     tags: frozenset[str]
     own_names: frozenset[str]
 
@@ -276,15 +276,33 @@ class CompanyMapping:
         return (own if own is not None else tag) in self.sign_errors
 
 
-def company_mapping(rows: Iterable[MappingRow], numbers: Iterable[str]) -> CompanyMapping:
+def company_mapping(rows: Sequence[MappingRow], numbers: Iterable[str]) -> CompanyMapping:
     """Return the rows that apply to a company: the standard ones and its own.
+
+    A standard row that says a tag states a figure does not apply where the
+    company's own row makes that tag a part of the figure (ADR 0057).
 
     Args:
         rows: Every row of the mapping file.
         numbers: The company's numbers at the SEC.
     """
     names = {f"SEC:{number}" for number in numbers}
-    applying = tuple(row for row in rows if row.company is None or row.company in names)
+    own = tuple(row for row in rows if row.company in names)
+    # A row's kind says what a tag means, and the company's own row knows it
+    # better than the standard one. Edison International puts the income left
+    # to common shareholders under the standard tag of the parent's share,
+    # and its rows add its own preferred dividends back to it: read as the
+    # figure by itself, the tag would come before that sum (ADR 0055, rule
+    # 15) and leave the dividends out. A standard part row for the same tag
+    # stays: a part may stand in two groups.
+    made_parts = {(row.tag, row.figure) for row in own if row.kind is Kind.PART}
+    standard = tuple(
+        row
+        for row in rows
+        if row.company is None
+        and not (row.kind is Kind.STATES and (row.tag, row.figure) in made_parts)
+    )
+    applying = (*standard, *own)
     states: dict[Figure, list[MappingRow]] = {}
     groups: dict[Figure, dict[int, list[MappingRow]]] = {}
     # A company's sign row names a standard tag again, in the standard row's
@@ -311,7 +329,6 @@ def company_mapping(rows: Iterable[MappingRow], numbers: Iterable[str]) -> Compa
             for row in applying
             if row.sign is Sign.NEGATIVE_IS_ERROR
         ),
-        rows=applying,
         tags=frozenset(row.tag for row in applying if not row.is_own_tag),
         own_names=frozenset(row.name for row in applying if row.is_own_tag),
     )

@@ -49,7 +49,7 @@ How to read the tables:
 | `pretax_income` | Profit before income tax | Stated. No rule: net income plus tax is wrong for a company with a discontinued business |
 | `income_tax` | Income tax charged to the period. Negative for a credit | Stated |
 | `net_income` | Profit of the whole group, the minority shareholders' part included (choice 4) | Stated; else the parent's part, where the company has no minority shareholders |
-| `net_income_to_parent` | The part of it that belongs to the parent company's shareholders | Stated; else the income left to common shareholders, with the company's own preferred dividends added back (ADR 0056); else the group's, where the company has no minority shareholders |
+| `net_income_to_parent` | The part of it that belongs to the parent company's shareholders | Stated; else the income left to common shareholders, with the company's own preferred dividends added back (ADR 0056, ADR 0057); else the group's, where the company has no minority shareholders |
 
 ### Cash-flow statement
 
