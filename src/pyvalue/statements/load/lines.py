@@ -19,10 +19,9 @@ import re
 from collections.abc import Mapping, Sequence
 from datetime import date
 
-from pyvalue.statements.checks import sum_tolerance
 from pyvalue.statements.decisions.mapping import CompanyMapping, own_name
 from pyvalue.statements.figures import Figure
-from pyvalue.statements.load.report_view import STATEMENT_OF, ReportView, rounding
+from pyvalue.statements.load.report_view import STATEMENT_OF, ReportView
 from pyvalue.statements.load.result import Finding, FindingKind
 from pyvalue.statements.load.tags import Figured
 
@@ -106,57 +105,30 @@ def _own_tag_only(view: ReportView, figures: Sequence[Figured]) -> list[Finding]
 def _sums(view: ReportView, placed: set[str]) -> list[Finding]:
     """A sum of the report's own that does not hold, where it touches a placed line.
 
-    A sum is judged only where the report states every part of it, for the
-    company as a whole and the total's period (ADR 0058).
+    Only a sum whose every part the report states is judged (ADR 0058,
+    ``ReportView.sums``), and only in the report's own period: its
+    comparative columns were checked in the reports that were theirs.
     """
     found: list[Finding] = []
     reported: set[tuple[str, date | None, date]] = set()
-    for sections in view.sections.values():
-        for section in sections:
-            totals: dict[str, list[tuple[str, int]]] = {}
-            for each in section.sums:
-                totals.setdefault(each.total, []).append((each.part, each.weight))
-            for total, parts in totals.items():
-                if total not in placed and not any(part in placed for part, _ in parts):
-                    continue
-                for fact in view.whole_by_tag.get(total, ()):
-                    # The report's own period: its comparative columns were
-                    # checked in the reports that were theirs.
-                    if (
-                        fact.unit != view.currency
-                        or not view.shows(fact)
-                        or fact.end != view.period_end
-                    ):
-                        continue
-                    key = (total, fact.start, fact.end)
-                    if key in reported:
-                        continue
-                    present = [
-                        (weight, part)
-                        for part_tag, weight in parts
-                        if (part := view.by_tag.get((part_tag, fact.start, fact.end, fact.unit)))
-                        is not None
-                    ]
-                    # A part the report gives no amount for is not zero: most
-                    # often it is a line shown only split up, as cost of sales
-                    # by product and service. Such a sum cannot be judged, and
-                    # counted as nothing its part made nine findings in ten a
-                    # false alarm (ADR 0058).
-                    if len(present) < len(parts):
-                        continue
-                    computed = sum(weight * part.value for weight, part in present)
-                    coarsest = max([rounding(fact)] + [rounding(part) for _, part in present])
-                    if abs(fact.value - computed) > sum_tolerance(coarsest, len(present)):
-                        reported.add(key)
-                        found.append(
-                            view.finding(
-                                FindingKind.FILING_SUM_DIFFERS,
-                                total,
-                                fact.start,
-                                fact.end,
-                                fact.value,
-                                section.definition,
-                                computed,
-                            )
-                        )
+    for own in view.sums(placed):
+        total = own.total
+        key = (total.tag, total.start, total.end)
+        # A report may state one sum in several sections. A total is reported
+        # once, from the first section whose sum fails: one that holds says
+        # nothing of the sections after it.
+        if total.end != view.period_end or key in reported or own.holds:
+            continue
+        reported.add(key)
+        found.append(
+            view.finding(
+                FindingKind.FILING_SUM_DIFFERS,
+                total.tag,
+                total.start,
+                total.end,
+                total.value,
+                own.definition,
+                own.added_up,
+            )
+        )
     return found

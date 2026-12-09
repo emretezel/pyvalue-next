@@ -14,16 +14,21 @@ What the rules of ADR 0055 settle here:
   amounts are in. Amounts in another currency stay facts and give no figure.
 - **The facts kept** (ADR 0051): the company's as a whole, by class of
   share, and the parts of a main-statement line shown only split up.
+- **Which of its own sums can be judged** (ADR 0058): one whose every part
+  the report gives an amount for. ``ReportView.sums`` gives them, and
+  ``OwnSum`` says whether one holds.
 
 Author: Emre Tezel
 """
 
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date
 
 from pyvalue.sources.sec import SavedReport, StatementKind
 from pyvalue.sources.xbrl import SHARES, Fact, Section
+from pyvalue.statements.checks import sum_tolerance
 from pyvalue.statements.decisions.mapping import MappingRow, Shown, own_name
 from pyvalue.statements.figures import FIGURES, Figure, Statement
 from pyvalue.statements.load.result import Finding, FindingKind
@@ -54,6 +59,54 @@ STATEMENT_OF: Mapping[Figure, StatementKind] = {
 def rounding(fact: Fact) -> int:
     """A fact's rounding in whole units; an exact or unknown one counts as 1."""
     return fact.rounded_to or 1
+
+
+@dataclass(frozen=True, slots=True)
+class OwnSum:
+    """One sum of a report's own in one column, with an amount for every part (ADR 0058).
+
+    Attributes:
+        definition: The description of the section that states the sum.
+        total: The total's amount.
+        parts: Each part's weight, 1 where it is added and -1 where it is
+            taken away, and its amount.
+    """
+
+    definition: str
+    total: Fact
+    parts: tuple[tuple[int, Fact], ...]
+
+    @property
+    def lines(self) -> tuple[Fact, ...]:
+        """The amounts the sum joins: its total, then its parts."""
+        return (self.total, *(part for _, part in self.parts))
+
+    @property
+    def added_up(self) -> int:
+        """What the parts add up to, each with its weight."""
+        return sum(weight * part.value for weight, part in self.parts)
+
+    @property
+    def tolerance(self) -> int:
+        """How far the parts may be from the total: every amount is rounded."""
+        return sum_tolerance(max(rounding(line) for line in self.lines), len(self.parts))
+
+    @property
+    def holds(self) -> bool:
+        """Whether the parts add up to the total as the report typed them."""
+        return abs(self.total.value - self.added_up) <= self.tolerance
+
+    def holds_turned(self, tag: str) -> bool:
+        """Say whether the sum would hold with the sign of one of its lines turned (ADR 0061).
+
+        Args:
+            tag: The tag of the line, the total or a part.
+        """
+        total = -self.total.value if self.total.tag == tag else self.total.value
+        added_up = sum(
+            weight * (-part.value if part.tag == tag else part.value) for weight, part in self.parts
+        )
+        return abs(total - added_up) <= self.tolerance
 
 
 class ReportView:
@@ -204,6 +257,43 @@ class ReportView:
     def in_sums(self) -> set[str]:
         """The lines the report's own sums name, as a total or as a part."""
         return set(self.signed) | {part for parts in self.signed.values() for part, _ in parts}
+
+    def sums(self, naming: Collection[str]) -> Iterator[OwnSum]:
+        """Give the report's own sums that name one of some lines, column by column.
+
+        A sum is given for each period, or day, the statements show, in the
+        report's currency, in the order of the report: its sections, each
+        section's totals, each total's columns. A report may state one sum
+        in several sections; each is given.
+
+        Args:
+            naming: Tags. A sum counts when its total or one of its parts is
+                among them.
+        """
+        for sections in self.sections.values():
+            for section in sections:
+                totals: dict[str, list[tuple[str, int]]] = {}
+                for each in section.sums:
+                    totals.setdefault(each.total, []).append((each.part, each.weight))
+                for total, parts in totals.items():
+                    if total not in naming and not any(part in naming for part, _ in parts):
+                        continue
+                    for fact in self.whole_by_tag.get(total, ()):
+                        if fact.unit != self.currency or not self.shows(fact):
+                            continue
+                        present = tuple(
+                            (weight, part)
+                            for tag, weight in parts
+                            if (part := self.by_tag.get((tag, fact.start, fact.end, fact.unit)))
+                            is not None
+                        )
+                        # A part the report gives no amount for is not zero: most
+                        # often it is a line shown only split up, as cost of sales
+                        # by product and service. Such a sum cannot be judged, and
+                        # counted as nothing its part made nine findings in ten a
+                        # false alarm (ADR 0058).
+                        if len(present) == len(parts):
+                            yield OwnSum(section.definition, fact, present)
 
     def shows(self, fact: Fact) -> bool:
         """Say whether a fact is of a period, or a day, the report's statements show."""

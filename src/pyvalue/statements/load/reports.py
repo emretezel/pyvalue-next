@@ -5,10 +5,11 @@ from its own words only: no other report is looked at here, so a report's
 figures are the same whichever reports stand beside it. The newer report
 wins later, when a company's reports are put together (``company``).
 
-The pass has three parts, each in a module of its own: what the report's
+The pass has four parts, each in a module of its own: what the report's
 statements show (``report_view``), which tag gives each figure and share
-count (``tags``), and what the report's lines give a person to look at
-(``lines``). This module puts them together.
+count (``tags``), what the report's lines give a person to look at
+(``lines``), and what its own sums say of the sign of its net-interest line
+(``net_interest``, ADR 0061). This module puts them together.
 
 Author: Emre Tezel
 """
@@ -20,6 +21,7 @@ from pyvalue.sources.sec import SavedReport
 from pyvalue.sources.xbrl import Fact
 from pyvalue.statements.decisions.mapping import CompanyMapping
 from pyvalue.statements.load.lines import line_findings
+from pyvalue.statements.load.net_interest import InterestColumns, interest_columns
 from pyvalue.statements.load.report_view import ReportView
 from pyvalue.statements.load.result import Finding, FindingKind
 from pyvalue.statements.load.tags import Counted, Figured, counts, figures
@@ -38,6 +40,9 @@ class ReadReport:
         own_year: For a yearly report, the period its statements cover: the
             latest, and the longest of those.
         figures: What it states of each figure.
+        interest: What its own sums say of its net-interest line, column by
+            column: the company's pass turns a line typed reversed on it
+            (ADR 0061).
         counts: The share counts it states.
         findings: What it gives a person or an agent to look at.
     """
@@ -49,6 +54,7 @@ class ReadReport:
     period_end: date
     own_year: tuple[date, date] | None
     figures: tuple[Figured, ...]
+    interest: InterestColumns
     counts: tuple[Counted, ...]
     findings: tuple[Finding, ...]
 
@@ -83,6 +89,7 @@ def read_report(report: SavedReport, mapping: CompanyMapping, company: str) -> R
         period_end=view.period_end,
         own_year=view.own_year,
         figures=tuple(found),
+        interest=interest_columns(view, mapping, found),
         counts=tuple(counted),
         # In the order the pass finds them: the figures' checks, the counts',
         # the lines', and the facts stated twice.

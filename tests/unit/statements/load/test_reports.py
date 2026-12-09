@@ -6,14 +6,14 @@ described case by case in its README.
 Author: Emre Tezel
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from pathlib import Path
 
 import pytest
 
 from pyvalue.db import FoundAs
-from pyvalue.sources.sec import read_saved_report
+from pyvalue.sources.sec import SavedReport, read_saved_report
 from pyvalue.statements.decisions.mapping import (
     Direction,
     Kind,
@@ -30,6 +30,12 @@ from pyvalue.statements.load.tags import Counted
 
 # The helper of tests/conftest.py that saves the sample report as a zip.
 type SaveSample = Callable[[Path, str, date, str, Mapping[bytes, bytes]], Path]
+
+# The helper of tests/conftest.py that builds a small report by hand.
+type MadeUpReport = Callable[
+    [str, date, Mapping[int, Mapping[str, int]], Sequence[Mapping[str, Mapping[str, int]]]],
+    SavedReport,
+]
 
 _ALPHA: str = "0000001001"
 _FY2025: tuple[date, date] = (date(2025, 1, 1), date(2025, 12, 31))
@@ -376,6 +382,84 @@ def test_a_sum_is_judged_only_where_the_report_states_every_part(
         for each in read.findings
         if each.kind is FindingKind.FILING_SUM_DIFFERS and each.figure == "us-gaap:GrossProfit"
     ] == found
+
+
+_REVENUE: str = "us-gaap:Revenues"
+_COST: str = "us-gaap:CostOfRevenue"
+_OTHER_COST: str = "us-gaap:OtherCostAndExpenseOperating"
+_GROSS: str = "us-gaap:GrossProfit"
+
+
+def _sums_that_differ(read: ReadReport) -> list[tuple[str, int, int | None, int | None, str]]:
+    """The sums the first pass reports: total, year, stated, added up, section."""
+    return [
+        (
+            each.figure,
+            each.last_day.year if each.last_day else 0,
+            each.amount,
+            each.other,
+            each.detail,
+        )
+        for each in read.findings
+        if each.kind is FindingKind.FILING_SUM_DIFFERS
+    ]
+
+
+def test_a_total_whose_sum_fails_in_two_sections_is_reported_once(
+    made_up_report: MadeUpReport,
+) -> None:
+    """A report sums one total in several sections: the first that fails is the one reported."""
+    amounts = {_REVENUE: 1000, _COST: 600, _OTHER_COST: 50, _GROSS: 400}
+    report = made_up_report(
+        "0001001001-26-000001",
+        date(2026, 2, 20),
+        {2025: amounts},
+        [
+            # 1,000 less 600 is 400: it holds, and says nothing of the sections after it.
+            {_GROSS: {_REVENUE: 1, _COST: -1}},
+            # 1,000 alone is not 400.
+            {_GROSS: {_REVENUE: 1}},
+            # Nor is 1,000 less 50; the total is reported already.
+            {_GROSS: {_REVENUE: 1, _OTHER_COST: -1}},
+        ],
+    )
+
+    read = read_report(report, company_mapping(_ROWS, [_ALPHA]), "Alpha Corp")
+
+    assert _sums_that_differ(read) == [(_GROSS, 2025, 400 * _M, 1000 * _M, "Income statement 2")]
+
+
+@pytest.mark.parametrize(
+    ("gross_2025", "gross_2024", "found"),
+    [
+        # Both columns hold: 1,000 less 600, and 900 less 500.
+        (400, 400, []),
+        # The column of the year before does not: it was checked in that year's report.
+        (400, 300, []),
+        # The report's own column does not.
+        (350, 400, [(_GROSS, 2025, 350 * _M, 400 * _M, "Income statement 1")]),
+    ],
+)
+def test_a_sum_is_checked_for_the_reports_own_period_only(
+    made_up_report: MadeUpReport,
+    gross_2025: int,
+    gross_2024: int,
+    found: list[tuple[str, int, int, int, str]],
+) -> None:
+    """ADR 0055: a comparative column is not checked again in the report after."""
+    report = made_up_report(
+        "0001001001-26-000001",
+        date(2026, 2, 20),
+        {
+            2025: {_REVENUE: 1000, _COST: 600, _GROSS: gross_2025},
+            2024: {_REVENUE: 900, _COST: 500, _GROSS: gross_2024},
+        },
+        [{_GROSS: {_REVENUE: 1, _COST: -1}}],
+    )
+
+    read = read_report(report, company_mapping(_ROWS, [_ALPHA]), "Alpha Corp")
+
+    assert _sums_that_differ(read) == found
 
 
 def test_a_part_another_part_takes_away_is_added_back(

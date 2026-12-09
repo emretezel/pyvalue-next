@@ -218,6 +218,20 @@ def test_a_companys_part_row_leaves_a_standard_part_row_of_another_group() -> No
     assert mapping.parts[Figure.NET_INCOME_TO_PARENT] == ((added_back,), (standard,))
 
 
+def test_a_row_gives_its_tags_amount_in_the_figures_sign(tmp_path: Path) -> None:
+    """A tag that means income less expense states net interest expense with the reverse sign."""
+    as_typed, reversed_tag = read_mapping(
+        _file(
+            tmp_path,
+            "us-gaap:InterestExpenseNet,net_interest_expense,states,4,,,,,,,2026-12-07,census",
+            "us-gaap:InterestIncomeExpenseNet,net_interest_expense,states,1,,opposite,,,,,"
+            "2026-12-07,census",
+        )
+    )
+
+    assert (as_typed.as_figure(-80), reversed_tag.as_figure(-80)) == (-80, 80)
+
+
 def test_the_shipped_rows_read_net_interest_only_from_the_income_statement() -> None:
     """ADR 0060: in a note a net-interest tag is often another interest line."""
     rows = [row for row in packaged_mapping() if row.figure is Figure.NET_INTEREST_EXPENSE]

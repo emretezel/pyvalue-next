@@ -152,6 +152,10 @@ class MappingRow:
         """Whether the tag is a company's own, matched by its name alone."""
         return own_name(self.tag) is not None
 
+    def as_figure(self, amount: int) -> int:
+        """An amount of the tag in the figure's sign: turned where the tag's is its reverse."""
+        return -amount if self.direction is Direction.OPPOSITE else amount
+
 
 def _number(text: str, where: str, column: str, default: int) -> int:
     """Read a whole number of at least one, or take the default for an empty cell."""

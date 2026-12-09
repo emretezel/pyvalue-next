@@ -2,10 +2,10 @@
 
 Each report's first pass is ``reports``. Here the reports of one company
 meet: they are put in order of newness and numbered; a sign a report types
-reversed is turned (ADR 0059, ``signs``); the figures are turned into rows,
-the newer report winning (ADR 0050, ``periods``); then the second pass works
-out what no tag states (``rules``), and the checks of ADR 0053 are applied
-to what is stored.
+reversed is turned (ADR 0059, ADR 0061, ``signs``); the figures are turned
+into rows, the newer report winning (ADR 0050, ``periods``); then the second
+pass works out what no tag states (``rules``), and the checks of ADR 0053
+are applied to what is stored.
 
 Everything is worked out in memory and returned as the records of the
 tables, so the load writes a company in a few calls.
@@ -310,9 +310,10 @@ def load_company(
 
     # What every report states of each figure, numbered as stored. A sign a
     # report types reversed is turned first, so that the newer report does
-    # not win with it (ADR 0059).
+    # not win with it (ADR 0059, ADR 0061).
     stated: dict[Figure, list[Stated]] = {}
-    for rank, figured in enumerate(settle_signs([got.figures for got in read])):
+    settled = settle_signs([got.figures for got in read], [got.interest for got in read])
+    for rank, figured in enumerate(settled):
         for each in figured:
             stated.setdefault(each.figure, []).append(
                 Stated(

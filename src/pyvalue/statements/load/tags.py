@@ -31,7 +31,7 @@ from datetime import date
 from pyvalue.db import FoundAs
 from pyvalue.sources.xbrl import SHARES, Fact
 from pyvalue.statements.checks import is_absurd, is_impossible
-from pyvalue.statements.decisions.mapping import CompanyMapping, Direction, MappingRow, own_name
+from pyvalue.statements.decisions.mapping import CompanyMapping, MappingRow, own_name
 from pyvalue.statements.figures import (
     BALANCE_SHEET_FIGURES,
     SHARE_COUNTS,
@@ -93,11 +93,6 @@ class Counted:
 type _Found = tuple[int, int, FoundAs, tuple[Fact, ...], str]
 
 
-def _signed(row: MappingRow, value: int) -> int:
-    """A tag's amount as its figure: turned where the tag's sign is the figure's reverse."""
-    return -value if row.direction is Direction.OPPOSITE else value
-
-
 def _stated(
     view: ReportView,
     mapping: CompanyMapping,
@@ -122,7 +117,7 @@ def _stated(
     ] or candidates
     shown = [(row, fact) for row, fact in tops if fact.tag in view.all_lines] or tops
     row, fact = shown[0]
-    return _signed(row, fact.value), rounding(fact), FoundAs.STATED, (fact,), fact.tag
+    return row.as_figure(fact.value), rounding(fact), FoundAs.STATED, (fact,), fact.tag
 
 
 def _summed(
@@ -150,7 +145,7 @@ def _summed(
             if not any(view.adds(other.tag, fact.tag) for _, other in present if other is not fact)
         ]
         if present and len(present) >= group[0].at_least:
-            value = sum(_signed(row, fact.value) for row, fact in present)
+            value = sum(row.as_figure(fact.value) for row, fact in present)
             coarsest = max(rounding(fact) for _, fact in present)
             facts = tuple(fact for _, fact in present)
             return value, coarsest, FoundAs.SUM_OF_PARTS, facts, facts[0].tag
@@ -182,7 +177,7 @@ def _split(
             if not any(view.below(other, member) for other in members if other != member)
         ]
         if len(leaves) >= 2:
-            value = sum(_signed(row, fact.value) for fact in leaves)
+            value = sum(row.as_figure(fact.value) for fact in leaves)
             coarsest = max(rounding(fact) for fact in leaves)
             return value, coarsest, FoundAs.SUM_OF_PARTS, tuple(leaves), row.tag
     return None

@@ -7,10 +7,11 @@ network: a fixture that applies to every test makes any real request fail.
 Author: Emre Tezel
 """
 
+import hashlib
 import shutil
 import sqlite3
 import urllib.request
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import date
 from pathlib import Path
 
@@ -18,9 +19,11 @@ import pytest
 
 from pyvalue.db import Database, migrate
 from pyvalue.db.connection import connect
+from pyvalue.sources.sec import SavedReport, Statement, StatementKind
 from pyvalue.sources.sec.folder import Kind
 from pyvalue.sources.sec.index import Filing
 from pyvalue.sources.sec.package import Member, build_package
+from pyvalue.sources.xbrl import Fact, Instance, Section, Sum
 from pyvalue.universe import FUNDS
 
 # The checked-in sample data: tests/fixtures.
@@ -137,6 +140,77 @@ def save_sample(xbrl_samples: Path) -> SaveSample:
         return path
 
     return save
+
+
+# Builds a small yearly report by hand: (filing number, filed on, each year's
+# amounts by tag in millions, each income-statement section's sums as
+# total -> part -> weight) -> the report.
+type MadeUpReport = Callable[
+    [str, date, Mapping[int, Mapping[str, int]], Sequence[Mapping[str, Mapping[str, int]]]],
+    SavedReport,
+]
+
+# What the made-up amounts are rounded to.
+_MILLION: int = 1_000_000
+
+
+@pytest.fixture
+def made_up_report() -> MadeUpReport:
+    """Return a function that builds a small yearly report by hand, with no file.
+
+    The report is Alpha Corp's, SEC number 0000001001, in dollars rounded to
+    millions. It has an income statement only, in one section for each set
+    of sums, named "Income statement 1" and so on; every tag with an amount
+    or in a sum is a line of each section. The sample report has one sum; a
+    test of a report's own sums says the sums it needs here, in a few lines.
+    """
+
+    def build(
+        filing: str,
+        filed_on: date,
+        columns: Mapping[int, Mapping[str, int]],
+        sections: Sequence[Mapping[str, Mapping[str, int]]],
+    ) -> SavedReport:
+        facts = tuple(
+            Fact(
+                tag, date(year, 1, 1), date(year, 12, 31), "USD", amount * _MILLION, _MILLION, None
+            )
+            for year, amounts in columns.items()
+            for tag, amount in amounts.items()
+        )
+        lines = frozenset(fact.tag for fact in facts) | frozenset(
+            tag for sums in sections for total, parts in sums.items() for tag in (total, *parts)
+        )
+        statements = tuple(
+            Statement(
+                StatementKind.INCOME,
+                Section(
+                    role=f"http://www.alpha.example/role/Income{number}",
+                    definition=f"Income statement {number}",
+                    lines=lines,
+                    tree=(),
+                    sums=tuple(
+                        Sum(total, part, weight)
+                        for total, parts in sums.items()
+                        for part, weight in parts.items()
+                    ),
+                ),
+            )
+            for number, sums in enumerate(sections, start=1)
+        )
+        return SavedReport(
+            filer="0000001001",
+            filing=filing,
+            form="10-K",
+            filed_on=filed_on,
+            fetched_on=date(2026, 12, 7),
+            address=f"https://www.sec.gov/Archives/edgar/data/1001/{filing}.xml",
+            checksum=hashlib.sha256(filing.encode()).hexdigest(),
+            instance=Instance(facts, {}, "0000001001", {}, 0, 0, ()),
+            statements=statements,
+        )
+
+    return build
 
 
 @pytest.fixture
