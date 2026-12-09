@@ -240,6 +240,25 @@ def test_the_shipped_rows_read_net_interest_only_from_the_income_statement() -> 
     assert all(row.shown is Shown.ON_STATEMENT for row in rows)
 
 
+@pytest.mark.parametrize(
+    ("number", "tag"),
+    [
+        # NetApp's quarterly reports of fiscal 2025, and ICL's yearly report for 2020.
+        ("0001002047", "us-gaap:InterestExpenseNonoperating"),
+        ("0000941221", "ifrs-full:InterestExpense"),
+    ],
+)
+def test_the_shipped_rows_turn_an_interest_expense_two_companies_type_with_a_minus(
+    number: str, tag: str
+) -> None:
+    """Approved by the author on 2026-12-09, from the first full run (ADR 0056, answer 15)."""
+    company = company_mapping(packaged_mapping(), [number])
+    other = company_mapping(packaged_mapping(), ["0000320193"])
+
+    assert company.typed_wrong(tag)
+    assert not other.typed_wrong(tag)
+
+
 def test_the_shipped_rows_read_edisons_own_preferred_dividends_first() -> None:
     """ADR 0057: the net-income tag with Edison's own dividends, before any other way."""
     edison = company_mapping(packaged_mapping(), [_EDISON])
