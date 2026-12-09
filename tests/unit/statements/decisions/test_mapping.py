@@ -218,6 +218,14 @@ def test_a_companys_part_row_leaves_a_standard_part_row_of_another_group() -> No
     assert mapping.parts[Figure.NET_INCOME_TO_PARENT] == ((added_back,), (standard,))
 
 
+def test_the_shipped_rows_read_net_interest_only_from_the_income_statement() -> None:
+    """ADR 0060: in a note a net-interest tag is often another interest line."""
+    rows = [row for row in packaged_mapping() if row.figure is Figure.NET_INTEREST_EXPENSE]
+
+    assert len(rows) == 5
+    assert all(row.shown is Shown.ON_STATEMENT for row in rows)
+
+
 def test_the_shipped_rows_read_edisons_own_preferred_dividends_first() -> None:
     """ADR 0057: the net-income tag with Edison's own dividends, before any other way."""
     edison = company_mapping(packaged_mapping(), [_EDISON])

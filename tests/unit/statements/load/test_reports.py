@@ -295,6 +295,42 @@ def test_a_row_marked_on_statement_counts_only_for_a_line_the_balance_sheet_show
     assert figures[(Figure.CASH, None, _END)] == (100_123_000, FoundAs.STATED)
 
 
+# Interest income of 9 million that the sample states in no statement, under a
+# net-interest tag, as a note of PPL's does.
+_INTEREST_IN_A_NOTE: Mapping[bytes, bytes] = {
+    b'<gaap:GrossProfit contextRef="FY2025"': (
+        b'<gaap:InterestIncomeExpenseNet contextRef="FY2025" unitRef="U_USD" decimals="-6">'
+        b"9000000</gaap:InterestIncomeExpenseNet>\n  "
+        b'<gaap:GrossProfit contextRef="FY2025"'
+    )
+}
+
+
+@pytest.mark.parametrize(("shown", "net_interest"), [(None, -9 * _M), (Shown.ON_STATEMENT, None)])
+def test_a_row_marked_on_statement_counts_only_for_a_line_the_income_statement_shows(
+    tmp_path: Path, save_sample: SaveSample, shown: Shown | None, net_interest: int | None
+) -> None:
+    """ADR 0060: a net-interest tag in a note is not the income statement's net interest."""
+    rows = (
+        _row(
+            "us-gaap:InterestIncomeExpenseNet",
+            Figure.NET_INTEREST_EXPENSE,
+            direction=Direction.OPPOSITE,
+            shown=shown,
+        ),
+        _row("us-gaap:GrossProfit", Figure.GROSS_PROFIT, shown=Shown.ON_STATEMENT),
+    )
+
+    read = _read(tmp_path, save_sample, rows, _INTEREST_IN_A_NOTE)
+
+    figures = _figures(read)
+    # Unmarked, the note's income of 9 is read as an expense of -9: the wrong
+    # figure the mark keeps out.
+    assert figures.get((Figure.NET_INTEREST_EXPENSE, *_FY2025), (None,))[0] == net_interest
+    # Gross profit is a line of the income statement, so the marked row gives it.
+    assert figures[(Figure.GROSS_PROFIT, *_FY2025)] == (400 * _M, FoundAs.STATED)
+
+
 # Cost of sales as one line too, which gross profit's sum takes away from revenue.
 _COST_AS_ONE_LINE: Mapping[bytes, bytes] = {
     b'<gaap:GrossProfit contextRef="FY2025"': (

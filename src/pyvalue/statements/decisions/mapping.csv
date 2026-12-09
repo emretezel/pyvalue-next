@@ -142,10 +142,10 @@ us-gaap:AvailableForSaleSecuritiesDebtSecuritiesNoncurrent,long_term_marketable_
 us-gaap:AvailableForSaleSecuritiesNoncurrent,long_term_marketable_securities,states,4,,,,,,,2026-12-07,census: 91 reports
 us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding,diluted_shares_average,states,1,,,,,,,2026-12-07,census: 4684 reports
 us-gaap:CommonStockSharesOutstanding,shares_outstanding,states,1,,,,,,,2026-12-07,census: 3262 reports
-us-gaap:InterestIncomeExpenseNet,net_interest_expense,states,1,,opposite,,,,,2026-12-07,census: 581 reports
-us-gaap:InterestIncomeExpenseNonoperatingNet,net_interest_expense,states,2,,opposite,,,,,2026-12-07,census: 634 reports
-us-gaap:InterestRevenueExpenseNet,net_interest_expense,states,3,,opposite,,,,,2026-12-07,census: 110 reports
-us-gaap:InterestExpenseNet,net_interest_expense,states,4,,,,,,,2026-12-07,census: 0 reports
+us-gaap:InterestIncomeExpenseNet,net_interest_expense,states,1,,opposite,,,on_statement,only the income statement's own line; in a note the tag is often another interest line,2026-12-07,census: 581 reports; ADR 0060
+us-gaap:InterestIncomeExpenseNonoperatingNet,net_interest_expense,states,2,,opposite,,,on_statement,only the income statement's own line; in a note the tag is often another interest line,2026-12-07,census: 634 reports; ADR 0060
+us-gaap:InterestRevenueExpenseNet,net_interest_expense,states,3,,opposite,,,on_statement,only the income statement's own line; in a note the tag is often another interest line,2026-12-07,census: 110 reports; ADR 0060
+us-gaap:InterestExpenseNet,net_interest_expense,states,4,,,,,on_statement,only the income statement's own line; in a note the tag is often another interest line,2026-12-07,census: 0 reports; ADR 0060
 ifrs-full:Revenue,revenue,states,1,,,,,,,2026-12-07,census: 490 reports
 ifrs-full:RevenueFromContractsWithCustomers,revenue,states,2,,,,,,,2026-12-07,census: 145 reports
 ifrs-full:RevenueFromSaleOfGoods,revenue,states,3,,,,,,,2026-12-07,census: 19 reports
@@ -219,7 +219,7 @@ ifrs-full:Goodwill,goodwill,states,1,,,,,,,2026-12-07,census: 483 reports
 ifrs-full:IntangibleAssetsOtherThanGoodwill,other_intangible_assets,states,1,,,,,,,2026-12-07,census: 409 reports
 ifrs-full:AdjustedWeightedAverageShares,diluted_shares_average,states,1,,,,,,,2026-12-07,census: 560 reports
 ifrs-full:NumberOfSharesOutstanding,shares_outstanding,states,1,,,,,,,2026-12-07,census: 188 reports
-ifrs-full:FinanceIncomeCost,net_interest_expense,states,1,,opposite,,,,,2026-12-07,census: 355 reports
+ifrs-full:FinanceIncomeCost,net_interest_expense,states,1,,opposite,,,on_statement,only the income statement's own line; in a note the tag is often another interest line,2026-12-07,census: 355 reports; ADR 0060
 us-gaap:LiabilitiesAndStockholdersEquity,liabilities_and_equity,states,1,,,,,,,2026-12-07,added for the 43 figures
 ifrs-full:EquityAndLiabilities,liabilities_and_equity,states,1,,,,,,,2026-12-07,added for the 43 figures
 us-gaap:TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterests,temporary_equity,states,1,,,,,,,2026-12-07,added for the 43 figures

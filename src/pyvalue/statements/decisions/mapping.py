@@ -23,7 +23,9 @@ makes that tag a part of it (ADR 0057). Its columns:
 - sign: empty, or `negative_is_error`: a negative under this company's tag
   is a sign typed wrong.
 - shown: empty, or `on_statement`: the row counts only where the figure's own
-  statement shows the line, the balance sheet for a balance (ADR 0056).
+  statement shows the line, the balance sheet for a balance (ADR 0056). The
+  rows of net interest expense carry it: in a note the tag is often another
+  interest line (ADR 0060).
 - note: what kind of line it is, where that matters.
 - date: when the row was added.
 - evidence: why. The census count for a standard row; the filing and its

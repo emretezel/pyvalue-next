@@ -45,7 +45,7 @@ How to read the tables:
 | `ebit` | Earnings before interest and tax | Worked out as pretax income plus interest expense less interest income |
 | `interest_expense` | Interest charged on debt in the period | Stated |
 | `interest_income` | Interest earned on cash and investments. Never a wider line that holds dividends, gains or other income (ADR 0056) | Stated |
-| `net_interest_expense` | Interest expense less interest income, where a company prints only the net figure. Never the cash paid for interest (ADR 0056) | Stated |
+| `net_interest_expense` | Interest expense less interest income, where a company prints only the net figure. Never the cash paid for interest (ADR 0056). Read only from a line of the income statement: in a note the tag is often another interest line (ADR 0060) | Stated |
 | `pretax_income` | Profit before income tax | Stated. No rule: net income plus tax is wrong for a company with a discontinued business |
 | `income_tax` | Income tax charged to the period. Negative for a credit | Stated |
 | `net_income` | Profit of the whole group, the minority shareholders' part included (choice 4) | Stated; else the parent's part, where the company has no minority shareholders |
