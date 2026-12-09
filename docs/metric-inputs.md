@@ -56,7 +56,7 @@ How to read the tables:
 | Figure | Its one meaning | Found as |
 |---|---|---|
 | `operating_cash_flow` | Cash from operating activities | Stated |
-| `depreciation_amortization` | Depreciation and amortisation, as added back in the cash-flow statement. Where a company prints it only so, with accretion or with write-downs, and the mapping row says so (ADR 0056) | Stated; else depreciation plus amortisation of intangibles, or depreciation where the statement shows no amortisation line |
+| `depreciation_amortization` | Depreciation and amortisation, as added back in the cash-flow statement. Where a company prints it only so, with accretion or with write-downs, and the mapping row says so (ADR 0056) | Stated; else depreciation plus amortisation of intangibles, or depreciation where the statement shows no amortisation line. Where the report's own sum adds the amortisation of intangibles beside the stated line, the two together (ADR 0062) |
 | `capital_expenditure` | Cash paid for property, plant and equipment; the combined line where a company prints it together with intangibles (choice 5) | Stated |
 | `intangible_purchases` | Cash paid for intangible assets, where a company prints it apart: capitalised software and development, licences, bought product rights | Stated |
 | `dividends_paid` | Cash dividends paid to the parent company's shareholders | Stated |

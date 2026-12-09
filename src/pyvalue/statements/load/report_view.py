@@ -332,6 +332,20 @@ class ReportView:
                 waiting.extend((child, sign * weight) for child, weight in self.signed.get(tag, ()))
         return False
 
+    def side_by_side(self, tag: str, other: str) -> bool:
+        """Say whether one sum of the report adds two lines to the same total.
+
+        Both with the same sign: each is then an amount of its own, for a
+        report does not add a total and one of its parts into one sum
+        (ADR 0062). A line the sum takes away while it adds the other is
+        not beside it.
+        """
+        return any(
+            (tag, sign) in parts and (other, sign) in parts
+            for parts in self.signed.values()
+            for sign in (1, -1)
+        )
+
     def on_statement(self, row: MappingRow, tag: str) -> bool:
         """Say whether a line may give a row's figure: anywhere, or only on its statement."""
         if row.shown is not Shown.ON_STATEMENT:

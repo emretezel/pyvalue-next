@@ -12,6 +12,10 @@ What the rules settle here:
   shows comes before one only in a note; then the order of the file. A row
   marked `on_statement` counts only where its figure's own statement shows
   the line (ADR 0056).
+- **A line beside it** (ADR 0062): where one sum of the report adds a line
+  the mapping names `beside` to the same total as that tag, the figure is
+  the two together. The amortization of intangibles under "depreciation and
+  amortization" is the case.
 - **Parts** (rule 16) only from the lines a main statement shows. A part
   another part of the group adds in is dropped; one it takes away is added
   back (ADR 0056).
@@ -117,7 +121,46 @@ def _stated(
     ] or candidates
     shown = [(row, fact) for row, fact in tops if fact.tag in view.all_lines] or tops
     row, fact = shown[0]
+    beside = _beside(view, mapping, figure, fact, start, end, currency)
+    if beside:
+        value = row.as_figure(fact.value) + sum(
+            other_row.as_figure(other.value) for other_row, other in beside
+        )
+        coarsest = max(rounding(each) for each in (fact, *(other for _, other in beside)))
+        facts = (fact, *(other for _, other in beside))
+        return value, coarsest, FoundAs.SUM_OF_PARTS, facts, fact.tag
     return row.as_figure(fact.value), rounding(fact), FoundAs.STATED, (fact,), fact.tag
+
+
+def _beside(
+    view: ReportView,
+    mapping: CompanyMapping,
+    figure: Figure,
+    stated: Fact,
+    start: date | None,
+    end: date,
+    currency: str,
+) -> list[tuple[MappingRow, Fact]]:
+    """The lines a sum of the report adds beside the line that states a figure (ADR 0062).
+
+    CME's cash-flow statement shows "depreciation and amortization" of 108
+    million and, as a line of its own, the amortization of purchased
+    intangibles of 223 million; its depreciation and amortization is 331.
+    The report's sum is the evidence that the second is not inside the
+    first: without one nothing is added, as for a line in a note.
+    """
+    found: list[tuple[MappingRow, Fact]] = []
+    taken = {stated.tag}
+    for row in mapping.beside.get(figure, ()):
+        fact = view.fact_for(row, start, end, currency)
+        if fact is None or fact.tag in taken:
+            continue
+        # A line the report's sums put inside the stated one is in its amount.
+        if view.below(fact.tag, stated.tag) or not view.side_by_side(stated.tag, fact.tag):
+            continue
+        taken.add(fact.tag)
+        found.append((row, fact))
+    return found
 
 
 def _summed(

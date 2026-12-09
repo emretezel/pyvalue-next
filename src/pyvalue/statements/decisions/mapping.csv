@@ -45,6 +45,7 @@ us-gaap:DepreciationDepletionAndAmortization,depreciation_amortization,states,1,
 us-gaap:DepreciationAndAmortization,depreciation_amortization,states,2,,,,,,,2026-12-07,census: 868 reports
 us-gaap:DepreciationAmortizationAndAccretionNet,depreciation_amortization,states,3,,,,,,can include accretion of obligations such as decommissioning (answer 13),2026-12-07,census: 198 reports; ADR 0056
 us-gaap:DepreciationAmortizationAndOther,depreciation_amortization,states,4,,,,,,,2026-12-07,census: 0 reports
+us-gaap:AmortizationOfIntangibleAssets,depreciation_amortization,beside,1,,,,,,"added where one sum of the report adds it beside the line that states the figure",2026-12-09,"ADR 0062: 885 columns of 25 companies, such as CME Group's 108 beside 223"
 us-gaap:Depreciation,depreciation_amortization,part,5,2,,,,,,2026-12-07,census: 447 reports
 us-gaap:AmortizationOfIntangibleAssets,depreciation_amortization,part,5,2,,,,,,2026-12-07,census: 447 reports
 us-gaap:DepreciationNonproduction,depreciation_amortization,part,6,2,,,,,,2026-12-07,census: 5 reports

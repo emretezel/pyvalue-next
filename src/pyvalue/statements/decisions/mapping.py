@@ -1,4 +1,4 @@
-"""The mapping file: which tag states which figure (ADR 0049, ADR 0055 to ADR 0057).
+"""The mapping file: which tag states which figure (ADR 0049, ADR 0055 to ADR 0057, ADR 0062).
 
 A committed file, ``mapping.csv`` beside this reader, that the author reviews
 like a decisions file. One row names a tag and the figure it states, or the
@@ -11,7 +11,9 @@ makes that tag a part of it (ADR 0057). Its columns:
 - tag: the tag with its vocabulary, `us-gaap:Revenues`. A company's own tag
   with any prefix: it is matched by its name and the company.
 - figure: one of the 43 figures (``pyvalue.statements.figures``).
-- kind: `states`, the tag states the figure; `part`, it is a part of it.
+- kind: `states`, the tag states the figure; `part`, it is a part of it;
+  `beside`, it is added to the figure a tag states where one sum of the
+  report adds both lines (ADR 0062).
 - order: among a figure's rows, which is read first. Parts with one order
   form one group, added together.
 - at_least: for a group of parts, how many must be shown for their sum to
@@ -74,10 +76,18 @@ _COMPANY: re.Pattern[str] = re.compile(r"SEC:[0-9]{10}")
 
 
 class Kind(StrEnum):
-    """Whether a tag states a figure, or is a part of it."""
+    """Whether a tag states a figure, is a part of it, or is added beside the tag that states it.
+
+    A part counts where no tag states the figure: depreciation and the
+    amortization of intangibles, added up. A line beside counts where a tag
+    does state it, and the report's own sum adds the line to the same total
+    as that tag: the amortization of intangibles a cash-flow statement shows
+    under "depreciation and amortization" (ADR 0062).
+    """
 
     STATES = "states"
     PART = "part"
+    BESIDE = "beside"
 
 
 class Direction(StrEnum):
@@ -111,7 +121,8 @@ class MappingRow:
     Attributes:
         tag: The tag, `us-gaap:Revenues`.
         figure: The figure it states, or is a part of.
-        kind: Whether it states the figure or is a part of it.
+        kind: Whether it states the figure, is a part of it, or is added
+            beside the tag that states it.
         order: Its place among the rows of its figure.
         at_least: For a part, how many parts of its group must be shown.
         direction: Whether the tag's sign is the figure's or its reverse.
@@ -212,7 +223,7 @@ def _row(where: str, cells: list[str]) -> MappingRow:
         )
     if row.shown is not None and row.figure not in STATEMENT_FIGURES:
         raise StatementsError(f"{where}: a share count is on no statement, so shown stays empty")
-    if row.kind is Kind.STATES and row.at_least != 1:
+    if row.kind is not Kind.PART and row.at_least != 1:
         raise StatementsError(f"{where}: at_least is for parts only")
     return row
 
@@ -259,6 +270,8 @@ class CompanyMapping:
     Attributes:
         states: For each figure, the rows of tags that state it, in order.
         parts: For each figure, the groups of parts, in order.
+        beside: For each figure, the rows of tags added beside the one that
+            states it, in order.
         sign_errors: The tags, or a company's own tags' names, under which
             the company typed a negative sign wrong.
         tags: The standard tags the rows name.
@@ -267,6 +280,7 @@ class CompanyMapping:
 
     states: Mapping[Figure, tuple[MappingRow, ...]]
     parts: Mapping[Figure, tuple[tuple[MappingRow, ...], ...]]
+    beside: Mapping[Figure, tuple[MappingRow, ...]]
     sign_errors: frozenset[str]
     tags: frozenset[str]
     own_names: frozenset[str]
@@ -311,6 +325,7 @@ def company_mapping(rows: Sequence[MappingRow], numbers: Iterable[str]) -> Compa
     applying = (*standard, *own)
     states: dict[Figure, list[MappingRow]] = {}
     groups: dict[Figure, dict[int, list[MappingRow]]] = {}
+    beside: dict[Figure, list[MappingRow]] = {}
     # A company's sign row names a standard tag again, in the standard row's
     # place: the tag is placed once, or a part would be added twice. The
     # company's row comes first, so it is the one placed.
@@ -322,14 +337,17 @@ def company_mapping(rows: Sequence[MappingRow], numbers: Iterable[str]) -> Compa
         placed.add(key)
         if row.kind is Kind.STATES:
             states.setdefault(row.figure, []).append(row)
-        else:
+        elif row.kind is Kind.PART:
             groups.setdefault(row.figure, {}).setdefault(row.order, []).append(row)
+        else:
+            beside.setdefault(row.figure, []).append(row)
     return CompanyMapping(
         states={figure: tuple(found) for figure, found in states.items()},
         parts={
             figure: tuple(tuple(group[order]) for order in sorted(group))
             for figure, group in groups.items()
         },
+        beside={figure: tuple(found) for figure, found in beside.items()},
         sign_errors=frozenset(
             row.name if row.is_own_tag else row.tag
             for row in applying

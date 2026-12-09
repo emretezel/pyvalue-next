@@ -82,6 +82,11 @@ def test_the_rows_are_read_with_their_defaults(tmp_path: Path) -> None:
         ("us-gaap:Revenues,revenue,states,,,,,,,,2026-12-07,census", "order is required"),
         ("us-gaap:Revenues,revenue,states,0,,,,,,,2026-12-07,census", "order"),
         ("us-gaap:Revenues,revenue,states,1,2,,,,,,2026-12-07,census", "parts only"),
+        (
+            "us-gaap:AmortizationOfIntangibleAssets,depreciation_amortization,beside,1,2,,,,,,"
+            "2026-12-09,ADR 0062",
+            "parts only",
+        ),
         ("us-gaap:Revenues,revenue,states,1,,sideways,,,,,2026-12-07,census", "direction"),
         ("us-gaap:Revenues,revenue,states,1,,,0000320193,,,,2026-12-07,census", "ten-digit"),
         ("aapl:Things,revenue,states,1,,,,,,,2026-12-07,census", "needs the company"),
@@ -216,6 +221,37 @@ def test_a_companys_part_row_leaves_a_standard_part_row_of_another_group() -> No
     mapping = company_mapping((standard, added_back), [_EDISON])
 
     assert mapping.parts[Figure.NET_INCOME_TO_PARENT] == ((added_back,), (standard,))
+
+
+def test_a_row_of_the_kind_beside_is_kept_apart_from_the_parts(tmp_path: Path) -> None:
+    """ADR 0062: a tag may be a part where no tag states the figure, and beside one that does."""
+    intangibles = "us-gaap:AmortizationOfIntangibleAssets,depreciation_amortization"
+    states, beside, part, depreciation = read_mapping(
+        _file(
+            tmp_path,
+            "us-gaap:DepreciationAndAmortization,depreciation_amortization,states,2,,,,,,,"
+            "2026-12-07,census",
+            f"{intangibles},beside,1,,,,,,,2026-12-09,ADR 0062",
+            f"{intangibles},part,5,2,,,,,,2026-12-07,census",
+            "us-gaap:Depreciation,depreciation_amortization,part,5,2,,,,,,2026-12-07,census",
+        )
+    )
+
+    mapping = company_mapping((states, beside, part, depreciation), ["0000320193"])
+
+    assert beside.kind is Kind.BESIDE
+    assert mapping.states == {Figure.DEPRECIATION_AMORTIZATION: (states,)}
+    assert mapping.beside == {Figure.DEPRECIATION_AMORTIZATION: (beside,)}
+    assert mapping.parts == {Figure.DEPRECIATION_AMORTIZATION: ((part, depreciation),)}
+
+
+def test_the_shipped_rows_add_the_amortization_of_intangibles_beside_depreciation() -> None:
+    """ADR 0062: the one row of the kind, for every company."""
+    mapping = company_mapping(packaged_mapping(), ["0000320193"])
+
+    assert {figure: [row.tag for row in rows] for figure, rows in mapping.beside.items()} == {
+        Figure.DEPRECIATION_AMORTIZATION: ["us-gaap:AmortizationOfIntangibleAssets"]
+    }
 
 
 def test_a_row_gives_its_tags_amount_in_the_figures_sign(tmp_path: Path) -> None:

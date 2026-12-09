@@ -462,6 +462,82 @@ def test_a_sum_is_checked_for_the_reports_own_period_only(
     assert _sums_that_differ(read) == found
 
 
+_DEPRECIATION_AND_AMORTIZATION: str = "us-gaap:DepreciationAndAmortization"
+_INTANGIBLES: str = "us-gaap:AmortizationOfIntangibleAssets"
+_OPERATING_CASH: str = "us-gaap:NetCashProvidedByUsedInOperatingActivities"
+_OPERATING_INCOME: str = "us-gaap:OperatingIncomeLoss"
+_STATES_IT: MappingRow = _row(_DEPRECIATION_AND_AMORTIZATION, Figure.DEPRECIATION_AMORTIZATION)
+_BESIDE_IT: MappingRow = _row(_INTANGIBLES, Figure.DEPRECIATION_AMORTIZATION, kind=Kind.BESIDE)
+
+# Operating cash flow adds both lines back, each an amount of its own.
+_SIDE_BY_SIDE: Mapping[str, Mapping[str, int]] = {
+    _OPERATING_CASH: {_DEPRECIATION_AND_AMORTIZATION: 1, _INTANGIBLES: 1}
+}
+
+
+@pytest.mark.parametrize(
+    ("rows", "sums", "amount", "found_as"),
+    [
+        # CME's shape: 100 of depreciation and amortization, and beside it 200 of intangibles.
+        ((_STATES_IT, _BESIDE_IT), [_SIDE_BY_SIDE], 300, FoundAs.SUM_OF_PARTS),
+        # Operating income takes both away: side by side as well.
+        (
+            (_STATES_IT, _BESIDE_IT),
+            [{_OPERATING_INCOME: {_DEPRECIATION_AND_AMORTIZATION: -1, _INTANGIBLES: -1}}],
+            300,
+            FoundAs.SUM_OF_PARTS,
+        ),
+        # No sum joins the two: the second line may be inside the first, as in a note.
+        ((_STATES_IT, _BESIDE_IT), [{}], 100, FoundAs.STATED),
+        # A sum that adds one and takes the other away does not put them side by side.
+        (
+            (_STATES_IT, _BESIDE_IT),
+            [{_OPERATING_CASH: {_DEPRECIATION_AND_AMORTIZATION: 1, _INTANGIBLES: -1}}],
+            100,
+            FoundAs.STATED,
+        ),
+        # The report's sums put the second line inside the first: it is in the 100.
+        (
+            (_STATES_IT, _BESIDE_IT),
+            [{_DEPRECIATION_AND_AMORTIZATION: {_INTANGIBLES: 1}}, _SIDE_BY_SIDE],
+            100,
+            FoundAs.STATED,
+        ),
+        # Without the row of the kind nothing is added.
+        ((_STATES_IT,), [_SIDE_BY_SIDE], 100, FoundAs.STATED),
+    ],
+)
+def test_a_line_the_reports_sum_adds_beside_the_stated_one_is_part_of_the_figure(
+    made_up_report: MadeUpReport,
+    rows: tuple[MappingRow, ...],
+    sums: Sequence[Mapping[str, Mapping[str, int]]],
+    amount: int,
+    found_as: FoundAs,
+) -> None:
+    """ADR 0062: the amortization of intangibles a report shows beside depreciation."""
+    report = made_up_report(
+        "0001001001-26-000001",
+        date(2026, 2, 20),
+        {2025: {_DEPRECIATION_AND_AMORTIZATION: 100, _INTANGIBLES: 200, _OPERATING_CASH: 900}},
+        sums,
+    )
+
+    read = read_report(report, company_mapping(rows, [_ALPHA]), "Alpha Corp")
+
+    (figure,) = read.figures
+    assert (figure.figure, figure.value, figure.found_as) == (
+        Figure.DEPRECIATION_AMORTIZATION,
+        amount * _M,
+        found_as,
+    )
+    # The figure rests on the facts it was made from.
+    assert [read.kept[fact].tag for fact in figure.facts] == (
+        [_DEPRECIATION_AND_AMORTIZATION, _INTANGIBLES]
+        if found_as is FoundAs.SUM_OF_PARTS
+        else [_DEPRECIATION_AND_AMORTIZATION]
+    )
+
+
 def test_a_part_another_part_takes_away_is_added_back(
     tmp_path: Path, save_sample: SaveSample
 ) -> None:
