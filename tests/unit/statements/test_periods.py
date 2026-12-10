@@ -1,12 +1,14 @@
 """Tests for ``pyvalue.statements.periods``: a figure's rows of one year (ADR 0050, ADR 0055).
 
-The made-up figures are ADR 0055's own examples; Aptiv's are real.
+The made-up figures are ADR 0055's own examples; Aptiv's are real, and so
+are CVS's buybacks of 2023 (ADR 0063).
 
 Author: Emre Tezel
 """
 
 from datetime import date, timedelta
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -186,6 +188,71 @@ def test_a_balance_is_the_newest_reports_figure_of_its_day() -> None:
     assert restated == (Restated(None, _YEAR, 1_000, 1_200, "USD"),)
 
 
+_MILLION: int = 1_000_000
+
+
+@pytest.mark.parametrize(
+    ("year", "never_negative", "fourth_quarter"),
+    [
+        # 2,012 after 2,013, each rounded to a million: nothing happened in the quarter.
+        (2012, True, 0),
+        # 2,010 is not the same figure as 2,013: something is wrong, and the row says so.
+        (2010, True, -3),
+        # A small amount the other way can be true.
+        (2014, True, 1),
+        # So can a small negative of a figure that can be negative, such as income tax.
+        (2012, False, -1),
+    ],
+)
+def test_a_negative_difference_within_the_rounding_is_zero_for_a_figure_that_cannot_be_negative(
+    year: int, never_negative: bool, fourth_quarter: int
+) -> None:
+    """ADR 0063: CVS's buybacks of 2023, 2,013 million for nine months and 2,012 for the year."""
+    stated = [
+        _s(1, _FIRST, _NINE, 2013 * _MILLION, 1, rounding=_MILLION),
+        _s(2, _FIRST, _YEAR, year * _MILLION, 2, rounding=_MILLION),
+    ]
+
+    rows, _ = flow_rows(stated, _FIRST, _YEAR, never_negative=never_negative)
+
+    assert rows == (
+        Row(_FIRST, _NINE, 2013 * _MILLION, "USD", _STATED, (1,)),
+        # Zero or not, the row is a difference and rests on both facts.
+        Row(date(2025, 10, 1), _YEAR, fourth_quarter * _MILLION, "USD", _SUBTRACTED, (2, 1)),
+    )
+
+
+def test_the_coarser_rounding_of_the_two_amounts_is_the_one_that_counts() -> None:
+    """Nine months to the thousand and a year to the million: 400 thousand is within it."""
+    stated = [
+        _s(1, _FIRST, _NINE, 12_403_000, 1, rounding=1_000),
+        _s(2, _FIRST, _YEAR, 12 * _MILLION, 2, rounding=_MILLION),
+    ]
+
+    rows, _ = flow_rows(stated, _FIRST, _YEAR, never_negative=True)
+
+    assert [row.value for row in rows] == [12_403_000, 0]
+
+
+@pytest.mark.parametrize(("never_negative", "first_quarter"), [(True, 0), (False, -29_000)])
+def test_a_years_first_row_that_one_report_gives_as_a_difference_follows_the_same_rule(
+    never_negative: bool, first_quarter: int
+) -> None:
+    """Logitech's dividends: six months to the thousand, less a second quarter to 100 thousand."""
+    stated = [
+        _s(1, _FIRST, _H1, 113_971_000, 1, rounding=1_000),
+        _s(1, date(2025, 4, 1), _H1, 114_000_000, 2, rounding=100_000),
+    ]
+
+    rows, _ = flow_rows(stated, _FIRST, _YEAR, never_negative=never_negative)
+
+    assert rows == (
+        Row(_FIRST, _Q1, first_quarter, "USD", _SUBTRACTED, (1, 2)),
+        # The second quarter is the one the report prints, as before.
+        Row(date(2025, 4, 1), _H1, 114_000_000, "USD", _STATED, (2,)),
+    )
+
+
 @st.composite
 def _years(draw: st.DrawFn) -> tuple[list[Stated], date]:
     """Draw a year's statements by up to six reports, in any order."""
@@ -235,3 +302,23 @@ def test_the_rows_never_overlap_and_add_up_to_the_newest_year_to_date(
             and s3.first_day - timedelta(days=1) == last
             and s2.last_day == s3.last_day
         }
+
+
+@given(_years())
+def test_the_rule_for_a_figure_that_cannot_be_negative_changes_only_a_difference_within_rounding(
+    year: tuple[list[Stated], date],
+) -> None:
+    """ADR 0063: the drawn amounts are exact to a unit, so only a difference of -1 is zero."""
+    stated, first = year
+
+    plain, restated = flow_rows(stated, first, None)
+    ruled, again = flow_rows(stated, first, None, never_negative=True)
+
+    assert again == restated
+    assert [(row.first_day, row.last_day) for row in ruled] == [
+        (row.first_day, row.last_day) for row in plain
+    ]
+    for index, (before, after) in enumerate(zip(plain, ruled, strict=True)):
+        # A year's first row is a difference only where no report prints it.
+        difference = index > 0 or before.found_as is _SUBTRACTED
+        assert after.value == (0 if difference and before.value == -1 else before.value)

@@ -338,7 +338,12 @@ def load_company(
         else:
             rows[figure] = []
             for year in years:
-                year_rows, year_restated = flow_rows(statements, year.first_day, year.last_day)
+                year_rows, year_restated = flow_rows(
+                    statements,
+                    year.first_day,
+                    year.last_day,
+                    never_negative=figure in NEVER_NEGATIVE,
+                )
                 rows[figure].extend(year_rows)
                 restated = (*restated, *year_restated)
         for change in restated:

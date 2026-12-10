@@ -1,4 +1,4 @@
-"""A figure's rows of one fiscal year, made from what each report states (ADR 0050, ADR 0055).
+"""A figure's rows of one fiscal year, made from what each report states (ADR 0050, 0055, 0063).
 
 The convention of the statement tables is in-period rows that never overlap.
 Reports state something else: a quarterly report the quarter and the year to
@@ -25,6 +25,11 @@ The steps, in the words of ADR 0055:
    differs, beyond rounding, from an older report's.
 5. A row is `stated` where a report prints exactly its period with the row's
    amount; otherwise `subtracted`.
+6. Where the figure cannot be negative, a row that is a negative difference
+   no larger than the rounding of the two amounts it is made from is zero:
+   about nothing happened in the period, and the minus is the rounding
+   (ADR 0063). The two amounts are two years to date, or for a year's first
+   row a year to date and the period it ends with.
 
 A line a report leaves out gives no year-to-date figure there, so the row
 around it is longer: it is never read as zero (ADR 0055). A balance-sheet
@@ -213,7 +218,11 @@ def _restated(chosen: _Point, candidates: Sequence[_Point]) -> bool:
 
 
 def flow_rows(
-    stated: Sequence[Stated], first_day: date, last_day: date | None
+    stated: Sequence[Stated],
+    first_day: date,
+    last_day: date | None,
+    *,
+    never_negative: bool = False,
 ) -> tuple[tuple[Row, ...], tuple[Restated, ...]]:
     """Make a flow figure's rows of one fiscal year.
 
@@ -222,6 +231,9 @@ def flow_rows(
             the year: years to date from its first day, and shorter periods.
         first_day: The year's first day.
         last_day: The year's last day; None for the running year.
+        never_negative: Whether the figure cannot be negative by its meaning,
+            as an amount paid. A negative difference within the rounding of
+            the two amounts it is made from is then zero (step 6).
 
     Returns:
         The rows, in order, and the periods a later report restated by more
@@ -273,7 +285,20 @@ def flow_rows(
     for day in kept:
         point, to_date = known[day]
         start = first_day if before is None else before[0].last_day + _DAY
-        value = to_date if before is None else to_date - before[1]
+        if before is None:
+            # A year's first row is a year to date itself: a difference only
+            # where a report gives it as one, nine months less a quarter.
+            value, rounding, difference = to_date, point.rounding, not point.printed
+        else:
+            value = to_date - before[1]
+            rounding, difference = max(point.rounding, before[0].rounding), True
+        if never_negative and difference and -rounding <= value < 0:
+            # Step 6. CVS's buybacks of 2023 are 2,013 million for nine months
+            # and 2,012 for the year, each rounded to a million: the fourth
+            # quarter is nothing, not -1. A larger negative is left as it is,
+            # and reported: there the two amounts are not the same figure.
+            # The year to date itself is kept for the row after this one.
+            value = 0
         printed = [
             each
             for each in inside

@@ -8,6 +8,7 @@ Author: Emre Tezel
 """
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -144,3 +145,66 @@ def test_a_newer_report_that_types_net_interest_reversed_does_not_win_with_it(
 
     assert _net_interest(rows) == stored
     assert _sign_differs(rows) == differs
+
+
+_BUYBACKS: str = "us-gaap:PaymentsForRepurchaseOfCommonStock"
+_INCOME_TAX: str = "us-gaap:IncomeTaxExpenseBenefit"
+
+
+def _states(tag: str, figure: Figure) -> MappingRow:
+    """A row by which a tag states a figure."""
+    return MappingRow(
+        tag,
+        figure,
+        Kind.STATES,
+        1,
+        1,
+        Direction.SAME,
+        None,
+        None,
+        None,
+        "",
+        date(2026, 12, 10),
+        "test",
+    )
+
+
+def test_a_negative_fourth_quarter_within_rounding_is_zero_only_where_the_figure_cannot_be_negative(
+    made_up_report: MadeUpReport,
+) -> None:
+    """ADR 0063: 2,013 for nine months and 2,012 for the year, of buybacks and of income tax."""
+    amounts = {_BUYBACKS: 2013, _INCOME_TAX: 2013}
+    whole_year = made_up_report("0001001001-25-000009", date(2025, 11, 5), {2025: amounts}, [{}])
+    # The same report as a quarterly one: its column ends with September.
+    nine_months = replace(
+        whole_year,
+        form="10-Q",
+        instance=replace(
+            whole_year.instance,
+            facts=tuple(replace(fact, end=date(2025, 9, 30)) for fact in whole_year.instance.facts),
+        ),
+    )
+    yearly = made_up_report(
+        "0001001001-26-000001",
+        date(2026, 2, 20),
+        {2025: {_BUYBACKS: 2012, _INCOME_TAX: 2012}},
+        [{}],
+    )
+    mapping = company_mapping(
+        (_states(_BUYBACKS, Figure.SHARE_REPURCHASES), _states(_INCOME_TAX, Figure.INCOME_TAX)),
+        [_ALPHA],
+    )
+    company = CompanyReports(1, "Alpha Corp", ((_ALPHA, FoundBy.TICKER),), (nine_months, yearly))
+
+    rows = load_company(company, mapping, 1, 1)
+
+    fourth_quarter = {
+        each.figure: each.amount // _M
+        for each in rows.figures
+        if each.first_day == date(2025, 10, 1)
+    }
+    assert fourth_quarter == {
+        Figure.SHARE_REPURCHASES.value: 0,
+        Figure.INCOME_TAX.value: -1,
+    }
+    assert not [each for each in rows.findings if each.kind is FindingKind.SUBTRACTED_NEGATIVE]
