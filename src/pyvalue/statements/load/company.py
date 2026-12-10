@@ -3,9 +3,10 @@
 Each report's first pass is ``reports``. Here the reports of one company
 meet: they are put in order of newness and numbered; a sign a report types
 reversed is turned (ADR 0059, ADR 0061, ``signs``); the figures are turned
-into rows, the newer report winning (ADR 0050, ``periods``); then the second
-pass works out what no tag states (``rules``), and the checks of ADR 0053
-are applied to what is stored.
+into rows, the newer report winning (ADR 0050, ``periods``), and a period
+that would be negative where the figure cannot be is reported (ADR 0064);
+then the second pass works out what no tag states (``rules``), and the checks
+of ADR 0053 are applied to what is stored.
 
 Everything is worked out in memory and returned as the records of the
 tables, so the load writes a company in a few calls.
@@ -23,7 +24,6 @@ from pyvalue.db import (
     DocumentKind,
     FigureSource,
     FiscalYear,
-    FoundAs,
     ReportedFact,
     ShareCount,
     StatementFigure,
@@ -338,7 +338,7 @@ def load_company(
         else:
             rows[figure] = []
             for year in years:
-                year_rows, year_restated = flow_rows(
+                year_rows, year_restated, joined = flow_rows(
                     statements,
                     year.first_day,
                     year.last_day,
@@ -346,6 +346,21 @@ def load_company(
                 )
                 rows[figure].extend(year_rows)
                 restated = (*restated, *year_restated)
+                for negative in joined:
+                    # The period has no row of its own, so that no impossible
+                    # amount is stored: it is inside a longer row. What plain
+                    # subtraction gives is still told, for a person to find
+                    # why the reports disagree (ADR 0064).
+                    findings.append(
+                        _finding(
+                            company.name,
+                            FindingKind.SUBTRACTED_NEGATIVE,
+                            figure.value,
+                            negative.first_day,
+                            negative.last_day,
+                            negative.value,
+                        )
+                    )
         for change in restated:
             # The same amount with the reverse sign is no restatement: one of
             # the two reports typed it wrong, and nothing settled which
@@ -397,17 +412,6 @@ def load_company(
     for figure, figure_rows in rows.items():
         for row in figure_rows:
             by_period.setdefault((row.first_day, row.last_day), {})[figure] = row
-            if row.found_as is FoundAs.SUBTRACTED and figure in NEVER_NEGATIVE and row.value < 0:
-                findings.append(
-                    _finding(
-                        company.name,
-                        FindingKind.SUBTRACTED_NEGATIVE,
-                        figure.value,
-                        row.first_day,
-                        row.last_day,
-                        row.value,
-                    )
-                )
     for (period_first, period_last), period in sorted(
         by_period.items(), key=lambda item: item[0][1]
     ):

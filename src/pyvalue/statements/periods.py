@@ -1,10 +1,10 @@
-"""A figure's rows of one fiscal year, made from what each report states (ADR 0050, 0055, 0063).
+"""A figure's rows of one fiscal year, made from what each report states.
 
 The convention of the statement tables is in-period rows that never overlap.
 Reports state something else: a quarterly report the quarter and the year to
 date, a cash-flow statement the year to date only, a yearly report the year,
 and every report the same periods of the year before. This module turns what
-they state into rows, for any source.
+they state into rows, for any source (ADR 0050, ADR 0055, ADR 0063, ADR 0064).
 
 The steps, in the words of ADR 0055:
 
@@ -30,6 +30,12 @@ The steps, in the words of ADR 0055:
    about nothing happened in the period, and the minus is the rounding
    (ADR 0063). The two amounts are two years to date, or for a year's first
    row a year to date and the period it ends with.
+7. Where the figure cannot be negative, a year to date that a later one
+   falls below, by more than that rounding, is not used, and neither is one
+   that is itself below zero. A period that would be negative then has no
+   row of its own: it is part of one longer row, with the period before it,
+   or for a year's first period with the one after. The period and the
+   negative amount are returned, for the load to report (ADR 0064).
 
 A line a report leaves out gives no year-to-date figure there, so the row
 around it is longer: it is never read as zero (ADR 0055). A balance-sheet
@@ -39,7 +45,7 @@ rule for rounding.
 Author: Emre Tezel
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -121,6 +127,23 @@ class Restated:
 
 
 @dataclass(frozen=True, slots=True)
+class Joined:
+    """A period with no row of its own: its amount would be negative where the figure cannot be.
+
+    The period is part of a longer row (step 7).
+
+    Attributes:
+        first_day: The first day of the period, as plain subtraction cuts it.
+        last_day: Its last day.
+        value: The negative amount the subtraction gives.
+    """
+
+    first_day: date
+    last_day: date
+    value: int
+
+
+@dataclass(frozen=True, slots=True)
 class _Point:
     """A year to date one report gives: printed, or as a difference of two printed figures."""
 
@@ -134,9 +157,38 @@ class _Point:
     facts: tuple[int, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class _Step:
+    """The stretch from one year to date to the next: what one row is made from.
+
+    Attributes:
+        start: The stretch's first day.
+        point: The year to date it ends with.
+        before: The year to date before it; None for a year's first stretch.
+        value: Its amount: the difference of the two, or the first year to
+            date itself.
+        rounding: The coarser rounding of the amounts it is made from.
+        difference: Whether the amount is a difference. A year's first
+            stretch is one only where a report gives its year to date as a
+            difference, nine months less a quarter.
+    """
+
+    start: date
+    point: _Point
+    before: _Point | None
+    value: int
+    rounding: int
+    difference: bool
+
+
 def _same(one: int, other: int, rounding: int) -> bool:
     """Say whether two amounts are the same figure within a rounding."""
     return abs(one - other) <= rounding
+
+
+def _negative(value: int, rounding: int) -> bool:
+    """Say whether an amount is below zero by more than a rounding can make it."""
+    return value < -rounding
 
 
 def _points(stated: Sequence[Stated], first_day: date) -> list[_Point]:
@@ -223,7 +275,7 @@ def flow_rows(
     last_day: date | None,
     *,
     never_negative: bool = False,
-) -> tuple[tuple[Row, ...], tuple[Restated, ...]]:
+) -> tuple[tuple[Row, ...], tuple[Restated, ...], tuple[Joined, ...]]:
     """Make a flow figure's rows of one fiscal year.
 
     Args:
@@ -233,11 +285,14 @@ def flow_rows(
         last_day: The year's last day; None for the running year.
         never_negative: Whether the figure cannot be negative by its meaning,
             as an amount paid. A negative difference within the rounding of
-            the two amounts it is made from is then zero (step 6).
+            the two amounts it is made from is then zero (step 6), and a
+            period that would be negative by more is part of a longer row
+            (step 7).
 
     Returns:
-        The rows, in order, and the periods a later report restated by more
-        than its rounding.
+        The rows, in order; the periods a later report restated by more than
+        its rounding; and the periods that have no row of their own because
+        their amount would be negative, each with that amount.
     """
     inside = [
         each
@@ -256,7 +311,7 @@ def flow_rows(
         if point.value is not None:
             known[day] = (point, point.value)
     if not known:
-        return (), ()
+        return (), (), ()
     # A year's rows are in one currency: that of its newest year to date.
     currency = known[max(known)][0].currency
     days = _cuts(
@@ -280,44 +335,102 @@ def flow_rows(
             restater = point.rank
     kept.reverse()
 
+    joined: tuple[Joined, ...] = ()
+    if never_negative:
+        # Step 7. CF Industries' interest expense of 2022 is 369 million for
+        # nine months and 344 for the year: no fourth quarter of -25 is made,
+        # the nine months are not used, and the second half is one row. The
+        # periods plain subtraction would make negative are told first, from
+        # the days as they are before any is dropped.
+        joined = tuple(
+            Joined(step.start, step.point.last_day, step.value)
+            for step in _steps(kept, known, first_day)
+            if _negative(step.value, step.rounding)
+        )
+        kept = _never_falling(kept, known)
+
     rows: list[Row] = []
-    before: tuple[_Point, int] | None = None
-    for day in kept:
-        point, to_date = known[day]
-        start = first_day if before is None else before[0].last_day + _DAY
-        if before is None:
-            # A year's first row is a year to date itself: a difference only
-            # where a report gives it as one, nine months less a quarter.
-            value, rounding, difference = to_date, point.rounding, not point.printed
-        else:
-            value = to_date - before[1]
-            rounding, difference = max(point.rounding, before[0].rounding), True
-        if never_negative and difference and -rounding <= value < 0:
+    for step in _steps(kept, known, first_day):
+        day, value = step.point.last_day, step.value
+        if never_negative and step.difference and -step.rounding <= value < 0:
             # Step 6. CVS's buybacks of 2023 are 2,013 million for nine months
             # and 2,012 for the year, each rounded to a million: the fourth
-            # quarter is nothing, not -1. A larger negative is left as it is,
-            # and reported: there the two amounts are not the same figure.
-            # The year to date itself is kept for the row after this one.
+            # quarter is nothing, not -1. The year to date itself is kept for
+            # the row after this one.
             value = 0
         printed = [
             each
             for each in inside
-            if each.first_day == start and each.last_day == day and each.value == value
+            if each.first_day == step.start and each.last_day == day and each.value == value
         ]
         if printed:
             exact = max(printed, key=lambda each: each.rank)
-            rows.append(Row(start, day, value, currency, exact.found_as, exact.facts))
+            rows.append(Row(step.start, day, value, currency, exact.found_as, exact.facts))
         else:
-            facts = point.facts + (() if before is None else before[0].facts)
-            rows.append(Row(start, day, value, currency, FoundAs.SUBTRACTED, facts))
-        before = (point, to_date)
+            facts = step.point.facts + (() if step.before is None else step.before.facts)
+            rows.append(Row(step.start, day, value, currency, FoundAs.SUBTRACTED, facts))
 
     restated = [
         Restated(first_day, day, oldest, known[day][1], currency)
         for day in days
         if (oldest := _oldest(by_day[day], currency)) is not None and oldest != known[day][1]
     ]
-    return tuple(rows), tuple(restated)
+    return tuple(rows), tuple(restated), joined
+
+
+def _steps(
+    days: Sequence[date], known: Mapping[date, tuple[_Point, int]], first_day: date
+) -> list[_Step]:
+    """Return the stretches between consecutive years to date, from the year's first day."""
+    steps: list[_Step] = []
+    before: tuple[_Point, int] | None = None
+    for day in days:
+        point, to_date = known[day]
+        if before is None:
+            steps.append(_Step(first_day, point, None, to_date, point.rounding, not point.printed))
+        else:
+            earlier, earlier_to_date = before
+            steps.append(
+                _Step(
+                    earlier.last_day + _DAY,
+                    point,
+                    earlier,
+                    to_date - earlier_to_date,
+                    max(point.rounding, earlier.rounding),
+                    True,
+                )
+            )
+        before = (point, to_date)
+    return steps
+
+
+def _never_falling(days: Sequence[date], known: Mapping[date, tuple[_Point, int]]) -> list[date]:
+    """Keep the days whose year to date can stand where the figure cannot be negative (step 7).
+
+    An amount that cannot be negative adds up through the year: a year to
+    date is never below zero, and never above a later one. Going back from
+    the newest day, a day that breaks either, by more than the rounding, is
+    dropped. The later year to date is the one that stays: the rest of the
+    year is built on it, and the year's total rests on the last.
+
+    The first pass leaves out a negative amount a report prints (ADR 0053),
+    so in the load a year to date below zero is one a report gives as a
+    difference.
+    """
+    kept: list[date] = []
+    after: tuple[_Point, int] | None = None
+    for day in reversed(days):
+        point, to_date = known[day]
+        if _negative(to_date, point.rounding):
+            continue
+        if after is not None and _negative(
+            after[1] - to_date, max(point.rounding, after[0].rounding)
+        ):
+            continue
+        kept.append(day)
+        after = (point, to_date)
+    kept.reverse()
+    return kept
 
 
 def _cuts(days: Sequence[date], first_day: date, ranks: dict[date, int]) -> list[date]:

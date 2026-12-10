@@ -28,6 +28,8 @@ The table is `STRICT`: a value of the wrong kind is refused, not stored as it ca
 
 The figures that cannot be negative: `cost_of_revenue`, `interest_expense`, `capital_expenditure`, `intangible_purchases`, `depreciation_amortization`, `dividends_paid`, `share_repurchases`, `share_issuance`, `current_assets`, `cash`, `short_term_investments`, `long_term_marketable_securities`, `goodwill`, `other_intangible_assets`, `current_liabilities`, `short_term_debt`, `long_term_debt`, `total_debt`, `finance_lease_liabilities`, `operating_lease_liabilities`, `total_liabilities`, `preferred_stock`.
 
+The check lets one of these be negative when it is made by subtraction. Since ADR 0064 the load stores no such amount: a period that would be negative is part of a longer row, and a negative difference within rounding is zero (ADR 0063). The check is to be tightened in one migration when the causes of the `subtracted_negative` findings are settled.
+
 ## Example rows
 
 | `company_id` | `figure` | `first_day` | `last_day` | `amount` | `currency` | `found_as` | Read as |

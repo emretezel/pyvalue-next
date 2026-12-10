@@ -149,6 +149,7 @@ def test_a_newer_report_that_types_net_interest_reversed_does_not_win_with_it(
 
 _BUYBACKS: str = "us-gaap:PaymentsForRepurchaseOfCommonStock"
 _INCOME_TAX: str = "us-gaap:IncomeTaxExpenseBenefit"
+_INTEREST_EXPENSE: str = "us-gaap:InterestExpense"
 
 
 def _states(tag: str, figure: Figure) -> MappingRow:
@@ -169,20 +170,20 @@ def _states(tag: str, figure: Figure) -> MappingRow:
     )
 
 
+def _to_date(report: SavedReport, end: date) -> SavedReport:
+    """A made-up yearly report as a quarterly one: its column is the year to date of a day."""
+    facts = tuple(replace(fact, end=end) for fact in report.instance.facts)
+    return replace(report, form="10-Q", instance=replace(report.instance, facts=facts))
+
+
 def test_a_negative_fourth_quarter_within_rounding_is_zero_only_where_the_figure_cannot_be_negative(
     made_up_report: MadeUpReport,
 ) -> None:
     """ADR 0063: 2,013 for nine months and 2,012 for the year, of buybacks and of income tax."""
     amounts = {_BUYBACKS: 2013, _INCOME_TAX: 2013}
-    whole_year = made_up_report("0001001001-25-000009", date(2025, 11, 5), {2025: amounts}, [{}])
-    # The same report as a quarterly one: its column ends with September.
-    nine_months = replace(
-        whole_year,
-        form="10-Q",
-        instance=replace(
-            whole_year.instance,
-            facts=tuple(replace(fact, end=date(2025, 9, 30)) for fact in whole_year.instance.facts),
-        ),
+    nine_months = _to_date(
+        made_up_report("0001001001-25-000009", date(2025, 11, 5), {2025: amounts}, [{}]),
+        date(2025, 9, 30),
     )
     yearly = made_up_report(
         "0001001001-26-000001",
@@ -208,3 +209,58 @@ def test_a_negative_fourth_quarter_within_rounding_is_zero_only_where_the_figure
         Figure.INCOME_TAX.value: -1,
     }
     assert not [each for each in rows.findings if each.kind is FindingKind.SUBTRACTED_NEGATIVE]
+
+
+def test_a_quarter_that_would_be_negative_is_inside_a_longer_row_and_still_reported(
+    made_up_report: MadeUpReport,
+) -> None:
+    """ADR 0064, CF Industries' interest expense of 2022: 323, 369 and 344 to date.
+
+    Income tax is given the same amounts: it can be negative, and keeps its
+    fourth quarter of -25.
+    """
+
+    def report(filing: str, filed_on: date, amount: int) -> SavedReport:
+        amounts = {_INTEREST_EXPENSE: amount, _INCOME_TAX: amount}
+        return made_up_report(filing, filed_on, {2025: amounts}, [{}])
+
+    half_year = _to_date(report("0001001001-25-000006", date(2025, 8, 5), 323), date(2025, 6, 30))
+    nine_months = _to_date(
+        report("0001001001-25-000009", date(2025, 11, 5), 369), date(2025, 9, 30)
+    )
+    yearly = report("0001001001-26-000001", date(2026, 2, 20), 344)
+    mapping = company_mapping(
+        (
+            _states(_INTEREST_EXPENSE, Figure.INTEREST_EXPENSE),
+            _states(_INCOME_TAX, Figure.INCOME_TAX),
+        ),
+        [_ALPHA],
+    )
+    reports = (half_year, nine_months, yearly)
+    company = CompanyReports(1, "Alpha Corp", ((_ALPHA, FoundBy.TICKER),), reports)
+
+    rows = load_company(company, mapping, 1, 1)
+
+    stored: dict[str, list[tuple[date | None, int, FoundAs]]] = {}
+    for each in rows.figures:
+        stored.setdefault(each.figure, []).append(
+            (each.first_day, each.amount // _M, each.found_as)
+        )
+    assert stored == {
+        # The nine months are not used: the second half is one row.
+        Figure.INTEREST_EXPENSE.value: [
+            (date(2025, 1, 1), 323, FoundAs.STATED),
+            (date(2025, 7, 1), 21, FoundAs.SUBTRACTED),
+        ],
+        Figure.INCOME_TAX.value: [
+            (date(2025, 1, 1), 323, FoundAs.STATED),
+            (date(2025, 7, 1), 46, FoundAs.SUBTRACTED),
+            (date(2025, 10, 1), -25, FoundAs.SUBTRACTED),
+        ],
+    }
+    # The fourth quarter has no row of its own, and is told as before.
+    assert [
+        (each.figure, each.first_day, each.last_day, each.amount)
+        for each in rows.findings
+        if each.kind is FindingKind.SUBTRACTED_NEGATIVE
+    ] == [(Figure.INTEREST_EXPENSE.value, date(2025, 10, 1), date(2025, 12, 31), -25 * _M)]
