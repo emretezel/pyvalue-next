@@ -1,13 +1,16 @@
-"""Tests for ``pyvalue.statements.rules``: the second pass (ADR 0049, ADR 0055).
+"""Tests for ``pyvalue.statements.rules``: the second pass (ADR 0049, ADR 0055, ADR 0065).
 
 The real figures are those ADR 0049 quotes: IBM's EBIT of 2025, Amazon's
-total liabilities on 31 December 2025.
+total liabilities on 31 December 2025. The made-up year of quarters is ADR
+0065's own example.
 
 Author: Emre Tezel
 """
 
-from datetime import date
+from collections.abc import Mapping, Sequence
+from datetime import date, timedelta
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -155,3 +158,226 @@ def test_the_second_pass_never_overwrites_a_figure(figure: Figure, value: int) -
     }
 
     assert figure not in work_out(rows)
+
+
+# The quarters of 2025.
+_QUARTERS: tuple[tuple[date, date], ...] = (
+    (date(2025, 1, 1), date(2025, 3, 31)),
+    (date(2025, 4, 1), date(2025, 6, 30)),
+    (date(2025, 7, 1), date(2025, 9, 30)),
+    (date(2025, 10, 1), date(2025, 12, 31)),
+)
+
+
+def _quarterly(values: Sequence[int], first_fact: int, currency: str = "USD") -> tuple[Row, ...]:
+    """One stated row for each quarter of 2025, resting on facts numbered from ``first_fact``."""
+    return tuple(
+        Row(first, last, value, currency, FoundAs.STATED, (first_fact + index,))
+        for index, ((first, last), value) in enumerate(zip(_QUARTERS, values, strict=True))
+    )
+
+
+def _periods(rows: Sequence[Row]) -> list[tuple[date | None, date, int]]:
+    """The periods and amounts of some rows."""
+    return [(row.first_day, row.last_day, row.value) for row in rows]
+
+
+def test_ebit_is_worked_out_for_the_year_where_one_input_has_only_the_year() -> None:
+    """ADR 0065's year: pretax income and interest expense by quarter, interest income once."""
+    worked = work_out(
+        {
+            Figure.PRETAX_INCOME: _quarterly((100, 110, 120, 130), 1),
+            Figure.INTEREST_EXPENSE: _quarterly((10, 10, 10, 10), 5),
+            Figure.INTEREST_INCOME: _flow(8, 9),
+        }
+    )
+
+    # 460 + 40 - 8, resting on the facts of every row that was read.
+    assert worked[Figure.EBIT] == (
+        Row(_FIRST, _LAST, 492, "USD", FoundAs.WORKED_OUT, (1, 2, 3, 4, 5, 6, 7, 8, 9)),
+    )
+
+
+def test_quarters_with_every_input_get_no_year_on_top() -> None:
+    """Another figure has a row for the year, so the year is a period: it stays without EBIT."""
+    worked = work_out(
+        {
+            Figure.PRETAX_INCOME: _quarterly((100, 110, 120, 130), 1),
+            Figure.INTEREST_EXPENSE: _quarterly((10, 10, 10, 10), 5),
+            Figure.INTEREST_INCOME: _quarterly((2, 2, 2, 2), 9),
+            Figure.DIVIDENDS_PAID: _flow(40, 13),
+        }
+    )
+
+    assert _periods(worked[Figure.EBIT]) == [
+        (first, last, value)
+        for (first, last), value in zip(_QUARTERS, (108, 118, 128, 138), strict=True)
+    ]
+
+
+def test_a_figure_is_worked_out_for_the_shortest_period_that_has_every_input() -> None:
+    """Interest income for the first quarter, and for the other nine months as one row."""
+    nine_months = Row(date(2025, 4, 1), _LAST, 6, "USD", FoundAs.STATED, (10,))
+    worked = work_out(
+        {
+            Figure.PRETAX_INCOME: _quarterly((100, 110, 120, 130), 1),
+            Figure.INTEREST_EXPENSE: _quarterly((10, 10, 10, 10), 5),
+            Figure.INTEREST_INCOME: (_quarterly((2, 0, 0, 0), 9)[0], nine_months),
+        }
+    )
+
+    assert _periods(worked[Figure.EBIT]) == [
+        (_FIRST, date(2025, 3, 31), 100 + 10 - 2),
+        (date(2025, 4, 1), _LAST, 360 + 30 - 6),
+    ]
+
+
+@pytest.mark.parametrize(
+    "interest_expense",
+    [
+        # The third quarter is left out: the other three do not make the year up.
+        tuple(row for row in _quarterly((10, 10, 10, 10), 5) if row.first_day != date(2025, 7, 1)),
+        # The fourth quarter in another currency: the four are not one amount.
+        (*_quarterly((10, 10, 10, 10), 5)[:3], _quarterly((0, 0, 0, 10), 5, "EUR")[3]),
+        # Nothing before April: the rows do not start with the year.
+        _quarterly((10, 10, 10, 10), 5)[1:],
+    ],
+    ids=["a quarter left out", "two currencies", "no first quarter"],
+)
+def test_rows_that_do_not_make_a_period_up_give_no_amount_for_it(
+    interest_expense: tuple[Row, ...],
+) -> None:
+    """A line a report leaves out is never read as zero: the year then has no EBIT."""
+    worked = work_out(
+        {
+            Figure.PRETAX_INCOME: _quarterly((100, 110, 120, 130), 1),
+            Figure.INTEREST_EXPENSE: interest_expense,
+            Figure.INTEREST_INCOME: _flow(8, 9),
+        }
+    )
+
+    assert Figure.EBIT not in worked
+
+
+def test_a_stated_quarter_inside_the_year_leaves_no_year_to_work_out() -> None:
+    """Gross profit stated for the fourth quarter: a worked-out year would lie over it."""
+    worked = work_out(
+        {
+            Figure.REVENUE: _quarterly((300, 300, 300, 300), 1),
+            Figure.COST_OF_REVENUE: _flow(800, 5),
+            Figure.GROSS_PROFIT: (_quarterly((0, 0, 0, 100), 6)[3],),
+        }
+    )
+
+    assert Figure.GROSS_PROFIT not in worked
+
+
+# The figures the strategy draws: the inputs of the two rules for a period,
+# the two figures themselves, and one that only adds periods.
+_DRAWN: tuple[Figure, ...] = (
+    Figure.REVENUE,
+    Figure.COST_OF_REVENUE,
+    Figure.PRETAX_INCOME,
+    Figure.INTEREST_EXPENSE,
+    Figure.INTEREST_INCOME,
+    Figure.DIVIDENDS_PAID,
+    Figure.GROSS_PROFIT,
+    Figure.EBIT,
+)
+
+
+@st.composite
+def _companies(draw: st.DrawFn) -> dict[Figure, tuple[Row, ...]]:
+    """Draw a year of rows for each figure: cut at some quarter ends, some rows left out.
+
+    The two worked-out figures are stated only now and then, so that the
+    rules mostly have work to do.
+    """
+    rows: dict[Figure, tuple[Row, ...]] = {}
+    for number, figure in enumerate(_DRAWN):
+        if figure in {Figure.GROSS_PROFIT, Figure.EBIT} and draw(st.integers(0, 3)):
+            continue
+        ends = sorted(draw(st.sets(st.sampled_from([last for _, last in _QUARTERS[:3]]))))
+        drawn: list[Row] = []
+        start = _FIRST
+        for index, end in enumerate((*ends, _LAST)):
+            # Four rows in five are there; the fifth leaves a hole.
+            if draw(st.integers(0, 4)):
+                value = draw(st.integers(-1000, 1000))
+                drawn.append(Row(start, end, value, "USD", FoundAs.STATED, (10 * number + index,)))
+            start = end + timedelta(days=1)
+        if drawn:
+            rows[figure] = tuple(drawn)
+    return rows
+
+
+def _read(rows: Mapping[Figure, Sequence[Row]], figure: Figure, period: Row) -> int:
+    """A figure's amount for a period, checked to be rows that make the period up exactly."""
+    assert period.first_day is not None
+    inside = [
+        row
+        for row in rows.get(figure, ())
+        if row.first_day is not None
+        and row.first_day >= period.first_day
+        and row.last_day <= period.last_day
+    ]
+    days = sum((row.last_day - row.first_day).days + 1 for row in inside if row.first_day)
+    assert days == (period.last_day - period.first_day).days + 1
+    return sum(row.value for row in inside)
+
+
+@given(_companies())
+def test_worked_out_rows_never_overlap_and_are_what_their_inputs_add_up_to(
+    rows: dict[Figure, tuple[Row, ...]],
+) -> None:
+    """ADR 0065: whatever lengths the rows have."""
+    worked = work_out(rows)
+
+    assert set(worked) <= {Figure.GROSS_PROFIT, Figure.EBIT}
+    for figure, made in worked.items():
+        every = sorted((*rows.get(figure, ()), *made), key=lambda row: row.last_day)
+        for before, after in zip(every, every[1:], strict=False):
+            assert after.first_day is not None
+            assert before.last_day < after.first_day
+    for row in worked.get(Figure.GROSS_PROFIT, ()):
+        assert row.value == _read(rows, Figure.REVENUE, row) - _read(
+            rows, Figure.COST_OF_REVENUE, row
+        )
+    for row in worked.get(Figure.EBIT, ()):
+        assert row.value == (
+            _read(rows, Figure.PRETAX_INCOME, row)
+            + _read(rows, Figure.INTEREST_EXPENSE, row)
+            - _read(rows, Figure.INTEREST_INCOME, row)
+        )
+
+
+@given(_companies())
+def test_a_period_with_a_row_of_every_input_is_worked_out_as_before(
+    rows: dict[Figure, tuple[Row, ...]],
+) -> None:
+    """What the pass gave before ADR 0065 it still gives: revenue and cost for the same period."""
+    worked = work_out(rows)
+
+    revenue = {(row.first_day, row.last_day): row for row in rows.get(Figure.REVENUE, ())}
+    for cost in rows.get(Figure.COST_OF_REVENUE, ()):
+        sold = revenue.get((cost.first_day, cost.last_day))
+        stated = any(
+            row.first_day is not None
+            and cost.first_day is not None
+            and row.first_day <= cost.last_day
+            and cost.first_day <= row.last_day
+            for row in rows.get(Figure.GROSS_PROFIT, ())
+        )
+        if sold is None or stated:
+            continue
+        assert (
+            Row(
+                cost.first_day,
+                cost.last_day,
+                sold.value - cost.value,
+                "USD",
+                FoundAs.WORKED_OUT,
+                sold.facts + cost.facts,
+            )
+            in worked[Figure.GROSS_PROFIT]
+        )

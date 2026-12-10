@@ -6,6 +6,13 @@ applies only where its own figure is absent, so it never overwrites one; and
 each marks its result `worked_out`, tracing it to the facts of the figures it
 read. The pass runs on the rows, after the newer report has won (ADR 0055).
 
+A figure's amount for a period is its row for that period, or the sum of its
+rows that make the period up (ADR 0065). A company that states interest
+income only for the year has four quarters of pretax income beside it: no
+quarter has every input, the year has, and EBIT is worked out for the year.
+The periods are taken from the shortest, so a figure is worked out for the
+shortest period that every input's rows add up to.
+
 - `gross_profit`: `revenue` less `cost_of_revenue`.
 - `ebit`: `pretax_income` plus `interest_expense` less `interest_income`,
   where all three are there.
@@ -28,7 +35,7 @@ Author: Emre Tezel
 """
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from datetime import date
+from datetime import date, timedelta
 
 from pyvalue.db import FoundAs
 from pyvalue.statements.figures import Figure
@@ -36,6 +43,8 @@ from pyvalue.statements.periods import Row
 
 # The figures of one period: what a rule reads.
 type Period = Mapping[Figure, Row]
+
+_DAY: timedelta = timedelta(days=1)
 
 
 def _worked(period: Period, value: int, inputs: Iterable[Figure]) -> Row | None:
@@ -140,33 +149,100 @@ RULES: tuple[tuple[Figure, Callable[[Period], Row | None]], ...] = (
 def work_out(rows: Mapping[Figure, Sequence[Row]]) -> dict[Figure, tuple[Row, ...]]:
     """Work out, period by period, every figure a rule gives and no tag stated.
 
+    The periods are those of the company's rows, of any figure, taken from
+    the shortest. For each, a figure is read as its row for that period, or
+    as the sum of its rows that make the period up (ADR 0065).
+
     Args:
         rows: A company's rows of every figure.
 
     Returns:
         The worked-out rows, by figure. A figure that is there is never
-        worked out again.
+        worked out again, and no two rows of a figure overlap.
     """
     periods: dict[tuple[date | None, date], dict[Figure, Row]] = {}
     for figure, figure_rows in rows.items():
         for row in figure_rows:
             periods.setdefault((row.first_day, row.last_day), {})[figure] = row
+    # Each figure's rows of a period by their first day. A figure's rows never
+    # overlap (ADR 0050), so its amount for a longer period is found by
+    # walking from one row to the next.
+    by_first_day: dict[Figure, dict[date, Row]] = {
+        figure: {row.first_day: row for row in figure_rows if row.first_day is not None}
+        for figure, figure_rows in rows.items()
+    }
+    # Every row of a figure, the worked-out ones as they come: what says that
+    # a period is covered.
+    there: dict[Figure, list[Row]] = {
+        figure: list(figure_rows) for figure, figure_rows in rows.items()
+    }
     worked: dict[Figure, list[Row]] = {}
-    for (first_day, last_day), period in periods.items():
+    for first_day, last_day in sorted(periods, key=_shortest_first):
+        period = periods[(first_day, last_day)]
+        if first_day is not None:
+            for figure, starts in by_first_day.items():
+                if figure not in period:
+                    total = _added_up(starts, first_day, last_day)
+                    if total is not None:
+                        period[figure] = total
         for figure, rule in RULES:
             # A figure is there for a period when one of its rows covers any
             # of it: a stated year of gross profit beside quarters of revenue
-            # leaves no quarter of gross profit to work out.
-            if figure in period or _covered(rows.get(figure, ()), first_day, last_day):
+            # leaves no quarter of gross profit to work out, and four
+            # worked-out quarters of EBIT leave no year to work out on top.
+            if figure in period or _covered(there.get(figure, ()), first_day, last_day):
                 continue
             made = rule(period)
             if made is not None:
                 period[figure] = made
+                there.setdefault(figure, []).append(made)
                 worked.setdefault(figure, []).append(made)
     return {
         figure: tuple(sorted(found, key=lambda row: row.last_day))
         for figure, found in worked.items()
     }
+
+
+def _shortest_first(period: tuple[date | None, date]) -> tuple[int, date]:
+    """Order the periods: the days of the balance sheet, then the periods from the shortest.
+
+    The shortest period that has every input is the one a figure is worked
+    out for; a longer one around it is then covered.
+    """
+    first_day, last_day = period
+    return (0 if first_day is None else (last_day - first_day).days + 1, last_day)
+
+
+def _added_up(starts: Mapping[date, Row], first_day: date, last_day: date) -> Row | None:
+    """Return a figure's amount for a period as the sum of its rows that make the period up.
+
+    The rows have to fit exactly: the first starts on the period's first
+    day, each follows the one before without a gap, the last ends on the
+    period's last day, and all are in one currency. Otherwise the figure has
+    no amount for the period, and None is returned: a line a report leaves
+    out is never read as zero (ADR 0055).
+
+    The sum is what a rule reads and is never stored; it carries the facts of
+    its rows, so that a worked-out figure is traced to all of them.
+
+    Args:
+        starts: The figure's rows of a period, by their first day.
+        first_day: The period's first day.
+        last_day: The period's last day.
+    """
+    parts: list[Row] = []
+    day = first_day
+    while day <= last_day:
+        row = starts.get(day)
+        if row is None or row.last_day > last_day:
+            return None
+        parts.append(row)
+        day = row.last_day + _DAY
+    if len({row.currency for row in parts}) != 1:
+        return None
+    facts = tuple(dict.fromkeys(fact for row in parts for fact in row.facts))
+    value = sum(row.value for row in parts)
+    return Row(first_day, last_day, value, parts[0].currency, FoundAs.WORKED_OUT, facts)
 
 
 def _covered(rows: Sequence[Row], first_day: date | None, last_day: date) -> bool:

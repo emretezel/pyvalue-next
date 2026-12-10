@@ -30,7 +30,7 @@ The legacy screen has 21 metrics: 16 in its 14 gates and 5 more in its ranking. 
 
 How to read the tables:
 
-- **Found as**: *stated* is read from a tag, or from the parts of a line a company prints only split up. *Worked out* is a rule of the second pass of the load, which reads only normalised figures of the same period (`docs/sec-tags.md`, proposal 1); a figure found so is marked as worked out.
+- **Found as**: *stated* is read from a tag, or from the parts of a line a company prints only split up. *Worked out* is a rule of the second pass of the load, which reads only normalised figures of the same period (`docs/sec-tags.md`, proposal 1), each as its row for the period or as the sum of its rows that make the period up (ADR 0065); a figure found so is marked as worked out.
 - A flow figure is stored as in-period rows, and a balance-sheet figure on its date (`docs/sec-tags.md`, proposal 3). Every figure carries its currency.
 - Where a figure is absent, the company did not state it. What an absent figure means is decided by each metric.
 
