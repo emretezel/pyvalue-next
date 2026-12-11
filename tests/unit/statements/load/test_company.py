@@ -264,3 +264,33 @@ def test_a_quarter_that_would_be_negative_is_inside_a_longer_row_and_still_repor
         for each in rows.findings
         if each.kind is FindingKind.SUBTRACTED_NEGATIVE
     ] == [(Figure.INTEREST_EXPENSE.value, date(2025, 10, 1), date(2025, 12, 31), -25 * _M)]
+
+
+def test_a_company_that_prints_interest_as_one_net_line_gets_its_ebit(
+    made_up_report: MadeUpReport,
+) -> None:
+    """ADR 0066: pretax income of 400 and a net interest expense of 100 give an EBIT of 500.
+
+    The report types the line as interest income less interest expense, so
+    as -100. The stored row is traced to both lines.
+    """
+    report = made_up_report(
+        "0001001001-26-000001",
+        date(2026, 2, 20),
+        {2025: {_NET_INTEREST: -100, _PRETAX: 400}},
+        [{}],
+    )
+    mapping = company_mapping((*_ROWS, _states(_PRETAX, Figure.PRETAX_INCOME)), [_ALPHA])
+    company = CompanyReports(1, "Alpha Corp", ((_ALPHA, FoundBy.TICKER),), (report,))
+
+    rows = load_company(company, mapping, 1, 1)
+
+    assert [
+        (each.first_day, each.last_day, each.amount // _M, each.found_as)
+        for each in rows.figures
+        if each.figure == Figure.EBIT.value
+    ] == [(date(2025, 1, 1), date(2025, 12, 31), 500, FoundAs.WORKED_OUT)]
+    tag_of = {fact.fact_id: fact.tag for fact in rows.facts}
+    assert sorted(
+        tag_of[each.fact_id] for each in rows.sources if each.figure == Figure.EBIT.value
+    ) == sorted([_NET_INTEREST, _PRETAX])

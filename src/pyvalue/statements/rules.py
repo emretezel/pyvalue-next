@@ -15,7 +15,9 @@ shortest period that every input's rows add up to.
 
 - `gross_profit`: `revenue` less `cost_of_revenue`.
 - `ebit`: `pretax_income` plus `interest_expense` less `interest_income`,
-  where all three are there.
+  where all three are there. Where that gives nothing, `pretax_income` plus
+  `net_interest_expense`, which is the same figure for a company that prints
+  interest as one net line (ADR 0066).
 - `total_equity`: `equity` plus `minority_interest`, none where absent. A
   company without minority shareholders prints one equity line, the parent's
   and the group's at once (the author's choice of 2026-12-07, ADR 0056).
@@ -28,8 +30,9 @@ shortest period that every input's rows add up to.
   the same amount.
 
 An absent line counts as none only on the balance sheet, whose lines add up
-to its totals. Pretax income gets no rule: net income plus tax is wrong for a
-company with a discontinued business.
+to its totals: interest income a report does not print is not none, so
+interest expense alone gives no EBIT. Pretax income gets no rule: net income
+plus tax is wrong for a company with a discontinued business.
 
 Author: Emre Tezel
 """
@@ -43,6 +46,9 @@ from pyvalue.statements.periods import Row
 
 # The figures of one period: what a rule reads.
 type Period = Mapping[Figure, Row]
+
+# A rule: the row it makes from the figures of one period, or None.
+type Rule = Callable[[Period], Row | None]
 
 _DAY: timedelta = timedelta(days=1)
 
@@ -75,6 +81,20 @@ def _ebit(period: Period) -> Row | None:
         + period[Figure.INTEREST_EXPENSE].value
         - period[Figure.INTEREST_INCOME].value
     )
+    return _worked(period, value, inputs)
+
+
+def _ebit_from_net_interest(period: Period) -> Row | None:
+    """EBIT of a company that prints interest as one net line: pretax income plus that line.
+
+    Net interest expense is interest expense less interest income, so this
+    is the same figure. A net line that is income is a negative expense, and
+    is taken off.
+    """
+    inputs = (Figure.PRETAX_INCOME, Figure.NET_INTEREST_EXPENSE)
+    if any(each not in period for each in inputs):
+        return None
+    value = period[Figure.PRETAX_INCOME].value + period[Figure.NET_INTEREST_EXPENSE].value
     return _worked(period, value, inputs)
 
 
@@ -121,7 +141,7 @@ def _total_debt(period: Period) -> Row | None:
     return _worked(period, value, (Figure.SHORT_TERM_DEBT, Figure.LONG_TERM_DEBT))
 
 
-def _copy(source: Figure) -> Callable[[Period], Row | None]:
+def _copy(source: Figure) -> Rule:
     """Return a rule that takes one figure's amount where only it is there."""
 
     def rule(period: Period) -> Row | None:
@@ -133,7 +153,7 @@ def _copy(source: Figure) -> Callable[[Period], Row | None]:
 
 
 # The rules, in the order they run: the figure each makes, and how.
-RULES: tuple[tuple[Figure, Callable[[Period], Row | None]], ...] = (
+RULES: tuple[tuple[Figure, Rule], ...] = (
     (Figure.GROSS_PROFIT, _gross_profit),
     (Figure.EBIT, _ebit),
     # Before total liabilities, which reads it.
@@ -145,13 +165,21 @@ RULES: tuple[tuple[Figure, Callable[[Period], Row | None]], ...] = (
     (Figure.NET_INCOME_TO_PARENT, _copy(Figure.NET_INCOME)),
 )
 
+# A figure's second way. It is tried only after the rules above have run over
+# every period, so it fills the periods they left and never takes one from
+# them: a quarter that has the net interest line does not take the year from
+# a company that prints interest income once a year (ADR 0066).
+SECOND_WAYS: tuple[tuple[Figure, Rule], ...] = ((Figure.EBIT, _ebit_from_net_interest),)
+
 
 def work_out(rows: Mapping[Figure, Sequence[Row]]) -> dict[Figure, tuple[Row, ...]]:
     """Work out, period by period, every figure a rule gives and no tag stated.
 
     The periods are those of the company's rows, of any figure, taken from
     the shortest. For each, a figure is read as its row for that period, or
-    as the sum of its rows that make the period up (ADR 0065).
+    as the sum of its rows that make the period up (ADR 0065). The rules run
+    over every period first, then the second ways over every period
+    (ADR 0066).
 
     Args:
         rows: A company's rows of every figure.
@@ -177,26 +205,35 @@ def work_out(rows: Mapping[Figure, Sequence[Row]]) -> dict[Figure, tuple[Row, ..
         figure: list(figure_rows) for figure, figure_rows in rows.items()
     }
     worked: dict[Figure, list[Row]] = {}
-    for first_day, last_day in sorted(periods, key=_shortest_first):
+    ordered = sorted(periods, key=_shortest_first)
+    # What each period reads: beside its own rows, every figure whose rows
+    # make it up. The sums rest on the rows the pass was given, never on one
+    # it worked out, so they are the same whatever the rules go on to make.
+    for first_day, last_day in ordered:
+        if first_day is None:
+            continue
         period = periods[(first_day, last_day)]
-        if first_day is not None:
-            for figure, starts in by_first_day.items():
-                if figure not in period:
-                    total = _added_up(starts, first_day, last_day)
-                    if total is not None:
-                        period[figure] = total
-        for figure, rule in RULES:
-            # A figure is there for a period when one of its rows covers any
-            # of it: a stated year of gross profit beside quarters of revenue
-            # leaves no quarter of gross profit to work out, and four
-            # worked-out quarters of EBIT leave no year to work out on top.
-            if figure in period or _covered(there.get(figure, ()), first_day, last_day):
-                continue
-            made = rule(period)
-            if made is not None:
-                period[figure] = made
-                there.setdefault(figure, []).append(made)
-                worked.setdefault(figure, []).append(made)
+        for figure, starts in by_first_day.items():
+            if figure not in period:
+                total = _added_up(starts, first_day, last_day)
+                if total is not None:
+                    period[figure] = total
+    for rules in (RULES, SECOND_WAYS):
+        for first_day, last_day in ordered:
+            period = periods[(first_day, last_day)]
+            for figure, rule in rules:
+                # A figure is there for a period when one of its rows covers
+                # any of it: a stated year of gross profit beside quarters of
+                # revenue leaves no quarter of gross profit to work out, four
+                # worked-out quarters of EBIT leave no year to work out on
+                # top, and a year of EBIT leaves no quarter to a second way.
+                if figure in period or _covered(there.get(figure, ()), first_day, last_day):
+                    continue
+                made = rule(period)
+                if made is not None:
+                    period[figure] = made
+                    there.setdefault(figure, []).append(made)
+                    worked.setdefault(figure, []).append(made)
     return {
         figure: tuple(sorted(found, key=lambda row: row.last_day))
         for figure, found in worked.items()

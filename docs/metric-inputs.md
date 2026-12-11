@@ -42,7 +42,7 @@ How to read the tables:
 | `cost_of_revenue` | The cost of the goods and services sold, as the company prints it. Absent where it prints no cost of sales (choice 9) | Stated |
 | `gross_profit` | Revenue less cost of revenue | Stated; else worked out as revenue less cost of revenue |
 | `operating_income` | The operating line the company prints. Never worked out (choice 3) | Stated |
-| `ebit` | Earnings before interest and tax | Worked out as pretax income plus interest expense less interest income |
+| `ebit` | Earnings before interest and tax | Worked out as pretax income plus interest expense less interest income; where those are not all there, as pretax income plus net interest expense (ADR 0066) |
 | `interest_expense` | Interest charged on debt in the period | Stated |
 | `interest_income` | Interest earned on cash and investments. Never a wider line that holds dividends, gains or other income (ADR 0056) | Stated |
 | `net_interest_expense` | Interest expense less interest income, where a company prints only the net figure. Never the cash paid for interest (ADR 0056). Read only from a line of the income statement: in a note the tag is often another interest line (ADR 0060) | Stated |

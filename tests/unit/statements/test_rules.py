@@ -1,8 +1,9 @@
-"""Tests for ``pyvalue.statements.rules``: the second pass (ADR 0049, ADR 0055, ADR 0065).
+"""Tests for ``pyvalue.statements.rules``: the second pass (ADR 0049, ADR 0055, ADR 0065, ADR 0066).
 
 The real figures are those ADR 0049 quotes: IBM's EBIT of 2025, Amazon's
 total liabilities on 31 December 2025. The made-up year of quarters is ADR
-0065's own example.
+0065's own example, and the companies that print interest as one net line
+are ADR 0066's.
 
 Author: Emre Tezel
 """
@@ -49,7 +50,11 @@ def test_ebit_is_pretax_income_plus_interest_expense_less_interest_income() -> N
 
 
 def test_ebit_needs_all_three() -> None:
-    """A report that states no interest income gives no EBIT (ADR 0048's weak spot)."""
+    """A report that states no interest income gives no EBIT (ADR 0048's weak spot).
+
+    It is ADR 0066's company 2: interest income that is not printed is never
+    read as none.
+    """
     worked = work_out(
         {Figure.PRETAX_INCOME: _flow(10_328, 1), Figure.INTEREST_EXPENSE: _flow(1, 2)}
     )
@@ -272,8 +277,111 @@ def test_a_stated_quarter_inside_the_year_leaves_no_year_to_work_out() -> None:
     assert Figure.GROSS_PROFIT not in worked
 
 
-# The figures the strategy draws: the inputs of the two rules for a period,
-# the two figures themselves, and one that only adds periods.
+@pytest.mark.parametrize(
+    ("net_interest", "ebit"),
+    [(6, 106), (-6, 94)],
+    ids=["net interest expense", "net interest income"],
+)
+def test_ebit_is_pretax_income_plus_the_net_interest_line_where_that_is_all_a_company_prints(
+    net_interest: int, ebit: int
+) -> None:
+    """ADR 0066's company 1: a net line that is income is a negative expense."""
+    worked = work_out(
+        {
+            Figure.PRETAX_INCOME: _flow(100, 1),
+            Figure.NET_INTEREST_EXPENSE: _flow(net_interest, 2),
+        }
+    )
+
+    assert worked[Figure.EBIT] == (Row(_FIRST, _LAST, ebit, "USD", FoundAs.WORKED_OUT, (1, 2)),)
+
+
+def test_the_first_way_to_ebit_wins_where_all_three_are_there() -> None:
+    """ADR 0066's company 3: 100 + 10 - 4, although its net line of 7 would give 107."""
+    worked = work_out(
+        {
+            Figure.PRETAX_INCOME: _flow(100, 1),
+            Figure.INTEREST_EXPENSE: _flow(10, 2),
+            Figure.INTEREST_INCOME: _flow(4, 3),
+            Figure.NET_INTEREST_EXPENSE: _flow(7, 4),
+        }
+    )
+
+    assert worked[Figure.EBIT] == (Row(_FIRST, _LAST, 106, "USD", FoundAs.WORKED_OUT, (1, 2, 3)),)
+
+
+def test_the_net_interest_line_in_another_currency_gives_no_ebit() -> None:
+    """The second way mixes no currencies either."""
+    worked = work_out(
+        {
+            Figure.PRETAX_INCOME: _flow(100, 1),
+            Figure.NET_INTEREST_EXPENSE: _flow(6, 2, currency="EUR"),
+        }
+    )
+
+    assert Figure.EBIT not in worked
+
+
+def test_a_quarter_with_the_net_line_does_not_take_the_year_from_the_first_way() -> None:
+    """Interest income once a year, the net line by quarter: the year stays the first way's.
+
+    The quarters are the shorter periods, and only the second way can make
+    them. It runs after the first way has run over every period (ADR 0066).
+    """
+    worked = work_out(
+        {
+            Figure.PRETAX_INCOME: _quarterly((100, 110, 120, 130), 1),
+            Figure.INTEREST_EXPENSE: _quarterly((10, 10, 10, 10), 5),
+            Figure.INTEREST_INCOME: _flow(8, 9),
+            Figure.NET_INTEREST_EXPENSE: _quarterly((8, 8, 8, 9), 10),
+        }
+    )
+
+    assert worked[Figure.EBIT] == (
+        Row(_FIRST, _LAST, 492, "USD", FoundAs.WORKED_OUT, (1, 2, 3, 4, 5, 6, 7, 8, 9)),
+    )
+
+
+def test_the_second_way_fills_the_periods_the_first_way_left() -> None:
+    """Interest income printed for the first quarter only: the other three rest on the net line."""
+    worked = work_out(
+        {
+            Figure.PRETAX_INCOME: _quarterly((100, 110, 120, 130), 1),
+            Figure.INTEREST_EXPENSE: _quarterly((10, 10, 10, 10), 5),
+            Figure.INTEREST_INCOME: (_quarterly((2, 0, 0, 0), 9)[0],),
+            Figure.NET_INTEREST_EXPENSE: _quarterly((8, 9, 10, 11), 13),
+        }
+    )
+
+    assert worked[Figure.EBIT] == tuple(
+        Row(first, last, value, "USD", FoundAs.WORKED_OUT, facts)
+        for (first, last), value, facts in zip(
+            _QUARTERS,
+            (100 + 10 - 2, 110 + 9, 120 + 10, 130 + 11),
+            ((1, 5, 9), (2, 14), (3, 15), (4, 16)),
+            strict=True,
+        )
+    )
+
+
+def test_the_net_line_stated_for_the_year_gives_ebit_for_the_year() -> None:
+    """ADR 0065 holds for the second way: four quarters of pretax income, the net line once."""
+    worked = work_out(
+        {
+            Figure.PRETAX_INCOME: _quarterly((100, 110, 120, 130), 1),
+            Figure.NET_INTEREST_EXPENSE: _flow(24, 5),
+        }
+    )
+
+    assert worked[Figure.EBIT] == (
+        Row(_FIRST, _LAST, 484, "USD", FoundAs.WORKED_OUT, (1, 2, 3, 4, 5)),
+    )
+
+
+# The figures the strategy draws: the inputs of the rules for a period, the
+# two figures themselves, and one that only adds periods. A row's facts are
+# numbered by its figure's place here, so they tell which figures a
+# worked-out row rests on.
 _DRAWN: tuple[Figure, ...] = (
     Figure.REVENUE,
     Figure.COST_OF_REVENUE,
@@ -283,6 +391,7 @@ _DRAWN: tuple[Figure, ...] = (
     Figure.DIVIDENDS_PAID,
     Figure.GROSS_PROFIT,
     Figure.EBIT,
+    Figure.NET_INTEREST_EXPENSE,
 )
 
 
@@ -326,11 +435,16 @@ def _read(rows: Mapping[Figure, Sequence[Row]], figure: Figure, period: Row) -> 
     return sum(row.value for row in inside)
 
 
+def _rests_on(row: Row, figure: Figure) -> bool:
+    """Say whether a worked-out row rests on a fact of a drawn figure."""
+    return any(fact // 10 == _DRAWN.index(figure) for fact in row.facts)
+
+
 @given(_companies())
 def test_worked_out_rows_never_overlap_and_are_what_their_inputs_add_up_to(
     rows: dict[Figure, tuple[Row, ...]],
 ) -> None:
-    """ADR 0065: whatever lengths the rows have."""
+    """ADR 0065 and ADR 0066: whatever lengths the rows have, and whichever way made EBIT."""
     worked = work_out(rows)
 
     assert set(worked) <= {Figure.GROSS_PROFIT, Figure.EBIT}
@@ -344,11 +458,42 @@ def test_worked_out_rows_never_overlap_and_are_what_their_inputs_add_up_to(
             rows, Figure.COST_OF_REVENUE, row
         )
     for row in worked.get(Figure.EBIT, ()):
-        assert row.value == (
-            _read(rows, Figure.PRETAX_INCOME, row)
-            + _read(rows, Figure.INTEREST_EXPENSE, row)
-            - _read(rows, Figure.INTEREST_INCOME, row)
-        )
+        if _rests_on(row, Figure.NET_INTEREST_EXPENSE):
+            assert row.value == _read(rows, Figure.PRETAX_INCOME, row) + _read(
+                rows, Figure.NET_INTEREST_EXPENSE, row
+            )
+        else:
+            assert row.value == (
+                _read(rows, Figure.PRETAX_INCOME, row)
+                + _read(rows, Figure.INTEREST_EXPENSE, row)
+                - _read(rows, Figure.INTEREST_INCOME, row)
+            )
+
+
+@given(_companies())
+def test_the_second_way_to_ebit_takes_no_period_from_the_first(
+    rows: dict[Figure, tuple[Row, ...]],
+) -> None:
+    """ADR 0066: what the first way gives does not depend on the net line being read.
+
+    With the net line's rows under the name of a figure no rule reads, the
+    periods are the same and only the first way can make EBIT. Every row it
+    makes then is made with the net line too, and whatever else is made
+    rests on the net line.
+    """
+    renamed: dict[Figure, tuple[Row, ...]] = {
+        (Figure.CAPITAL_EXPENDITURE if figure is Figure.NET_INTEREST_EXPENSE else figure): given
+        for figure, given in rows.items()
+    }
+
+    first_way = work_out(renamed).get(Figure.EBIT, ())
+    both_ways = work_out(rows).get(Figure.EBIT, ())
+
+    assert all(row in both_ways for row in first_way)
+    assert not any(_rests_on(row, Figure.NET_INTEREST_EXPENSE) for row in first_way)
+    assert all(
+        _rests_on(row, Figure.NET_INTEREST_EXPENSE) for row in both_ways if row not in first_way
+    )
 
 
 @given(_companies())
