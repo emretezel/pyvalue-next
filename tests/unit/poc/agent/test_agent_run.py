@@ -1,0 +1,258 @@
+"""Tests for the agent's ``run`` and ``output``: the fixer over a company, and its files.
+
+The model is a stand-in, and the company is Alpha Corp, made up by hand: its
+capital expenditure is under a tag of its own in 2025. The stand-in knows
+that one answer and cannot tell any other.
+
+Author: Emre Tezel
+"""
+
+from collections.abc import Callable, Sequence
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from typing import Protocol
+
+import pytest
+
+from pyvalue.poc.agent.conversation import Model, Reply, ToolCall, ToolResult, Usage
+from pyvalue.poc.agent.fixer import Verdict
+from pyvalue.poc.agent.ledger import LEDGER_FILE, Ledger
+from pyvalue.poc.agent.model import OPUS, cost
+from pyvalue.poc.agent.output import OUTCOMES_FILE, REVIEW_FILE, rows_text
+from pyvalue.poc.agent.run import RUNS_FOLDER, FixOutcome, fix_companies
+from pyvalue.poc.filings import CompanyFilings, Report
+from pyvalue.poc.mapping import PlainMapping, Term
+from pyvalue.poc.overrides import ROWS_FILE, AgentRow, RowKind, read_rows
+from pyvalue.statements.figures import Figure
+
+type PocYear = Callable[..., list[Report]]
+type PocFilings = Callable[[Sequence[Report]], CompanyFilings]
+
+_REVENUE: str = "us-gaap:Revenues"
+_CAPEX: str = "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment"
+_OWN_CAPEX: str = "alph:PurchasesOfEquipment"
+_USAGE = Usage(input=1_000, output=100)
+_TODAY = date(2026, 12, 17)
+
+
+class _Scripted(Model, Protocol):
+    """What the ``scripted`` fixture makes: a model that also keeps what it was sent."""
+
+    sent: list[str | tuple[ToolResult, ...]]
+
+
+def _play(opening: str, turn: int, sent: str | Sequence[ToolResult]) -> Reply:
+    """Answer the case of capital expenditure with its row, and no other case."""
+    capex = "Figure: capital_expenditure." in opening
+    arguments: dict[str, object] = {
+        "answer": "rows" if capex else "cannot_tell",
+        "rows": [
+            {
+                "figure": "capital_expenditure",
+                "kind": "read_as",
+                "tags": [{"tag": _OWN_CAPEX, "sign": "+"}],
+                "since": "2025-01-01",
+                "until": "",
+            }
+        ]
+        if capex
+        else [],
+        "label": "Purchases of equipment" if capex else "",
+        "filing": "0001001001-26-010100" if capex else "",
+        "reason": "its own line from 2025" if capex else "the report prints no such line I can see",
+    }
+    return Reply("", (ToolCall("call", "submit", arguments),), "tool_use", _USAGE)
+
+
+@pytest.fixture
+def alpha(
+    poc_year: PocYear, poc_filings: PocFilings, monkeypatch: pytest.MonkeyPatch
+) -> CompanyFilings:
+    """Put Alpha's made-up reports in place of what a run reads from disk."""
+    filings = poc_filings(
+        [
+            *poc_year(2024, {_REVENUE: (100, 200, 300, 400), _CAPEX: (5, 10, 15, 20)}),
+            *poc_year(2025, {_REVENUE: (100, 200, 300, 400), _OWN_CAPEX: (6, 12, 18, 24)}),
+        ]
+    )
+    monkeypatch.setattr(
+        "pyvalue.poc.agent.run.read_companies", lambda sources, companies, progress: (filings,)
+    )
+    return filings
+
+
+def _run(
+    tmp_path: Path,
+    model: Model,
+    poc_mapping: PlainMapping,
+    *,
+    run: str = "trial",
+    limit: Decimal = Decimal(60),
+    progress: Callable[[int, int], None] | None = None,
+) -> tuple[FixOutcome, Ledger]:
+    """Run the fixer over Alpha with a model."""
+    ledger = Ledger(tmp_path / LEDGER_FILE, limit)
+    outcome = fix_companies(
+        tmp_path / "sources",
+        tmp_path,
+        model,
+        ledger,
+        run=run,
+        today=_TODAY,
+        settings="effort=medium",
+        mapping=poc_mapping,
+        cases_progress=progress,
+    )
+    return outcome, ledger
+
+
+def test_every_case_is_worked_and_the_rows_code_keeps_are_written_at_once(
+    tmp_path: Path,
+    alpha: CompanyFilings,
+    poc_mapping: PlainMapping,
+    scripted: Callable[..., _Scripted],
+) -> None:
+    """One case has an answer code keeps; the others go to a person."""
+    progress: list[tuple[int, int]] = []
+
+    outcome, ledger = _run(
+        tmp_path,
+        scripted(_play),
+        poc_mapping,
+        progress=lambda done, of: progress.append((done, of)),
+    )
+
+    worked = len(outcome.worked)
+    assert worked == outcome.cases_before > 1
+    assert outcome.verdicts == {Verdict.KEPT: 1, Verdict.CANNOT_TELL: worked - 1}
+    assert outcome.rows_kept == 1
+    assert outcome.cases_after == outcome.cases_before - 1
+    assert outcome.asked == worked
+    assert not outcome.stopped_for_money
+    assert progress[-1] == (worked, worked)
+    # One request a case, each in the ledger.
+    assert outcome.spent == ledger.spent == worked * cost(OPUS, _USAGE)
+    # The row is in the run's file, with who decided it, when and on what.
+    (stored,) = read_rows(outcome.run_dir / ROWS_FILE)
+    assert outcome.run_dir == tmp_path / RUNS_FOLDER / "trial"
+    assert stored.row == AgentRow(
+        Figure.CAPITAL_EXPENDITURE, RowKind.READ_AS, (Term(_OWN_CAPEX, 1),), date(2025, 1, 1)
+    )
+    assert (stored.company, stored.number, stored.case) == (
+        "Alpha",
+        "0000001001",
+        "0000001001-capital_expenditure",
+    )
+    assert (stored.decided_by, stored.decided_on, stored.label) == (
+        OPUS,
+        _TODAY,
+        "Purchases of equipment",
+    )
+
+
+def test_a_run_writes_every_case_the_cases_for_a_person_and_the_figures_after(
+    tmp_path: Path,
+    alpha: CompanyFilings,
+    poc_mapping: PlainMapping,
+    scripted: Callable[..., _Scripted],
+) -> None:
+    """Under the run's own folder, so that runs on several models can be compared."""
+    outcome, _ = _run(tmp_path, scripted(_play), poc_mapping)
+
+    every = (outcome.run_dir / OUTCOMES_FILE).read_text(encoding="utf-8").splitlines()
+    review = (outcome.run_dir / REVIEW_FILE).read_text(encoding="utf-8").splitlines()
+    assert (outcome.outcomes, outcome.review) == (
+        outcome.run_dir / OUTCOMES_FILE,
+        outcome.run_dir / REVIEW_FILE,
+    )
+    assert len(every) == 1 + len(outcome.worked)
+    assert len(review) == len(outcome.worked)
+    kept = next(line for line in every if ",kept," in line)
+    assert kept.startswith(
+        "Alpha,0000001001,capital_expenditure,kept,claude-opus-5-5,"
+        "capital_expenditure read_as +alph:PurchasesOfEquipment [2025-01-01..],"
+        "Purchases of equipment,0001001001-26-010100,its own line from 2025,,1,1000,100,0,0,"
+    )
+    assert not any(",kept," in line for line in review)
+    assert all(
+        ",cannot_tell,the report prints no such line I can see," in line for line in review[1:]
+    )
+    # The figures with the row: capital expenditure of 2025 is there.
+    years = outcome.files.years.read_text(encoding="utf-8")
+    assert "Alpha,0000001001,capital_expenditure,fiscal_year,2025-12-31,24000000,USD,4," in years
+    assert outcome.files.years.parent == outcome.run_dir
+
+
+def test_a_second_run_of_the_same_name_asks_nothing_and_spends_nothing(
+    tmp_path: Path,
+    alpha: CompanyFilings,
+    poc_mapping: PlainMapping,
+    scripted: Callable[..., _Scripted],
+) -> None:
+    """The kept row is applied, and every other case is read from its saved answer."""
+    first, _ = _run(tmp_path, scripted(_play), poc_mapping)
+    written = (first.run_dir / ROWS_FILE).read_bytes()
+    again = scripted(_play)
+
+    second, ledger = _run(tmp_path, again, poc_mapping)
+
+    assert again.sent == []
+    assert (second.asked, second.spent) == (0, Decimal(0))
+    assert ledger.spent == first.spent
+    # The case that was mended is no case any more; the others end as before.
+    assert second.verdicts == {Verdict.CANNOT_TELL: len(first.worked) - 1}
+    assert all(each.outcome.saved for each in second.worked)
+    assert (second.run_dir / ROWS_FILE).read_bytes() == written
+    assert second.cases_after == first.cases_after
+
+
+def test_a_run_of_another_name_starts_from_no_row(
+    tmp_path: Path,
+    alpha: CompanyFilings,
+    poc_mapping: PlainMapping,
+    scripted: Callable[..., _Scripted],
+) -> None:
+    """Another model's run does not see this one's rows or answers."""
+    _run(tmp_path, scripted(_play), poc_mapping, run="first")
+
+    other, _ = _run(tmp_path, scripted(_play), poc_mapping, run="second")
+
+    assert other.asked == len(other.worked)
+    assert other.verdicts[Verdict.KEPT] == 1
+
+
+def test_a_run_stops_asking_when_the_ledger_is_at_its_limit(
+    tmp_path: Path,
+    alpha: CompanyFilings,
+    poc_mapping: PlainMapping,
+    scripted: Callable[..., _Scripted],
+) -> None:
+    """One request fits below the limit; the cases after it are left, and the run says so."""
+    outcome, ledger = _run(tmp_path, scripted(_play), poc_mapping, limit=Decimal("0.001"))
+
+    assert outcome.stopped_for_money
+    assert len(outcome.worked) == 1
+    assert ledger.spent == cost(OPUS, _USAGE)
+    assert outcome.cases_after >= outcome.cases_before - 1
+
+
+def test_rows_are_written_for_a_person_with_their_tags_and_days() -> None:
+    """One line per answer in the files of a run."""
+    rows = [
+        AgentRow(
+            Figure.INTEREST_EXPENSE,
+            RowKind.READ_AS,
+            (Term("alph:InterestCost", -1), Term("us-gaap:InterestExpense", 1)),
+            date(2022, 1, 1),
+            date(2024, 12, 31),
+        ),
+        AgentRow(Figure.GROSS_PROFIT, RowKind.NOT_PRINTED),
+        AgentRow(Figure.CASH, RowKind.AS_LOADED, until=date(2019, 12, 31)),
+    ]
+
+    assert rows_text(rows) == (
+        "interest_expense read_as -alph:InterestCost +us-gaap:InterestExpense "
+        "[2022-01-01..2024-12-31]; gross_profit not_printed; cash as_loaded [..2019-12-31]"
+    )
+    assert rows_text([]) == ""

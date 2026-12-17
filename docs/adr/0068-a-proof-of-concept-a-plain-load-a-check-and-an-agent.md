@@ -1,6 +1,6 @@
 # ADR 0068: A proof of concept: a plain load, a check, and an agent that repairs what the check finds
 
-- Status: Accepted. Decided by the author on 2026-12-17, in the planning of that day. The screen's document, the reader of labels, the plain load and the check were built the same day; the agent is not built yet. Three points were made more exact while building, and are listed under "Changed while it was built".
+- Status: Accepted. Decided by the author on 2026-12-17, in the planning of that day. The screen's document, the reader of labels, the plain load, the check and the agent were built the same day. The agent has not been run on a model yet: that needs a sign-in for the Claude API. Three points were made more exact while building, and are listed under "Changed while it was built".
 - Date: 2026-12-17
 - Goes with: ADR 0038 (agents on the Claude API, the ledger, the limit), ADR 0040, ADR 0048, ADR 0050.
 - Leaves as they are: ADR 0049 to ADR 0066. The statements load, its rules, its tables and `mapping.csv` are not changed by this record.
@@ -120,6 +120,8 @@ Two points of earlier records hold as they are: an answer rests on a line of a r
 - **The loop is written here**, about forty lines. The ledger, the limits and the stop at `submit` are what the SDK's documentation gives a hand-written loop for. The SDK's own retries and typed errors are used.
 - **A stand-in for the model in every test.** The loop takes the model as a parameter, so no test makes a request.
 - **Saved answers and a ledger** (ADR 0038). Every call is recorded with its tokens and cost. A case already answered, for the same inputs, prompt and model, is not asked again.
+- **No other model answers in a model's place.** The API can pass a request that a model declines to another model. The trial compares models, so a reply from another one would spoil the measure: a declined request ends its case as not settled, and is counted.
+- **A run has a folder of its own**, `data/poc/runs/<name>`, with its rows, its saved answers, every case and the figures after. The ledger is one file for all runs, so the limit cannot be spent twice. A run of the same name goes on where it stopped.
 - **The model is a setting.** Built on Claude Opus 5.5 as the reference, so that a failure is the design's. Then the same cases on Claude Sonnet 5.5 and Claude Haiku 5.5. Prices of 2026-12-17 per million tokens, in and out: $4 and $20, $2 and $10, $0.10 and $0.50.
 
 ### What the trial measures
@@ -137,6 +139,7 @@ Two points of earlier records hold as they are: an answer rests on a line of a r
 | | |
 |---|---|
 | The code | One new package, `pyvalue.poc`. It calls `pyvalue.sources` (the readers of a saved report) and `pyvalue.statements` (the figures' names, the quarter arithmetic, the pure checks). The command line calls it. Of `pyvalue.db` it uses the name of how a row was found, which the quarter arithmetic takes, and it opens no database |
+| The agent | `pyvalue.poc.agent`: the conversation in records no library owns, the one module that asks a model, the ledger, the bounded loop, what the agent is shown, its five tools, its prompt, one case from start to finish, the saved answers, the run and its files |
 | The second door to the network | `pyvalue.poc.agent.model` is the only module that imports Anthropic's library. It asks a model and downloads nothing. `pyvalue.sources.http` stays the only module that downloads (ADR 0047). A test holds both |
 | What it writes | Only under `data/poc/`: the figures, the cases, the agent's rows, the review list, the saved answers and the ledger. No table, no migration |
 | What it adds elsewhere | A reader of the printed labels in `pyvalue.sources.xbrl`, which the load does not call |

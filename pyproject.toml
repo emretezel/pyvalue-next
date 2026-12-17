@@ -15,14 +15,18 @@ requires-python = ">=3.14"
 authors = [{ name = "Emre Tezel" }]
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-# No runtime dependencies yet: everything built so far uses the standard
-# library. Add each dependency here when its first import lands.
+# Add each dependency here when its first import lands. Everything else
+# built so far uses the standard library.
 #
 # Everything declared here and in the extras below is a compatibility range,
 # not a pin. The exact versions the project is tested with, transitive
 # dependencies included, live in uv.lock. After changing a requirement, run
 # `uv lock` and commit the regenerated lock in the same change.
-dependencies = []
+dependencies = [
+    # Anthropic's library, for the agent of the proof of concept (ADR 0038,
+    # ADR 0068). One module imports it: pyvalue.poc.agent.model.
+    "anthropic>=1.0",
+]
 
 [project.optional-dependencies]
 dev = [

@@ -163,6 +163,11 @@ def test_a_repository_is_named_after_its_table() -> None:
 _NETWORK_LIBRARIES: frozenset[str] = frozenset({"urllib.request", "http.client", "socket"})
 _THE_MODULE_THAT_DOWNLOADS: Path = _SOURCE / "sources" / "http.py"
 
+# The library that asks a model. One other module may import it: it asks a
+# model and downloads nothing (ADR 0068).
+_MODEL_LIBRARY: str = "anthropic"
+_THE_MODULE_THAT_ASKS_A_MODEL: Path = _SOURCE / "poc" / "agent" / "model.py"
+
 # Which package may call which. An arrow is added here on purpose and never as
 # a side effect of a change elsewhere: a new one is a decision (ADR 0047). The
 # statements load calls the database and the sources, as the universe load
@@ -242,6 +247,25 @@ def test_only_one_module_imports_the_network_libraries() -> None:
 
     assert offenders == [], (
         f"a network library is imported outside pyvalue.sources.http: {offenders}"
+    )
+
+
+def test_only_one_module_imports_anthropics_library() -> None:
+    """One module asks a model: every request to the Claude API goes through it (ADR 0068)."""
+    offenders = [
+        str(module.relative_to(_REPO_ROOT))
+        for module in sorted(_SOURCE.rglob("*.py"))
+        if module != _THE_MODULE_THAT_ASKS_A_MODEL
+        and any(name.split(".")[0] == _MODEL_LIBRARY for name in _imported_names(module))
+    ]
+
+    assert offenders == [], (
+        f"{_MODEL_LIBRARY} is imported outside pyvalue.poc.agent.model: {offenders}"
+    )
+    # Guard the guard: the module that asks a model must be seen importing it.
+    assert any(
+        name.split(".")[0] == _MODEL_LIBRARY
+        for name in _imported_names(_THE_MODULE_THAT_ASKS_A_MODEL)
     )
 
 

@@ -11,7 +11,7 @@ import hashlib
 import shutil
 import sqlite3
 import urllib.request
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from datetime import date
 from pathlib import Path
 
@@ -19,6 +19,7 @@ import pytest
 
 from pyvalue.db import Database, migrate
 from pyvalue.db.connection import connect
+from pyvalue.poc.agent.conversation import Conversation, Reply, ToolResult, ToolSpec
 from pyvalue.poc.filings import Company, CompanyFilings, Report, as_read
 from pyvalue.poc.mapping import PlainMapping, Reading, Term
 from pyvalue.sources.sec import PrintedReport, SavedReport, Statement, StatementKind
@@ -320,11 +321,12 @@ def _facts(columns: Columns) -> list[Fact]:
     ]
 
 
-def _kind(fact: Fact) -> StatementKind:
+def _kind(fact: Fact, on_cash_flow: Collection[str]) -> StatementKind:
     """Say which statement a made-up line stands on."""
     if fact.start is None:
         return StatementKind.BALANCE_SHEET
-    return StatementKind.CASH_FLOW if fact.tag in _ON_CASH_FLOW else StatementKind.INCOME
+    cash_flow = fact.tag in _ON_CASH_FLOW or fact.tag in on_cash_flow
+    return StatementKind.CASH_FLOW if cash_flow else StatementKind.INCOME
 
 
 @pytest.fixture
@@ -333,7 +335,9 @@ def poc_report() -> PocReport:
 
     Every tag of ``columns`` is a line of a statement: a balance on the
     balance sheet, a cash-flow tag on the cash-flow statement, anything else
-    on the income statement. What ``notes`` states is on no statement.
+    on the income statement. What ``notes`` states is on no statement. A
+    company's own tag stands on the cash-flow statement where ``on_cash_flow``
+    names it.
     """
 
     def build(
@@ -343,11 +347,12 @@ def poc_report() -> PocReport:
         *,
         notes: Columns | None = None,
         labels: Mapping[str, str] | None = None,
+        on_cash_flow: Collection[str] = (),
     ) -> Report:
         shown = _facts(columns)
         tags: dict[StatementKind, dict[str, None]] = {}
         for fact in shown:
-            tags.setdefault(_kind(fact), {})[fact.tag] = None
+            tags.setdefault(_kind(fact, on_cash_flow), {})[fact.tag] = None
         statements = tuple(
             Statement(
                 kind,
@@ -449,3 +454,58 @@ def poc_year(poc_report: PocReport) -> PocYear:
         return reports
 
     return build
+
+
+# --- A stand-in for a model (ADR 0068): no test makes a request --------------------------------
+
+# What a scripted model says: (the opening words of the conversation, the
+# turn from 1, what was sent in this turn) -> its reply.
+type Play = Callable[[str, int, str | Sequence[ToolResult]], Reply]
+
+
+class ScriptedModel:
+    """A model that says what a test wrote for it, and keeps what it was sent.
+
+    Attributes:
+        opened: The system prompt and the tools of each conversation opened.
+        sent: Everything sent, over all conversations, in order.
+    """
+
+    def __init__(self, play: Play, name: str = "claude-opus-5-5") -> None:
+        self.play = play
+        self._name = name
+        self.opened: list[tuple[str, tuple[ToolSpec, ...]]] = []
+        self.sent: list[str | tuple[ToolResult, ...]] = []
+
+    @property
+    def name(self) -> str:
+        """The model's name: one with a price, so that a test can count money."""
+        return self._name
+
+    def open(self, system: str, tools: Sequence[ToolSpec]) -> Conversation:
+        """Open a conversation that follows the script."""
+        self.opened.append((system, tuple(tools)))
+        return _ScriptedConversation(self)
+
+
+class _ScriptedConversation:
+    """One conversation with a scripted model."""
+
+    def __init__(self, model: ScriptedModel) -> None:
+        self._model = model
+        self._opening = ""
+        self._turn = 0
+
+    def send(self, content: str | Sequence[ToolResult]) -> Reply:
+        """Say what the script says for this turn."""
+        if self._turn == 0 and isinstance(content, str):
+            self._opening = content
+        self._turn += 1
+        self._model.sent.append(content if isinstance(content, str) else tuple(content))
+        return self._model.play(self._opening, self._turn, content)
+
+
+@pytest.fixture
+def scripted() -> Callable[..., ScriptedModel]:
+    """Return a function that makes a scripted model from what it is to say."""
+    return ScriptedModel

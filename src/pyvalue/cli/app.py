@@ -9,6 +9,8 @@ Author: Emre Tezel
 import argparse
 import sys
 from collections.abc import Sequence
+from datetime import date
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from pyvalue import __version__
@@ -17,6 +19,16 @@ from pyvalue.config import sec_user_agent
 from pyvalue.db import DEFAULT_DATABASE_PATH, Database, migrate
 from pyvalue.errors import PyvalueError
 from pyvalue.poc import COMPANIES, DEFAULT_POC_DIR, ProblemKind, check_companies
+from pyvalue.poc.agent import (
+    DEFAULT_LIMIT,
+    LEDGER_FILE,
+    OPUS,
+    PRICES,
+    ClaudeModel,
+    Ledger,
+    Verdict,
+    fix_companies,
+)
 from pyvalue.sources import (
     DEFAULT_REPORTS_DIR,
     DEFAULT_SOURCES_DIR,
@@ -248,6 +260,71 @@ def _poc_check(arguments: argparse.Namespace) -> int:
     return 0
 
 
+def _poc_fix(arguments: argparse.Namespace) -> int:
+    """Work the trial's cases with a model, and say what came of it."""
+    effort: str = arguments.effort
+    name: str = arguments.model
+    run: str = arguments.run_name or (name if effort == "medium" else f"{name}-{effort}")
+    chosen = [company for company in COMPANIES if company.name in (arguments.company or [])]
+    ledger = Ledger(DEFAULT_POC_DIR / LEDGER_FILE, arguments.limit_usd)
+    model = ClaudeModel(name, effort)
+    bars = SuccessiveBars(sys.stderr)
+    try:
+        outcome = fix_companies(
+            DEFAULT_SOURCES_DIR,
+            DEFAULT_POC_DIR,
+            model,
+            ledger,
+            run=run,
+            today=date.today(),
+            settings=f"effort={effort}",
+            companies=chosen or COMPANIES,
+            reports_progress=bars.bar("Reports"),
+            cases_progress=bars.bar("Cases  "),
+        )
+    finally:
+        bars.finish()
+
+    ready_before, gates = outcome.gates_before
+    ready_after, _ = outcome.gates_after
+    print(f"Run: {run}, on {name} at effort {effort}")
+    print(f"Cases without any row: {outcome.cases_before:,}")
+    print(f"Cases worked: {len(outcome.worked):,}, of them {outcome.asked:,} asked of the model")
+    for verdict in Verdict:
+        print(f"Cases {verdict.value}: {outcome.verdicts[verdict]:,}")
+    print(f"Rows code kept: {outcome.rows_kept:,}")
+    print(f"Cases left with the rows: {outcome.cases_after:,}")
+    print(
+        f"Gates that can be worked out, of {gates:,}: {ready_before:,} before, "
+        f"{ready_after:,} after"
+    )
+    print(f"Spent in this run: USD {outcome.spent:.2f}")
+    print(f"Spent in all, of the limit of USD {ledger.limit:.2f}: USD {ledger.spent:.2f}")
+    print(f"Every case: {outcome.outcomes}")
+    print(f"Cases for a person: {outcome.review}")
+    print(f"The figures with the rows: {outcome.files.years}")
+    print(f"Time: {outcome.seconds:,.0f} seconds")
+    if outcome.stopped_for_money:
+        print(
+            "pyvalue: error: the run stopped because the money limit was reached; cases are left. "
+            "Run it again with a higher --limit-usd to go on: what was answered is not asked again",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
+
+
+def _dollars(text: str) -> Decimal:
+    """Read a limit in US dollars, which must be above zero."""
+    try:
+        amount = Decimal(text)
+    except InvalidOperation:
+        amount = Decimal(0)
+    if not amount.is_finite() or amount <= 0:
+        raise argparse.ArgumentTypeError(f"'{text}' is not an amount of dollars above zero")
+    return amount
+
+
 def _process_count(text: str) -> int:
     """Read the number of processes that read the reports, which must be at least one."""
     try:
@@ -382,6 +459,57 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     poc_check.set_defaults(run=_poc_check)
+
+    poc_fix = poc_commands.add_parser(
+        "fix",
+        help="give each problem of the trial's companies to a model, and keep the rows that hold",
+        description=(
+            "Load and check the trial's companies, and give each case, one company and one "
+            "figure, to a model of the Claude API. The model looks at the statements as "
+            "printed and answers with rows that name lines and hold no amount; code tries "
+            "each answer and keeps it only when its check holds. A case not settled is "
+            f"listed for a person. Everything is written under {DEFAULT_POC_DIR}/runs/<run>; "
+            f"every request is written to {DEFAULT_POC_DIR / LEDGER_FILE}, and no request is "
+            "made once that file reaches the limit. Running it again with the same run name "
+            "goes on where it stopped and asks nothing twice. It needs credentials for the "
+            "Claude API: a sign-in made with `ant auth login`, or ANTHROPIC_API_KEY."
+        ),
+    )
+    poc_fix.add_argument(
+        "--model",
+        choices=sorted(PRICES),
+        default=OPUS,
+        help=f"the model to ask (default: {OPUS})",
+    )
+    poc_fix.add_argument(
+        "--effort",
+        choices=["low", "medium", "high", "xhigh", "max"],
+        default="medium",
+        help="how much the model spends on a reply (default: medium)",
+    )
+    poc_fix.add_argument(
+        "--run",
+        # Not `run`: that name holds the function every command is run by.
+        dest="run_name",
+        default=None,
+        metavar="NAME",
+        help="the run's name, and its folder (default: the model, with the effort when not medium)",
+    )
+    poc_fix.add_argument(
+        "--limit-usd",
+        type=_dollars,
+        default=DEFAULT_LIMIT,
+        metavar="AMOUNT",
+        help=f"the most the ledger may reach, over all runs (default: {DEFAULT_LIMIT})",
+    )
+    poc_fix.add_argument(
+        "--company",
+        action="append",
+        choices=[company.name for company in COMPANIES],
+        metavar="NAME",
+        help=f"work one company only; may be given more than once (one of: {names})",
+    )
+    poc_fix.set_defaults(run=_poc_fix)
     return parser
 
 

@@ -1,0 +1,201 @@
+"""The fixer's prompt: what the model is told once, and what it is told about a case (ADR 0068).
+
+The system prompt is the same for every case of every company, so it is
+cached after the first request. It says what the work is for, what a row is,
+how an answer is judged, and what each figure means. The case comes after
+it: the company, the figure, what the check found, the figure as loaded, and
+the company's reports.
+
+A change of the system prompt changes what a saved answer was given to, so it
+has a version, which is part of a saved answer's name (ADR 0038).
+
+Author: Emre Tezel
+"""
+
+from collections.abc import Mapping
+
+from pyvalue.poc.agent.tools import Desk
+from pyvalue.poc.agent.views import figure_history, problems_text, reports_list
+from pyvalue.poc.overrides import tags_text
+from pyvalue.statements.figures import Figure
+
+# Changed whenever the system prompt, a tool's description or the case's form
+# changes what the model is told.
+PROMPT_VERSION: str = "1"
+
+# The figures the trial loads, each with its one meaning, in the words of
+# ``docs/metric-inputs.md`` (ADR 0048).
+MEANINGS: Mapping[Figure, str] = {
+    Figure.REVENUE: "Sales to customers, after returns and sales taxes.",
+    Figure.COST_OF_REVENUE: (
+        "The cost of the goods and services sold, as the company prints it. Absent where it "
+        "prints no cost of sales. A line that is only a part of it, such as the cost of "
+        "equipment, is not it."
+    ),
+    Figure.GROSS_PROFIT: (
+        "Revenue less cost of revenue. Printed, or worked out by code from those two."
+    ),
+    Figure.OPERATING_INCOME: (
+        "The operating line the company prints. Never worked out: a company that prints none "
+        "has none."
+    ),
+    Figure.EBIT: (
+        "Earnings before interest and tax. Never read from a tag: code works it out as pretax "
+        "income plus interest expense less interest income, or as pretax income plus net "
+        "interest expense."
+    ),
+    Figure.INTEREST_EXPENSE: "Interest charged on debt in the period. A positive amount.",
+    Figure.INTEREST_INCOME: (
+        "Interest earned on cash and investments. Never a wider line that also holds "
+        "dividends, gains or other income."
+    ),
+    Figure.NET_INTEREST_EXPENSE: (
+        "Interest expense less interest income, where the company prints only the net figure "
+        "on its income statement. Positive when expense is larger. Never the cash paid for "
+        "interest."
+    ),
+    Figure.PRETAX_INCOME: "Profit before income tax.",
+    Figure.INCOME_TAX: "Income tax charged to the period. Negative for a credit.",
+    Figure.NET_INCOME: "Profit of the whole group, the minority shareholders' part included.",
+    Figure.NET_INCOME_TO_PARENT: (
+        "The part of net income that belongs to the parent company's shareholders."
+    ),
+    Figure.OPERATING_CASH_FLOW: "Cash from operating activities.",
+    Figure.DEPRECIATION_AMORTIZATION: (
+        "Depreciation and amortisation, as added back in the cash-flow statement."
+    ),
+    Figure.CAPITAL_EXPENDITURE: (
+        "Cash paid for property, plant and equipment; the combined line where the company "
+        "prints it together with intangible assets. Never the purchase of a business. A "
+        "positive amount."
+    ),
+    Figure.TOTAL_ASSETS: "Total assets.",
+    Figure.CURRENT_ASSETS: "Assets due within a year.",
+    Figure.CASH: (
+        "Cash and cash equivalents, as the balance sheet prints them. With restricted cash "
+        "only where the balance sheet's own cash line includes it."
+    ),
+    Figure.SHORT_TERM_INVESTMENTS: "Securities and deposits due within a year.",
+    Figure.CURRENT_LIABILITIES: "Liabilities due within a year.",
+    Figure.SHORT_TERM_DEBT: (
+        "Borrowings due within a year, the current part of long-term debt included."
+    ),
+    Figure.LONG_TERM_DEBT: (
+        "Borrowings due after a year. A debt note's long-term debt with its current part is not it."
+    ),
+    Figure.TOTAL_DEBT: (
+        "All borrowings. Code works it out as short-term plus long-term debt; read from a tag "
+        "only where the balance sheet prints one total of debt."
+    ),
+    Figure.EQUITY: "Equity that belongs to the parent company's shareholders.",
+    Figure.MINORITY_INTEREST: "Equity that belongs to minority shareholders of subsidiaries.",
+    Figure.TOTAL_EQUITY: "The group's equity, minority interest included.",
+    Figure.LIABILITIES_AND_EQUITY: "The total of liabilities and equity.",
+}
+
+_MEANINGS_TEXT: str = "\n".join(f"- {figure.value}: {text}" for figure, text in MEANINGS.items())
+
+SYSTEM: str = f"""\
+You repair the figures that a value-investing screen reads from companies' financial statements. \
+You work on one case at a time: one company and one figure, where a check has found the figure \
+missing, impossible, contradictory or doubtful.
+
+How the figures are made
+Code reads every yearly and quarterly report the company filed with the SEC, as tagged data. A \
+plain list says which tags a figure is read from. The list is the same for every company and \
+knows nothing about this one. Code makes one row per quarter, as the difference of two years to \
+date, and adds rows up to fiscal years and to the trailing twelve months. A check then looks at \
+what the screen reads: the ten newest fiscal years and the newest twelve months.
+
+Why you are needed
+The plain list cannot read a label. A company gives a line a tag of its own, moves a line to \
+another tag, states a figure only in a note, or puts a standard tag on a line that means \
+something else. You can read what the company printed, and say how this company's figure is to \
+be read.
+
+What an answer is
+You answer with rows. A row names lines of the company's own reports by their tags. It holds no \
+amount: code computes every amount from the tagged data. There are three kinds of row:
+- read_as: the figure is the sum of the tags named, each added (+) or taken away (-). One tag \
+with - is a figure the company types with the reverse sign. Several tags are parts that add up. \
+A company's own tag is named like any other. Where a report states only some of the tags, those \
+are added.
+- not_printed: the company prints no line with this figure's meaning. The figure then has no \
+amount, which is a true answer: an absent figure is not zero.
+- as_loaded: you looked, and the figure is right as it is loaded. Nothing changes; the row \
+records that the doubt is settled.
+A row holds for the periods that end between its days 'since' and 'until', or for every period \
+where they are empty. Companies change their tags over the years, so look at an old report and \
+a new one, and give a row the years it is true for. A row stands in the plain list's place for \
+its figure in those periods: outside them the plain list is read as before.
+
+How an answer is judged
+Nobody approves a row. Code loads and checks the company again with your rows, and keeps them \
+only when all of this holds:
+1. Every tag has an amount for the company as a whole in some report. A line stated only by a \
+breakdown, such as by business, cannot be read by a row.
+2. The problems of the case are gone. not_printed settles a figure that is absent; as_loaded \
+settles a doubt (off_statement, comes_and_goes, far_off); neither settles an amount that is \
+impossible or does not add up.
+3. No problem is new anywhere in the company.
+4. No amount of a fiscal year or of the newest period is lost, of any figure, unless a row of \
+your answer says not_printed for that figure and period. If taking a figure away also takes \
+away a figure worked out from it, your answer has to say so with a row of its own.
+try_rows shows you exactly this judgement before you answer. If submit is refused you are told \
+why, and may answer once more.
+
+What matters most
+- The right line is the one with the figure's meaning, not the one that makes a problem go \
+away. A row that reads a wrong line and passes the check is worse than no row, because nobody \
+will look at it again.
+- Rest every answer on what a tool showed you in this conversation, and name the label and the \
+report. Do not use what you remember about a company: it cannot be checked, and tags differ \
+from year to year.
+- cannot_tell is a good answer. Where the tools do not show which line has the figure's \
+meaning, or no row can express the right reading, say so and say what is missing. A person \
+will look.
+- Amounts are shown as tagged, in millions. A tag has its own sign: a payment is positive under \
+a payments tag although the statement prints it in brackets. A line marked "shown with the \
+reverse sign" is printed with the opposite sign of its tagged amount.
+- Where a figure is worked out from others, mend the input: gross profit from revenue and cost \
+of revenue, total debt from short-term and long-term debt, EBIT from pretax income and the \
+interest figures.
+- A doubt is not a defect. A figure read from a note may be right: many companies state \
+interest expense only there. Look, and answer as_loaded where it is.
+
+The figures and what each means
+{_MEANINGS_TEXT}
+"""
+
+
+def brief(desk: Desk) -> str:
+    """Write the case for the model: the company, the figure, the problems and where to look.
+
+    Args:
+        desk: The case, with the company loaded and checked.
+    """
+    case = desk.case
+    company = desk.filings.company
+    kept = "\n".join(
+        f"- {row.figure.value} | {row.kind.value} | {tags_text(row.terms)} | "
+        f"since {row.since or 'the first period'} | until {row.until or 'the newest period'}"
+        for row in desk.kept
+    )
+    parts = [
+        f"Company: {company.name} (SEC number {company.number}).",
+        f"Figure: {case.figure.value}. {MEANINGS.get(case.figure, '')}".rstrip(),
+        "",
+        "What the check found, for what the screen reads:",
+        problems_text(case.problems),
+    ]
+    if case.others:
+        parts += [
+            "",
+            "Also found in older quarters, for your information:",
+            problems_text(case.others),
+        ]
+    parts += ["", "The figure as loaded:", figure_history(desk.before, case.figure)]
+    if kept:
+        parts += ["", "Rows already kept for this company:", kept]
+    parts += ["", "The company's reports, the newest first:", reports_list(desk.filings)]
+    return "\n".join(parts)

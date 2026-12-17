@@ -1,0 +1,358 @@
+"""Tests for the agent's ``tools``, ``views`` and ``prompt``: what the model may ask and is told.
+
+The company is Alpha Corp, made up by hand (``tests/conftest.py``): its
+capital expenditure is under a standard tag in 2024 and under a tag of its
+own in 2025.
+
+Author: Emre Tezel
+"""
+
+from collections.abc import Callable, Mapping, Sequence
+from datetime import date
+
+import pytest
+
+from pyvalue.poc.agent.conversation import ToolSpec
+from pyvalue.poc.agent.loop import ToolError
+from pyvalue.poc.agent.prompt import MEANINGS, PROMPT_VERSION, SYSTEM, brief
+from pyvalue.poc.agent.tools import (
+    SEARCH_LINES,
+    SHOW_HISTORY,
+    SHOW_STATEMENT,
+    SPECS,
+    SUBMIT,
+    TRY_ROWS,
+    Desk,
+    parse_rows,
+    reading_tools,
+    text_of,
+)
+from pyvalue.poc.agent.views import millions
+from pyvalue.poc.cases import cases
+from pyvalue.poc.filings import CompanyFilings, Report
+from pyvalue.poc.mapping import PlainMapping, Term, packaged_plain_mapping
+from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.pipeline import checked
+from pyvalue.poc.screen import needs
+from pyvalue.statements.figures import Figure
+
+type PocReport = Callable[..., Report]
+type PocFilings = Callable[[Sequence[Report]], CompanyFilings]
+
+_REVENUE: str = "us-gaap:Revenues"
+_CAPEX: str = "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment"
+_OWN_CAPEX: str = "alph:PurchasesOfEquipment"
+_INTEREST: str = "us-gaap:InterestExpense"
+_LABELS: Mapping[str, str] = {
+    _REVENUE: "Net sales",
+    _CAPEX: "Purchases of property and equipment",
+    _OWN_CAPEX: "Purchases of equipment and software",
+}
+_FILING_2025: str = "0001001001-26-020100"
+
+
+@pytest.fixture
+def desk(poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping) -> Desk:
+    """Return the case of Alpha's capital expenditure, absent from 2025."""
+    filings = poc_filings(
+        [
+            poc_report(
+                "10-K",
+                date(2025, 2, 1),
+                {(date(2024, 1, 1), date(2024, 12, 31)): {_REVENUE: 400, _CAPEX: 20}},
+                labels=_LABELS,
+            ),
+            poc_report(
+                "10-K",
+                date(2026, 2, 1),
+                {(date(2025, 1, 1), date(2025, 12, 31)): {_REVENUE: 420, _OWN_CAPEX: 24}},
+                notes={(date(2025, 1, 1), date(2025, 12, 31)): {_INTEREST: 8}},
+                labels=_LABELS,
+                on_cash_flow=[_OWN_CAPEX],
+            ),
+        ]
+    )
+    state = checked(filings, poc_mapping)
+    case = next(
+        each
+        for each in cases(filings.company, state.problems)
+        if each.figure is Figure.CAPITAL_EXPENDITURE
+    )
+    return Desk(filings, poc_mapping, (), case, state)
+
+
+def _row(
+    figure: str = "capital_expenditure",
+    kind: str = "read_as",
+    tags: Sequence[tuple[str, str]] = ((_OWN_CAPEX, "+"),),
+    since: str = "2025-01-01",
+    until: str = "",
+) -> dict[str, object]:
+    """Make a row as a model writes it."""
+    return {
+        "figure": figure,
+        "kind": kind,
+        "tags": [{"tag": tag, "sign": sign} for tag, sign in tags],
+        "since": since,
+        "until": until,
+    }
+
+
+# --- The tools the model is told about ---------------------------------------------------------
+
+
+def test_the_model_has_five_tools_and_no_other() -> None:
+    """No file, no shell, no web (ADR 0068)."""
+    assert [spec.name for spec in SPECS] == [
+        SHOW_STATEMENT,
+        SEARCH_LINES,
+        SHOW_HISTORY,
+        TRY_ROWS,
+        SUBMIT,
+    ]
+
+
+def _properties(schema: object) -> list[str]:
+    """Return every property name of a schema, the nested ones too."""
+    names: list[str] = []
+    if isinstance(schema, dict):
+        for key, value in schema.items():
+            if key == "properties" and isinstance(value, dict):
+                names.extend(str(name) for name in value)
+            names.extend(_properties(value))
+    elif isinstance(schema, list):
+        for each in schema:
+            names.extend(_properties(each))
+    return names
+
+
+@pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.name)
+def test_a_tools_arguments_are_all_required_and_nothing_else_is_allowed(spec: ToolSpec) -> None:
+    """The form is exact, so that a strict tool can be held to it."""
+    schema = spec.schema
+    properties = schema["properties"]
+
+    assert schema["additionalProperties"] is False
+    assert isinstance(properties, dict)
+    assert schema["required"] == list(properties)
+
+
+def test_a_row_has_no_place_for_an_amount() -> None:
+    """The agent chooses lines; code computes the amounts."""
+    names = {name for spec in SPECS for name in _properties(dict(spec.schema))}
+
+    assert names == {
+        "filing",
+        "statement",
+        "words",
+        "name",
+        "rows",
+        "figure",
+        "kind",
+        "tags",
+        "tag",
+        "sign",
+        "since",
+        "until",
+        "answer",
+        "label",
+        "reason",
+    }
+
+
+def test_the_tools_whose_form_is_the_answer_are_strict() -> None:
+    """A wrong shape of a row would be a wrong answer."""
+    assert {spec.name for spec in SPECS if spec.strict} == {TRY_ROWS, SUBMIT}
+
+
+# --- Rows, read strictly -----------------------------------------------------------------------
+
+
+def test_a_row_is_read_as_the_model_wrote_it() -> None:
+    """Tags with their signs, and days where it names them."""
+    rows = parse_rows(
+        {
+            "rows": [
+                _row(tags=[(_OWN_CAPEX, "+"), ("alph:Proceeds", "-")]),
+                _row("cash", "not_printed", (), "", "2024-12-31"),
+            ]
+        }
+    )
+
+    assert rows == (
+        AgentRow(
+            Figure.CAPITAL_EXPENDITURE,
+            RowKind.READ_AS,
+            (Term(_OWN_CAPEX, 1), Term("alph:Proceeds", -1)),
+            date(2025, 1, 1),
+        ),
+        AgentRow(Figure.CASH, RowKind.NOT_PRINTED, (), None, date(2024, 12, 31)),
+    )
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        ({}, "'rows' has to be a list"),
+        ({"rows": ["capital_expenditure"]}, "A row has to be an object"),
+        ({"rows": [_row(figure="capex")]}, "is not a figure with a kind of row"),
+        ({"rows": [_row(kind="guess")]}, "is not a figure with a kind of row"),
+        ({"rows": [_row(figure="shares_outstanding")]}, "is a share count"),
+        ({"rows": [{**_row(), "tags": "alph:X"}]}, "'tags' has to be a list"),
+        (
+            {"rows": [_row(tags=[("PurchasesOfEquipment", "+")])]},
+            "A tag is written as a tool showed it",
+        ),
+        ({"rows": [_row(tags=[(_OWN_CAPEX, "plus")])]}, "A tag is written as a tool showed it"),
+        ({"rows": [_row(since="2025")]}, "is not a day written as"),
+        ({"rows": [{**_row(), "until": None}]}, "'until' has to be a day"),
+        ({"rows": [_row(kind="not_printed")]}, "only a row that reads the figure from tags"),
+        ({"rows": [_row(since="2026-01-01", until="2025-01-01")]}, "first day is after its last"),
+    ],
+)
+def test_a_row_that_is_not_what_the_form_asks_for_is_told_back(
+    arguments: Mapping[str, object], message: str
+) -> None:
+    """Never guessed at: the model writes the row again."""
+    with pytest.raises(ToolError, match=message):
+        parse_rows(arguments)
+
+
+def test_an_argument_that_has_to_be_text_is_asked_for() -> None:
+    """Missing, or a number where words are meant."""
+    assert text_of({"words": " interest "}, "words") == "interest"
+    with pytest.raises(ToolError, match="'words' has to be given, as text"):
+        text_of({"words": 3}, "words")
+
+
+# --- Looking and trying ------------------------------------------------------------------------
+
+
+def test_a_statement_is_shown_with_the_companys_labels_tags_and_amounts(desk: Desk) -> None:
+    """What an answer rests on: the label, beside the tag and the amount as tagged."""
+    shown = reading_tools(desk)[SHOW_STATEMENT]({"filing": _FILING_2025, "statement": "cash_flow"})
+
+    lines = shown.text.splitlines()
+    assert lines[0] == (
+        f"Cash-flow statement of 10-K {_FILING_2025}, filed 2026-02-01. Amounts as tagged, "
+        "in millions of USD."
+    )
+    assert lines[1] == "label | tag | 12m to 2025-12-31"
+    assert f"Purchases of equipment and software | {_OWN_CAPEX} | 24" in lines
+    assert not shown.done
+
+
+def test_a_report_or_a_statement_that_is_not_there_is_told_back(desk: Desk) -> None:
+    """The model takes a filing number from the list in the case."""
+    show = reading_tools(desk)[SHOW_STATEMENT]
+
+    with pytest.raises(ToolError, match="Alpha has no report with the filing number"):
+        show({"filing": "0000000000-00-000000", "statement": "income"})
+    with pytest.raises(ToolError, match="'statement' has to be one of"):
+        show({"filing": _FILING_2025, "statement": "notes"})
+
+
+def test_lines_are_found_by_the_words_of_their_label_in_statements_and_notes(desk: Desk) -> None:
+    """The company's own line by what it calls it; a line of a note says so."""
+    search = reading_tools(desk)[SEARCH_LINES]
+
+    purchases = search({"words": "purchases equipment"}).text
+    interest = search({"words": "InterestExpense"}).text
+
+    assert (
+        f"Purchases of equipment and software | {_OWN_CAPEX} | cash-flow statement | " in purchases
+    )
+    assert "2025-12-31: 24" in purchases
+    assert f"| {_INTEREST} | a note only | 2025-12-31: 8" in interest
+    assert "No line of Alpha's reports has 'dividends'" in search({"words": "dividends"}).text
+
+
+def test_a_figures_history_says_where_it_has_no_amount_and_what_it_rests_on(desk: Desk) -> None:
+    """By fiscal year, then the newest period, then the newest rows."""
+    history = reading_tools(desk)[SHOW_HISTORY]({"name": "capital_expenditure"}).text
+
+    assert "fiscal year to 2024-12-31 | 20 | stated | " + _CAPEX in history
+    assert "fiscal year to 2025-12-31 | - | no amount" in history
+    assert "trailing twelve months | - | cannot be formed" in history
+
+
+def test_a_tags_history_says_in_which_years_the_company_uses_it(desk: Desk) -> None:
+    """The own tag appears in 2025: a row for it holds from then."""
+    history = reading_tools(desk)[SHOW_HISTORY]
+
+    assert history({"name": _OWN_CAPEX}).text.splitlines()[2:] == [
+        "fiscal year to 2024-12-31 | - |",
+        f"fiscal year to 2025-12-31 | 24 | {_FILING_2025}",
+    ]
+    assert "No report gives this tag an amount" in history({"name": "alph:Nothing"}).text
+    with pytest.raises(ToolError, match="is neither a figure nor a tag"):
+        history({"name": "capex"})
+
+
+def test_trying_rows_says_what_code_would_do_and_changes_nothing(desk: Desk) -> None:
+    """Kept, with the amounts that change; refused, with the reasons."""
+    attempt = reading_tools(desk)[TRY_ROWS]
+
+    kept = attempt({"rows": [_row()]}).text
+    refused = attempt({"rows": [_row(since="")]}).text
+
+    assert kept.splitlines()[0] == "Code would keep these rows."
+    assert "- capital_expenditure, fiscal year to 2025-12-31: - -> 24" in kept
+    assert refused.splitlines()[0] == "Code would refuse these rows:"
+    assert "- lost: capital_expenditure of 20000000 for the fiscal year to 2024-12-31" in refused
+    assert desk.kept == ()
+
+
+def test_amounts_are_written_in_millions() -> None:
+    """Whole where they are, with one decimal otherwise, a dash for none."""
+    assert millions(38_534_000_000) == "38,534"
+    assert millions(1_500_000) == "1.5"
+    assert millions(-4_738_000_000) == "-4,738"
+    assert millions(None) == "-"
+
+
+# --- The prompt --------------------------------------------------------------------------------
+
+
+def test_every_figure_the_trial_loads_or_a_gate_reads_has_its_meaning() -> None:
+    """The model is told what a figure means before it is asked to find its line."""
+    read = {figure for need in needs() for figure in need.any_of}
+
+    assert (set(packaged_plain_mapping()) | read) <= set(MEANINGS)
+    assert all(f"- {figure.value}: " in SYSTEM for figure in MEANINGS)
+
+
+def test_the_system_prompt_says_what_a_row_is_and_how_it_is_judged() -> None:
+    """The three kinds, the answer that is not a row, and the tool that shows the judgement."""
+    for word in (
+        "read_as",
+        "not_printed",
+        "as_loaded",
+        "cannot_tell",
+        "try_rows",
+        "holds no amount",
+    ):
+        assert word in SYSTEM
+    assert PROMPT_VERSION
+
+
+def test_the_case_names_the_company_the_figure_the_problems_and_the_reports(desk: Desk) -> None:
+    """What the model is given to start from."""
+    case = brief(desk)
+
+    assert case.splitlines()[0] == "Company: Alpha (SEC number 0000001001)."
+    assert case.splitlines()[1].startswith("Figure: capital_expenditure. Cash paid for property")
+    assert "- capital_expenditure | absent | 2025-01-01 to 2025-12-31 | " in case
+    assert "fiscal year to 2025-12-31 | - | no amount" in case
+    assert f"{_FILING_2025} | 10-K | 2025-12-31 | 2026-02-01" in case
+    assert "Rows already kept" not in case
+
+
+def test_the_case_lists_the_rows_already_kept(desk: Desk) -> None:
+    """The second case of a company starts from what the first left."""
+    kept = AgentRow(Figure.REVENUE, RowKind.AS_LOADED, since=date(2025, 1, 1))
+    with_kept = Desk(desk.filings, desk.mapping, (kept,), desk.case, desk.before)
+
+    assert "- revenue | as_loaded |  | since 2025-01-01 | until the newest period" in brief(
+        with_kept
+    )

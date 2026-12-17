@@ -1,14 +1,16 @@
-"""Tests for ``pyvalue poc check``: a thin command that prints its counts once.
+"""Tests for ``pyvalue poc check`` and ``pyvalue poc fix``: thin commands that print counts once.
 
 Author: Emre Tezel
 """
 
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
 from pyvalue.cli import main
-from pyvalue.poc import DEFAULT_POC_DIR, CheckOutcome
+from pyvalue.poc import COMPANIES, DEFAULT_POC_DIR, CheckOutcome
+from pyvalue.poc.agent import FixOutcome, Ledger
 from pyvalue.poc.output import CheckFiles
 
 
@@ -76,3 +78,154 @@ def test_a_company_with_nothing_saved_is_one_line_and_status_one(
 
     assert status == 1
     assert "pyvalue: error: no report of Nvidia is saved" in capsys.readouterr().err
+
+
+# --- pyvalue poc fix ---------------------------------------------------------------------------
+
+
+def _fix_outcome(run_dir: Path, *, stopped_for_money: bool = False) -> FixOutcome:
+    """An outcome of a run that worked nothing."""
+    files = CheckFiles(
+        run_dir / "figures.csv",
+        run_dir / "years.csv",
+        run_dir / "problems.csv",
+        run_dir / "scorecard.csv",
+    )
+    return FixOutcome(
+        run_dir=run_dir,
+        worked=(),
+        before=(),
+        after=(),
+        files=files,
+        outcomes=run_dir / "outcomes.csv",
+        review=run_dir / "review.csv",
+        spent=Decimal("1.2345"),
+        stopped_for_money=stopped_for_money,
+        seconds=61.2,
+    )
+
+
+def _stub_fix(
+    monkeypatch: pytest.MonkeyPatch, *, stopped_for_money: bool = False
+) -> dict[str, object]:
+    """Put an outcome in place of the run, and nothing in place of the model."""
+    seen: dict[str, object] = {}
+
+    def model(name: str, effort: str) -> object:
+        seen.update(model=name, effort=effort)
+        return object()
+
+    def fix(*places: object, **arguments: object) -> FixOutcome:
+        seen.update(arguments, places=places)
+        run = arguments["run"]
+        assert isinstance(run, str)
+        return _fix_outcome(DEFAULT_POC_DIR / "runs" / run, stopped_for_money=stopped_for_money)
+
+    monkeypatch.setattr("pyvalue.cli.app.ClaudeModel", model)
+    monkeypatch.setattr("pyvalue.cli.app.fix_companies", fix)
+    return seen
+
+
+def test_the_fix_command_runs_on_the_reference_model_and_prints_its_counts_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Without an option: Claude Opus 5.5 at medium effort, the trial's limit, every company."""
+    monkeypatch.chdir(tmp_path)
+    seen = _stub_fix(monkeypatch)
+
+    status = main(["poc", "fix"])
+
+    lines = capsys.readouterr().out.splitlines()
+    run_dir = DEFAULT_POC_DIR / "runs" / "claude-opus-5-5"
+    assert status == 0
+    assert (seen["model"], seen["effort"], seen["run"]) == (
+        "claude-opus-5-5",
+        "medium",
+        "claude-opus-5-5",
+    )
+    assert seen["settings"] == "effort=medium"
+    assert seen["companies"] == COMPANIES
+    ledger = seen["places"]
+    assert isinstance(ledger, tuple) and isinstance(ledger[3], Ledger)
+    assert (ledger[3].path, ledger[3].limit) == (DEFAULT_POC_DIR / "ledger.csv", Decimal(60))
+    assert lines == [
+        "Run: claude-opus-5-5, on claude-opus-5-5 at effort medium",
+        "Cases without any row: 0",
+        "Cases worked: 0, of them 0 asked of the model",
+        "Cases kept: 0",
+        "Cases refused: 0",
+        "Cases cannot_tell: 0",
+        "Cases not_settled: 0",
+        "Rows code kept: 0",
+        "Cases left with the rows: 0",
+        "Gates that can be worked out, of 0: 0 before, 0 after",
+        "Spent in this run: USD 1.23",
+        "Spent in all, of the limit of USD 60.00: USD 0.00",
+        f"Every case: {run_dir / 'outcomes.csv'}",
+        f"Cases for a person: {run_dir / 'review.csv'}",
+        f"The figures with the rows: {run_dir / 'years.csv'}",
+        "Time: 61 seconds",
+    ]
+
+
+def test_the_fix_command_takes_a_model_an_effort_a_limit_and_companies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run on another model, or at another effort, has a folder of its own by its name."""
+    monkeypatch.chdir(tmp_path)
+    seen = _stub_fix(monkeypatch)
+
+    main(
+        [
+            "poc",
+            "fix",
+            "--model",
+            "claude-haiku-5-5",
+            "--effort",
+            "low",
+            "--limit-usd",
+            "2.50",
+            "--company",
+            "Nvidia",
+            "--company",
+            "Adobe",
+        ]
+    )
+
+    assert (seen["model"], seen["effort"], seen["run"]) == (
+        "claude-haiku-5-5",
+        "low",
+        "claude-haiku-5-5-low",
+    )
+    assert seen["companies"] == [COMPANIES[0], COMPANIES[1]]
+    ledger = seen["places"]
+    assert isinstance(ledger, tuple) and isinstance(ledger[3], Ledger)
+    assert ledger[3].limit == Decimal("2.50")
+    # A name of one's own for the run.
+    main(["poc", "fix", "--run", "second-try"])
+    assert seen["run"] == "second-try"
+
+
+def test_a_run_that_left_cases_for_want_of_money_says_so_and_ends_with_status_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """It has not done what it was asked, though running it again goes on where it stopped."""
+    monkeypatch.chdir(tmp_path)
+    _stub_fix(monkeypatch, stopped_for_money=True)
+
+    status = main(["poc", "fix"])
+
+    assert status == 1
+    assert "the run stopped because the money limit was reached" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("amount", ["0", "-5", "a lot", "nan"])
+def test_a_limit_that_is_no_amount_above_zero_is_refused(
+    amount: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """argparse says what is wrong and ends with status 2."""
+    with pytest.raises(SystemExit) as stopped:
+        main(["poc", "fix", "--limit-usd", amount])
+
+    assert stopped.value.code == 2
+    assert f"'{amount}' is not an amount of dollars above zero" in capsys.readouterr().err
