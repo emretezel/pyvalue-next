@@ -234,6 +234,7 @@ def _poc_check(arguments: argparse.Namespace) -> int:
     print(f"Companies: {len(outcome.companies):,}")
     print(f"Reports read: {outcome.reports:,}")
     print(f"Rows of figures: {outcome.rows:,}")
+    print(f"Rows of the agent applied: {outcome.agent_rows:,}")
     for kind in ProblemKind:
         print(f"Problems {kind.value}: {outcome.problems[kind]:,}")
     print(f"Problems in older quarters, counted and not asked: {outcome.not_asked:,}")
@@ -374,7 +375,8 @@ def build_parser() -> argparse.ArgumentParser:
             f"Read the saved yearly and quarterly reports of the trial's companies ({names}) "
             f"under {DEFAULT_SOURCES_DIR}, make their figures with the plain load, one row "
             "per quarter, and check them against what the screen's gates read. Nothing is "
-            "downloaded, no model is asked and no database is opened. The figures, the "
+            "downloaded, no model is asked and no database is opened. The rows the agent wrote "
+            f"and code kept are read from {DEFAULT_POC_DIR} and applied. The figures, the "
             f"problems and the state of each gate are written to {DEFAULT_POC_DIR}. Running "
             "it again writes the same files."
         ),

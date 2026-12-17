@@ -3,14 +3,16 @@
 ``check_companies`` reads the saved reports of the trial's companies, makes
 their figures with the plain load, checks them against what the screen reads,
 and writes the files of ``output``. It makes no request and asks no model,
-and running it again writes the same files.
+and running it again writes the same files. The rows the agent wrote and code
+kept are read from their file and applied by the load: a check after the
+agent's run shows the figures with them.
 
 Author: Emre Tezel
 """
 
 import time
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,7 +23,7 @@ from pyvalue.poc.filings import COMPANIES, Company, CompanyFilings, Progress, re
 from pyvalue.poc.load import load
 from pyvalue.poc.mapping import PlainMapping, packaged_plain_mapping
 from pyvalue.poc.output import Checked, CheckFiles, write_check
-from pyvalue.poc.overrides import AgentRow
+from pyvalue.poc.overrides import ROWS_FILE, AgentRow, StoredRow, read_rows, rows_of
 from pyvalue.sources.sec import saved_packages
 
 
@@ -33,11 +35,13 @@ class CheckOutcome:
         companies: Each company after the load and the check.
         files: Where the files are.
         seconds: How long the run took.
+        agent_rows: How many rows of the agent were read and applied.
     """
 
     companies: tuple[Checked, ...]
     files: CheckFiles
     seconds: float
+    agent_rows: int = 0
 
     @property
     def reports(self) -> int:
@@ -130,7 +134,7 @@ def check_companies(
     *,
     companies: Sequence[Company] = COMPANIES,
     mapping: PlainMapping | None = None,
-    rows: Mapping[str, Sequence[AgentRow]] | None = None,
+    rows: Sequence[StoredRow] | None = None,
     progress: Progress | None = None,
 ) -> CheckOutcome:
     """Load and check the trial's companies, and write the files.
@@ -140,8 +144,8 @@ def check_companies(
         out_dir: Where the trial's files are written.
         companies: The companies; the trial's seven when not given.
         mapping: The plain mapping; the shipped one when not given.
-        rows: The agent's rows, by the SEC's number of the company; none
-            when not given.
+        rows: The agent's rows; those of the file under ``out_dir`` when
+            not given, and none where there is no file yet.
         progress: Told after each saved filing how far the reading is.
 
     Raises:
@@ -151,9 +155,15 @@ def check_companies(
     """
     started = time.monotonic()
     plain = packaged_plain_mapping() if mapping is None else mapping
-    by_company = rows or {}
+    stored = read_rows(out_dir / ROWS_FILE) if rows is None else rows
+    numbers = {company.number for company in companies}
     done = tuple(
-        checked(filings, plain, by_company.get(filings.company.number, ()))
+        checked(filings, plain, rows_of(stored, filings.company.number))
         for filings in read_companies(sources_dir, companies, progress)
     )
-    return CheckOutcome(done, write_check(out_dir, done), time.monotonic() - started)
+    return CheckOutcome(
+        done,
+        write_check(out_dir, done),
+        time.monotonic() - started,
+        sum(1 for each in stored if each.number in numbers),
+    )

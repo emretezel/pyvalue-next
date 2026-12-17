@@ -4,12 +4,23 @@ Author: Emre Tezel
 """
 
 from datetime import date
+from pathlib import Path
 
 import pytest
 
 from pyvalue.poc.errors import PocError
 from pyvalue.poc.mapping import Reading, Term
-from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.overrides import (
+    ROWS_FILE,
+    AgentRow,
+    RowKind,
+    StoredRow,
+    read_rows,
+    rows_of,
+    tags_read,
+    tags_text,
+    write_rows,
+)
 from pyvalue.statements.figures import Figure
 
 _TERM = Term("alph:InterestCost", -1)
@@ -68,3 +79,125 @@ def test_a_rows_days_are_in_order() -> None:
         AgentRow(
             Figure.COST_OF_REVENUE, RowKind.NOT_PRINTED, (), date(2025, 1, 1), date(2022, 1, 1)
         )
+
+
+# --- The file of the rows code kept ------------------------------------------------------------
+
+_HEADER: str = (
+    "company,number,figure,kind,tags,since,until,case,decided_by,decided_on,label,filing,reason\n"
+)
+
+
+def _stored(row: AgentRow, reason: str = "the company's own line") -> StoredRow:
+    """Make a kept row of Alpha, decided by a model on the day of the trial."""
+    return StoredRow(
+        "Alpha",
+        "0000001001",
+        row,
+        f"0000001001-{row.figure.value}",
+        "claude-opus-5-5",
+        date(2026, 12, 17),
+        "Interest, net of amounts capitalised",
+        "0001001001-26-000003",
+        reason,
+    )
+
+
+def test_the_rows_come_back_from_their_file_as_they_were_written(tmp_path: Path) -> None:
+    """Every kind, with and without days; a reason may hold a comma and a quote."""
+    stored = [
+        _stored(
+            AgentRow(
+                Figure.INTEREST_EXPENSE,
+                RowKind.READ_AS,
+                (_TERM, Term("us-gaap:InterestExpense", 1)),
+                date(2022, 1, 1),
+                date(2024, 12, 31),
+            ),
+            'labelled "Interest, net"',
+        ),
+        _stored(AgentRow(Figure.COST_OF_REVENUE, RowKind.NOT_PRINTED)),
+        _stored(AgentRow(Figure.CASH, RowKind.AS_LOADED, since=date(2025, 1, 1))),
+    ]
+    path = tmp_path / "poc" / ROWS_FILE
+
+    write_rows(path, stored)
+
+    assert read_rows(path) == tuple(stored)
+    assert path.read_text(encoding="utf-8").splitlines()[1].split(",")[4] == (
+        "-alph:InterestCost +us-gaap:InterestExpense"
+    )
+
+
+def test_no_file_yet_is_no_rows(tmp_path: Path) -> None:
+    """Before the agent has run, the load reads the plain mapping alone."""
+    assert read_rows(tmp_path / ROWS_FILE) == ()
+
+
+def test_the_rows_of_one_company_are_taken_by_its_number_in_the_order_of_the_file() -> None:
+    """Of two rows for one period the later is read, so the order is kept."""
+    first = _stored(AgentRow(Figure.CASH, RowKind.AS_LOADED))
+    second = _stored(AgentRow(Figure.CASH, RowKind.NOT_PRINTED))
+    other = StoredRow(
+        "Beta", "0000002002", first.row, "c", "author", date(2026, 12, 17), "", "", ""
+    )
+
+    assert rows_of([first, other, second], "0000001001") == (first.row, second.row)
+    assert rows_of([first, other, second], "0000003003") == ()
+
+
+def test_a_rows_tags_are_written_with_their_signs_and_read_back() -> None:
+    """`+` where the amount is added, `-` where it is taken away."""
+    terms = (Term("us-gaap:Depreciation", 1), Term("alph:Recoveries", -1))
+
+    assert tags_text(terms) == "+us-gaap:Depreciation -alph:Recoveries"
+    assert tags_read("+us-gaap:Depreciation -alph:Recoveries", "row 2") == terms
+    assert tags_read("", "row 2") == ()
+
+
+@pytest.mark.parametrize(
+    ("row", "message"),
+    [
+        (
+            "Alpha,0000001001,revenue,read_as,us-gaap:Revenues,,,c,author,2026-12-17,,,\n",
+            "is not a tag with its sign",
+        ),
+        (
+            "Alpha,0000001001,revenue,read_as,+Revenues,,,c,author,2026-12-17,,,\n",
+            "is not a tag with its sign",
+        ),
+        (
+            "Alpha,0000001001,sales,read_as,+us-gaap:Revenues,,,c,author,2026-12-17,,,\n",
+            "is not a figure or a kind of row",
+        ),
+        (
+            "Alpha,0000001001,revenue,guess,,,,c,author,2026-12-17,,,\n",
+            "is not a figure or a kind of row",
+        ),
+        (
+            "Alpha,0000001001,shares_outstanding,not_printed,,,,c,author,2026-12-17,,,\n",
+            "a share count is not read",
+        ),
+        (
+            "Alpha,0000001001,revenue,not_printed,,2026,,c,author,2026-12-17,,,\n",
+            "since must be a day",
+        ),
+        (
+            "Alpha,0000001001,revenue,not_printed,,,,c,author,,,,\n",
+            "names its company, its case, who decided it and when",
+        ),
+        (
+            "Alpha,0000001001,revenue,not_printed,+us-gaap:Revenues,,,c,author,2026-12-17,,,\n",
+            "only a row that reads the figure from tags",
+        ),
+    ],
+)
+def test_a_row_of_the_file_that_cannot_be_meant_is_refused(
+    tmp_path: Path, row: str, message: str
+) -> None:
+    """The file can be edited by a person, so it is checked like every committed file."""
+    path = tmp_path / ROWS_FILE
+    path.write_text(_HEADER + row, encoding="utf-8")
+
+    with pytest.raises(PocError, match=message):
+        read_rows(path)

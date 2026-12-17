@@ -7,6 +7,7 @@ Author: Emre Tezel
 """
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -17,7 +18,7 @@ from pyvalue.poc.filings import Company, CompanyFilings, Report, read_filings
 from pyvalue.poc.load import load
 from pyvalue.poc.mapping import PlainMapping
 from pyvalue.poc.output import rests_on, write_check
-from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.overrides import ROWS_FILE, AgentRow, RowKind, StoredRow, write_rows
 from pyvalue.poc.pipeline import check_companies, checked
 from pyvalue.statements.figures import Figure
 
@@ -69,6 +70,7 @@ def test_the_check_writes_its_four_files_and_the_same_bytes_again(
     second = check_companies(sources, out, companies=[_ALPHA])
 
     assert sorted(written) == ["figures.csv", "problems.csv", "scorecard.csv", "years.csv"]
+    assert first.agent_rows == 0
     assert {path.name: path.read_bytes() for path in sorted(out.iterdir())} == written
     assert first.reports == second.reports == 2
     assert first.rows > 0
@@ -108,13 +110,28 @@ def test_the_agents_rows_reach_the_load_and_the_check(
 ) -> None:
     """A row "not printed" for revenue leaves the company without it."""
     sources = _saved(tmp_path, save_sample)
-    row = AgentRow(Figure.REVENUE, RowKind.NOT_PRINTED)
-
-    outcome = check_companies(
-        sources, tmp_path / "poc", companies=[_ALPHA], rows={_ALPHA.number: [row]}
+    out = tmp_path / "poc"
+    stored = StoredRow(
+        _ALPHA.name,
+        _ALPHA.number,
+        AgentRow(Figure.REVENUE, RowKind.NOT_PRINTED),
+        "0000001001-revenue",
+        "author",
+        date(2026, 12, 17),
+        "",
+        "",
+        "a test",
     )
 
-    assert Figure.REVENUE not in outcome.companies[0].loaded.rows
+    given = check_companies(sources, out, companies=[_ALPHA], rows=[stored])
+    # The file of the trial's folder is read where no rows are given.
+    write_rows(out / ROWS_FILE, [stored, replace(stored, number="0000009999")])
+    from_file = check_companies(sources, out, companies=[_ALPHA])
+
+    assert Figure.REVENUE not in given.companies[0].loaded.rows
+    assert Figure.REVENUE not in from_file.companies[0].loaded.rows
+    # A row of a company the check was not run on is not counted.
+    assert (given.agent_rows, from_file.agent_rows) == (1, 1)
 
 
 def test_one_function_loads_and_checks_a_company_in_memory(

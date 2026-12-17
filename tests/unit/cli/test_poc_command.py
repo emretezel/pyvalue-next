@@ -47,6 +47,7 @@ def test_the_command_prints_its_counts_once(
         "Companies: 0",
         "Reports read: 0",
         "Rows of figures: 0",
+        "Rows of the agent applied: 0",
         "Problems absent: 0",
         "Problems no_trailing_twelve_months: 0",
         "Problems impossible: 0",
