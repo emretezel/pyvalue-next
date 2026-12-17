@@ -221,8 +221,10 @@ def score_companies(
     scored: list[Scored] = []
     for filings in read_companies(sources_dir, companies, progress):
         number = filings.company.number
-        state = checked(filings, plain, rows_of(stored, number))
-        scored.extend(score(state.loaded, tuple(row for row in known if row.number == number)))
+        applied = rows_of(stored, number)
+        state = checked(filings, plain, applied)
+        of_company = tuple(row for row in known if row.number == number)
+        scored.extend(score(state.loaded, of_company, applied))
     numbers = {company.number for company in companies}
     return ScoreOutcome(
         tuple(scored),

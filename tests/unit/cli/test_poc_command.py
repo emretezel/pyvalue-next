@@ -260,6 +260,7 @@ def test_the_score_command_holds_the_plain_load_or_a_run_against_the_key(
         "Answers right: 0",
         "Answers wrong: 0",
         "Answers absent: 0",
+        "Answers said_not_printed: 0",
         f"Every row of the key: {DEFAULT_POC_DIR / 'score.csv'}",
     ]
     assert run[0] == "State: the run claude-haiku-5-5"

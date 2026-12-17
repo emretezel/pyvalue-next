@@ -23,6 +23,7 @@ from pyvalue.poc.filings import COMPANIES, Company, CompanyFilings, Report
 from pyvalue.poc.load import load
 from pyvalue.poc.mapping import PlainMapping
 from pyvalue.poc.output import SCORE_FILE
+from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.pipeline import score_companies
 from pyvalue.statements.figures import Figure
 
@@ -128,6 +129,25 @@ def test_a_state_is_marked_right_wrong_or_absent_against_each_row(
         # It prints none, and the state has one: one too many.
         (Mark.WRONG, 420),
     ]
+
+
+def test_a_gap_the_agent_settled_as_not_printed_is_told_from_one_still_open(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """The report prints capital expenditure of 20; a row that says it prints none is wrong."""
+    filings = poc_filings(poc_year(2025, {_REVENUE: (100, 210, 300, 420)}))
+    key = (_row(Figure.CAPITAL_EXPENDITURE, Period.FISCAL_YEAR, date(2025, 12, 31), 20),)
+    said = AgentRow(Figure.CAPITAL_EXPENDITURE, RowKind.NOT_PRINTED)
+    for_2024 = AgentRow(Figure.CAPITAL_EXPENDITURE, RowKind.NOT_PRINTED, until=date(2024, 12, 31))
+    other = AgentRow(Figure.REVENUE, RowKind.AS_LOADED)
+
+    def mark(*rows: AgentRow) -> Mark:
+        return score(load(filings, poc_mapping, rows), key, rows)[0].mark
+
+    assert mark() is Mark.ABSENT
+    assert mark(said) is Mark.SAID_NOT_PRINTED
+    # A row for other years, or for another figure, settles nothing here.
+    assert mark(for_2024, other) is Mark.ABSENT
 
 
 @pytest.mark.parametrize(

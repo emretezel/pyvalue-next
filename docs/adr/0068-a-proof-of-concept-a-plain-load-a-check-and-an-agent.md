@@ -1,6 +1,6 @@
 # ADR 0068: A proof of concept: a plain load, a check, and an agent that repairs what the check finds
 
-- Status: Accepted. Decided by the author on 2026-12-17, in the planning of that day. The screen's document, the reader of labels, the plain load, the check and the agent were built the same day. The agent has not been run on a model yet: that needs a sign-in for the Claude API. Three points were made more exact while building, and are listed under "Changed while it was built".
+- Status: Accepted. Decided by the author on 2026-12-17, in the planning of that day. The screen's document, the reader of labels, the plain load, the check and the agent were built the same day. The agent was run on three models on 2026-12-17, after the author signed in to the Claude API: against the answer key the plain load with the agent has 31 of 36 right on each model, where today's statements load has 17. The record is `docs/poc-agent.md`; go or no-go is still the author's. Three points were made more exact while building, and are listed under "Changed while it was built".
 - Date: 2026-12-17
 - Goes with: ADR 0038 (agents on the Claude API, the ledger, the limit), ADR 0040, ADR 0048, ADR 0050.
 - Leaves as they are: ADR 0049 to ADR 0066. The statements load, its rules, its tables and `mapping.csv` are not changed by this record.

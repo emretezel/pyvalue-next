@@ -20,7 +20,8 @@ How a request is made:
   from another one would spoil the measure: a declined request ends the case
   as not settled, and is counted.
 - The library tries a failed request again by itself; what still fails is
-  told in one line.
+  told in one line. A request has three minutes, far more than a reply takes,
+  so that one that hangs does not hold a run.
 
 The prices are those of the day the trial was planned, 2026-12-17. They are
 used for the ledger only.
@@ -60,6 +61,13 @@ HAIKU: str = "claude-haiku-5-5"
 # The most a reply may be. A reply holds a few tool calls or one answer; the
 # room is for the model's thinking.
 _MAX_TOKENS: int = 16_000
+
+# How long a request may take, in seconds. A reply of a case takes a few
+# seconds, a long one half a minute. The library's own limit is ten minutes
+# and it tries a request three times, so one that hangs held a run for half
+# an hour on 2026-12-17. With this limit it is given up after ten minutes at
+# the most, and the run says so; what was answered is not asked again.
+_TIMEOUT_SECONDS: float = 180.0
 
 _MILLION: Decimal = Decimal(1_000_000)
 
@@ -194,7 +202,10 @@ class _ClaudeConversation:
                 f"the Claude API answered with status {failure.status_code}"
             ) from failure
         except anthropic.APIConnectionError as failure:
-            raise PocError("the Claude API could not be reached") from failure
+            raise PocError(
+                "the Claude API could not be reached, or did not answer in time; run the command "
+                "again: what was answered is not asked again"
+            ) from failure
 
         # The reply goes back as it came, thinking included: the model reads
         # its own turns again on the next request.
@@ -260,7 +271,7 @@ class ClaudeModel:
         self._effort = efforts[effort]
         # The library looks for credentials when the first request is made,
         # not here: a missing sign-in is told then (``send``).
-        self._client = anthropic.Anthropic()
+        self._client = anthropic.Anthropic(timeout=_TIMEOUT_SECONDS)
 
     @property
     def name(self) -> str:

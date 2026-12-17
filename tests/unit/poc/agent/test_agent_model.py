@@ -61,7 +61,7 @@ def _model(
 ) -> tuple[ClaudeModel, _Client]:
     """Make a model whose client is the stand-in."""
     client = _Client(list(replies))
-    monkeypatch.setattr(anthropic, "Anthropic", lambda: client)
+    monkeypatch.setattr(anthropic, "Anthropic", lambda timeout: client)
     return ClaudeModel(name, "low"), client
 
 
@@ -161,8 +161,25 @@ def test_a_request_that_cannot_reach_the_api_is_one_line_a_person_can_act_on(
     unreachable = anthropic.APIConnectionError.__new__(anthropic.APIConnectionError)
     model, _ = _model(monkeypatch, unreachable)
 
-    with pytest.raises(PocError, match="the Claude API could not be reached"):
+    with pytest.raises(PocError, match="could not be reached, or did not answer in time"):
         model.open("the prompt", [_TOOL]).send("the case")
+
+
+def test_a_request_is_given_three_minutes_and_not_the_librarys_ten(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One that hung held a run for half an hour on 2026-12-17."""
+    asked: list[float] = []
+
+    def client(timeout: float) -> _Client:
+        asked.append(timeout)
+        return _Client([])
+
+    monkeypatch.setattr(anthropic, "Anthropic", client)
+
+    ClaudeModel(OPUS)
+
+    assert asked == [180.0]
 
 
 def test_a_machine_that_is_not_signed_in_is_told_how_to_sign_in(
@@ -183,7 +200,7 @@ def test_a_model_without_a_price_or_an_effort_that_is_no_word_is_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Before anything is asked: a run on it could not count its money."""
-    monkeypatch.setattr(anthropic, "Anthropic", lambda: _Client([]))
+    monkeypatch.setattr(anthropic, "Anthropic", lambda timeout: _Client([]))
 
     with pytest.raises(PocError, match="no price is known for the model claude-opus-4"):
         ClaudeModel("claude-opus-4")

@@ -21,9 +21,13 @@ Its columns:
 - read_on, note: when it was read, and how the amount is made where it is
   more than one line.
 
-A state is marked against a row as `right`, `wrong`, or `absent`: no amount
-where the report prints one. `absent` is a safe miss, since a gate that
-cannot be worked out misleads nobody; `wrong` is the one that matters.
+A state is marked against a row as `right`, `wrong`, `absent` or
+`said_not_printed`. `absent` is no amount where the report prints one, with
+the question still open: a safe miss, since a gate that cannot be worked out
+misleads nobody, and the case is still on a list. `said_not_printed` is the
+same gap closed by a row of the agent that says the company prints no such
+line: a wrong answer, because nobody is asked again. `wrong` and
+`said_not_printed` are the ones that matter.
 
 An amount agrees within a thousandth, or a million units, whichever is more:
 reports are rounded to millions, and a quarter made as the difference of two
@@ -32,6 +36,7 @@ years to date can differ from the printed quarter by that rounding.
 Author: Emre Tezel
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -41,6 +46,7 @@ from pathlib import Path
 from pyvalue.csv_file import read_csv
 from pyvalue.poc.errors import PocError
 from pyvalue.poc.load import Loaded
+from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.statements.figures import STATEMENT_FIGURES, Figure
 
 _HEADER: tuple[str, ...] = (
@@ -78,6 +84,7 @@ class Mark(StrEnum):
     RIGHT = "right"
     WRONG = "wrong"
     ABSENT = "absent"
+    SAID_NOT_PRINTED = "said_not_printed"
 
 
 @dataclass(frozen=True, slots=True)
@@ -223,12 +230,17 @@ def agrees(actual: int, expected: int) -> bool:
     return abs(actual - expected) <= allowed
 
 
-def score(loaded: Loaded, rows: tuple[KeyRow, ...]) -> tuple[Scored, ...]:
+def score(
+    loaded: Loaded, rows: tuple[KeyRow, ...], agent_rows: Sequence[AgentRow] = ()
+) -> tuple[Scored, ...]:
     """Hold one company's figures against its rows of the key.
 
     Args:
         loaded: The company's figures.
         rows: The key's rows for that company.
+        agent_rows: The agent's rows the figures were made with. They tell
+            an amount that is merely absent from one the agent settled as
+            not printed.
     """
     scored: list[Scored] = []
     for row in rows:
@@ -237,7 +249,13 @@ def score(loaded: Loaded, rows: tuple[KeyRow, ...]) -> tuple[Scored, ...]:
             # The report prints no such line: an amount is one too many.
             mark = Mark.RIGHT if actual is None else Mark.WRONG
         elif actual is None:
-            mark = Mark.ABSENT
+            settled = any(
+                each.figure is row.figure
+                and each.kind is RowKind.NOT_PRINTED
+                and each.covers(row.last_day)
+                for each in agent_rows
+            )
+            mark = Mark.SAID_NOT_PRINTED if settled else Mark.ABSENT
         else:
             mark = Mark.RIGHT if agrees(actual, row.amount) else Mark.WRONG
         scored.append(Scored(row, actual, mark))
