@@ -14,6 +14,14 @@ put its companion files inside its schema; they are read from there too.
 A tag is written as the instance's tags are (``names.qualified``), so the two
 can be compared.
 
+Two more things are read here for whoever shows a statement to a reader, as
+the agent of ADR 0068 is shown one: the order in which a section prints its
+lines (``read_outlines``), and the words the company prints for each line
+(``read_labels``), which are in the label file. A tag says what a line is in
+the standard's terms; the label says what the company calls it, and the two
+can differ: a cost-of-revenue tag on a line labelled "Cost of equipment". The
+load reads neither.
+
 Author: Emre Tezel
 """
 
@@ -36,6 +44,9 @@ _HREF: str = f"{{{_XLINK}}}href"
 _FROM: str = f"{{{_XLINK}}}from"
 _TO: str = f"{{{_XLINK}}}to"
 _ARCROLE: str = f"{{{_XLINK}}}arcrole"
+
+# The language of a label, an attribute of XML itself.
+_LANGUAGE: str = "{http://www.w3.org/XML/1998/namespace}lang"
 
 _PARENT_CHILD: str = "http://www.xbrl.org/2003/arcrole/parent-child"
 # The sums of calculation files of version 1.0 and of version 1.1, which the
@@ -83,6 +94,31 @@ class Section:
     lines: frozenset[str]
     tree: tuple[tuple[str, str], ...]
     sums: tuple[Sum, ...]
+
+
+# The kind of a tag's ordinary label, and of the long text that explains a
+# tag, which is not a label a statement prints.
+STANDARD_LABEL: str = "label"
+_DOCUMENTATION: str = "documentation"
+
+
+@dataclass(frozen=True, slots=True)
+class PrintedLine:
+    """One line of a section, where the report prints it.
+
+    Attributes:
+        tag: The line's tag.
+        depth: How far the line stands under the section's top: 0 for the
+            top itself.
+        label: The kind of label the report asks for at this place, such as
+            `totalLabel` for a total, or `negatedLabel` where the statement
+            shows the amount with the reverse sign of the tagged one. None
+            where it asks for the ordinary label.
+    """
+
+    tag: str
+    depth: int
+    label: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -217,3 +253,134 @@ def read_sections(
         lines = frozenset(tag for pair in tree for tag in pair)
         sections.append(Section(role, definitions.get(role, ""), lines, tree, sums))
     return tuple(sections)
+
+
+def _kind(role: str | None) -> str | None:
+    """Return the kind of a label from its address: `totalLabel`; None for the ordinary one."""
+    kind = (role or "").rstrip("/").rsplit("/", 1)[-1]
+    return None if kind in ("", STANDARD_LABEL) else kind
+
+
+def _order(arc: ET.Element) -> Decimal:
+    """Read the place a link gives a line among its parent's lines; first where it gives none."""
+    try:
+        return Decimal(arc.get("order", "1"))
+    except InvalidOperation:
+        return Decimal(1)
+
+
+def read_outlines(
+    schemas: Sequence[tuple[str, bytes]],
+    linkbases: Sequence[tuple[str, bytes]],
+    prefixes: Mapping[str, str],
+) -> dict[str, tuple[PrintedLine, ...]]:
+    """Read the order in which each section of a report prints its lines.
+
+    The presentation file gives every line a parent and a place among the
+    parent's lines. Walked from the top, that is the statement as a reader
+    sees it: headings, the lines under each, the total after its parts.
+
+    Args:
+        schemas: Each schema of the report, by its file name.
+        linkbases: Each presentation file, by its name. Others are passed
+            over.
+        prefixes: The prefix the instance declares for each vocabulary's
+            address (``Instance.prefixes``).
+
+    Returns:
+        For each section's address (``Section.role``), its lines from the
+        top down. A line that stands in two places is given in both.
+
+    Raises:
+        SourceError: If a file is not XML.
+    """
+    schema_roots = [(name, _root(body, name)) for name, body in schemas]
+    read = {name: _schema(root) for name, root in schema_roots}
+    roots = [root for _, root in schema_roots] + [_root(body, name) for name, body in linkbases]
+    shown = _links(
+        roots, "presentationLink", "presentationArc", frozenset({_PARENT_CHILD}), read, prefixes
+    )
+
+    outlines: dict[str, tuple[PrintedLine, ...]] = {}
+    for role, arcs in shown.items():
+        # A parent's lines by their place; the position in the file settles
+        # two lines given the same place.
+        under: dict[str, list[tuple[Decimal, int, str, str | None]]] = {}
+        for position, (parent, child, arc) in enumerate(arcs):
+            under.setdefault(parent, []).append(
+                (_order(arc), position, child, _kind(arc.get("preferredLabel")))
+            )
+        has_parent = {child for _, child, _ in arcs}
+        tops = [
+            parent
+            for parent in dict.fromkeys(parent for parent, _, _ in arcs)
+            if parent not in has_parent
+        ]
+        lines: list[PrintedLine] = []
+        # Walked without recursion; a line is never put under itself, so a
+        # file whose links run in a circle still ends.
+        waiting: list[tuple[str, int, str | None, frozenset[str]]] = [
+            (top, 0, None, frozenset({top})) for top in reversed(tops)
+        ]
+        while waiting:
+            tag, depth, label, above = waiting.pop()
+            lines.append(PrintedLine(tag, depth, label))
+            for _, _, child, kind in sorted(under.get(tag, ()), reverse=True):
+                if child not in above:
+                    waiting.append((child, depth + 1, kind, above | {child}))
+        outlines[role] = tuple(lines)
+    return outlines
+
+
+def read_labels(
+    schemas: Sequence[tuple[str, bytes]],
+    label_files: Sequence[tuple[str, bytes]],
+    prefixes: Mapping[str, str],
+) -> dict[str, dict[str, str]]:
+    """Read the words a report prints for each of its lines.
+
+    Args:
+        schemas: Each schema of the report, by its file name. A company may
+            keep its labels inside its schema; they are read from there too.
+        label_files: Each label file, by its name.
+        prefixes: The prefix the instance declares for each vocabulary's
+            address (``Instance.prefixes``).
+
+    Returns:
+        For each tag, its English labels by kind: `label` for the ordinary
+        one, `terseLabel`, `totalLabel`, `negatedLabel` and the like. The
+        long text that explains a tag is left out. Of two labels of one
+        kind, the first in the files is kept.
+
+    Raises:
+        SourceError: If a file is not XML.
+    """
+    schema_roots = [(name, _root(body, name)) for name, body in schemas]
+    read = {name: _schema(root) for name, root in schema_roots}
+    roots = [root for _, root in schema_roots] + [_root(body, name) for name, body in label_files]
+
+    labels: dict[str, dict[str, str]] = {}
+    for root in roots:
+        for link in root.iter(f"{{{_LINK}}}labelLink"):
+            # A locator's name, and a label's, are known only inside their link.
+            tags = {
+                name: tag
+                for locator in link.iter(f"{{{_LINK}}}loc")
+                if (name := locator.get(_LABEL))
+                and (tag := _concept(locator.get(_HREF, ""), read, prefixes))
+            }
+            texts: dict[str, list[tuple[str, str]]] = {}
+            for resource in link.iter(f"{{{_LINK}}}label"):
+                name = resource.get(_LABEL)
+                kind = _kind(resource.get(_ROLE)) or STANDARD_LABEL
+                words = " ".join("".join(resource.itertext()).split())
+                english = resource.get(_LANGUAGE, "en").lower().startswith("en")
+                if name and words and english and kind != _DOCUMENTATION:
+                    texts.setdefault(name, []).append((kind, words))
+            for arc in link.iter(f"{{{_LINK}}}labelArc"):
+                tag = tags.get(arc.get(_FROM, ""))
+                if tag is None:
+                    continue
+                for kind, words in texts.get(arc.get(_TO, ""), ()):
+                    labels.setdefault(tag, {}).setdefault(kind, words)
+    return labels

@@ -1,6 +1,6 @@
 # Sample tagged report
 
-One small yearly report of a made-up company, Alpha Corp, in the shape of the files the SEC keeps for a tagged report: the data file the SEC extracts from the report (`alph-20251231_htm.xml`), the company's schema (`alph-20251231.xsd`), and two companion files, the presentation (`_pre.xml`) and the calculation (`_cal.xml`). Every figure is made up. The tests of `pyvalue.sources.xbrl` read the files directly; the tests of `pyvalue.sources.sec.reading` pack them into a zip as the download would.
+One small yearly report of a made-up company, Alpha Corp, in the shape of the files the SEC keeps for a tagged report: the data file the SEC extracts from the report (`alph-20251231_htm.xml`), the company's schema (`alph-20251231.xsd`), and three companion files, the presentation (`_pre.xml`), the calculation (`_cal.xml`) and the labels (`_lab.xml`). Every figure is made up. The tests of `pyvalue.sources.xbrl` read the files directly; the tests of `pyvalue.sources.sec.reading` pack them into a zip as the download would.
 
 The data file holds one case of everything the reader has to tell apart:
 
@@ -23,3 +23,5 @@ The data file holds one case of everything the reader has to tell apart:
 | The company's own tag | `alph:PurchaseOfEquipmentAndSoftware`, on the cash-flow statement |
 
 The schema describes five sections: three statements, a parenthetical section and a note. The presentation file shows the cost of sales under its breakdown on the income statement, and the calculation file says that gross profit is revenue less cost of sales, and, in the calculation files' newer version, that cash is part of total assets.
+
+The label file gives four lines the words the company prints: revenue is "Net sales", with a shorter label, a long explanation and a French label beside it; the cost-of-sales tag is labelled "Cost of equipment", the case of a label that says something else than its tag; gross profit has a label of its own for a total, which the presentation file asks for; and the company's own tag is shown with the reverse sign.

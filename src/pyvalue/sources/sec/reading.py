@@ -14,12 +14,18 @@ section read as its income statement.
 A report without tagged statements is not read here: its pages wait for the
 agent that reads them (ADR 0046).
 
+A report can also be read with what a reader of its pages would see
+(``read_printed_report``): the order of each statement's lines and the words
+the company prints for them. The load does not need them and does not pay
+for them; the proof of concept of ADR 0068 shows them to its agent.
+
 Author: Emre Tezel
 """
 
 import hashlib
 import re
 import zipfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -28,8 +34,16 @@ from pathlib import Path
 from pyvalue.sources.errors import SavedFileChangedError, SourceError
 from pyvalue.sources.sec.folder import Kind
 from pyvalue.sources.sec.index import YEARLY_FORMS
-from pyvalue.sources.sec.package import read_manifest
-from pyvalue.sources.xbrl import Instance, Section, read_instance, read_sections
+from pyvalue.sources.sec.package import Manifest, read_manifest
+from pyvalue.sources.xbrl import (
+    Instance,
+    PrintedLine,
+    Section,
+    read_instance,
+    read_labels,
+    read_outlines,
+    read_sections,
+)
 
 # What reads a tagged report of the SEC, and its version: written into
 # `document.read_by` (ADR 0041).
@@ -170,25 +184,30 @@ def statements(sections: tuple[Section, ...]) -> tuple[Statement, ...]:
     return tuple(chosen)
 
 
-def read_saved_report(path: Path) -> SavedReport | None:
-    """Read one saved report.
+@dataclass(frozen=True, slots=True)
+class PrintedReport:
+    """A saved report, with what a reader of its pages would see.
 
-    Args:
-        path: The zip of one filing.
+    Attributes:
+        report: What the report holds.
+        outlines: For each section's address (``Section.role``), its lines
+            in the order the report prints them.
+        labels: For each tag, the words the company prints for it, by the
+            kind of label.
+    """
 
-    Returns:
-        What it holds; None for a report without tagged statements, whose
-        pages an agent reads.
+    report: SavedReport
+    outlines: Mapping[str, tuple[PrintedLine, ...]]
+    labels: Mapping[str, Mapping[str, str]]
+
+
+def _bodies(path: Path, manifest: Manifest) -> dict[str, bytes]:
+    """Read every file of a saved filing, and check each against its checksum.
 
     Raises:
-        SavedFileChangedError: If a file's checksum is not the one the
-            download wrote. It stops a load.
-        SourceError: If the zip, its description or a tagged file cannot be
-            read, or the report has more than one data file.
+        SavedFileChangedError: If a file is not the one the download saved.
+        SourceError: If the zip or one of its files cannot be read.
     """
-    manifest = read_manifest(path)
-    if not manifest.with_statements:
-        return None
     where = str(path)
     try:
         with zipfile.ZipFile(path) as archive:
@@ -201,7 +220,12 @@ def read_saved_report(path: Path) -> SavedReport | None:
                 f"{where}: {each.name} is not the file the download saved; delete the zip and "
                 "run `pyvalue sources download` to fetch it again"
             )
+    return bodies
 
+
+def _report(path: Path, manifest: Manifest, bodies: Mapping[str, bytes]) -> SavedReport:
+    """Read a saved filing's figures and statements from its files."""
+    where = str(path)
     data_files = [each for each in manifest.files if each.kind is Kind.INSTANCE]
     if len(data_files) != 1:
         raise SourceError(f"{where}: {len(data_files)} data files; a report is read from one")
@@ -222,4 +246,63 @@ def read_saved_report(path: Path) -> SavedReport | None:
         checksum=data_file.sha256,
         instance=instance,
         statements=statements(sections),
+    )
+
+
+def read_saved_report(path: Path) -> SavedReport | None:
+    """Read one saved report.
+
+    Args:
+        path: The zip of one filing.
+
+    Returns:
+        What it holds; None for a report without tagged statements, whose
+        pages an agent reads.
+
+    Raises:
+        SavedFileChangedError: If a file's checksum is not the one the
+            download wrote. It stops a load.
+        SourceError: If the zip, its description or a tagged file cannot be
+            read, or the report has more than one data file.
+    """
+    manifest = read_manifest(path)
+    if not manifest.with_statements:
+        return None
+    return _report(path, manifest, _bodies(path, manifest))
+
+
+def read_printed_report(path: Path) -> PrintedReport | None:
+    """Read one saved report, with the order of its lines and the words printed for them.
+
+    Args:
+        path: The zip of one filing.
+
+    Returns:
+        The report as ``read_saved_report`` gives it, its sections' lines in
+        the order they are printed, and the labels of its tags; None for a
+        report without tagged statements.
+
+    Raises:
+        SavedFileChangedError: If a file's checksum is not the one the
+            download wrote.
+        SourceError: If the zip, its description or a tagged file cannot be
+            read, or the report has more than one data file.
+    """
+    manifest = read_manifest(path)
+    if not manifest.with_statements:
+        return None
+    bodies = _bodies(path, manifest)
+    report = _report(path, manifest, bodies)
+    schemas = [
+        (each.name, bodies[each.name]) for each in manifest.files if each.kind is Kind.SCHEMA
+    ]
+    prefixes = report.instance.prefixes
+
+    def of(kind: Kind) -> list[tuple[str, bytes]]:
+        return [(each.name, bodies[each.name]) for each in manifest.files if each.kind is kind]
+
+    return PrintedReport(
+        report=report,
+        outlines=read_outlines(schemas, of(Kind.PRESENTATION), prefixes),
+        labels=read_labels(schemas, of(Kind.LABEL), prefixes),
     )

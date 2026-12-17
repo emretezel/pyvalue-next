@@ -8,7 +8,16 @@ from pathlib import Path
 import pytest
 
 from pyvalue.sources import SourceError
-from pyvalue.sources.xbrl import Section, Sum, read_instance, read_sections
+from pyvalue.sources.xbrl import (
+    STANDARD_LABEL,
+    PrintedLine,
+    Section,
+    Sum,
+    read_instance,
+    read_labels,
+    read_outlines,
+    read_sections,
+)
 
 _OPERATIONS: str = "http://www.alpha.example/role/Operations"
 _BALANCE: str = "http://www.alpha.example/role/Balance"
@@ -118,3 +127,186 @@ def test_a_companion_file_that_is_not_xml_is_refused() -> None:
     """The message names the file."""
     with pytest.raises(SourceError, match="broken_pre.xml"):
         read_sections([], [("broken_pre.xml", b"<link:linkbase")], {})
+
+
+# --- The order of a section's lines, and their labels (ADR 0068) ------------------------------
+
+_HEAD: bytes = (
+    b'<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" '
+    b'xmlns:xlink="http://www.w3.org/1999/xlink">'
+)
+_US: bytes = b"https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_"
+_CHILD: bytes = b'xlink:arcrole="http://www.xbrl.org/2003/arcrole/parent-child"'
+
+
+def _locator(name: bytes) -> bytes:
+    """Return a locator of a US tag, named after the tag."""
+    return b'<link:loc xlink:label="' + name + b'" xlink:href="' + _US + name + b'"/>'
+
+
+def _outlines(xbrl_samples: Path) -> dict[str, tuple[PrintedLine, ...]]:
+    """Return the sample report's sections as printed, by their address."""
+    instance = read_instance((xbrl_samples / "alph-20251231_htm.xml").read_bytes(), "instance")
+    return read_outlines(
+        [("alph-20251231.xsd", (xbrl_samples / "alph-20251231.xsd").read_bytes())],
+        [("alph-20251231_pre.xml", (xbrl_samples / "alph-20251231_pre.xml").read_bytes())],
+        instance.prefixes,
+    )
+
+
+def test_a_section_is_printed_from_its_top_down_each_line_under_its_parent(
+    xbrl_samples: Path,
+) -> None:
+    """The income statement: the heading, the breakdown with its members, then the lines."""
+    printed = _outlines(xbrl_samples)[_OPERATIONS]
+
+    assert [(line.tag, line.depth) for line in printed] == [
+        ("us-gaap:IncomeStatementAbstract", 0),
+        ("us-gaap:StatementTable", 1),
+        ("srt:ProductOrServiceAxis", 2),
+        ("srt:ProductsAndServicesDomain", 3),
+        ("us-gaap:ProductMember", 4),
+        ("us-gaap:ServiceMember", 4),
+        ("us-gaap:StatementLineItems", 2),
+        ("us-gaap:Revenues", 3),
+        ("us-gaap:CostOfGoodsAndServicesSold", 3),
+        ("us-gaap:GrossProfit", 3),
+    ]
+
+
+def test_a_line_says_which_label_the_report_asks_for_at_its_place(xbrl_samples: Path) -> None:
+    """A total's own label, and a line the statement shows with the reverse sign."""
+    printed = _outlines(xbrl_samples)
+
+    labels = {line.tag: line.label for line in printed[_OPERATIONS]}
+    assert labels["us-gaap:GrossProfit"] == "totalLabel"
+    assert labels["us-gaap:Revenues"] is None
+    cash_flows = printed["http://www.alpha.example/role/CashFlows"]
+    assert cash_flows[-1] == PrintedLine("alph:PurchaseOfEquipmentAndSoftware", 1, "negatedLabel")
+
+
+def test_lines_are_printed_in_the_order_the_links_give_not_the_order_of_the_file() -> None:
+    """A file may list a total before its parts; the place each link states decides."""
+    body = (
+        _HEAD
+        + b'<link:presentationLink xlink:role="http://x/role/A">'
+        + _locator(b"Top")
+        + _locator(b"Total")
+        + _locator(b"Part")
+        + b'<link:presentationArc xlink:from="Top" xlink:to="Total" order="2.0" '
+        + _CHILD
+        + b"/>"
+        + b'<link:presentationArc xlink:from="Top" xlink:to="Part" order="1.0" '
+        + _CHILD
+        + b"/>"
+        + b"</link:presentationLink></link:linkbase>"
+    )
+
+    printed = read_outlines([], [("pre.xml", body)], {})
+
+    assert [line.tag for line in printed["http://x/role/A"]] == [
+        "us-gaap:Top",
+        "us-gaap:Part",
+        "us-gaap:Total",
+    ]
+
+
+def test_links_that_run_in_a_circle_do_not_stop_the_reading() -> None:
+    """A line is never put under itself."""
+    body = (
+        _HEAD
+        + b'<link:presentationLink xlink:role="http://x/role/A">'
+        + _locator(b"Top")
+        + _locator(b"One")
+        + _locator(b"Two")
+        + b'<link:presentationArc xlink:from="Top" xlink:to="One" '
+        + _CHILD
+        + b"/>"
+        + b'<link:presentationArc xlink:from="One" xlink:to="Two" '
+        + _CHILD
+        + b"/>"
+        + b'<link:presentationArc xlink:from="Two" xlink:to="One" '
+        + _CHILD
+        + b"/>"
+        + b"</link:presentationLink></link:linkbase>"
+    )
+
+    printed = read_outlines([], [("pre.xml", body)], {})
+
+    assert [(line.tag, line.depth) for line in printed["http://x/role/A"]] == [
+        ("us-gaap:Top", 0),
+        ("us-gaap:One", 1),
+        ("us-gaap:Two", 2),
+    ]
+
+
+def _labels(xbrl_samples: Path) -> dict[str, dict[str, str]]:
+    """Return the sample report's labels."""
+    instance = read_instance((xbrl_samples / "alph-20251231_htm.xml").read_bytes(), "instance")
+    return read_labels(
+        [("alph-20251231.xsd", (xbrl_samples / "alph-20251231.xsd").read_bytes())],
+        [("alph-20251231_lab.xml", (xbrl_samples / "alph-20251231_lab.xml").read_bytes())],
+        instance.prefixes,
+    )
+
+
+def test_a_tag_has_the_words_the_company_prints_by_kind_of_label(xbrl_samples: Path) -> None:
+    """The ordinary label with its spaces put in order, and a shorter one beside it."""
+    labels = _labels(xbrl_samples)
+
+    assert labels["us-gaap:Revenues"] == {STANDARD_LABEL: "Net sales", "terseLabel": "Sales"}
+    assert labels["us-gaap:GrossProfit"]["totalLabel"] == "Total gross margin"
+
+
+def test_a_label_can_say_something_else_than_its_tag(xbrl_samples: Path) -> None:
+    """AT&T tags its cost of equipment as the cost of revenue: only the label tells."""
+    assert _labels(xbrl_samples)["us-gaap:CostOfGoodsAndServicesSold"] == {
+        STANDARD_LABEL: "Cost of equipment"
+    }
+
+
+def test_the_long_explanation_of_a_tag_and_a_label_in_another_language_are_left_out(
+    xbrl_samples: Path,
+) -> None:
+    """Neither is what the statement prints."""
+    revenue = _labels(xbrl_samples)["us-gaap:Revenues"]
+
+    assert "documentation" not in revenue
+    assert "Chiffre d'affaires" not in revenue.values()
+
+
+def test_a_companys_own_tag_has_its_label_under_the_tag_as_the_instance_writes_it(
+    xbrl_samples: Path,
+) -> None:
+    """The label file points at the company's schema; the tag is written with its prefix."""
+    assert _labels(xbrl_samples)["alph:PurchaseOfEquipmentAndSoftware"] == {
+        STANDARD_LABEL: "Purchases of equipment and software",
+        "negatedLabel": "Purchases of equipment and software",
+    }
+
+
+def test_labels_kept_inside_a_schema_are_read_too() -> None:
+    """A company may put its companion files inside its schema."""
+    schema = (
+        b'<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" '
+        b'xmlns:link="http://www.xbrl.org/2003/linkbase" '
+        b'xmlns:xlink="http://www.w3.org/1999/xlink" targetNamespace="http://x/own">'
+        b"<xs:annotation><xs:appinfo><link:linkbase><link:labelLink>"
+        + _locator(b"Assets")
+        + b'<link:label xlink:label="l" xlink:role="http://www.xbrl.org/2003/role/label">'
+        b"Total assets</link:label>"
+        b'<link:labelArc xlink:from="Assets" xlink:to="l"/>'
+        b"</link:labelLink></link:linkbase></xs:appinfo></xs:annotation></xs:schema>"
+    )
+
+    assert read_labels([("own.xsd", schema)], [], {}) == {
+        "us-gaap:Assets": {STANDARD_LABEL: "Total assets"}
+    }
+
+
+def test_an_outline_or_a_label_file_that_is_not_xml_is_refused() -> None:
+    """The error names the file."""
+    with pytest.raises(SourceError, match=r"pre\.xml cannot be read as XML"):
+        read_outlines([], [("pre.xml", b"<not closed")], {})
+    with pytest.raises(SourceError, match=r"lab\.xml cannot be read as XML"):
+        read_labels([], [("lab.xml", b"<not closed")], {})

@@ -11,9 +11,11 @@ from pyvalue.sources.sec.download import SecDownload, download_sec
 from pyvalue.sources.sec.index import Filing
 from pyvalue.sources.sec.reading import (
     READER,
+    PrintedReport,
     SavedReport,
     Statement,
     StatementKind,
+    read_printed_report,
     read_saved_report,
 )
 from pyvalue.sources.sec.report import FilingOutcome, FilingStatus, ReportFiles
@@ -29,6 +31,7 @@ __all__ = [
     "FilingStatus",
     "Finding",
     "FoundBy",
+    "PrintedReport",
     "ReportFiles",
     "SavedAtSec",
     "SavedCompany",
@@ -39,6 +42,7 @@ __all__ = [
     "Statement",
     "StatementKind",
     "download_sec",
+    "read_printed_report",
     "read_saved_report",
     "saved_at_sec",
 ]

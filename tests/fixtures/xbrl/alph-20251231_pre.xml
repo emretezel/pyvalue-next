@@ -21,7 +21,7 @@
     <link:presentationArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/parent-child" xlink:from="Table" xlink:to="Items" order="2"/>
     <link:presentationArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/parent-child" xlink:from="Items" xlink:to="Revenues" order="1"/>
     <link:presentationArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/parent-child" xlink:from="Items" xlink:to="Cost" order="2"/>
-    <link:presentationArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/parent-child" xlink:from="Items" xlink:to="Gross" order="3"/>
+    <link:presentationArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/parent-child" xlink:from="Items" xlink:to="Gross" order="3" preferredLabel="http://www.xbrl.org/2003/role/totalLabel"/>
   </link:presentationLink>
   <link:presentationLink xlink:type="extended" xlink:role="http://www.alpha.example/role/Balance">
     <link:loc xlink:type="locator" xlink:label="Abstract" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_StatementOfFinancialPositionAbstract"/>
@@ -40,7 +40,7 @@
   <link:presentationLink xlink:type="extended" xlink:role="http://www.alpha.example/role/CashFlows">
     <link:loc xlink:type="locator" xlink:label="Abstract" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_StatementOfCashFlowsAbstract"/>
     <link:loc xlink:type="locator" xlink:label="Purchases" xlink:href="alph-20251231.xsd#alph_PurchaseOfEquipmentAndSoftware"/>
-    <link:presentationArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/parent-child" xlink:from="Abstract" xlink:to="Purchases" order="1"/>
+    <link:presentationArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/parent-child" xlink:from="Abstract" xlink:to="Purchases" order="1" preferredLabel="http://www.xbrl.org/2009/role/negatedLabel"/>
   </link:presentationLink>
   <link:presentationLink xlink:type="extended" xlink:role="http://www.alpha.example/role/Revenue">
     <link:loc xlink:type="locator" xlink:label="Abstract" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_RevenueFromContractWithCustomerAbstract"/>

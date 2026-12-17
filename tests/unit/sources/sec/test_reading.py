@@ -16,7 +16,7 @@ import pytest
 
 from pyvalue.sources import SourceError
 from pyvalue.sources.errors import SavedFileChangedError
-from pyvalue.sources.sec import StatementKind, read_saved_report
+from pyvalue.sources.sec import StatementKind, read_printed_report, read_saved_report
 from pyvalue.sources.sec.folder import Kind
 from pyvalue.sources.sec.index import Filing
 from pyvalue.sources.sec.package import Member, build_package
@@ -222,3 +222,67 @@ def test_comprehensive_income_alone_is_the_income_statement_only_when_there_is_n
     assert [each.section.definition for each in statements(beside)] == [
         "0000002 - Statement - Consolidated Statements of Income"
     ]
+
+
+# --- A report with what its pages print (ADR 0068) --------------------------------------------
+
+
+def _members_with_labels(samples: Path) -> list[Member]:
+    """Return the sample's files, the label file included, as members of a zip."""
+    name = "alph-20251231_lab.xml"
+    return [*_members(samples), Member(name, Kind.LABEL, (samples / name).read_bytes())]
+
+
+def test_a_printed_report_gives_the_report_the_order_of_its_lines_and_their_labels(
+    tmp_path: Path, xbrl_samples: Path
+) -> None:
+    """What the agent is shown: the same report, its lines in order and in the company's words."""
+    path = _save(tmp_path, _members_with_labels(xbrl_samples))
+
+    printed = read_printed_report(path)
+
+    assert printed is not None
+    assert printed.report == read_saved_report(path)
+    income = next(
+        each.section for each in printed.report.statements if each.kind is StatementKind.INCOME
+    )
+    assert [line.tag for line in printed.outlines[income.role]][-3:] == [
+        "us-gaap:Revenues",
+        "us-gaap:CostOfGoodsAndServicesSold",
+        "us-gaap:GrossProfit",
+    ]
+    assert printed.labels["us-gaap:CostOfGoodsAndServicesSold"]["label"] == "Cost of equipment"
+
+
+def test_a_printed_report_without_a_label_file_has_no_labels(
+    tmp_path: Path, xbrl_samples: Path
+) -> None:
+    """A report saved before the labels were asked for is still read."""
+    printed = read_printed_report(_save(tmp_path, _members(xbrl_samples)))
+
+    assert printed is not None
+    assert printed.labels == {}
+    assert printed.outlines
+
+
+def test_a_filing_without_tagged_statements_is_not_read_as_a_printed_report(
+    tmp_path: Path, xbrl_samples: Path
+) -> None:
+    """Its pages are for the agent that reads untagged reports (ADR 0046)."""
+    members = [*_members_with_labels(xbrl_samples), Member("report.htm", Kind.DOCUMENT, b"<html/>")]
+
+    assert read_printed_report(_save(tmp_path, members)) is None
+
+
+def test_a_changed_label_file_stops_the_reading(tmp_path: Path, xbrl_samples: Path) -> None:
+    """The label file is checked against its checksum like every other file."""
+    path = _save(tmp_path, _members_with_labels(xbrl_samples))
+    rewritten = io.BytesIO()
+    with zipfile.ZipFile(path) as old, zipfile.ZipFile(rewritten, "w") as new:
+        for name in old.namelist():
+            body = old.read(name)
+            new.writestr(name, body + b" " if name.endswith("_lab.xml") else body)
+    path.write_bytes(rewritten.getvalue())
+
+    with pytest.raises(SavedFileChangedError, match=r"_lab\.xml is not the file"):
+        read_printed_report(path)

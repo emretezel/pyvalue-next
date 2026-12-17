@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The words the made-up report prints for its lines. -->
+<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase"
+               xmlns:xlink="http://www.w3.org/1999/xlink">
+  <link:labelLink xlink:type="extended" xlink:role="http://www.xbrl.org/2003/role/link">
+    <link:loc xlink:type="locator" xlink:label="Revenues" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_Revenues"/>
+    <link:label xlink:type="resource" xlink:label="Revenues_lbl" xlink:role="http://www.xbrl.org/2003/role/label" xml:lang="en-US">Net
+      sales</link:label>
+    <link:label xlink:type="resource" xlink:label="Revenues_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel" xml:lang="en-US">Sales</link:label>
+    <link:label xlink:type="resource" xlink:label="Revenues_lbl" xlink:role="http://www.xbrl.org/2003/role/documentation" xml:lang="en-US">Amount of revenue recognized from goods sold and services rendered.</link:label>
+    <link:label xlink:type="resource" xlink:label="Revenues_lbl" xlink:role="http://www.xbrl.org/2003/role/label" xml:lang="fr">Chiffre d'affaires</link:label>
+    <link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="Revenues" xlink:to="Revenues_lbl"/>
+    <link:loc xlink:type="locator" xlink:label="Cost" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_CostOfGoodsAndServicesSold"/>
+    <link:label xlink:type="resource" xlink:label="Cost_lbl" xlink:role="http://www.xbrl.org/2003/role/label" xml:lang="en-US">Cost of equipment</link:label>
+    <link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="Cost" xlink:to="Cost_lbl"/>
+    <link:loc xlink:type="locator" xlink:label="Gross" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_GrossProfit"/>
+    <link:label xlink:type="resource" xlink:label="Gross_lbl" xlink:role="http://www.xbrl.org/2003/role/label" xml:lang="en-US">Gross margin</link:label>
+    <link:label xlink:type="resource" xlink:label="Gross_lbl" xlink:role="http://www.xbrl.org/2003/role/totalLabel" xml:lang="en-US">Total gross margin</link:label>
+    <link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="Gross" xlink:to="Gross_lbl"/>
+    <link:loc xlink:type="locator" xlink:label="Purchases" xlink:href="alph-20251231.xsd#alph_PurchaseOfEquipmentAndSoftware"/>
+    <link:label xlink:type="resource" xlink:label="Purchases_lbl" xlink:role="http://www.xbrl.org/2003/role/label" xml:lang="en-US">Purchases of equipment and software</link:label>
+    <link:label xlink:type="resource" xlink:label="Purchases_lbl" xlink:role="http://www.xbrl.org/2009/role/negatedLabel" xml:lang="en-US">Purchases of equipment and software</link:label>
+    <link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="Purchases" xlink:to="Purchases_lbl"/>
+  </link:labelLink>
+</link:linkbase>
