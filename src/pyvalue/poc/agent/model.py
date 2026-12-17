@@ -112,6 +112,11 @@ def cost(model: str, usage: Usage) -> Decimal:
 
 _CACHED: CacheControlEphemeralParam = {"type": "ephemeral"}
 
+_NO_CREDENTIALS: str = (
+    "no credentials for the Claude API were found; sign in with `ant auth login`, or set "
+    "ANTHROPIC_API_KEY"
+)
+
 
 class _ClaudeConversation:
     """One conversation on the Claude API. The library's own records stay in here."""
@@ -168,6 +173,13 @@ class _ClaudeConversation:
                 cache_control=_CACHED,
                 output_config=self._effort,
             )
+        except TypeError as failure:
+            # The library says a missing sign-in this way, when the first
+            # request is made. Any other error of this kind is a fault here,
+            # and is not hidden.
+            if "authentication" not in str(failure):
+                raise
+            raise PocError(_NO_CREDENTIALS) from failure
         except anthropic.AuthenticationError as failure:
             raise PocError(
                 "the Claude API refused the credentials; sign in with `ant auth login`, or set "
@@ -228,8 +240,8 @@ class ClaudeModel:
                 `high`, `xhigh` or `max`.
 
         Raises:
-            PocError: If the model has no price here, the effort is no such
-                word, or no credentials are found.
+            PocError: If the model has no price here, or the effort is no
+                such word.
         """
         if name not in PRICES:
             raise PocError(
@@ -246,13 +258,9 @@ class ClaudeModel:
             raise PocError(f"'{effort}' is not an effort; it is one of {', '.join(efforts)}")
         self._name = name
         self._effort = efforts[effort]
-        try:
-            self._client = anthropic.Anthropic()
-        except anthropic.AnthropicError as failure:
-            raise PocError(
-                "no credentials for the Claude API were found; sign in with `ant auth login`, or "
-                "set ANTHROPIC_API_KEY"
-            ) from failure
+        # The library looks for credentials when the first request is made,
+        # not here: a missing sign-in is told then (``send``).
+        self._client = anthropic.Anthropic()
 
     @property
     def name(self) -> str:

@@ -165,6 +165,20 @@ def test_a_request_that_cannot_reach_the_api_is_one_line_a_person_can_act_on(
         model.open("the prompt", [_TOOL]).send("the case")
 
 
+def test_a_machine_that_is_not_signed_in_is_told_how_to_sign_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The library says so at the first request; another fault of its kind is not hidden."""
+    missing = TypeError("Could not resolve authentication method. Expected one of api_key ...")
+    model, _ = _model(monkeypatch, missing)
+    faulty, _ = _model(monkeypatch, TypeError("unexpected keyword argument"))
+
+    with pytest.raises(PocError, match="sign in with `ant auth login`, or set ANTHROPIC_API_KEY"):
+        model.open("the prompt", [_TOOL]).send("the case")
+    with pytest.raises(TypeError, match="unexpected keyword argument"):
+        faulty.open("the prompt", [_TOOL]).send("the case")
+
+
 def test_a_model_without_a_price_or_an_effort_that_is_no_word_is_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
