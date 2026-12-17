@@ -23,6 +23,7 @@ from datetime import date
 from pathlib import Path
 
 from pyvalue.csv_file import write_csv
+from pyvalue.poc.answer_key import Scored
 from pyvalue.poc.cases import GateState
 from pyvalue.poc.checks import Problem
 from pyvalue.poc.errors import PocError
@@ -234,3 +235,51 @@ def write_check(out_dir: Path, companies: Sequence[Checked]) -> CheckFiles:
         PocError,
     )
     return files
+
+
+SCORE_FILE: str = "score.csv"
+
+
+def write_score(out_dir: Path, scored: Sequence[Scored]) -> Path:
+    """Write a state held against the answer key, one row of the key per line.
+
+    Raises:
+        PocError: If the file cannot be written.
+    """
+    path = out_dir / SCORE_FILE
+    write_csv(
+        path,
+        (
+            "company",
+            "number",
+            "figure",
+            "period",
+            "first_day",
+            "last_day",
+            "mark",
+            "expected",
+            "actual",
+            "label",
+            "filing",
+            "note",
+        ),
+        [
+            (
+                each.row.company,
+                each.row.number,
+                each.row.figure.value,
+                each.row.period.value,
+                _day(each.row.first_day),
+                _day(each.row.last_day),
+                each.mark.value,
+                "not_printed" if each.row.amount is None else str(each.row.amount),
+                "" if each.actual is None else str(each.actual),
+                each.row.label,
+                each.row.filing,
+                each.row.note,
+            )
+            for each in scored
+        ],
+        PocError,
+    )
+    return path

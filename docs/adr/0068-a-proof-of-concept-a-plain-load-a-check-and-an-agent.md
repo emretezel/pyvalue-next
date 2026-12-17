@@ -154,7 +154,7 @@ The record was written before the code. Three points came out differently, and e
 | The kinds of problem | Five | Seven: two doubts were added | The first run found figures that were there, plausible and wrong, which no check of the five saw. Microsoft's depreciation and amortisation was 20,000 million, read from two amounts of a note; the cash-flow statement prints its own line. Adobe's long-term debt has no amount from 2022, and the debt total went on with the short-term part alone |
 | The kinds of row | Two, and "right as loaded" as an answer | Three: "right as loaded" is a row | A doubt the agent has looked into has to stay settled. Kept as a row, the answer is in the same file as every other, and the check reads it |
 
-The first run, on 2026-12-17: 308 reports of the seven companies read in 24 seconds, 7,399 rows, 21 cases for the agent, and 63 of 91 gates that can be worked out.
+The first run, on 2026-12-17: 308 reports of the seven companies read in 24 seconds, 7,399 rows, 21 cases for the agent, and 63 of 91 gates that can be worked out. Against the answer key of 36 figures read in the filed pages, the plain load has 11 right, 7 wrong and 18 absent, and today's statements load 17, 4 and 15. The record of the trial is `docs/poc-agent.md`.
 
 ## Why
 

@@ -16,13 +16,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from pyvalue.poc.answer_key import KeyRow, Mark, Scored, packaged_answer_key, score
 from pyvalue.poc.cases import cases, scorecard
 from pyvalue.poc.checks import ProblemKind, check
 from pyvalue.poc.errors import PocError
 from pyvalue.poc.filings import COMPANIES, Company, CompanyFilings, Progress, read_filings
 from pyvalue.poc.load import load
 from pyvalue.poc.mapping import PlainMapping, packaged_plain_mapping
-from pyvalue.poc.output import Checked, CheckFiles, write_check
+from pyvalue.poc.output import Checked, CheckFiles, write_check, write_score
 from pyvalue.poc.overrides import ROWS_FILE, AgentRow, StoredRow, read_rows, rows_of
 from pyvalue.sources.sec import saved_packages
 
@@ -165,5 +166,66 @@ def check_companies(
         done,
         write_check(out_dir, done),
         time.monotonic() - started,
+        sum(1 for each in stored if each.number in numbers),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class ScoreOutcome:
+    """What holding a state against the answer key gave.
+
+    Attributes:
+        scored: Every row of the key, with what the state has for it.
+        file: Where the rows are written.
+        agent_rows: How many rows of the agent the state was made with.
+    """
+
+    scored: tuple[Scored, ...]
+    file: Path
+    agent_rows: int
+
+    @property
+    def marks(self) -> Counter[Mark]:
+        """How many rows of the key the state has right, wrong and absent."""
+        return Counter(each.mark for each in self.scored)
+
+
+def score_companies(
+    sources_dir: Path,
+    out_dir: Path,
+    *,
+    companies: Sequence[Company] = COMPANIES,
+    mapping: PlainMapping | None = None,
+    key: Sequence[KeyRow] | None = None,
+    progress: Progress | None = None,
+) -> ScoreOutcome:
+    """Hold the trial's companies, with the agent's rows of a folder, against the answer key.
+
+    Args:
+        sources_dir: The folder of everything downloaded.
+        out_dir: The folder whose rows are applied, and where the score is
+            written: the trial's own for the plain load, or a run's.
+        companies: The companies; the trial's seven when not given.
+        mapping: The plain mapping; the shipped one when not given.
+        key: The answer key; the shipped one when not given.
+        progress: Told after each saved filing how far the reading is.
+
+    Raises:
+        PocError: If nothing is saved for a company, or a file cannot be
+            read or written.
+        SourceError: If a saved filing cannot be read.
+    """
+    plain = packaged_plain_mapping() if mapping is None else mapping
+    known = packaged_answer_key() if key is None else tuple(key)
+    stored = read_rows(out_dir / ROWS_FILE)
+    scored: list[Scored] = []
+    for filings in read_companies(sources_dir, companies, progress):
+        number = filings.company.number
+        state = checked(filings, plain, rows_of(stored, number))
+        scored.extend(score(state.loaded, tuple(row for row in known if row.number == number)))
+    numbers = {company.number for company in companies}
+    return ScoreOutcome(
+        tuple(scored),
+        write_score(out_dir, scored),
         sum(1 for each in stored if each.number in numbers),
     )

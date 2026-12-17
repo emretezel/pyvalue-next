@@ -18,7 +18,14 @@ from pyvalue.cli.progress import ProgressBar, SuccessiveBars
 from pyvalue.config import sec_user_agent
 from pyvalue.db import DEFAULT_DATABASE_PATH, Database, migrate
 from pyvalue.errors import PyvalueError
-from pyvalue.poc import COMPANIES, DEFAULT_POC_DIR, ProblemKind, check_companies
+from pyvalue.poc import (
+    COMPANIES,
+    DEFAULT_POC_DIR,
+    Mark,
+    ProblemKind,
+    check_companies,
+    score_companies,
+)
 from pyvalue.poc.agent import (
     DEFAULT_LIMIT,
     LEDGER_FILE,
@@ -260,6 +267,25 @@ def _poc_check(arguments: argparse.Namespace) -> int:
     return 0
 
 
+def _poc_score(arguments: argparse.Namespace) -> int:
+    """Hold the plain load, or a run of the agent, against the answer key."""
+    run: str | None = arguments.run_name
+    folder = DEFAULT_POC_DIR / "runs" / run if run else DEFAULT_POC_DIR
+    bar = ProgressBar(sys.stderr, label="Reports")
+    try:
+        outcome = score_companies(DEFAULT_SOURCES_DIR, folder, progress=bar.update)
+    finally:
+        bar.finish()
+
+    print(f"State: {'the run ' + run if run else 'the plain load'}")
+    print(f"Rows of the agent applied: {outcome.agent_rows:,}")
+    print(f"Rows of the answer key: {len(outcome.scored):,}")
+    for mark in Mark:
+        print(f"Answers {mark.value}: {outcome.marks[mark]:,}")
+    print(f"Every row of the key: {outcome.file}")
+    return 0
+
+
 def _poc_fix(arguments: argparse.Namespace) -> int:
     """Work the trial's cases with a model, and say what came of it."""
     effort: str = arguments.effort
@@ -459,6 +485,27 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     poc_check.set_defaults(run=_poc_check)
+
+    poc_score = poc_commands.add_parser(
+        "score",
+        help="hold the plain load, or a run of the agent, against the answer key",
+        description=(
+            "Load the trial's companies, with the rows of a run where one is named, and hold "
+            "their figures against the answer key: figures read in the pages the companies "
+            "filed. Each row of the key is marked right, wrong, or absent, which is no amount "
+            f"where the report prints one. The marks are written to score.csv, under "
+            f"{DEFAULT_POC_DIR} for the plain load and under the run's folder for a run. "
+            "Nothing is downloaded and no model is asked."
+        ),
+    )
+    poc_score.add_argument(
+        "--run",
+        dest="run_name",
+        default=None,
+        metavar="NAME",
+        help="the run whose rows are applied (default: none, the plain load)",
+    )
+    poc_score.set_defaults(run=_poc_score)
 
     poc_fix = poc_commands.add_parser(
         "fix",

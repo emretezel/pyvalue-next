@@ -14,18 +14,22 @@ goes.
 Author: Emre Tezel
 """
 
+from pyvalue.poc.answer_key import Mark
 from pyvalue.poc.checks import ProblemKind
 from pyvalue.poc.errors import PocError
 from pyvalue.poc.filings import COMPANIES, Company
 from pyvalue.poc.output import DEFAULT_POC_DIR
-from pyvalue.poc.pipeline import CheckOutcome, check_companies
+from pyvalue.poc.pipeline import CheckOutcome, ScoreOutcome, check_companies, score_companies
 
 __all__ = [
     "COMPANIES",
     "DEFAULT_POC_DIR",
     "CheckOutcome",
     "Company",
+    "Mark",
     "PocError",
     "ProblemKind",
+    "ScoreOutcome",
     "check_companies",
+    "score_companies",
 ]

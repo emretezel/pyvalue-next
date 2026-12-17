@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from pyvalue.cli import main
-from pyvalue.poc import COMPANIES, DEFAULT_POC_DIR, CheckOutcome
+from pyvalue.poc import COMPANIES, DEFAULT_POC_DIR, CheckOutcome, ScoreOutcome
 from pyvalue.poc.agent import FixOutcome, Ledger
 from pyvalue.poc.output import CheckFiles
 
@@ -229,3 +229,37 @@ def test_a_limit_that_is_no_amount_above_zero_is_refused(
 
     assert stopped.value.code == 2
     assert f"'{amount}' is not an amount of dollars above zero" in capsys.readouterr().err
+
+
+# --- pyvalue poc score -------------------------------------------------------------------------
+
+
+def test_the_score_command_holds_the_plain_load_or_a_run_against_the_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Without a run, the trial's own folder; with one, the run's, whose rows are applied."""
+    monkeypatch.chdir(tmp_path)
+    folders: list[Path] = []
+
+    def scored(sources: Path, folder: Path, **arguments: object) -> ScoreOutcome:
+        folders.append(folder)
+        return ScoreOutcome((), folder / "score.csv", 3)
+
+    monkeypatch.setattr("pyvalue.cli.app.score_companies", scored)
+
+    assert main(["poc", "score"]) == 0
+    plain = capsys.readouterr().out.splitlines()
+    assert main(["poc", "score", "--run", "claude-haiku-5-5"]) == 0
+    run = capsys.readouterr().out.splitlines()
+
+    assert folders == [DEFAULT_POC_DIR, DEFAULT_POC_DIR / "runs" / "claude-haiku-5-5"]
+    assert plain == [
+        "State: the plain load",
+        "Rows of the agent applied: 3",
+        "Rows of the answer key: 0",
+        "Answers right: 0",
+        "Answers wrong: 0",
+        "Answers absent: 0",
+        f"Every row of the key: {DEFAULT_POC_DIR / 'score.csv'}",
+    ]
+    assert run[0] == "State: the run claude-haiku-5-5"

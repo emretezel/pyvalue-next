@@ -1,0 +1,37 @@
+company,number,figure,period,first_day,last_day,expected,amount,label,filing,read_on,note
+Microsoft,0000789019,depreciation_amortization,fiscal_year,,2026-06-30,amount,38534000000,"Depreciation, amortization, and other",0001193125-26-323660,2026-12-17,cash-flow statement
+Microsoft,0000789019,depreciation_amortization,fiscal_year,,2025-06-30,amount,29433000000,"Depreciation, amortization, and other",0001193125-26-323660,2026-12-17,cash-flow statement
+Microsoft,0000789019,depreciation_amortization,fiscal_year,,2024-06-30,amount,20958000000,"Depreciation, amortization, and other",0001193125-26-323660,2026-12-17,cash-flow statement
+Microsoft,0000789019,interest_expense,fiscal_year,,2026-06-30,amount,3051000000,Interest expense,0001193125-26-323660,2026-12-17,"note on other income (expense), net; printed in brackets"
+Microsoft,0000789019,interest_expense,fiscal_year,,2025-06-30,amount,2385000000,Interest expense,0001193125-26-323660,2026-12-17,"note on other income (expense), net"
+Apple,0000320193,interest_expense,fiscal_year,,2026-09-26,not_printed,,,0000320193-26-000026,2026-12-17,"the report prints other income/(expense), net as one line, and no interest expense"
+Apple,0000320193,gross_profit,fiscal_year,,2026-09-26,amount,233602000000,Gross margin,0000320193-26-000026,2026-12-17,control: right as loaded
+Apple,0000320193,operating_income,fiscal_year,,2026-09-26,amount,158063000000,Operating income,0000320193-26-000026,2026-12-17,control: right as loaded
+Nvidia,0001045810,capital_expenditure,fiscal_year,,2026-01-25,amount,6042000000,Purchases related to property and equipment and intangible assets,0001045810-26-000021,2026-12-17,control: right as loaded
+Nvidia,0001045810,capital_expenditure,fiscal_year,,2021-01-31,amount,1128000000,Purchases related to property and equipment and intangible assets,0001045810-21-000010,2026-12-17,
+Nvidia,0001045810,capital_expenditure,fiscal_year,,2020-01-26,amount,489000000,Purchases related to property and equipment and intangible assets,0001045810-21-000010,2026-12-17,
+Nvidia,0001045810,capital_expenditure,fiscal_year,,2019-01-27,amount,600000000,Purchases related to property and equipment and intangible assets,0001045810-21-000010,2026-12-17,
+Nvidia,0001045810,capital_expenditure,fiscal_year,,2018-01-28,amount,593000000,Purchases of property and equipment and intangible assets,0001045810-18-000010,2026-12-17,
+Nvidia,0001045810,capital_expenditure,fiscal_year,,2017-01-29,amount,176000000,Purchases of property and equipment and intangible assets,0001045810-18-000010,2026-12-17,
+Nvidia,0001045810,total_debt,fiscal_year,,2018-01-28,amount,2000000000,Convertible short-term debt; Long-term debt,0001045810-18-000010,2026-12-17,"15 + 1,985"
+Nvidia,0001045810,total_debt,fiscal_year,,2017-01-29,amount,2779000000,Convertible short-term debt; Long-term debt,0001045810-18-000010,2026-12-17,"796 + 1,983"
+Nvidia,0001045810,revenue,trailing_twelve_months,,2026-07-26,amount,302970000000,Revenue,0001045810-26-000075,2026-12-17,"the year 215,938 less six months 90,805 plus six months 177,837"
+Nvidia,0001045810,capital_expenditure,trailing_twelve_months,,2026-07-26,amount,7354000000,Purchases related to property and equipment and intangible assets,0001045810-26-000075,2026-12-17,"the year 6,042 less six months 3,122 plus six months 4,434"
+Nvidia,0001045810,revenue,quarter,2026-04-27,2026-07-26,amount,96221000000,Revenue,0001045810-26-000075,2026-12-17,"printed for the three months; the two years to date differ by 96,222"
+Adobe,0000796343,long_term_debt,fiscal_year,,2025-11-28,amount,6210000000,Debt,0000796343-26-000003,2026-12-17,the line under long-term liabilities
+Adobe,0000796343,long_term_debt,fiscal_year,,2024-11-29,amount,4129000000,Debt,0000796343-26-000003,2026-12-17,the line under long-term liabilities
+Adobe,0000796343,long_term_debt,fiscal_year,,2023-12-01,amount,3634000000,Debt,0000796343-24-000006,2026-12-17,the line under long-term liabilities
+Adobe,0000796343,long_term_debt,fiscal_year,,2022-12-02,amount,3629000000,Debt,0000796343-24-000006,2026-12-17,the line under long-term liabilities
+Adobe,0000796343,total_debt,fiscal_year,,2025-11-28,amount,6210000000,Debt,0000796343-26-000003,2026-12-17,no current debt at the year end
+Adobe,0000796343,total_debt,trailing_twelve_months,,2026-08-28,amount,6363000000,Debt,0000796343-26-000156,2026-12-17,"newest balance sheet: 1,597 current + 4,766 long-term"
+Adobe,0000796343,revenue,trailing_twelve_months,,2026-08-28,amount,25970000000,Total revenue,0000796343-26-000156,2026-12-17,"the year 23,769 less nine months 17,575 plus nine months 19,776"
+Adobe,0000796343,capital_expenditure,trailing_twelve_months,,2026-08-28,amount,214000000,Purchases of property and equipment,0000796343-26-000156,2026-12-17,the year 179 less nine months 145 plus nine months 180
+AT&T,0000732717,cost_of_revenue,fiscal_year,,2025-12-31,amount,50820000000,Cost of revenues: Equipment; Other cost of revenues,0000732717-26-000120,2026-12-17,"25,396 + 25,424; exclusive of depreciation and amortization"
+AT&T,0000732717,cost_of_revenue,fiscal_year,,2024-12-31,amount,49221000000,Cost of revenues: Equipment; Other cost of revenues,0000732717-26-000120,2026-12-17,"22,249 + 26,972"
+AT&T,0000732717,gross_profit,fiscal_year,,2025-12-31,amount,74828000000,,0000732717-26-000120,2026-12-17,"not printed: revenue 125,648 less cost of revenues 50,820"
+Caterpillar,0000018230,cash,fiscal_year,,2019-12-31,amount,8284000000,Cash and short-term investments,0000018230-20-000056,2026-12-17,one line of the balance sheet
+Caterpillar,0000018230,cash,fiscal_year,,2018-12-31,amount,7857000000,Cash and short-term investments,0000018230-20-000056,2026-12-17,one line of the balance sheet
+Caterpillar,0000018230,short_term_debt,fiscal_year,,2025-12-31,amount,12634000000,Short-term borrowings; Long-term debt due within one year,0000018230-26-000008,2026-12-17,"5,514 + 7,120, each printed by business only on the balance sheet"
+Caterpillar,0000018230,total_debt,fiscal_year,,2025-12-31,amount,43330000000,Short-term borrowings; Long-term debt due within one year; Long-term debt due after one year,0000018230-26-000008,2026-12-17,"5,514 + 7,120 + 30,696"
+Broadridge,0001383312,pretax_income,fiscal_year,,2026-06-30,amount,1445800000,Earnings before income taxes,0001628280-26-052243,2026-12-17,
+Broadridge,0001383312,pretax_income,fiscal_year,,2025-06-30,amount,1058700000,Earnings before income taxes,0001628280-26-052243,2026-12-17,
