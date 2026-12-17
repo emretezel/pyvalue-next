@@ -45,6 +45,7 @@ flowchart LR
     cli["Command line<br/>pyvalue.cli"]
     universe["Universe load<br/>pyvalue.universe"]
     statements["Statements load<br/>pyvalue.statements"]
+    poc["Proof of concept<br/>pyvalue.poc"]
     db["Database<br/>pyvalue.db"]
     sources["Sources<br/>pyvalue.sources"]
     file[("data/pyvalue.db")]
@@ -58,6 +59,10 @@ flowchart LR
     cli --> statements
     statements --> db
     statements --> sources
+    cli --> poc
+    poc --> statements
+    poc --> sources
+    poc --> db
     universe --> db
     universe --> sources
     sources --> db
@@ -67,7 +72,7 @@ flowchart LR
     db --> file
 ```
 
-An arrow means "calls". Nothing calls back up the arrows. The statements load reads the saved reports through the sources component, which finds them without a request, and writes the documents, facts and figures (ADR 0055). The sources component reads the universe from the database and writes nothing to it. Only the sources component makes a request: the universe load gets the fund's filing through it (ADR 0047). Five small modules are left out because more than one package needs them: `pyvalue.errors`, the base of pyvalue's own errors; `pyvalue.config`, the settings, which the command line alone reads; `pyvalue.identifiers`, the checks of an ISIN, of a legal-entity identifier and of a SEDOL; `pyvalue.csv_file`, the reader every committed file starts with and the writer of every generated one; and `pyvalue.decision_file`, what the decisions files share. None of them imports a package.
+An arrow means "calls". Nothing calls back up the arrows. The proof of concept of ADR 0068 reads saved reports through the sources and takes the statements' figure names, period arithmetic and pure checks; of the database it uses only the name of how a row was found, and it opens none. The statements load reads the saved reports through the sources component, which finds them without a request, and writes the documents, facts and figures (ADR 0055). The sources component reads the universe from the database and writes nothing to it. Only the sources component makes a request: the universe load gets the fund's filing through it (ADR 0047). Five small modules are left out because more than one package needs them: `pyvalue.errors`, the base of pyvalue's own errors; `pyvalue.config`, the settings, which the command line alone reads; `pyvalue.identifiers`, the checks of an ISIN, of a legal-entity identifier and of a SEDOL; `pyvalue.csv_file`, the reader every committed file starts with and the writer of every generated one; and `pyvalue.decision_file`, what the decisions files share. None of them imports a package.
 
 Inside `pyvalue.universe` three sub-packages hold the groups its modules fall into (ADR 0047): `filing` gets the fund's pinned filing and reads it, `decisions` holds the decisions files with the reader of each beside it, and `load` holds the load along its three parts: sorting the lines, placing each with its company, and recording the fund and its lines. Inside `pyvalue.sources`, `sec` holds the first source and `decisions` its decisions file; `xbrl` reads the format the tagged sources share; what every source shares sits beside them.
 

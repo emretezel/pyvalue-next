@@ -1,0 +1,119 @@
+"""Tests for ``pyvalue.poc.screen``: the gates, and that the document says the same.
+
+Author: Emre Tezel
+"""
+
+import re
+from pathlib import Path
+
+from pyvalue.poc.screen import GATES, TEN_YEARS, Gate, needs, read_trailing, years_read
+from pyvalue.statements.figures import SHARE_COUNTS, Figure
+
+# tests/unit/poc/test_screen.py -> tests/unit/poc -> tests/unit -> tests -> root.
+_DOCUMENT: Path = Path(__file__).resolve().parents[3] / "docs" / "qarp-screen.md"
+
+# A row of the document's table of gates: its number, then the gate's name.
+_ROW: re.Pattern[str] = re.compile(r"^\| (\d+) \| `([a-z_]+)` \|")
+
+
+def _document_rows() -> dict[str, list[str]]:
+    """Return the cells of each gate's row in the document, by the gate's name."""
+    rows: dict[str, list[str]] = {}
+    for line in _DOCUMENT.read_text(encoding="utf-8").splitlines():
+        found = _ROW.match(line)
+        if found:
+            rows[found.group(2)] = [cell.strip() for cell in line.strip("|").split("|")]
+    return rows
+
+
+def _figures_cell(rows: dict[str, list[str]], gate: Gate) -> str:
+    """Return the figures a gate's row names, following "As gate 1" to that gate's row."""
+    cell = rows[gate.key][5].lower()
+    referred = re.fullmatch(r"as gate (\d+)", cell)
+    if referred:
+        return rows[GATES[int(referred.group(1)) - 1].key][5].lower()
+    return cell
+
+
+def test_there_are_fourteen_gates_each_named_once() -> None:
+    """The legacy screen has 14 gates; the ranking metrics are left out."""
+    keys = [gate.key for gate in GATES]
+
+    assert len(keys) == 14
+    assert len(set(keys)) == 14
+
+
+def test_the_document_lists_the_same_gates_in_the_same_order() -> None:
+    """The document is what a person reads, and the table what the check reads."""
+    assert list(_document_rows()) == [gate.key for gate in GATES]
+
+
+def test_the_document_names_every_input_of_every_checked_gate() -> None:
+    """A gate's row names what the table says it reads, in the same words."""
+    rows = _document_rows()
+
+    for gate in GATES:
+        if not gate.checked:
+            continue
+        named = _figures_cell(rows, gate)
+        missing = [need.name for need in gate.needs if need.name not in named]
+        assert missing == [], f"{gate.key}: the document does not name {missing}"
+
+
+def test_the_document_gives_each_gate_the_periods_the_table_gives_it() -> None:
+    """Ten fiscal years, fewer, or the trailing twelve months."""
+    rows = _document_rows()
+
+    for gate in GATES:
+        periods = rows[gate.key][6].lower()
+        if gate.checked and gate.fiscal_years:
+            assert f"{gate.fiscal_years} fiscal years" in periods, gate.key
+        assert ("trailing twelve months" in periods) == gate.trailing, gate.key
+
+
+def test_no_gate_reads_more_than_ten_years() -> None:
+    """Ten fiscal years is the window for every metric (ADR 0040, ADR 0048)."""
+    assert max(gate.fiscal_years for gate in GATES) == TEN_YEARS
+
+
+def test_a_gate_that_is_not_checked_reads_nothing_of_the_statements() -> None:
+    """The share count is left out of the trial, with its gate."""
+    unchecked = [gate for gate in GATES if not gate.checked]
+
+    assert [gate.key for gate in unchecked] == ["share_count_growth"]
+    assert all(gate.needs == () for gate in unchecked)
+
+
+def test_no_input_is_a_share_count() -> None:
+    """Share counts have a table and rules of their own, and are not loaded here."""
+    read = {figure for need in needs() for figure in need.any_of}
+
+    assert not read & SHARE_COUNTS
+
+
+def test_an_input_is_listed_once_with_its_longest_window() -> None:
+    """Operating profit is read by nine gates: for ten years, and for twelve months."""
+    by_name = {need.name: need for need in needs()}
+
+    assert len(by_name) == len(needs())
+    operating = by_name["operating profit"]
+    assert operating.any_of == (Figure.OPERATING_INCOME, Figure.EBIT)
+    assert years_read(operating) == TEN_YEARS
+    assert read_trailing(operating)
+
+
+def test_interest_is_read_for_the_trailing_twelve_months_only() -> None:
+    """Only the debt-service gate reads it, and that gate reads no fiscal year."""
+    interest = next(need for need in needs() if need.name == "interest expense")
+
+    assert years_read(interest) == 0
+    assert read_trailing(interest)
+
+
+def test_a_balance_is_told_from_a_flow() -> None:
+    """Cash is the state on a day; revenue is the flow of a period."""
+    by_name = {need.name: need for need in needs()}
+
+    assert by_name["cash"].is_balance
+    assert by_name["equity"].is_balance
+    assert not by_name["revenue"].is_balance

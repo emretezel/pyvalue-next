@@ -1,0 +1,70 @@
+# The QARP screen in plain words
+
+- Status: written on 2026-12-17 for the proof of concept of ADR 0068. It says what each gate asks, how it is worked out and which figures it reads. The metrics themselves are not built yet; the limits are those of the legacy screen, kept as a reference.
+- It names no source and no tag. The figures are the names of `docs/metric-inputs.md`, where each has one meaning.
+- The ranking of the companies that pass is left out: it comes after the gates.
+- `src/pyvalue/poc/screen.py` holds the same gates as a table that code reads, and a test holds the two together.
+
+## What the screen is for
+
+QARP means quality at a reasonable price. A company passes when it has earned high returns for years, with steady margins, profits that arrive as cash and little debt, and when its price is not too high for what it earns. A company has to pass every gate.
+
+## Words used below
+
+| Word | Meaning |
+|---|---|
+| Fiscal year | The company's own business year, whenever it ends |
+| Trailing twelve months | The newest four quarters added up. It moves forward with every quarterly report, so it is newer than the last fiscal year |
+| Operating profit | Profit from the business before interest and income tax. The operating line the company prints; where it prints none, pretax income with the interest taken back out |
+| After-tax operating profit | Operating profit less the tax on it: operating profit times (1 less income tax divided by pretax income) |
+| Invested capital | The money put into the business by lenders and owners, less the cash lying idle: debt plus equity less cash |
+| Net debt | Debt less cash and short-term investments |
+| Owner earnings | What the business earns for its owners after keeping itself going: after-tax operating profit, plus depreciation and amortisation, less the spending that only maintains its plant, less the working capital it has to add |
+| Working capital | What is tied up in day-to-day business: current assets without cash, less current liabilities without short-term debt |
+| Enterprise value | What the whole business costs: the market value of its shares, plus debt, less cash |
+
+## The gates
+
+| # | Gate | It asks | How it is worked out | Passes when | Figures read | Periods |
+|---|---|---|---|---|---|---|
+| 1 | `return_on_capital_years` | Does the business earn a high return on the capital in it, year after year? | After-tax operating profit divided by the average invested capital, for each year | Above 12% in at least 7 of 10 years | Operating profit, income tax, pretax income, debt, equity, cash | 10 fiscal years |
+| 2 | `return_on_capital_worst_year` | Does the return hold up in a bad year? | The lowest of the same ten yearly returns | At least 7% | As gate 1 | 10 fiscal years |
+| 3 | `gross_margin` | Can it charge well above what its goods cost? | Gross profit divided by revenue | At least 35% | Revenue, gross profit | Trailing twelve months |
+| 4 | `gross_margin_steadiness` | Is that margin steady? | How far the yearly gross margins spread around their average (standard deviation) | At most 7 points | Revenue, gross profit | 10 fiscal years |
+| 5 | `operating_margin_floor` | Does the business stay profitable in its worst year? | Operating profit divided by revenue, the lowest of seven years | At least 5% | Operating profit, revenue | 7 fiscal years |
+| 6 | `cash_conversion` | Do the profits arrive as cash? | Operating cash flow divided by net income | At least 0.90 | Operating cash flow, net income | Trailing twelve months |
+| 7 | `cash_conversion_ten_years` | Have they done so over a full cycle? | The middle value of the same ratio over ten years, loss years left out | At least 0.90 | Operating cash flow, net income | 10 fiscal years |
+| 8 | `leverage` | Is the debt small against what the business earns? | Net debt divided by operating profit plus depreciation and amortisation | At most 2.5 | Debt, cash, operating profit, depreciation and amortisation | Trailing twelve months |
+| 9 | `debt_service` | Can it pay its interest with room to spare? | Operating profit divided by interest expense. A company whose gate 8 is at most 1.5 passes without it | At least 6 | Operating profit, interest expense | Trailing twelve months |
+| 10 | `no_loss_year` | Does it avoid losses? | Net income of each year | No year below zero | Net income | 10 fiscal years |
+| 11 | `share_count_growth` | Does it keep its share count down? | Yearly growth of the shares outstanding over five years | At most 1% a year | Shares outstanding | 5 years |
+| 12 | `reasonable_price` | Is the price reasonable for what the business earns? | Three yields on enterprise value: the middle value of five years' owner earnings, operating profit, and operating cash flow less capital expenditure | One of: 5%, 6.67%, 5% | Operating profit, income tax, pretax income, depreciation and amortisation, capital expenditure, operating cash flow, current assets, current liabilities, cash, debt; and the price | 8 fiscal years and the trailing twelve months |
+| 13 | `return_on_added_capital` | Does the money put back into the business earn well too? | The rise in after-tax operating profit over five years divided by the rise in invested capital | At least 12% | As gate 1 | 6 fiscal years |
+| 14 | `owner_earnings_growth` | Do the owner earnings grow? | Yearly growth of owner earnings over ten years, between three-year averages at each end | At least 7% a year | Operating profit, income tax, pretax income, depreciation and amortisation, capital expenditure, current assets, current liabilities, cash | 10 fiscal years |
+
+## How the figures are read
+
+- **A flow is stored by quarter**, never for the year to date (ADR 0050, ADR 0068). A fiscal year is the sum of its four quarters, and the trailing twelve months the sum of the newest four.
+- **A balance-sheet figure is the state on one day**: a year's last day, or the newest quarter's.
+- **Where a figure can be read two ways, either serves a gate**: operating profit is the printed operating line or the worked-out one; equity is the group's or, for a company without minority shareholders, the parent's; interest expense is the printed expense or, where a company prints only one net line, that line.
+- **A figure worked out from others** counts like a printed one: gross profit as revenue less cost of revenue, debt as short-term plus long-term debt.
+- **An absent figure is not zero.** A company that prints no cost of sales has no gross margin, and gates 3 and 4 cannot be worked out for it. What the screen does then is decided when the metrics are built.
+
+## Left open for the metrics
+
+These choices are the author's (ADR 0048) and are not made here. The proof of concept reads the figures either way.
+
+| Choice | Open |
+|---|---|
+| Operating profit | Whether a gate reads the printed line first or the worked-out one |
+| Debt | Whether lease liabilities count |
+| Cash | Whether short-term investments and long-term securities count beside cash |
+| Net income | The group's or the parent shareholders' part |
+| Capital expenditure | Whether purchases of intangible assets count |
+
+## Not in the proof of concept
+
+| Gate | Why |
+|---|---|
+| 11, the share count | Share counts need the handling of splits and of classes of share, which is not designed |
+| 12, the price | Prices are not designed (ADR 0042). The gate's figures from the statements are checked; the price is not |

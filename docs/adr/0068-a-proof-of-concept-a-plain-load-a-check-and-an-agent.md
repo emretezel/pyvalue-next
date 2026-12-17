@@ -136,7 +136,7 @@ Two points of earlier records hold as they are: an answer rests on a line of a r
 
 | | |
 |---|---|
-| The code | One new package, `pyvalue.poc`. It calls `pyvalue.sources` (the readers of a saved report) and `pyvalue.statements` (the figures' names, the quarter arithmetic, the pure checks). The command line calls it |
+| The code | One new package, `pyvalue.poc`. It calls `pyvalue.sources` (the readers of a saved report) and `pyvalue.statements` (the figures' names, the quarter arithmetic, the pure checks). The command line calls it. Of `pyvalue.db` it uses the name of how a row was found, which the quarter arithmetic takes, and it opens no database |
 | The second door to the network | `pyvalue.poc.agent.model` is the only module that imports Anthropic's library. It asks a model and downloads nothing. `pyvalue.sources.http` stays the only module that downloads (ADR 0047). A test holds both |
 | What it writes | Only under `data/poc/`: the figures, the cases, the agent's rows, the review list, the saved answers and the ledger. No table, no migration |
 | What it adds elsewhere | A reader of the printed labels in `pyvalue.sources.xbrl`, which the load does not call |

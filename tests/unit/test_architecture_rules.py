@@ -166,11 +166,15 @@ _THE_MODULE_THAT_DOWNLOADS: Path = _SOURCE / "sources" / "http.py"
 # Which package may call which. An arrow is added here on purpose and never as
 # a side effect of a change elsewhere: a new one is a decision (ADR 0047). The
 # statements load calls the database and the sources, as the universe load
-# does, and the command line calls it (ADR 0055).
+# does, and the command line calls it (ADR 0055). The proof of concept reads
+# saved reports through the sources and takes the statements' figure names,
+# period arithmetic and pure checks; of the database it uses the name of how
+# a row was found, and opens none (ADR 0068).
 _ARROWS: dict[str, frozenset[str]] = {
-    "cli": frozenset({"db", "sources", "statements", "universe"}),
+    "cli": frozenset({"db", "poc", "sources", "statements", "universe"}),
     "universe": frozenset({"db", "sources"}),
     "statements": frozenset({"db", "sources"}),
+    "poc": frozenset({"db", "sources", "statements"}),
     "sources": frozenset({"db"}),
     "db": frozenset(),
 }

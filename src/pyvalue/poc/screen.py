@@ -1,0 +1,150 @@
+"""What the QARP screen's gates read: the table behind ``docs/qarp-screen.md`` (ADR 0068).
+
+The check of the proof of concept starts from the screen, not from what looks
+odd in the data: a figure matters where a gate reads it, for the periods the
+gate reads. This module says that for each of the 14 gates, in a form code
+can use. The words are in ``docs/qarp-screen.md``; a test holds the two
+together.
+
+A gate's limit is not here. The metrics are not built yet, and whether a
+company passes is not the trial's question: whether a gate can be worked out
+at all, on figures nobody doubts, is.
+
+Author: Emre Tezel
+"""
+
+from dataclasses import dataclass
+
+from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, Figure
+
+# How many closed fiscal years the longest gate reads (ADR 0040).
+TEN_YEARS: int = 10
+
+
+@dataclass(frozen=True, slots=True)
+class Need:
+    """One input of a gate.
+
+    Attributes:
+        name: The input in plain words, as ``docs/qarp-screen.md`` names it.
+        any_of: The figures that serve as this input, any one of them:
+            operating profit is the printed operating line or the worked-out
+            one. Most inputs have one.
+    """
+
+    name: str
+    any_of: tuple[Figure, ...]
+
+    @property
+    def is_balance(self) -> bool:
+        """Whether the input is a state on one day, not the flow of a period."""
+        return self.any_of[0] in BALANCE_SHEET_FIGURES
+
+
+@dataclass(frozen=True, slots=True)
+class Gate:
+    """One gate of the screen, as far as the check needs it.
+
+    Attributes:
+        key: Its name in files and in the document.
+        needs: The inputs it reads from the statements.
+        fiscal_years: How many closed fiscal years it reads, the newest
+            first; 0 where it reads none.
+        trailing: Whether it reads the trailing twelve months, and the
+            newest balance sheet for an input that is a balance.
+        checked: Whether the trial checks it. The share count is not read
+            (splits and classes are not designed), so its gate is not.
+    """
+
+    key: str
+    needs: tuple[Need, ...]
+    fiscal_years: int
+    trailing: bool
+    checked: bool = True
+
+
+# The inputs, each once. An input that can be read two ways names both: the
+# author keeps such figures apart and lets each metric choose (ADR 0048), and
+# the trial does not choose for the metrics.
+_OPERATING_PROFIT = Need("operating profit", (Figure.OPERATING_INCOME, Figure.EBIT))
+_INCOME_TAX = Need("income tax", (Figure.INCOME_TAX,))
+_PRETAX_INCOME = Need("pretax income", (Figure.PRETAX_INCOME,))
+_DEBT = Need("debt", (Figure.TOTAL_DEBT,))
+_EQUITY = Need("equity", (Figure.TOTAL_EQUITY, Figure.EQUITY))
+_CASH = Need("cash", (Figure.CASH,))
+_REVENUE = Need("revenue", (Figure.REVENUE,))
+_GROSS_PROFIT = Need("gross profit", (Figure.GROSS_PROFIT,))
+_OPERATING_CASH_FLOW = Need("operating cash flow", (Figure.OPERATING_CASH_FLOW,))
+_NET_INCOME = Need("net income", (Figure.NET_INCOME, Figure.NET_INCOME_TO_PARENT))
+_DEPRECIATION = Need("depreciation and amortisation", (Figure.DEPRECIATION_AMORTIZATION,))
+_INTEREST = Need("interest expense", (Figure.INTEREST_EXPENSE, Figure.NET_INTEREST_EXPENSE))
+_CAPITAL_EXPENDITURE = Need("capital expenditure", (Figure.CAPITAL_EXPENDITURE,))
+_CURRENT_ASSETS = Need("current assets", (Figure.CURRENT_ASSETS,))
+_CURRENT_LIABILITIES = Need("current liabilities", (Figure.CURRENT_LIABILITIES,))
+
+# What the return on invested capital reads, in three gates.
+_RETURN_ON_CAPITAL: tuple[Need, ...] = (
+    _OPERATING_PROFIT,
+    _INCOME_TAX,
+    _PRETAX_INCOME,
+    _DEBT,
+    _EQUITY,
+    _CASH,
+)
+
+# What owner earnings read, in two gates.
+_OWNER_EARNINGS: tuple[Need, ...] = (
+    _OPERATING_PROFIT,
+    _INCOME_TAX,
+    _PRETAX_INCOME,
+    _DEPRECIATION,
+    _CAPITAL_EXPENDITURE,
+    _CURRENT_ASSETS,
+    _CURRENT_LIABILITIES,
+    _CASH,
+)
+
+# The 14 gates, in the order of the document.
+GATES: tuple[Gate, ...] = (
+    Gate("return_on_capital_years", _RETURN_ON_CAPITAL, TEN_YEARS, False),
+    Gate("return_on_capital_worst_year", _RETURN_ON_CAPITAL, TEN_YEARS, False),
+    Gate("gross_margin", (_REVENUE, _GROSS_PROFIT), 0, True),
+    Gate("gross_margin_steadiness", (_REVENUE, _GROSS_PROFIT), TEN_YEARS, False),
+    Gate("operating_margin_floor", (_OPERATING_PROFIT, _REVENUE), 7, False),
+    Gate("cash_conversion", (_OPERATING_CASH_FLOW, _NET_INCOME), 0, True),
+    Gate("cash_conversion_ten_years", (_OPERATING_CASH_FLOW, _NET_INCOME), TEN_YEARS, False),
+    Gate("leverage", (_DEBT, _CASH, _OPERATING_PROFIT, _DEPRECIATION), 0, True),
+    Gate("debt_service", (_OPERATING_PROFIT, _INTEREST), 0, True),
+    Gate("no_loss_year", (_NET_INCOME,), TEN_YEARS, False),
+    # Read from the share counts, which the trial leaves out.
+    Gate("share_count_growth", (), 5, False, checked=False),
+    # The price is not designed (ADR 0042); the gate's figures from the
+    # statements are checked. Five years of owner earnings each need the
+    # working capital of three years before, so eight years are read.
+    Gate("reasonable_price", (*_OWNER_EARNINGS, _OPERATING_CASH_FLOW, _DEBT), 8, True),
+    # A change over five years needs both ends: six years.
+    Gate("return_on_added_capital", _RETURN_ON_CAPITAL, 6, False),
+    Gate("owner_earnings_growth", _OWNER_EARNINGS, TEN_YEARS, False),
+)
+
+
+def needs() -> tuple[Need, ...]:
+    """Return every input a checked gate reads, each once, in the order of the gates."""
+    found: dict[str, Need] = {}
+    for gate in GATES:
+        if gate.checked:
+            for need in gate.needs:
+                found.setdefault(need.name, need)
+    return tuple(found.values())
+
+
+def years_read(need: Need) -> int:
+    """Return how many closed fiscal years the gates read an input for: the longest of them."""
+    return max(
+        (gate.fiscal_years for gate in GATES if gate.checked and need in gate.needs), default=0
+    )
+
+
+def read_trailing(need: Need) -> bool:
+    """Say whether a gate reads an input for the trailing twelve months."""
+    return any(gate.trailing for gate in GATES if gate.checked and need in gate.needs)
