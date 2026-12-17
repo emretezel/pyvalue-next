@@ -1,0 +1,156 @@
+"""The plain mapping: which tags a figure is read from (ADR 0068).
+
+``mapping.csv`` beside this reader holds one idea: a figure is read from one
+tag, or is the sum of several, in an order of preference. Its columns:
+
+- figure: one of pyvalue's figures (``pyvalue.statements.figures``).
+- order: among a figure's ways of being read, which is tried first. Rows
+  with one figure and one order are one way: their tags are added up.
+- tag: the tag with its vocabulary, `us-gaap:Revenues`.
+- weight: 1 where the tag's amount is added, -1 where it is taken away.
+- at_least: how many of the way's tags a report must state for the sum to
+  count. The current part of long-term debt and commercial paper are both
+  short-term debt, and a company may print either or both: 1. Depreciation
+  and the amortisation of intangibles are depreciation and amortisation only
+  together: 2.
+
+The file was seeded on 2026-12-17 from the rows the author reviewed for the
+statements load (ADR 0056): the standard US rows of the figures the trial
+loads that state a figure or are a part of it. Left out on purpose:
+
+- a company's own rows and sign rows: one company's reading is what the
+  agent is tried on;
+- the rows that count only where a statement shows the line (net interest
+  expense, the debt totals, cash with restricted cash): without that
+  condition they would give a wrong amount silently, and an absent figure is
+  one the check sees;
+- the row of a line beside another (ADR 0062).
+
+So the trial reads no net interest expense and no stated total of debt until
+a row of the agent says where a company prints them.
+
+A company's own tag is matched by its name, whatever prefix a report gives
+it: a company's prefix can change over the years (``tag_key``).
+
+Author: Emre Tezel
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from importlib import resources
+from pathlib import Path
+
+from pyvalue.csv_file import read_csv
+from pyvalue.poc.errors import PocError
+from pyvalue.statements.decisions.mapping import own_name
+from pyvalue.statements.figures import SHARE_COUNTS, Figure
+
+_HEADER: tuple[str, ...] = ("figure", "order", "tag", "weight", "at_least")
+
+# How a company's own tag is written once its prefix is taken away.
+_OWN: str = "own:"
+
+
+def tag_key(tag: str) -> str:
+    """Return what a tag is matched by: itself, or for a company's own tag its name.
+
+    `us-gaap:Revenues` is itself in every report. `fb:CostOfRevenue` and
+    `meta:CostOfRevenue` are one tag of one company, and both give
+    `own:CostOfRevenue`.
+    """
+    name = own_name(tag)
+    return tag if name is None else _OWN + name
+
+
+@dataclass(frozen=True, slots=True)
+class Term:
+    """One tag of a way to read a figure.
+
+    Attributes:
+        tag: The tag, as a report writes it.
+        weight: 1 where its amount is added, -1 where it is taken away.
+    """
+
+    tag: str
+    weight: int
+
+
+@dataclass(frozen=True, slots=True)
+class Reading:
+    """One way to read a figure: one tag, or several added up.
+
+    Attributes:
+        terms: The tags, each with its weight.
+        at_least: How many of them a report must state for the sum to count.
+    """
+
+    terms: tuple[Term, ...]
+    at_least: int = 1
+
+
+# A figure's ways of being read, the first to try first.
+type PlainMapping = Mapping[Figure, tuple[Reading, ...]]
+
+
+def _whole(text: str, where: str, column: str, allowed: tuple[int, ...] | None = None) -> int:
+    """Read a whole number of a cell, one of a few where only those make sense."""
+    try:
+        number = int(text)
+    except ValueError:
+        raise PocError(f"{where}: {column} must be a whole number") from None
+    if allowed is not None and number not in allowed:
+        raise PocError(f"{where}: {column} must be one of {', '.join(map(str, allowed))}")
+    return number
+
+
+def read_plain_mapping(path: Path) -> PlainMapping:
+    """Read a plain mapping file.
+
+    Raises:
+        PocError: If the file cannot be read, a row is not valid, a tag is
+            named twice in one way, or a way asks for more tags than it has.
+    """
+    ways: dict[Figure, dict[int, list[Term]]] = {}
+    needed: dict[tuple[Figure, int], int] = {}
+    for where, cells in read_csv(path, _HEADER, PocError, "the plain mapping"):
+        name, order_text, tag, weight_text, at_least_text = (cell.strip() for cell in cells)
+        try:
+            figure = Figure(name)
+        except ValueError:
+            raise PocError(f"{where}: '{name}' is not a figure") from None
+        if figure in SHARE_COUNTS:
+            raise PocError(f"{where}: a share count is not read by the trial")
+        order = _whole(order_text, where, "order")
+        weight = _whole(weight_text, where, "weight", (1, -1))
+        at_least = _whole(at_least_text, where, "at_least")
+        if order < 1 or at_least < 1:
+            raise PocError(f"{where}: order and at_least must be at least 1")
+        if ":" not in tag:
+            raise PocError(f"{where}: '{tag}' is not a tag with its vocabulary")
+        terms = ways.setdefault(figure, {}).setdefault(order, [])
+        if any(tag_key(each.tag) == tag_key(tag) for each in terms):
+            raise PocError(f"{where}: {tag} is named twice in one way of reading {name}")
+        terms.append(Term(tag, weight))
+        # The rows of one way say the same number; the largest is taken, so
+        # that a way is never looser than one of its rows asks.
+        needed[(figure, order)] = max(needed.get((figure, order), 1), at_least)
+    for (figure, order), at_least in needed.items():
+        if at_least > len(ways[figure][order]):
+            raise PocError(
+                f"{path}: way {order} of {figure.value} asks for {at_least} tags and names "
+                f"{len(ways[figure][order])}"
+            )
+    return {
+        figure: tuple(
+            Reading(tuple(by_order[order]), needed[(figure, order)]) for order in sorted(by_order)
+        )
+        for figure, by_order in ways.items()
+    }
+
+
+def packaged_plain_mapping() -> PlainMapping:
+    """Read the plain mapping shipped beside this reader."""
+    packaged = resources.files(__name__).joinpath("mapping.csv")
+    # as_file gives a real file even if the package were installed zipped.
+    with resources.as_file(packaged) as path:
+        return read_plain_mapping(path)

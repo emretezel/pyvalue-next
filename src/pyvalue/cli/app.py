@@ -16,6 +16,7 @@ from pyvalue.cli.progress import ProgressBar, SuccessiveBars
 from pyvalue.config import sec_user_agent
 from pyvalue.db import DEFAULT_DATABASE_PATH, Database, migrate
 from pyvalue.errors import PyvalueError
+from pyvalue.poc import COMPANIES, DEFAULT_POC_DIR, ProblemKind, check_companies
 from pyvalue.sources import (
     DEFAULT_REPORTS_DIR,
     DEFAULT_SOURCES_DIR,
@@ -221,6 +222,31 @@ def _statements_load(arguments: argparse.Namespace) -> int:
     return 0
 
 
+def _poc_check(arguments: argparse.Namespace) -> int:
+    """Load and check the trial's companies, and say what was found."""
+    bar = ProgressBar(sys.stderr, label="Reports")
+    try:
+        outcome = check_companies(DEFAULT_SOURCES_DIR, DEFAULT_POC_DIR, progress=bar.update)
+    finally:
+        bar.finish()
+
+    ready, gates = outcome.gates_ready
+    print(f"Companies: {len(outcome.companies):,}")
+    print(f"Reports read: {outcome.reports:,}")
+    print(f"Rows of figures: {outcome.rows:,}")
+    for kind in ProblemKind:
+        print(f"Problems {kind.value}: {outcome.problems[kind]:,}")
+    print(f"Problems in older quarters, counted and not asked: {outcome.not_asked:,}")
+    print(f"Cases for the agent: {outcome.cases:,}")
+    print(f"Gates that can be worked out: {ready:,} of {gates:,}")
+    print(f"Every row: {outcome.files.figures}")
+    print(f"By fiscal year and trailing twelve months: {outcome.files.years}")
+    print(f"Every problem: {outcome.files.problems}")
+    print(f"Every gate: {outcome.files.scorecard}")
+    print(f"Time: {outcome.seconds:,.0f} seconds")
+    return 0
+
+
 def _process_count(text: str) -> int:
     """Read the number of processes that read the reports, which must be at least one."""
     try:
@@ -337,6 +363,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="read the reports in N processes (default: one per core)",
     )
     statements_load.set_defaults(run=_statements_load)
+
+    poc = groups.add_parser("poc", help="the proof of concept of an agent that repairs figures")
+    poc_commands = poc.add_subparsers(dest="command", required=True, metavar="ACTION")
+    names = ", ".join(company.name for company in COMPANIES)
+    poc_check = poc_commands.add_parser(
+        "check",
+        help="load the trial's companies with the plain load and check what the screen reads",
+        description=(
+            f"Read the saved yearly and quarterly reports of the trial's companies ({names}) "
+            f"under {DEFAULT_SOURCES_DIR}, make their figures with the plain load, one row "
+            "per quarter, and check them against what the screen's gates read. Nothing is "
+            "downloaded, no model is asked and no database is opened. The figures, the "
+            f"problems and the state of each gate are written to {DEFAULT_POC_DIR}. Running "
+            "it again writes the same files."
+        ),
+    )
+    poc_check.set_defaults(run=_poc_check)
     return parser
 
 

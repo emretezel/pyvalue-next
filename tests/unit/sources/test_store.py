@@ -10,6 +10,7 @@ import pytest
 
 from pyvalue.sources import DEFAULT_REPORTS_DIR, DEFAULT_SOURCES_DIR, SourceError
 from pyvalue.sources.store import (
+    filer_folder,
     filing_file,
     funds_folder,
     list_file,
@@ -46,6 +47,18 @@ def test_a_filing_is_kept_under_the_sources_numbers(tmp_path: Path) -> None:
     path = filing_file(tmp_path, "sec", "0000320193", "0000320193-26-000026", ".zip")
 
     assert path == tmp_path / "sec" / "filings" / "0000320193" / "0000320193-26-000026.zip"
+
+
+def test_a_filers_filings_are_kept_in_one_folder(tmp_path: Path) -> None:
+    """The folder a filing's file is in, known in one place."""
+    folder = filer_folder(tmp_path, "sec", "0000320193")
+
+    assert folder == tmp_path / "sec" / "filings" / "0000320193"
+    assert (
+        filing_file(tmp_path, "sec", "0000320193", "0000320193-26-000026", ".zip").parent == folder
+    )
+    with pytest.raises(SourceError, match="cannot be used as a file or folder name"):
+        filer_folder(tmp_path, "sec", "../up")
 
 
 @pytest.mark.parametrize(

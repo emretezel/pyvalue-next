@@ -1,6 +1,6 @@
 # ADR 0068: A proof of concept: a plain load, a check, and an agent that repairs what the check finds
 
-- Status: Accepted. Decided by the author on 2026-12-17, in the planning of that day. Nothing of it is built when this record is written.
+- Status: Accepted. Decided by the author on 2026-12-17, in the planning of that day. The screen's document, the reader of labels, the plain load and the check were built the same day; the agent is not built yet. Three points were made more exact while building, and are listed under "Changed while it was built".
 - Date: 2026-12-17
 - Goes with: ADR 0038 (agents on the Claude API, the ledger, the limit), ADR 0040, ADR 0048, ADR 0050.
 - Leaves as they are: ADR 0049 to ADR 0066. The statements load, its rules, its tables and `mapping.csv` are not changed by this record.
@@ -47,7 +47,7 @@ One row per quarter. A made-up company:
 | The year | 12 months: 420 | Q4 = 120 |
 
 - The year is 100 + 110 + 90 + 120 = 420. After the next first quarter of 130, the trailing twelve months are 110 + 90 + 120 + 130 = 450.
-- A quarter a report prints is taken as printed. Otherwise it is the difference of two years to date, as a cash-flow statement always needs.
+- A quarter is the difference of two years to date, as a cash-flow statement always needs. Where a report prints the quarter with the same amount, the row is marked as printed.
 - Where a figure is stated only for the year, it is one row for the year. Rows never overlap, so every sum is a plain sum.
 - A balance-sheet figure is stored on each quarter's last day. The newest report that states a period wins (ADR 0050).
 - **This arithmetic is the load's own**, used as it is: `statements/periods.py` and `statements/load/years.py`. It is arithmetic, and it is tested. What the plain pipeline leaves out is the judgement: which line is the figure, signs, parts, a line in a note. That is what the agent is tried on.
@@ -59,7 +59,7 @@ One row per quarter. A made-up company:
 | 1 | The screen in plain words | `docs/qarp-screen.md`: the 14 gates, each with what it asks, how it is worked out, which figures it reads, and over which periods. No ranking metric, no term of a source |
 | 2 | Tags to figures | A plain file: a figure is read from one tag, or is the sum of several, in an order of preference. Seeded from the rows the author reviewed (ADR 0056), without their special columns. A figure worked out from other figures is a short list in code |
 | 3 | Load | The yearly and quarterly reports of ten years, into quarter rows. No rule for a sign or a line |
-| 4 | Check | Five kinds of problem: a figure a gate reads is absent in a fiscal year; the trailing twelve months cannot be formed; an amount cannot be true; the figures of a period do not add up; a period is far off its neighbours |
+| 4 | Check | Seven kinds of problem. Four say a figure is wrong or cannot be read: a figure a gate reads is absent in a fiscal year; the trailing twelve months cannot be formed; an amount cannot be true; the figures of a period do not add up. Three are doubts, where the figure is there and a reader has to look: a year far off both its neighbours; a figure that has an amount in some years and none in others; an amount read from a line its own statement does not show |
 | 5 | The agent | The fixer, below |
 | 6 | Apply | The loader reads the agent's rows before the plain file, for that company and figure, for every period |
 | 7 | Check again | The same function as phase 4, on the figures with the row |
@@ -91,9 +91,9 @@ A box with square corners is code or data. The box with round corners is the age
 | | |
 |---|---|
 | **A case gives it** | The company, the figure and its one meaning, the problems, and the figure by year and by quarter with the tag each amount rests on |
-| **Its answers** | A row; "right as loaded", with the reason; or "cannot tell" |
-| **A row** | One of two kinds. "Read it as these tags, each added or taken away, for these fiscal years." Or "not printed": the company states no such line |
-| **Code keeps a row when** | Every tag is in the company's filings; the case's problems are gone; no new problem appears anywhere in the company; no other figure loses an amount |
+| **Its answers** | A row, or "cannot tell" |
+| **A row** | One of three kinds. "Read it as these tags, each added or taken away, for these fiscal years." "Not printed": the company states no such line. "Right as loaded": the agent looked, and nothing is to change; the row is kept so that a doubt is not raised again |
+| **Code keeps a row when** | Every tag is in the company's filings; the case's problems are gone; no new problem appears anywhere in the company; no other figure loses an amount. "Not printed" settles an absent figure and "right as loaded" settles a doubt, each on the agent's word; neither settles a figure that is wrong |
 | **A row code refuses** | Goes back once, with the check that failed. Refused again, the case goes to review |
 | **Limits** | 12 turns a case, two attempts, and the money limit of the run |
 
@@ -140,6 +140,18 @@ Two points of earlier records hold as they are: an answer rests on a line of a r
 | The second door to the network | `pyvalue.poc.agent.model` is the only module that imports Anthropic's library. It asks a model and downloads nothing. `pyvalue.sources.http` stays the only module that downloads (ADR 0047). A test holds both |
 | What it writes | Only under `data/poc/`: the figures, the cases, the agent's rows, the review list, the saved answers and the ledger. No table, no migration |
 | What it adds elsewhere | A reader of the printed labels in `pyvalue.sources.xbrl`, which the load does not call |
+
+## Changed while it was built
+
+The record was written before the code. Three points came out differently, and each was decided by what the trial's companies showed.
+
+| Point | As first written | As built | Why |
+|---|---|---|---|
+| A quarter a report prints | Taken as printed | The difference of two years to date, like every quarter | It is the load's own arithmetic (ADR 0055), and it is what makes quarters add up to the year. Nvidia prints 96,221 million for a quarter whose two years to date differ by 96,222: the amounts are rounded to millions. The row holds 96,222, and the four rows add up to the year exactly |
+| The kinds of problem | Five | Seven: two doubts were added | The first run found figures that were there, plausible and wrong, which no check of the five saw. Microsoft's depreciation and amortisation was 20,000 million, read from two amounts of a note; the cash-flow statement prints its own line. Adobe's long-term debt has no amount from 2022, and the debt total went on with the short-term part alone |
+| The kinds of row | Two, and "right as loaded" as an answer | Three: "right as loaded" is a row | A doubt the agent has looked into has to stay settled. Kept as a row, the answer is in the same file as every other, and the check reads it |
+
+The first run, on 2026-12-17: 308 reports of the seven companies read in 24 seconds, 7,399 rows, 21 cases for the agent, and 63 of 91 gates that can be worked out.
 
 ## Why
 

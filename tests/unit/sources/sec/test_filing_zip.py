@@ -22,6 +22,7 @@ from pyvalue.sources.sec.package import (
     Member,
     build_package,
     read_manifest,
+    saved_packages,
 )
 
 _FILING = Filing(
@@ -318,3 +319,23 @@ def test_a_file_that_is_no_zip_is_refused(tmp_path: Path) -> None:
         read_manifest(_saved(tmp_path, b"not a zip"))
     with pytest.raises(SourceError, match="cannot read the saved filing"):
         read_manifest(tmp_path / "absent.zip")
+
+
+def test_the_zips_saved_under_a_number_are_listed_in_the_order_of_their_names(
+    tmp_path: Path,
+) -> None:
+    """What is on disk, asked of no list: the proof of concept reads a company by its number."""
+    folder = tmp_path / "sec" / "filings" / "0000001001"
+    folder.mkdir(parents=True)
+    for name in ("0001001001-26-000002.zip", "0001001001-26-000001.zip", "notes.txt"):
+        (folder / name).write_bytes(b"")
+
+    assert saved_packages(tmp_path, "0000001001") == (
+        folder / "0001001001-26-000001.zip",
+        folder / "0001001001-26-000002.zip",
+    )
+
+
+def test_a_number_nothing_is_saved_under_has_no_zips(tmp_path: Path) -> None:
+    """No folder is no error: the caller says what to do."""
+    assert saved_packages(tmp_path, "0000009999") == ()

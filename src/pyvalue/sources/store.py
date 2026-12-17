@@ -75,6 +75,20 @@ def list_file(sources_dir: Path, source: str, *name: str) -> Path:
     return sources_dir.joinpath(safe_part(source), "lists", *(safe_part(each) for each in name))
 
 
+def filer_folder(sources_dir: Path, source: str, filer: str) -> Path:
+    """Return where the filings of one filer are kept.
+
+    Args:
+        sources_dir: The folder of everything downloaded.
+        source: The folder of the source, such as ``sec``.
+        filer: The source's identifier for the company.
+
+    Raises:
+        SourceError: If a part is not safe as a folder name.
+    """
+    return sources_dir / safe_part(source) / "filings" / safe_part(filer)
+
+
 def filing_file(sources_dir: Path, source: str, filer: str, filing: str, suffix: str) -> Path:
     """Return where one filing of one filer is kept.
 
@@ -88,9 +102,7 @@ def filing_file(sources_dir: Path, source: str, filer: str, filing: str, suffix:
     Raises:
         SourceError: If a part is not safe as a file or folder name.
     """
-    return (
-        sources_dir / safe_part(source) / "filings" / safe_part(filer) / safe_part(filing + suffix)
-    )
+    return filer_folder(sources_dir, source, filer) / safe_part(filing + suffix)
 
 
 def funds_folder(sources_dir: Path, source: str) -> Path:

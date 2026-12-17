@@ -1,0 +1,138 @@
+"""Cases: the problems of one company and one figure, and what a row did to them (ADR 0068).
+
+A case is what the agent is given. One wrong line shows as the same problem
+in every year and every quarter, so the problems of a figure are one case,
+and one row can mend them all.
+
+``difference`` compares two checks of one company. It is how a row is judged:
+the case's problems have to be gone, and no problem may be new anywhere in
+the company, whatever figure it is about.
+
+Author: Emre Tezel
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from pyvalue.poc.checks import Problem
+from pyvalue.poc.filings import Company
+from pyvalue.poc.load import Loaded
+from pyvalue.poc.screen import GATES, Gate
+from pyvalue.statements.figures import Figure
+
+
+@dataclass(frozen=True, slots=True)
+class Case:
+    """The problems of one company's figure.
+
+    Attributes:
+        company: The company.
+        figure: The figure the problems are about.
+        problems: The problems the agent is asked about: those about what
+            the screen reads.
+        others: The figure's other problems, in older quarters. They are
+            shown to the agent and not held against its row.
+    """
+
+    company: Company
+    figure: Figure
+    problems: tuple[Problem, ...]
+    others: tuple[Problem, ...]
+
+    @property
+    def key(self) -> str:
+        """The case's name in files: the company's number and the figure."""
+        return f"{self.company.number}-{self.figure.value}"
+
+
+def cases(company: Company, problems: Sequence[Problem]) -> tuple[Case, ...]:
+    """Group a company's problems into cases, one per figure with a problem the agent is asked.
+
+    A figure whose problems are all in older quarters gives no case.
+    """
+    asked: dict[Figure, list[Problem]] = {}
+    others: dict[Figure, list[Problem]] = {}
+    for problem in problems:
+        (asked if problem.asked else others).setdefault(problem.figure, []).append(problem)
+    return tuple(
+        Case(company, figure, tuple(asked[figure]), tuple(others.get(figure, ())))
+        for figure in sorted(asked)
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Difference:
+    """What changed between two checks of one company.
+
+    Attributes:
+        gone: The problems of the first check that the second does not have.
+        new: The problems of the second check that the first did not have.
+        stay: The problems both have, as the second check words them.
+    """
+
+    gone: tuple[Problem, ...]
+    new: tuple[Problem, ...]
+    stay: tuple[Problem, ...]
+
+
+def difference(before: Sequence[Problem], after: Sequence[Problem]) -> Difference:
+    """Compare two checks: which problems went, which came, which stay.
+
+    Two problems are the same one when they are about the same figure, kind
+    and period (``Problem.key``), whatever amount each names.
+    """
+    was = {problem.key for problem in before}
+    now = {problem.key for problem in after}
+    return Difference(
+        gone=tuple(problem for problem in before if problem.key not in now),
+        new=tuple(problem for problem in after if problem.key not in was),
+        stay=tuple(problem for problem in after if problem.key in was),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class GateState:
+    """Whether one gate of the screen can be worked out for a company.
+
+    Attributes:
+        gate: The gate.
+        ready: Whether every input is there for every period the gate reads,
+            and none of them has a problem the agent is asked about.
+        why: Where it is not ready, the first reason; empty where it is.
+    """
+
+    gate: Gate
+    ready: bool
+    why: str
+
+
+def _not_ready(gate: Gate, loaded: Loaded, problems: Sequence[Problem]) -> str:
+    """Say why a gate cannot be worked out, or nothing where it can."""
+    closed = loaded.closed
+    if len(closed) < gate.fiscal_years:
+        return f"{len(closed)} closed fiscal years where {gate.fiscal_years} are read"
+    years = closed[len(closed) - gate.fiscal_years :] if gate.fiscal_years else ()
+    doubted = {problem.figure: problem for problem in problems if problem.asked}
+    for need in gate.needs:
+        for year in years:
+            if all(loaded.in_year(figure, year) is None for figure in need.any_of):
+                return f"no {need.name} for the fiscal year to {year.last_day}"
+        if gate.trailing and all(loaded.trailing(figure) is None for figure in need.any_of):
+            return f"no {need.name} for the newest period"
+        for figure in need.any_of:
+            if figure in doubted:
+                problem = doubted[figure]
+                return (
+                    f"{figure.value} is {problem.kind.value} for the period to {problem.last_day}"
+                )
+    return ""
+
+
+def scorecard(loaded: Loaded, problems: Sequence[Problem]) -> tuple[GateState, ...]:
+    """Say, for each gate the trial checks, whether it can be worked out for a company."""
+    states: list[GateState] = []
+    for gate in GATES:
+        if gate.checked:
+            why = _not_ready(gate, loaded, problems)
+            states.append(GateState(gate, not why, why))
+    return tuple(states)

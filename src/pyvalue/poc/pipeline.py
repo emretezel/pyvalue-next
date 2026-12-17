@@ -1,0 +1,159 @@
+"""The trial's runs, from start to finish: what the ``pyvalue poc`` commands call (ADR 0068).
+
+``check_companies`` reads the saved reports of the trial's companies, makes
+their figures with the plain load, checks them against what the screen reads,
+and writes the files of ``output``. It makes no request and asks no model,
+and running it again writes the same files.
+
+Author: Emre Tezel
+"""
+
+import time
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from pyvalue.poc.cases import cases, scorecard
+from pyvalue.poc.checks import ProblemKind, check
+from pyvalue.poc.errors import PocError
+from pyvalue.poc.filings import COMPANIES, Company, CompanyFilings, Progress, read_filings
+from pyvalue.poc.load import load
+from pyvalue.poc.mapping import PlainMapping, packaged_plain_mapping
+from pyvalue.poc.output import Checked, CheckFiles, write_check
+from pyvalue.poc.overrides import AgentRow
+from pyvalue.sources.sec import saved_packages
+
+
+@dataclass(frozen=True, slots=True)
+class CheckOutcome:
+    """What a check of the trial's companies gave.
+
+    Attributes:
+        companies: Each company after the load and the check.
+        files: Where the files are.
+        seconds: How long the run took.
+    """
+
+    companies: tuple[Checked, ...]
+    files: CheckFiles
+    seconds: float
+
+    @property
+    def reports(self) -> int:
+        """How many reports were read."""
+        return sum(len(each.filings.reports) for each in self.companies)
+
+    @property
+    def rows(self) -> int:
+        """How many rows of figures were made."""
+        return sum(len(rows) for each in self.companies for rows in each.loaded.rows.values())
+
+    @property
+    def problems(self) -> Counter[ProblemKind]:
+        """How many problems the agent is asked about, by kind."""
+        return Counter(
+            problem.kind for each in self.companies for problem in each.problems if problem.asked
+        )
+
+    @property
+    def not_asked(self) -> int:
+        """How many problems are in older quarters, counted and not asked."""
+        return sum(1 for each in self.companies for problem in each.problems if not problem.asked)
+
+    @property
+    def cases(self) -> int:
+        """How many cases there are for the agent: a company and a figure."""
+        return sum(len(cases(each.filings.company, each.problems)) for each in self.companies)
+
+    @property
+    def gates_ready(self) -> tuple[int, int]:
+        """How many gates can be worked out, and how many there are, over the companies."""
+        states = [state for each in self.companies for state in each.gates]
+        return sum(1 for state in states if state.ready), len(states)
+
+
+def checked(
+    filings: CompanyFilings, mapping: PlainMapping, rows: Sequence[AgentRow] = ()
+) -> Checked:
+    """Load and check one company, in memory.
+
+    This is the one function behind the starting state, the agent's trying
+    of a row, and the decision whether a row is kept.
+
+    Args:
+        filings: The company and its reports.
+        mapping: The plain mapping.
+        rows: The agent's rows for the company.
+    """
+    loaded = load(filings, mapping, rows)
+    problems = check(filings, loaded, rows)
+    return Checked(filings, loaded, problems, scorecard(loaded, problems))
+
+
+def read_companies(
+    sources_dir: Path, companies: Sequence[Company], progress: Progress | None = None
+) -> tuple[CompanyFilings, ...]:
+    """Read the saved reports of several companies, with one progress over all of them.
+
+    Raises:
+        PocError: If nothing is saved for a company.
+        SourceError: If a saved filing cannot be read.
+    """
+    counts = {
+        company.number: len(saved_packages(sources_dir, company.number)) for company in companies
+    }
+    for company in companies:
+        if not counts[company.number]:
+            raise PocError(
+                f"no report of {company.name} is saved under {sources_dir}; run "
+                "`pyvalue sources download` first"
+            )
+    total = sum(counts.values())
+    done = 0
+    read: list[CompanyFilings] = []
+    for company in companies:
+        before = done
+
+        def within(finished: int, _: int, before: int = before) -> None:
+            if progress is not None:
+                progress(before + finished, total)
+
+        read.append(read_filings(sources_dir, company, within))
+        done += counts[company.number]
+    return tuple(read)
+
+
+def check_companies(
+    sources_dir: Path,
+    out_dir: Path,
+    *,
+    companies: Sequence[Company] = COMPANIES,
+    mapping: PlainMapping | None = None,
+    rows: Mapping[str, Sequence[AgentRow]] | None = None,
+    progress: Progress | None = None,
+) -> CheckOutcome:
+    """Load and check the trial's companies, and write the files.
+
+    Args:
+        sources_dir: The folder of everything downloaded.
+        out_dir: Where the trial's files are written.
+        companies: The companies; the trial's seven when not given.
+        mapping: The plain mapping; the shipped one when not given.
+        rows: The agent's rows, by the SEC's number of the company; none
+            when not given.
+        progress: Told after each saved filing how far the reading is.
+
+    Raises:
+        PocError: If nothing is saved for a company, or a file cannot be
+            read or written.
+        SourceError: If a saved filing cannot be read.
+    """
+    started = time.monotonic()
+    plain = packaged_plain_mapping() if mapping is None else mapping
+    by_company = rows or {}
+    done = tuple(
+        checked(filings, plain, by_company.get(filings.company.number, ()))
+        for filings in read_companies(sources_dir, companies, progress)
+    )
+    return CheckOutcome(done, write_check(out_dir, done), time.monotonic() - started)

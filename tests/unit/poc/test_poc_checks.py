@@ -1,0 +1,523 @@
+"""Tests for ``pyvalue.poc.checks``: each kind of problem is found, and is not found.
+
+The company is Alpha Corp, made up by hand (``tests/conftest.py``). A healthy
+year has every input the screen reads, in figures that agree with each other;
+each test spoils one thing and says what the check then finds.
+
+Author: Emre Tezel
+"""
+
+from collections.abc import Callable, Mapping, Sequence
+from datetime import date
+
+import pytest
+
+from pyvalue.poc.checks import (
+    FAR_FACTOR,
+    Problem,
+    ProblemKind,
+    check,
+    is_far_off,
+)
+from pyvalue.poc.filings import CompanyFilings, Report
+from pyvalue.poc.load import load
+from pyvalue.poc.mapping import PlainMapping, Term
+from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.statements.figures import Figure
+
+type PocReport = Callable[..., Report]
+type PocYear = Callable[..., list[Report]]
+type PocFilings = Callable[[Sequence[Report]], CompanyFilings]
+
+_M: int = 1_000_000
+
+_REVENUE: str = "us-gaap:Revenues"
+_COST: str = "us-gaap:CostOfRevenue"
+_GROSS: str = "us-gaap:GrossProfit"
+_OPERATING: str = "us-gaap:OperatingIncomeLoss"
+_INTEREST: str = "us-gaap:InterestExpense"
+_PRETAX: str = "us-gaap:PretaxIncome"
+_TAX: str = "us-gaap:IncomeTaxExpenseBenefit"
+_NET: str = "us-gaap:ProfitLoss"
+_CASH_FLOW: str = "us-gaap:NetCashProvidedByUsedInOperatingActivities"
+_DEPRECIATION: str = "us-gaap:Depreciation"
+_AMORTIZATION: str = "us-gaap:AmortizationOfIntangibleAssets"
+_CAPEX: str = "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment"
+_ASSETS: str = "us-gaap:Assets"
+_CURRENT_ASSETS: str = "us-gaap:AssetsCurrent"
+_CASH: str = "us-gaap:CashAndCashEquivalentsAtCarryingValue"
+_BOTH_SIDES: str = "us-gaap:LiabilitiesAndStockholdersEquity"
+_CURRENT_LIABILITIES: str = "us-gaap:LiabilitiesCurrent"
+_SHORT_DEBT: str = "us-gaap:DebtCurrent"
+_LONG_DEBT: str = "us-gaap:LongTermDebtNoncurrent"
+_EQUITY: str = "us-gaap:StockholdersEquity"
+
+# A healthy year, to date by quarter: pretax income less income tax is net
+# income, and revenue less cost of revenue is gross profit.
+_FLOWS: Mapping[str, tuple[int, int, int, int]] = {
+    _REVENUE: (100, 200, 300, 400),
+    _COST: (60, 120, 180, 240),
+    _GROSS: (40, 80, 120, 160),
+    _OPERATING: (20, 40, 60, 80),
+    _INTEREST: (2, 4, 6, 8),
+    _PRETAX: (18, 36, 54, 72),
+    _TAX: (4, 8, 12, 16),
+    _NET: (14, 28, 42, 56),
+    _CASH_FLOW: (15, 30, 45, 60),
+    _DEPRECIATION: (3, 6, 9, 12),
+    _AMORTIZATION: (1, 2, 3, 4),
+    _CAPEX: (5, 10, 15, 20),
+}
+_BALANCE: Mapping[str, tuple[int, int, int, int]] = {
+    _ASSETS: (1000,) * 4,
+    _CURRENT_ASSETS: (300,) * 4,
+    _CASH: (100,) * 4,
+    _BOTH_SIDES: (1000,) * 4,
+    _CURRENT_LIABILITIES: (150,) * 4,
+    _SHORT_DEBT: (50,) * 4,
+    _LONG_DEBT: (200,) * 4,
+    _EQUITY: (500,) * 4,
+}
+
+# Builds Alpha's reports of some years, each healthy but for what a test
+# changes: (years, year -> tag -> the four amounts to date, or None to leave
+# the tag out).
+type Spoil = Mapping[int, Mapping[str, tuple[int, int, int, int] | None]]
+type Years = Callable[..., list[Report]]
+
+
+@pytest.fixture
+def years(poc_year: PocYear) -> Years:
+    """Return a function that builds healthy years of Alpha, with changes by year."""
+
+    def build(which: Sequence[int], spoil: Spoil | None = None) -> list[Report]:
+        reports: list[Report] = []
+        for year in which:
+            changed = (spoil or {}).get(year, {})
+            flows = {**_FLOWS, **{tag: new for tag, new in changed.items() if tag in _FLOWS}}
+            balance = {**_BALANCE, **{tag: new for tag, new in changed.items() if tag in _BALANCE}}
+            reports.extend(
+                poc_year(
+                    year,
+                    {tag: amounts for tag, amounts in flows.items() if amounts is not None},
+                    balance={
+                        tag: amounts for tag, amounts in balance.items() if amounts is not None
+                    },
+                )
+            )
+        return reports
+
+    return build
+
+
+# Checks Alpha's reports with the made-up mapping and some rows of the agent.
+type Check = Callable[..., tuple[Problem, ...]]
+
+
+@pytest.fixture
+def problems(poc_filings: PocFilings, poc_mapping: PlainMapping) -> Check:
+    """Return a function that loads and checks some reports of Alpha."""
+
+    def run(reports: Sequence[Report], rows: Sequence[AgentRow] = ()) -> tuple[Problem, ...]:
+        filings = poc_filings(reports)
+        return check(filings, load(filings, poc_mapping, rows), rows)
+
+    return run
+
+
+def _kinds(found: Sequence[Problem]) -> list[tuple[Figure, ProblemKind, date]]:
+    """Return what each problem is about, shortly."""
+    return [(problem.figure, problem.kind, problem.last_day) for problem in found]
+
+
+def test_a_company_with_every_input_in_agreeing_figures_has_no_problem(
+    years: Years, problems: Check
+) -> None:
+    """The control: nothing is found where nothing is wrong."""
+    assert problems(years([2023, 2024, 2025])) == ()
+
+
+# --- absent, and no trailing twelve months ----------------------------------------------------
+
+
+def test_an_input_a_gate_reads_that_has_no_amount_in_a_year_is_absent(
+    years: Years, problems: Check
+) -> None:
+    """No finding of the statements load says this (ADR 0068)."""
+    found = problems(years([2023, 2024, 2025], {2024: {_CAPEX: None}}))
+
+    assert found == (
+        Problem(
+            Figure.CAPITAL_EXPENDITURE,
+            ProblemKind.ABSENT,
+            date(2024, 1, 1),
+            date(2024, 12, 31),
+            None,
+            "no capital expenditure for the fiscal year",
+            True,
+        ),
+    )
+
+
+def test_an_input_that_can_be_read_two_ways_is_absent_only_without_both(
+    years: Years, problems: Check
+) -> None:
+    """Operating profit: the printed line, or pretax income with the interest taken back out."""
+    # Without the operating line, EBIT needs interest income, which Alpha does not print.
+    found = problems(years([2023, 2024, 2025], {2024: {_OPERATING: None}}))
+
+    (problem,) = found
+    assert (problem.figure, problem.kind) == (Figure.OPERATING_INCOME, ProblemKind.ABSENT)
+    assert problem.detail == (
+        "no operating profit for the fiscal year: neither operating_income nor ebit"
+    )
+
+
+def test_not_printed_settles_an_absent_input(years: Years, problems: Check) -> None:
+    """The agent's answer that a company prints no such line is a decision, not a problem."""
+    reports = years([2023, 2024, 2025], {2024: {_CAPEX: None}})
+    row = AgentRow(
+        Figure.CAPITAL_EXPENDITURE, RowKind.NOT_PRINTED, (), date(2024, 1, 1), date(2024, 12, 31)
+    )
+
+    assert problems(reports, [row]) == ()
+    # "Right as loaded" does not: the figure is still not there.
+    as_loaded = AgentRow(Figure.CAPITAL_EXPENDITURE, RowKind.AS_LOADED)
+    assert _kinds(problems(reports, [as_loaded])) == [
+        (Figure.CAPITAL_EXPENDITURE, ProblemKind.ABSENT, date(2024, 12, 31))
+    ]
+
+
+def test_an_input_without_its_newest_quarter_has_no_trailing_twelve_months(
+    years: Years, problems: Check, poc_report: PocReport
+) -> None:
+    """Apple stopped printing its interest expense: the newest twelve months cannot be formed."""
+    first_quarter = {tag: amounts[0] for tag, amounts in _FLOWS.items() if tag != _INTEREST}
+    reports = [
+        *years([2023, 2024, 2025]),
+        poc_report(
+            "10-Q",
+            date(2026, 4, 1),
+            {
+                (date(2026, 1, 1), date(2026, 3, 31)): first_quarter,
+                (None, date(2026, 3, 31)): {tag: amounts[0] for tag, amounts in _BALANCE.items()},
+            },
+        ),
+    ]
+
+    found = problems(reports)
+
+    assert found == (
+        Problem(
+            Figure.INTEREST_EXPENSE,
+            ProblemKind.NO_TRAILING,
+            None,
+            date(2026, 3, 31),
+            None,
+            "no interest expense for the trailing twelve months",
+            True,
+        ),
+    )
+
+
+def test_a_balance_absent_on_the_newest_balance_sheet_is_told_in_its_own_words(
+    years: Years, problems: Check, poc_report: PocReport
+) -> None:
+    """Caterpillar's newest quarter prints its debt by business only."""
+    reports = [
+        *years([2023, 2024, 2025]),
+        poc_report(
+            "10-Q",
+            date(2026, 4, 1),
+            {
+                (date(2026, 1, 1), date(2026, 3, 31)): {t: a[0] for t, a in _FLOWS.items()},
+                (None, date(2026, 3, 31)): {
+                    tag: amounts[0]
+                    for tag, amounts in _BALANCE.items()
+                    if tag not in (_SHORT_DEBT, _LONG_DEBT)
+                },
+            },
+        ),
+    ]
+
+    found = problems(reports)
+
+    assert [(problem.figure, problem.kind, problem.detail) for problem in found] == [
+        (Figure.TOTAL_DEBT, ProblemKind.NO_TRAILING, "no debt on the newest balance sheet")
+    ]
+
+
+# --- impossible ---------------------------------------------------------------------------------
+
+
+def test_a_negative_amount_a_report_states_where_none_can_be_is_impossible(
+    years: Years, problems: Check
+) -> None:
+    """A company that types its interest expense with a minus, in its newest year."""
+    found = problems(years([2023, 2024, 2025], {2025: {_INTEREST: (-2, -4, -6, -8)}}))
+
+    impossible = [problem for problem in found if problem.kind is ProblemKind.IMPOSSIBLE]
+    assert {problem.figure for problem in impossible} == {Figure.INTEREST_EXPENSE}
+    assert all(problem.asked for problem in impossible)
+    assert {problem.detail for problem in impossible} == {"a report states a negative amount"}
+    assert impossible[-1].amount == -8 * _M
+
+
+def test_a_row_that_turns_the_sign_takes_the_problem_away(years: Years, problems: Check) -> None:
+    """The amounts are then there, so the newest twelve months are too."""
+    reports = years([2023, 2024, 2025], {2025: {_INTEREST: (-2, -4, -6, -8)}})
+    row = AgentRow(
+        Figure.INTEREST_EXPENSE, RowKind.READ_AS, (Term(_INTEREST, -1),), since=date(2025, 1, 1)
+    )
+
+    assert problems(reports) != ()
+    assert problems(reports, [row]) == ()
+
+
+def test_an_impossible_amount_in_an_older_quarter_is_counted_and_not_asked(
+    years: Years, problems: Check
+) -> None:
+    """A quarter of 2023 that would be negative: the year adds up, and no gate reads the quarter."""
+    found = problems(years([2023, 2024, 2025], {2023: {_CAPEX: (5, 15, 12, 20)}}))
+
+    assert found == (
+        Problem(
+            Figure.CAPITAL_EXPENDITURE,
+            ProblemKind.IMPOSSIBLE,
+            date(2023, 7, 1),
+            date(2023, 9, 30),
+            -3 * _M,
+            "the difference of two years to date is negative",
+            False,
+        ),
+    )
+
+
+def test_a_balance_that_cannot_be_negative_is_impossible_where_it_is(
+    years: Years, problems: Check
+) -> None:
+    """Negative cash on the newest balance sheet."""
+    found = problems(years([2023, 2024, 2025], {2025: {_CASH: (100, 100, 100, -100)}}))
+
+    assert (Figure.CASH, ProblemKind.IMPOSSIBLE, date(2025, 12, 31)) in _kinds(found)
+
+
+# --- does not add up ----------------------------------------------------------------------------
+
+
+def test_a_printed_gross_profit_that_contradicts_revenue_and_cost_does_not_add_up(
+    years: Years, problems: Check
+) -> None:
+    """Revenue of 400 less a cost of 240 is 160; the report prints 170."""
+    found = problems(years([2023, 2024, 2025], {2025: {_GROSS: (40, 80, 120, 170)}}))
+
+    (problem,) = found
+    assert (problem.figure, problem.kind) == (Figure.GROSS_PROFIT, ProblemKind.DOES_NOT_ADD_UP)
+    assert problem.amount == 170 * _M
+    assert "is 160000000" in problem.detail
+
+
+def test_a_gross_profit_worked_out_from_the_two_cannot_contradict_them(
+    years: Years, problems: Check
+) -> None:
+    """A company that prints no gross profit gets revenue less cost of revenue."""
+    assert problems(years([2023, 2024, 2025], {2025: {_GROSS: None}})) == ()
+
+
+def test_the_two_sides_of_a_balance_sheet_that_differ_do_not_add_up(
+    years: Years, problems: Check
+) -> None:
+    """Total assets are the total of liabilities and equity, to the unit."""
+    found = problems(years([2023, 2024, 2025], {2025: {_BOTH_SIDES: (1000, 1000, 1000, 990)}}))
+
+    (problem,) = found
+    assert (problem.figure, problem.kind, problem.first_day, problem.last_day) == (
+        Figure.TOTAL_ASSETS,
+        ProblemKind.DOES_NOT_ADD_UP,
+        None,
+        date(2025, 12, 31),
+    )
+
+
+def test_cash_above_current_assets_does_not_add_up(years: Years, problems: Check) -> None:
+    """A part cannot be larger than its whole: one of the two lines is another line."""
+    found = problems(years([2023, 2024, 2025], {2024: {_CASH: (100, 100, 100, 400)}}))
+
+    assert _kinds(found) == [(Figure.CASH, ProblemKind.DOES_NOT_ADD_UP, date(2024, 12, 31))]
+
+
+def test_a_profit_sum_that_holds_only_with_one_sign_turned_names_that_figure(
+    years: Years, problems: Check
+) -> None:
+    """Income tax typed as -16: pretax income of 72 gives net income of 56 only with 16."""
+    found = problems(years([2023, 2024, 2025], {2025: {_TAX: (-4, -8, -12, -16)}}))
+
+    (problem,) = found
+    assert (problem.figure, problem.kind) == (Figure.INCOME_TAX, ProblemKind.DOES_NOT_ADD_UP)
+    assert problem.detail.endswith("only with the sign of income_tax turned")
+
+
+def test_a_profit_sum_that_holds_in_no_way_is_no_problem(years: Years, problems: Check) -> None:
+    """A discontinued business stands between the two profits."""
+    assert problems(years([2023, 2024, 2025], {2025: {_NET: (14, 28, 42, 30)}})) == ()
+
+
+# --- far off ------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("before", "value", "after", "expected"),
+    [
+        (400, 400 * FAR_FACTOR, 400, True),  # A unit typed wrong.
+        (400, 400 // FAR_FACTOR, 400, True),  # One year read from a smaller line.
+        (400, 1900, 400, False),  # Less than five times.
+        (400, 2000, 2000, False),  # A step the business took, not a spike.
+        (400, -2000, 400, False),  # A figure that changes sign is not judged.
+        (0, 2000, 0, False),  # Below the floor.
+        (None, 2000, 400, False),
+        (400, 2000, None, False),
+    ],
+)
+def test_far_off_is_a_spike_between_two_neighbours_that_are_close(
+    before: int | None, value: int, after: int | None, expected: bool
+) -> None:
+    """Five times larger or smaller than both, which are within three times of each other."""
+    scale = _M
+    assert (
+        is_far_off(
+            None if before is None else before * scale,
+            value * scale,
+            None if after is None else after * scale,
+        )
+        is expected
+    )
+
+
+def test_a_year_of_a_steady_figure_far_from_both_neighbours_is_far_off(
+    years: Years, problems: Check
+) -> None:
+    """Revenue of 2024 typed in thousands where the years around it are in millions."""
+    thousand = {
+        _REVENUE: (100_000, 200_000, 300_000, 400_000),
+        _COST: (60_000, 120_000, 180_000, 240_000),
+        _GROSS: (40_000, 80_000, 120_000, 160_000),
+    }
+
+    found = problems(years([2023, 2024, 2025], {2024: thousand}))
+
+    assert set(_kinds(found)) == {
+        (Figure.REVENUE, ProblemKind.FAR_OFF, date(2024, 12, 31)),
+        (Figure.COST_OF_REVENUE, ProblemKind.FAR_OFF, date(2024, 12, 31)),
+        (Figure.GROSS_PROFIT, ProblemKind.FAR_OFF, date(2024, 12, 31)),
+    }
+    # "Right as loaded" settles the doubt for the figure the row names.
+    settled = problems(
+        years([2023, 2024, 2025], {2024: thousand}), [AgentRow(Figure.REVENUE, RowKind.AS_LOADED)]
+    )
+    assert Figure.REVENUE not in {problem.figure for problem in settled}
+
+
+# --- comes and goes -----------------------------------------------------------------------------
+
+
+def test_a_figure_no_gate_reads_that_stops_being_there_comes_and_goes(
+    years: Years, problems: Check
+) -> None:
+    """Adobe's long-term debt from 2022: the debt total went on with the short-term part alone."""
+    found = problems(years([2022, 2023, 2024, 2025], {2025: {_LONG_DEBT: None}}))
+
+    assert found == (
+        Problem(
+            Figure.LONG_TERM_DEBT,
+            ProblemKind.COMES_AND_GOES,
+            None,
+            date(2025, 12, 31),
+            None,
+            "an amount in 3 of the 4 newest fiscal years, and none in this one",
+            True,
+        ),
+    )
+
+
+@pytest.mark.parametrize("kind", [RowKind.NOT_PRINTED, RowKind.AS_LOADED])
+def test_the_agent_settles_a_figure_that_comes_and_goes_either_way(
+    years: Years, problems: Check, kind: RowKind
+) -> None:
+    """The company paid its debt back, and prints no such line that year."""
+    reports = years([2022, 2023, 2024, 2025], {2025: {_LONG_DEBT: None}})
+
+    assert problems(reports, [AgentRow(Figure.LONG_TERM_DEBT, kind, since=date(2025, 1, 1))]) == ()
+
+
+def test_a_figure_printed_now_and_then_does_not_come_and_go(years: Years, problems: Check) -> None:
+    """In two of four years: nothing is to be found, the company prints it when it has it."""
+    spoil: Spoil = {2022: {_LONG_DEBT: None}, 2023: {_LONG_DEBT: None}}
+
+    assert problems(years([2022, 2023, 2024, 2025], spoil)) == ()
+
+
+# --- off statement ------------------------------------------------------------------------------
+
+
+def test_an_amount_read_from_a_note_where_the_statement_has_its_own_line_is_off_statement(
+    poc_year: PocYear, problems: Check
+) -> None:
+    """Microsoft's depreciation and amortisation, from two amounts of a note."""
+    flows = {
+        tag: amounts for tag, amounts in _FLOWS.items() if tag not in (_DEPRECIATION, _AMORTIZATION)
+    }
+    in_notes = {_DEPRECIATION: _FLOWS[_DEPRECIATION], _AMORTIZATION: _FLOWS[_AMORTIZATION]}
+    reports = [
+        report
+        for year in (2023, 2024, 2025)
+        for report in poc_year(year, flows, balance=_BALANCE, notes=in_notes)
+    ]
+
+    found = problems(reports)
+
+    assert _kinds(found) == [
+        (Figure.DEPRECIATION_AMORTIZATION, ProblemKind.OFF_STATEMENT, date(2023, 12, 31)),
+        (Figure.DEPRECIATION_AMORTIZATION, ProblemKind.OFF_STATEMENT, date(2024, 12, 31)),
+        (Figure.DEPRECIATION_AMORTIZATION, ProblemKind.OFF_STATEMENT, date(2025, 12, 31)),
+    ]
+    assert found[0].detail == (
+        f"read from {_DEPRECIATION}, {_AMORTIZATION}, which the cash-flow statement does not show"
+    )
+    assert found[0].amount == 16 * _M
+    # Any row of the agent for the figure means it has looked.
+    looked = AgentRow(Figure.DEPRECIATION_AMORTIZATION, RowKind.AS_LOADED)
+    assert problems(reports, [looked]) == ()
+
+
+def test_a_line_the_statement_shows_in_another_report_raises_no_doubt(
+    poc_year: PocYear, problems: Check
+) -> None:
+    """One report in which a statement was not told apart says nothing about a line."""
+    flows = {tag: amounts for tag, amounts in _FLOWS.items() if tag != _INTEREST}
+    in_notes = {_INTEREST: _FLOWS[_INTEREST]}
+    reports = [
+        *poc_year(2023, _FLOWS, balance=_BALANCE),
+        *poc_year(2024, flows, balance=_BALANCE, notes=in_notes),
+        *poc_year(2025, _FLOWS, balance=_BALANCE),
+    ]
+
+    assert problems(reports) == ()
+
+
+# --- the list -----------------------------------------------------------------------------------
+
+
+def test_problems_come_each_once_in_a_fixed_order(years: Years, problems: Check) -> None:
+    """By figure, then by period: two runs on the same files write the same file."""
+    spoil: Spoil = {2024: {_CAPEX: None}, 2025: {_CAPEX: None, _CASH: (100, 100, 100, 400)}}
+
+    found = problems(years([2023, 2024, 2025], spoil))
+
+    assert _kinds(found) == [
+        (Figure.CAPITAL_EXPENDITURE, ProblemKind.ABSENT, date(2024, 12, 31)),
+        # On one last day, what has no first day comes first.
+        (Figure.CAPITAL_EXPENDITURE, ProblemKind.NO_TRAILING, date(2025, 12, 31)),
+        (Figure.CAPITAL_EXPENDITURE, ProblemKind.ABSENT, date(2025, 12, 31)),
+        (Figure.CASH, ProblemKind.DOES_NOT_ADD_UP, date(2025, 12, 31)),
+    ]
+    assert len({problem.key for problem in found}) == len(found)

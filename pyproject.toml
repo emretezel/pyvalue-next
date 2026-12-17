@@ -54,6 +54,7 @@ pyvalue = [
     "universe/decisions/*.csv",
     "sources/decisions/*.csv",
     "statements/decisions/*.csv",
+    "poc/*.csv",
 ]
 
 [tool.pytest.ini_options]

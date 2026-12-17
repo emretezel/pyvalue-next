@@ -1,0 +1,149 @@
+"""Tests for ``pyvalue.poc.pipeline``, ``filings`` and ``output``: the check from saved files.
+
+The saved report is the sample of ``tests/fixtures/xbrl``, packed into a zip
+under Alpha Corp's number as the download packs one.
+
+Author: Emre Tezel
+"""
+
+from collections.abc import Callable, Mapping, Sequence
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from pyvalue.poc.errors import PocError
+from pyvalue.poc.filings import Company, CompanyFilings, Report, read_filings
+from pyvalue.poc.load import load
+from pyvalue.poc.mapping import PlainMapping
+from pyvalue.poc.output import rests_on, write_check
+from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.pipeline import check_companies, checked
+from pyvalue.statements.figures import Figure
+
+type SaveSample = Callable[[Path, str, date, str, Mapping[bytes, bytes]], Path]
+type PocYear = Callable[..., list[Report]]
+type PocFilings = Callable[[Sequence[Report]], CompanyFilings]
+
+_ALPHA = Company("Alpha", "0000001001")
+_REVENUE: str = "us-gaap:Revenues"
+
+
+def _saved(tmp_path: Path, save_sample: SaveSample) -> Path:
+    """Save two reports of Alpha, and one of a form the trial does not read."""
+    sources = tmp_path / "sources"
+    folder = sources / "sec" / "filings" / _ALPHA.number
+    save_sample(folder, "10-K", date(2026, 2, 20), "0001001001-26-000003", {})
+    save_sample(folder, "10-K/A", date(2026, 3, 1), "0001001001-26-000001", {})
+    save_sample(folder, "20-F", date(2026, 3, 5), "0001001001-26-000009", {})
+    return sources
+
+
+def test_a_companys_reports_are_read_from_its_folder_the_oldest_first(
+    tmp_path: Path, save_sample: SaveSample
+) -> None:
+    """By the day each was filed, whatever the files are called; another form is left out."""
+    progress: list[tuple[int, int]] = []
+
+    filings = read_filings(
+        _saved(tmp_path, save_sample), _ALPHA, lambda done, of: progress.append((done, of))
+    )
+
+    assert [each.printed.report.form for each in filings.reports] == ["10-K", "10-K/A"]
+    assert filings.left_out == 1
+    assert progress == [(1, 3), (2, 3), (3, 3)]
+    # The trial's view of a report: its amounts by tag and period.
+    facts = filings.reports[0].facts
+    assert facts[(_REVENUE, date(2025, 1, 1), date(2025, 12, 31))].value == 1_000_000_000
+
+
+def test_the_check_writes_its_four_files_and_the_same_bytes_again(
+    tmp_path: Path, save_sample: SaveSample
+) -> None:
+    """Deterministic: nothing is asked of anybody, and two runs agree."""
+    sources = _saved(tmp_path, save_sample)
+    out = tmp_path / "poc"
+
+    first = check_companies(sources, out, companies=[_ALPHA])
+    written = {path.name: path.read_bytes() for path in sorted(out.iterdir())}
+    second = check_companies(sources, out, companies=[_ALPHA])
+
+    assert sorted(written) == ["figures.csv", "problems.csv", "scorecard.csv", "years.csv"]
+    assert {path.name: path.read_bytes() for path in sorted(out.iterdir())} == written
+    assert first.reports == second.reports == 2
+    assert first.rows > 0
+    assert first.gates_ready[1] == 13
+    assert written["years.csv"].splitlines()[0] == (
+        b"company,number,figure,period,last_day,amount,currency,rows,tags,filing"
+    )
+    # Revenue of the sample's year, from the newer of the two reports.
+    assert (
+        b"Alpha,0000001001,revenue,fiscal_year,2025-12-31,1000000000,USD,1,"
+        b"us-gaap:Revenues,0001001001-26-000001"
+    ) in written["years.csv"].splitlines()
+
+
+def test_the_checks_counts_are_those_of_its_files(tmp_path: Path, save_sample: SaveSample) -> None:
+    """What the command prints once at the end."""
+    out = tmp_path / "poc"
+
+    outcome = check_companies(_saved(tmp_path, save_sample), out, companies=[_ALPHA])
+
+    problems = (out / "problems.csv").read_text(encoding="utf-8").splitlines()[1:]
+    asked = [line for line in problems if ",yes," in line]
+    assert sum(outcome.problems.values()) == len(asked)
+    assert outcome.not_asked == len(problems) - len(asked)
+    assert outcome.cases == len({line.split(",")[2] for line in asked})
+    assert outcome.files.problems == out / "problems.csv"
+
+
+def test_a_company_with_nothing_saved_stops_the_check(tmp_path: Path) -> None:
+    """The message says what to run first."""
+    with pytest.raises(PocError, match="no report of Alpha is saved"):
+        check_companies(tmp_path, tmp_path / "poc", companies=[_ALPHA])
+
+
+def test_the_agents_rows_reach_the_load_and_the_check(
+    tmp_path: Path, save_sample: SaveSample
+) -> None:
+    """A row "not printed" for revenue leaves the company without it."""
+    sources = _saved(tmp_path, save_sample)
+    row = AgentRow(Figure.REVENUE, RowKind.NOT_PRINTED)
+
+    outcome = check_companies(
+        sources, tmp_path / "poc", companies=[_ALPHA], rows={_ALPHA.number: [row]}
+    )
+
+    assert Figure.REVENUE not in outcome.companies[0].loaded.rows
+
+
+def test_one_function_loads_and_checks_a_company_in_memory(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """The starting state, the agent's trying of a row and the acceptance are this call."""
+    filings = poc_filings(poc_year(2025, {_REVENUE: (100, 210, 300, 420)}))
+
+    done = checked(filings, poc_mapping)
+
+    assert done.filings is filings
+    assert done.loaded == load(filings, poc_mapping)
+    assert {state.gate.key for state in done.gates} >= {"gross_margin", "leverage"}
+    assert all(not state.ready for state in done.gates)
+
+
+def test_an_amount_names_its_tags_and_the_newest_report_it_rests_on(
+    tmp_path: Path, poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A year of four quarters rests on four reports; the newest is the yearly one."""
+    filings = poc_filings(poc_year(2025, {_REVENUE: (100, 210, 300, 420)}))
+    done = checked(filings, poc_mapping)
+    amount = done.loaded.in_year(Figure.REVENUE, done.loaded.closed[0])
+    assert amount is not None
+
+    tags, filing = rests_on(done, amount.rows)
+
+    assert tags == _REVENUE
+    assert filing == filings.reports[-1].printed.report.filing
+    # The files are written for any company the check was run on.
+    files = write_check(tmp_path, [done])
+    assert files.figures.read_text(encoding="utf-8").count("\n") == 1 + 4

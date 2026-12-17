@@ -1,0 +1,415 @@
+"""Tests for ``pyvalue.poc.load``: one company's figures, one row per quarter.
+
+The reports are Alpha Corp's, made up by hand (``tests/conftest.py``). Each
+prints its year to date, so the quarters are made by subtraction, as from a
+cash-flow statement.
+
+Author: Emre Tezel
+"""
+
+from collections.abc import Callable, Sequence
+from datetime import date
+
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+
+from pyvalue.db import FoundAs
+from pyvalue.poc.filings import CompanyFilings, Report
+from pyvalue.poc.load import Negative, load
+from pyvalue.poc.mapping import PlainMapping, Reading, Term
+from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.statements.figures import Figure
+from pyvalue.statements.periods import Row
+
+type PocReport = Callable[..., Report]
+type PocYear = Callable[..., list[Report]]
+type PocFilings = Callable[[Sequence[Report]], CompanyFilings]
+
+_M: int = 1_000_000
+
+_REVENUE: str = "us-gaap:Revenues"
+_COST: str = "us-gaap:CostOfRevenue"
+_INTEREST: str = "us-gaap:InterestExpense"
+_DEPRECIATION: str = "us-gaap:Depreciation"
+_AMORTIZATION: str = "us-gaap:AmortizationOfIntangibleAssets"
+_CAPEX: str = "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment"
+_CASH: str = "us-gaap:CashAndCashEquivalentsAtCarryingValue"
+_SHORT_DEBT: str = "us-gaap:DebtCurrent"
+_COMMERCIAL_PAPER: str = "us-gaap:CommercialPaper"
+_LONG_DEBT: str = "us-gaap:LongTermDebtNoncurrent"
+
+
+def _millions(rows: Sequence[Row]) -> list[int]:
+    """Return rows' amounts in millions."""
+    return [row.value // _M for row in rows]
+
+
+def test_quarters_are_made_from_the_years_to_date(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """ADR 0068's example: 100, 210, 300 and 420 to date are 100, 110, 90 and 120."""
+    loaded = load(poc_filings(poc_year(2025, {_REVENUE: (100, 210, 300, 420)})), poc_mapping)
+
+    rows = loaded.rows[Figure.REVENUE]
+    assert [(row.first_day, row.last_day, row.value // _M) for row in rows] == [
+        (date(2025, 1, 1), date(2025, 3, 31), 100),
+        (date(2025, 4, 1), date(2025, 6, 30), 110),
+        (date(2025, 7, 1), date(2025, 9, 30), 90),
+        (date(2025, 10, 1), date(2025, 12, 31), 120),
+    ]
+    # The first quarter is printed; the others are differences.
+    assert [row.found_as for row in rows] == [FoundAs.STATED, *[FoundAs.SUBTRACTED] * 3]
+
+
+def test_a_fiscal_year_is_the_sum_of_its_quarters(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """No year to date is stored, so the year is a plain sum."""
+    loaded = load(poc_filings(poc_year(2025, {_REVENUE: (100, 210, 300, 420)})), poc_mapping)
+
+    (year,) = loaded.closed
+    amount = loaded.in_year(Figure.REVENUE, year)
+    assert amount is not None
+    assert amount.value == 420 * _M
+    assert len(amount.rows) == 4
+
+
+def test_the_trailing_twelve_months_are_the_newest_four_quarters(
+    poc_year: PocYear, poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """After the next first quarter of 130: 110 + 90 + 120 + 130 = 450."""
+    reports = poc_year(2025, {_REVENUE: (100, 210, 300, 420)})
+    reports.append(
+        poc_report(
+            "10-Q", date(2026, 4, 1), {(date(2026, 1, 1), date(2026, 3, 31)): {_REVENUE: 130}}
+        )
+    )
+
+    loaded = load(poc_filings(reports), poc_mapping)
+
+    assert loaded.as_of == date(2026, 3, 31)
+    trailing = loaded.trailing(Figure.REVENUE)
+    assert trailing is not None
+    assert trailing.value == 450 * _M
+    assert trailing.rows[0].first_day == date(2025, 4, 1)
+    assert loaded.trailing_first_day() == date(2025, 4, 1)
+    # The running year has no end yet, and is no closed year.
+    assert loaded.years[-1].last_day is None
+    assert len(loaded.closed) == 1
+
+
+def test_a_figure_without_its_newest_quarter_has_no_trailing_twelve_months(
+    poc_year: PocYear, poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A quarter nobody states is not zero: three quarters are not twelve months."""
+    reports = poc_year(2025, {_REVENUE: (100, 210, 300, 420), _INTEREST: (2, 4, 6, 8)})
+    reports.append(
+        poc_report(
+            "10-Q", date(2026, 4, 1), {(date(2026, 1, 1), date(2026, 3, 31)): {_REVENUE: 130}}
+        )
+    )
+
+    loaded = load(poc_filings(reports), poc_mapping)
+
+    assert loaded.trailing(Figure.INTEREST_EXPENSE) is None
+    assert loaded.trailing(Figure.REVENUE) is not None
+
+
+def test_a_figure_stated_by_year_only_is_one_row_of_a_year(
+    poc_year: PocYear, poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Interest a company gives once a year: the year, and the newest twelve months at its end."""
+    reports = poc_year(2025, {_REVENUE: (100, 210, 300, 420)})
+    yearly = reports.pop()
+    reports.append(
+        poc_report(
+            "10-K",
+            yearly.printed.report.filed_on,
+            {(date(2025, 1, 1), date(2025, 12, 31)): {_REVENUE: 420, _INTEREST: 8}},
+        )
+    )
+
+    loaded = load(poc_filings(reports), poc_mapping)
+
+    (row,) = loaded.rows[Figure.INTEREST_EXPENSE]
+    assert (row.first_day, row.last_day, row.value) == (
+        date(2025, 1, 1),
+        date(2025, 12, 31),
+        8 * _M,
+    )
+    trailing = loaded.trailing(Figure.INTEREST_EXPENSE)
+    assert trailing is not None
+    assert trailing.value == 8 * _M
+
+
+def test_a_year_a_newer_report_restates_takes_the_newer_amount(
+    poc_year: PocYear, poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """The newer report wins (ADR 0050); it does not split the year, so the year is one row."""
+    reports = poc_year(2025, {_REVENUE: (100, 210, 300, 420)})
+    reports.append(
+        poc_report(
+            "10-K",
+            date(2027, 1, 1),
+            {
+                (date(2026, 1, 1), date(2026, 12, 31)): {_REVENUE: 500},
+                (date(2025, 1, 1), date(2025, 12, 31)): {_REVENUE: 430},
+            },
+        )
+    )
+
+    loaded = load(poc_filings(reports), poc_mapping)
+
+    year_2025 = loaded.closed[0]
+    amount = loaded.in_year(Figure.REVENUE, year_2025)
+    assert amount is not None
+    assert amount.value == 430 * _M
+    assert len(amount.rows) == 1
+
+
+def test_a_balance_is_stored_on_each_quarters_last_day(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """The state on a day: the newest is what the trailing gates read."""
+    reports = poc_year(2025, {_REVENUE: (100, 210, 300, 420)}, balance={_CASH: (50, 60, 70, 80)})
+
+    loaded = load(poc_filings(reports), poc_mapping)
+
+    assert [(row.first_day, row.last_day, row.value // _M) for row in loaded.rows[Figure.CASH]] == [
+        (None, date(2025, 3, 31), 50),
+        (None, date(2025, 6, 30), 60),
+        (None, date(2025, 9, 30), 70),
+        (None, date(2025, 12, 31), 80),
+    ]
+    assert loaded.balance_day == date(2025, 12, 31)
+    newest = loaded.trailing(Figure.CASH)
+    in_year = loaded.in_year(Figure.CASH, loaded.closed[0])
+    assert newest is not None and in_year is not None
+    assert newest.value == in_year.value == 80 * _M
+
+
+def test_a_way_with_several_tags_counts_only_with_enough_of_them(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Depreciation and amortisation together; depreciation alone by the next way."""
+    both = load(
+        poc_filings(poc_year(2025, {_DEPRECIATION: (3, 6, 9, 12), _AMORTIZATION: (1, 2, 3, 4)})),
+        poc_mapping,
+    )
+    alone = load(poc_filings(poc_year(2025, {_DEPRECIATION: (3, 6, 9, 12)})), poc_mapping)
+    only_amortization = load(
+        poc_filings(poc_year(2025, {_AMORTIZATION: (1, 2, 3, 4)})), poc_mapping
+    )
+
+    assert _millions(both.rows[Figure.DEPRECIATION_AMORTIZATION]) == [4, 4, 4, 4]
+    assert _millions(alone.rows[Figure.DEPRECIATION_AMORTIZATION]) == [3, 3, 3, 3]
+    # Amortisation alone is not depreciation and amortisation: no way reads it.
+    assert Figure.DEPRECIATION_AMORTIZATION not in only_amortization.rows
+
+
+def test_lines_a_company_may_print_apart_are_added_where_they_are_there(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Short-term debt: the current part of debt, commercial paper, or both."""
+    reports = poc_year(
+        2025,
+        {_REVENUE: (100, 210, 300, 420)},
+        balance={_SHORT_DEBT: (10, 10, 10, 10), _COMMERCIAL_PAPER: (5, 5, 5, 5)},
+    )
+
+    loaded = load(poc_filings(reports), poc_mapping)
+
+    assert _millions(loaded.rows[Figure.SHORT_TERM_DEBT]) == [15, 15, 15, 15]
+    assert loaded.rows[Figure.SHORT_TERM_DEBT][0].found_as is FoundAs.SUM_OF_PARTS
+
+
+def test_a_companys_own_tag_is_read_under_any_prefix(
+    poc_report: PocReport, poc_filings: PocFilings
+) -> None:
+    """A company whose prefix changed states one line under two names."""
+    mapping: PlainMapping = {Figure.REVENUE: (Reading((Term("alph:Sales", 1),)),)}
+    reports = [
+        poc_report(
+            "10-K", date(2025, 2, 1), {(date(2024, 1, 1), date(2024, 12, 31)): {"alph:Sales": 400}}
+        ),
+        poc_report(
+            "10-K", date(2026, 2, 1), {(date(2025, 1, 1), date(2025, 12, 31)): {"alpha:Sales": 420}}
+        ),
+    ]
+
+    loaded = load(poc_filings(reports), mapping)
+
+    assert _millions(loaded.rows[Figure.REVENUE]) == [400, 420]
+
+
+def test_what_no_tag_states_is_worked_out(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Gross profit by quarter, and the debt total on each day (ADR 0049)."""
+    reports = poc_year(
+        2025,
+        {_REVENUE: (100, 210, 300, 420), _COST: (60, 126, 180, 252)},
+        balance={_SHORT_DEBT: (10, 10, 10, 10), _LONG_DEBT: (90, 90, 90, 90)},
+    )
+
+    loaded = load(poc_filings(reports), poc_mapping)
+
+    assert _millions(loaded.rows[Figure.GROSS_PROFIT]) == [40, 44, 36, 48]
+    assert {row.found_as for row in loaded.rows[Figure.GROSS_PROFIT]} == {FoundAs.WORKED_OUT}
+    assert _millions(loaded.rows[Figure.TOTAL_DEBT]) == [100, 100, 100, 100]
+    amount = loaded.in_year(Figure.GROSS_PROFIT, loaded.closed[0])
+    assert amount is not None and amount.worked_out
+
+
+def test_every_amount_names_the_fact_and_the_report_it_rests_on(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A subtracted quarter rests on the two years to date, each from its report."""
+    filings = poc_filings(poc_year(2025, {_REVENUE: (100, 210, 300, 420)}))
+
+    loaded = load(filings, poc_mapping)
+
+    second_quarter = loaded.rows[Figure.REVENUE][1]
+    sources = [loaded.sources[fact] for fact in second_quarter.facts]
+    assert {source.fact.tag for source in sources} == {_REVENUE}
+    assert sorted(source.fact.value // _M for source in sources) == [100, 210]
+    assert sorted(source.report for source in sources) == [0, 1]
+
+
+# --- The agent's rows --------------------------------------------------------------------------
+
+
+def test_a_negative_amount_of_a_figure_that_cannot_be_negative_is_kept_out_and_told(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A company that types its interest expense with a minus: no row, and the amounts returned."""
+    loaded = load(poc_filings(poc_year(2025, {_INTEREST: (-2, -4, -6, -8)})), poc_mapping)
+
+    assert Figure.INTEREST_EXPENSE not in loaded.rows or not loaded.rows[Figure.INTEREST_EXPENSE]
+    assert (
+        Negative(Figure.INTEREST_EXPENSE, date(2025, 1, 1), date(2025, 12, 31), -8 * _M, True)
+        in loaded.negatives
+    )
+    assert len(loaded.negatives) == 4
+
+
+def test_a_row_of_the_agent_reads_the_figure_its_own_way(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """ "The company types it with a minus. Turn it." """
+    filings = poc_filings(poc_year(2025, {_INTEREST: (-2, -4, -6, -8)}))
+    row = AgentRow(Figure.INTEREST_EXPENSE, RowKind.READ_AS, (Term(_INTEREST, -1),))
+
+    loaded = load(filings, poc_mapping, [row])
+
+    assert _millions(loaded.rows[Figure.INTEREST_EXPENSE]) == [2, 2, 2, 2]
+    assert loaded.negatives == ()
+
+
+def test_not_printed_leaves_the_figure_without_an_amount_also_a_worked_out_one(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A cost-of-revenue tag on "cost of equipment": no cost of revenue and no gross profit."""
+    filings = poc_filings(
+        poc_year(2025, {_REVENUE: (100, 210, 300, 420), _COST: (60, 126, 180, 252)})
+    )
+
+    without_cost = load(
+        filings, poc_mapping, [AgentRow(Figure.COST_OF_REVENUE, RowKind.NOT_PRINTED)]
+    )
+    without_gross = load(filings, poc_mapping, [AgentRow(Figure.GROSS_PROFIT, RowKind.NOT_PRINTED)])
+
+    assert Figure.COST_OF_REVENUE not in without_cost.rows
+    assert Figure.GROSS_PROFIT not in without_cost.rows
+    # The cost stays; only the figure the row names loses its amount.
+    assert Figure.COST_OF_REVENUE in without_gross.rows
+    assert not without_gross.rows.get(Figure.GROSS_PROFIT)
+
+
+def test_right_as_loaded_changes_no_amount(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """The row settles a doubt and nothing else."""
+    filings = poc_filings(poc_year(2025, {_REVENUE: (100, 210, 300, 420)}))
+
+    assert load(filings, poc_mapping, [AgentRow(Figure.REVENUE, RowKind.AS_LOADED)]) == load(
+        filings, poc_mapping
+    )
+
+
+def test_a_row_holds_only_for_its_days_and_the_later_of_two_wins(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A company that changed a tag in 2025: the plain reading before, the row's from then."""
+    filings = poc_filings(
+        [
+            *poc_year(2024, {_CAPEX: (5, 10, 15, 20)}),
+            *poc_year(2025, {"alph:PurchasesOfEquipment": (6, 12, 18, 24)}),
+        ]
+    )
+    everywhere = AgentRow(
+        Figure.CAPITAL_EXPENDITURE, RowKind.READ_AS, (Term("alph:PurchasesOfEquipment", 1),)
+    )
+    from_2025 = AgentRow(
+        Figure.CAPITAL_EXPENDITURE,
+        RowKind.READ_AS,
+        (Term("alph:PurchasesOfEquipment", 1),),
+        since=date(2025, 1, 1),
+    )
+
+    # Without days the row stands in the mapping's place in 2024 too, where
+    # the company did not use its own tag yet.
+    assert _millions(load(filings, poc_mapping, [everywhere]).rows[Figure.CAPITAL_EXPENDITURE]) == [
+        6,
+        6,
+        6,
+        6,
+    ]
+    assert _millions(load(filings, poc_mapping, [from_2025]).rows[Figure.CAPITAL_EXPENDITURE]) == [
+        *[5] * 4,
+        *[6] * 4,
+    ]
+    # Of two rows for one period, the later in the file is the one that holds.
+    not_printed = AgentRow(Figure.CAPITAL_EXPENDITURE, RowKind.NOT_PRINTED, since=date(2025, 1, 1))
+    assert _millions(
+        load(filings, poc_mapping, [from_2025, not_printed]).rows[Figure.CAPITAL_EXPENDITURE]
+    ) == [5, 5, 5, 5]
+
+
+def test_a_quarter_that_would_be_negative_has_no_row_of_its_own_and_is_told(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Capital expenditure of 30 to June and 25 to September: the load's own rule (ADR 0064)."""
+    loaded = load(poc_filings(poc_year(2025, {_CAPEX: (10, 30, 25, 50)})), poc_mapping)
+
+    rows = loaded.rows[Figure.CAPITAL_EXPENDITURE]
+    assert all(row.value >= 0 for row in rows)
+    assert sum(row.value for row in rows) == 50 * _M
+    assert loaded.negatives == (
+        Negative(Figure.CAPITAL_EXPENDITURE, date(2025, 7, 1), date(2025, 9, 30), -5 * _M, False),
+    )
+
+
+@settings(max_examples=60, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(quarters=st.lists(st.integers(min_value=0, max_value=10**6), min_size=4, max_size=4))
+def test_a_years_quarter_rows_add_up_to_the_year_the_report_prints(
+    poc_year: PocYear,
+    poc_filings: PocFilings,
+    poc_mapping: PlainMapping,
+    quarters: list[int],
+) -> None:
+    """Whatever the quarters are, the rows are those quarters and their sum is the year."""
+    to_date = [sum(quarters[: index + 1]) for index in range(4)]
+
+    loaded = load(poc_filings(poc_year(2025, {_REVENUE: to_date})), poc_mapping)
+
+    rows = loaded.rows[Figure.REVENUE]
+    assert _millions(rows) == quarters
+    amount = loaded.in_year(Figure.REVENUE, loaded.closed[0])
+    assert amount is not None
+    assert amount.value == to_date[3] * _M
+    # No two rows overlap: each starts the day after the one before ends.
+    assert all(
+        later.first_day is not None and (later.first_day - earlier.last_day).days == 1
+        for earlier, later in zip(rows, rows[1:], strict=False)
+    )

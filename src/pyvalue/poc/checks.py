@@ -1,0 +1,555 @@
+"""The check: what is wrong with a company's figures, for what the screen reads (ADR 0068).
+
+One function, ``check``, used three times: for the starting state, as the
+agent's way of trying a row, and to decide whether a row is kept. So the
+agent is judged by the code that found the problem, never by a looser one.
+
+Four kinds of problem say that a figure is wrong or cannot be read:
+
+- ``absent``: a gate reads the figure for a fiscal year, and it has no
+  amount. No finding of the statements load says this, and it is the most
+  common defect: of 497 companies with ten years, 246 have every input.
+- ``no_trailing_twelve_months``: a gate reads the figure for the trailing
+  twelve months, or on the newest balance sheet, and it cannot be formed.
+- ``impossible``: an amount that cannot be true, such as a negative cost.
+- ``does_not_add_up``: the figures of a period contradict each other.
+
+Three kinds are doubts: the figure is there and may be right, and a reader
+has to look. They were added when the first run on the trial's companies
+showed figures that were there, plausible and wrong:
+
+- ``far_off``: a year far from both its neighbours, which are close to each
+  other: a unit typed wrong, or one year read from another line.
+- ``comes_and_goes``: a figure no gate reads directly, with an amount in
+  some of the ten years and none in others. A company that gives a line a
+  new tag leaves such a hole, and a sum that reads the line goes on without
+  it: Adobe's debt fell to its short-term part alone from 2022.
+- ``off_statement``: the amount rests on a line the figure's own statement
+  does not show. Microsoft's depreciation and amortisation came from two
+  amounts of a note, where the cash-flow statement prints its own line.
+
+A row of the agent settles a problem without an amount changing, where the
+row says so: "not printed" settles an absent figure, and "right as loaded"
+settles a doubt (``overrides``). A figure that is wrong is settled only by
+its amount.
+
+A problem is *asked* when it is about what the screen reads: one of the ten
+newest fiscal years, or the newest four quarters. The agent is given those.
+A problem only in an older quarter is counted and not asked (ADR 0068).
+
+What the check cannot see is said in ADR 0068: a figure that is there,
+plausible, on its statement and wrong passes. The trial measures that with
+an answer key.
+
+Author: Emre Tezel
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date
+from enum import StrEnum
+
+from pyvalue.poc.filings import CompanyFilings
+from pyvalue.poc.load import Amount, Loaded
+from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.screen import TEN_YEARS, Need, needs, read_trailing, years_read
+from pyvalue.sources.sec import StatementKind
+from pyvalue.statements.checks import (
+    ProfitSum,
+    gross_profit_mismatch,
+    is_absurd,
+    is_impossible,
+    profit_sum,
+)
+from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, Figure
+from pyvalue.statements.load.report_view import STATEMENT_OF
+from pyvalue.statements.load.years import Year
+
+# A year is far off when it is this many times larger or smaller than both
+# its neighbours...
+FAR_FACTOR: int = 5
+# ...while the neighbours are within this factor of each other: a spike that
+# comes and goes, not a step the business took.
+NEAR_FACTOR: int = 3
+# The smallest neighbour the comparison is made with. Small figures of a
+# young business jump for real.
+FAR_FLOOR: int = 1_000_000
+
+# The figures that measure the size of a business and do not jump for one
+# year and come back. A profit, a tax charge, cash or debt can do so for
+# real: a write-down, a tax reform, money raised for a purchase.
+STEADY: frozenset[Figure] = frozenset(
+    {
+        Figure.REVENUE,
+        Figure.COST_OF_REVENUE,
+        Figure.GROSS_PROFIT,
+        Figure.OPERATING_CASH_FLOW,
+        Figure.DEPRECIATION_AMORTIZATION,
+        Figure.CAPITAL_EXPENDITURE,
+        Figure.TOTAL_ASSETS,
+        Figure.CURRENT_ASSETS,
+        Figure.CURRENT_LIABILITIES,
+        Figure.LIABILITIES_AND_EQUITY,
+    }
+)
+
+# A figure comes and goes when it has an amount in at least this many of the
+# ten newest fiscal years, and none in another. With fewer, the line is one
+# the company prints now and then, and nothing is to be found.
+GAP_AT_LEAST: int = 3
+
+# The statements, in words.
+_STATEMENT_WORDS: dict[StatementKind, str] = {
+    StatementKind.INCOME: "income statement",
+    StatementKind.CASH_FLOW: "cash-flow statement",
+    StatementKind.BALANCE_SHEET: "balance sheet",
+}
+
+# How far pretax income less income tax may be from net income and still
+# hold: a two-hundredth of pretax income. The amounts are rounded, and small
+# lines stand between the two profits.
+_PROFIT_TOLERANCE: int = 200
+
+
+class ProblemKind(StrEnum):
+    """What a problem is."""
+
+    ABSENT = "absent"
+    NO_TRAILING = "no_trailing_twelve_months"
+    IMPOSSIBLE = "impossible"
+    DOES_NOT_ADD_UP = "does_not_add_up"
+    FAR_OFF = "far_off"
+    COMES_AND_GOES = "comes_and_goes"
+    OFF_STATEMENT = "off_statement"
+
+
+@dataclass(frozen=True, slots=True)
+class Problem:
+    """One thing wrong with a company's figures.
+
+    Attributes:
+        figure: The figure it is about.
+        kind: What it is.
+        first_day: The first day of the period; None for a day of the
+            balance sheet, and for the trailing twelve months.
+        last_day: The last day of the period, or the day.
+        amount: The amount it is about, where there is one.
+        detail: What else a reader needs, in words.
+        asked: Whether it is about what the screen reads, and so put to the
+            agent.
+    """
+
+    figure: Figure
+    kind: ProblemKind
+    first_day: date | None
+    last_day: date
+    amount: int | None
+    detail: str
+    asked: bool
+
+    @property
+    def key(self) -> tuple[Figure, ProblemKind, date | None, date]:
+        """What makes two problems the same one: the figure, the kind and the period.
+
+        A row can change a problem's amount without mending it: the problem
+        is then still there.
+        """
+        return self.figure, self.kind, self.first_day, self.last_day
+
+    @property
+    def place(self) -> tuple[str, date, date, str]:
+        """Where the problem stands in a list: by figure, then by period, then by kind.
+
+        A day of the balance sheet has no first day, so the last day comes
+        first and the first day counts as the earliest there is.
+        """
+        return self.figure.value, self.last_day, self.first_day or date.min, self.kind.value
+
+
+def is_far_off(before: int | None, value: int | None, after: int | None) -> bool:
+    """Say whether a year's amount is far from both its neighbours, which are close.
+
+    All three are positive: a figure that changes sign is not judged here.
+
+    Args:
+        before: The amount of the year before, or None.
+        value: The amount of the year.
+        after: The amount of the year after, or None.
+    """
+    if before is None or value is None or after is None:
+        return False
+    low, high = min(before, after), max(before, after)
+    if low < FAR_FLOOR or value <= 0 or high > low * NEAR_FACTOR:
+        return False
+    return value >= high * FAR_FACTOR or value * FAR_FACTOR <= low
+
+
+def _names(need: Need) -> str:
+    """The figures that serve as an input, in words."""
+    return " nor ".join(figure.value for figure in need.any_of)
+
+
+def _says(rows: Sequence[AgentRow], figure: Figure, last_day: date, *kinds: RowKind) -> bool:
+    """Say whether a row of the agent, of one of some kinds, holds for a figure and a day."""
+    return any(row.figure is figure and row.kind in kinds and row.covers(last_day) for row in rows)
+
+
+def _waived(need: Need, last_day: date, rows: Sequence[AgentRow]) -> bool:
+    """Say whether the agent has answered that the company prints no such line.
+
+    The answer is a row "not printed" for the input's first figure, the one
+    its case is about. It is not a problem any more: it is a decision, kept
+    in the file and listed for reading.
+    """
+    return _says(rows, need.any_of[0], last_day, RowKind.NOT_PRINTED)
+
+
+def _first(loaded: Loaded, need: Need, year: Year) -> Amount | None:
+    """An input's amount for a fiscal year: that of the first of its figures that has one."""
+    for figure in need.any_of:
+        amount = loaded.in_year(figure, year)
+        if amount is not None:
+            return amount
+    return None
+
+
+def _absent(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
+    """The inputs a gate reads that have no amount: by fiscal year, and for the newest period."""
+    found: list[Problem] = []
+    closed = loaded.closed
+    for need in needs():
+        subject = need.any_of[0]
+        for year in closed[len(closed) - min(years_read(need), len(closed)) :]:
+            assert year.last_day is not None
+            if _first(loaded, need, year) is None and not _waived(need, year.last_day, rows):
+                first_day = None if need.is_balance else year.first_day
+                found.append(
+                    Problem(
+                        subject,
+                        ProblemKind.ABSENT,
+                        first_day,
+                        year.last_day,
+                        None,
+                        f"no {need.name} for the fiscal year: neither {_names(need)}"
+                        if len(need.any_of) > 1
+                        else f"no {need.name} for the fiscal year",
+                        True,
+                    )
+                )
+        newest = loaded.balance_day if need.is_balance else loaded.as_of
+        if not read_trailing(need) or newest is None or _waived(need, newest, rows):
+            continue
+        if all(loaded.trailing(figure) is None for figure in need.any_of):
+            words = (
+                "on the newest balance sheet"
+                if need.is_balance
+                else "for the trailing twelve months"
+            )
+            found.append(
+                Problem(
+                    subject,
+                    ProblemKind.NO_TRAILING,
+                    None,
+                    newest,
+                    None,
+                    f"no {need.name} {words}",
+                    True,
+                )
+            )
+    return found
+
+
+def _is_read(loaded: Loaded, first_day: date | None, last_day: date) -> bool:
+    """Say whether the screen reads a period: a newest year, or inside the newest four quarters."""
+    recent = loaded.closed[-TEN_YEARS:]
+    if first_day is None:
+        return last_day == loaded.balance_day or any(year.last_day == last_day for year in recent)
+    if any(year.first_day == first_day and year.last_day == last_day for year in recent):
+        return True
+    trailing_from = loaded.trailing_first_day()
+    return trailing_from is not None and last_day >= trailing_from
+
+
+def _impossible(loaded: Loaded) -> list[Problem]:
+    """The amounts that cannot be true: stored ones, and the negative ones no row holds."""
+    found: list[Problem] = []
+    for negative in loaded.negatives:
+        detail = (
+            "a report states a negative amount"
+            if negative.stated
+            else "the difference of two years to date is negative"
+        )
+        found.append(
+            Problem(
+                negative.figure,
+                ProblemKind.IMPOSSIBLE,
+                negative.first_day,
+                negative.last_day,
+                negative.value,
+                detail,
+                _is_read(loaded, negative.first_day, negative.last_day),
+            )
+        )
+    for figure, rows in loaded.rows.items():
+        for row in rows:
+            if is_absurd(row.value) or is_impossible(figure, row.value):
+                detail = (
+                    "too large to be a figure" if is_absurd(row.value) else "cannot be negative"
+                )
+                found.append(
+                    Problem(
+                        figure,
+                        ProblemKind.IMPOSSIBLE,
+                        row.first_day,
+                        row.last_day,
+                        row.value,
+                        detail,
+                        _is_read(loaded, row.first_day, row.last_day),
+                    )
+                )
+    return found
+
+
+def _does_not_add_up(loaded: Loaded) -> list[Problem]:
+    """The figures of a fiscal year, or of the newest balance sheet, that contradict each other."""
+    found: list[Problem] = []
+
+    def differs(
+        figure: Figure, first_day: date | None, last_day: date, amount: int, why: str
+    ) -> None:
+        found.append(
+            Problem(figure, ProblemKind.DOES_NOT_ADD_UP, first_day, last_day, amount, why, True)
+        )
+
+    for year in loaded.closed[-TEN_YEARS:]:
+        assert year.last_day is not None
+        revenue = loaded.in_year(Figure.REVENUE, year)
+        cost = loaded.in_year(Figure.COST_OF_REVENUE, year)
+        gross = loaded.in_year(Figure.GROSS_PROFIT, year)
+        # A gross profit worked out from the two agrees with them by its
+        # making; only a printed one can contradict them.
+        if (
+            revenue is not None
+            and cost is not None
+            and gross is not None
+            and not gross.worked_out
+            and gross_profit_mismatch(revenue.value, cost.value, gross.value)
+        ):
+            differs(
+                Figure.GROSS_PROFIT,
+                year.first_day,
+                year.last_day,
+                gross.value,
+                f"revenue {revenue.value} less cost of revenue {cost.value} is "
+                f"{revenue.value - cost.value}",
+            )
+
+        pretax = loaded.in_year(Figure.PRETAX_INCOME, year)
+        tax = loaded.in_year(Figure.INCOME_TAX, year)
+        net = loaded.in_year(Figure.NET_INCOME, year)
+        if pretax is not None and tax is not None and net is not None:
+            tolerance = max(abs(pretax.value) // _PROFIT_TOLERANCE, 1)
+            turned = {
+                ProfitSum.PRETAX_TURNED: Figure.PRETAX_INCOME,
+                ProfitSum.TAX_TURNED: Figure.INCOME_TAX,
+                ProfitSum.NET_TURNED: Figure.NET_INCOME,
+            }.get(profit_sum(pretax.value, tax.value, net.value, tolerance) or ProfitSum.AS_TYPED)
+            # A sum that holds in no way is no finding: a discontinued
+            # business stands between the two profits (ADR 0059).
+            if turned is not None:
+                amount = loaded.in_year(turned, year)
+                assert amount is not None
+                differs(
+                    turned,
+                    year.first_day,
+                    year.last_day,
+                    amount.value,
+                    f"pretax income {pretax.value} less income tax {tax.value} gives net income "
+                    f"{net.value} only with the sign of {turned.value} turned",
+                )
+
+    days = [year.last_day for year in loaded.closed[-TEN_YEARS:] if year.last_day is not None]
+    if loaded.balance_day is not None and loaded.balance_day not in days:
+        days.append(loaded.balance_day)
+    for day in days:
+        assets = loaded.on_day(Figure.TOTAL_ASSETS, day)
+        both_sides = loaded.on_day(Figure.LIABILITIES_AND_EQUITY, day)
+        current = loaded.on_day(Figure.CURRENT_ASSETS, day)
+        cash = loaded.on_day(Figure.CASH, day)
+        if assets is not None and both_sides is not None and assets.value != both_sides.value:
+            differs(
+                Figure.TOTAL_ASSETS,
+                None,
+                day,
+                assets.value,
+                f"liabilities and equity are {both_sides.value}",
+            )
+        if assets is not None and current is not None and current.value > assets.value:
+            differs(
+                Figure.CURRENT_ASSETS, None, day, current.value, f"total assets are {assets.value}"
+            )
+        if cash is not None and current is not None and cash.value > current.value:
+            differs(Figure.CASH, None, day, cash.value, f"current assets are {current.value}")
+    return found
+
+
+def _far_off(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
+    """The years of a steady figure far from both their neighbours."""
+    found: list[Problem] = []
+    closed = loaded.closed
+    first_read = max(len(closed) - TEN_YEARS, 0)
+    for figure in sorted(STEADY & set(loaded.rows)):
+        amounts = [loaded.in_year(figure, year) for year in closed]
+        for index in range(max(first_read, 1), len(closed) - 1):
+            before, value, after = amounts[index - 1], amounts[index], amounts[index + 1]
+            if before is None or value is None or after is None:
+                continue
+            if len({before.currency, value.currency, after.currency}) != 1:
+                continue
+            year = closed[index]
+            assert year.last_day is not None
+            if _says(rows, figure, year.last_day, RowKind.AS_LOADED):
+                continue
+            if is_far_off(before.value, value.value, after.value):
+                found.append(
+                    Problem(
+                        figure,
+                        ProblemKind.FAR_OFF,
+                        None if figure in BALANCE_SHEET_FIGURES else year.first_day,
+                        year.last_day,
+                        value.value,
+                        f"the year before {before.value}, the year after {after.value}",
+                        True,
+                    )
+                )
+    return found
+
+
+def _comes_and_goes(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
+    """The figures no gate reads directly that have an amount in some years and none in others.
+
+    A figure a gate reads is left to ``absent``, which says the same of it
+    for every year the gate reads. A figure that is only ever worked out
+    follows its inputs, and is not judged by itself.
+    """
+    found: list[Problem] = []
+    read_by_a_gate = {figure for need in needs() for figure in need.any_of}
+    years = loaded.closed[-TEN_YEARS:]
+    for figure in sorted(set(loaded.rows) - read_by_a_gate):
+        amounts = [loaded.in_year(figure, year) for year in years]
+        there = [amount for amount in amounts if amount is not None]
+        if len(there) < GAP_AT_LEAST or all(amount.worked_out for amount in there):
+            continue
+        for year, amount in zip(years, amounts, strict=True):
+            assert year.last_day is not None
+            if amount is not None:
+                continue
+            if _says(rows, figure, year.last_day, RowKind.NOT_PRINTED, RowKind.AS_LOADED):
+                continue
+            found.append(
+                Problem(
+                    figure,
+                    ProblemKind.COMES_AND_GOES,
+                    None if figure in BALANCE_SHEET_FIGURES else year.first_day,
+                    year.last_day,
+                    None,
+                    f"an amount in {len(there)} of the {len(years)} newest fiscal years, "
+                    "and none in this one",
+                    True,
+                )
+            )
+    return found
+
+
+def _off_statement(
+    filings: CompanyFilings, loaded: Loaded, rows: Sequence[AgentRow]
+) -> list[Problem]:
+    """The amounts that rest on a line the figure's own statement does not show.
+
+    Judged for the ten newest fiscal years and the newest period, on the
+    figures a tag states. A line counts as shown when the statement shows it
+    in any report of the company. A row of the agent for the figure and the
+    period means the agent has looked, and the doubt is not raised again.
+    """
+    found: list[Problem] = []
+    # The lines each statement shows in any report of the company. One report
+    # in which a statement was not told apart from another, as happens with a
+    # statement of comprehensive income, then raises no doubt about a line
+    # every other report shows.
+    shown: dict[StatementKind, set[str]] = {}
+    for report in filings.reports:
+        for kind, lines in report.view.lines.items():
+            shown.setdefault(kind, set()).update(lines)
+
+    def outside(figure: Figure, amount: Amount) -> list[str]:
+        lines = shown.get(STATEMENT_OF[figure], set())
+        tags: dict[str, None] = {}
+        for row in amount.rows:
+            for fact in row.facts:
+                tag = loaded.sources[fact].fact.tag
+                if lines and tag not in lines:
+                    tags[tag] = None
+        return list(tags)
+
+    def doubt(figure: Figure, first_day: date | None, last_day: date, amount: Amount) -> None:
+        tags = outside(figure, amount)
+        if not tags or any(row.figure is figure and row.covers(last_day) for row in rows):
+            return
+        found.append(
+            Problem(
+                figure,
+                ProblemKind.OFF_STATEMENT,
+                first_day,
+                last_day,
+                amount.value,
+                f"read from {', '.join(tags)}, which the {_STATEMENT_WORDS[STATEMENT_OF[figure]]} "
+                "does not show",
+                True,
+            )
+        )
+
+    for figure in sorted(loaded.rows):
+        is_balance = figure in BALANCE_SHEET_FIGURES
+        days: set[date] = set()
+        for year in loaded.closed[-TEN_YEARS:]:
+            assert year.last_day is not None
+            amount = loaded.in_year(figure, year)
+            if amount is not None and not amount.worked_out:
+                doubt(figure, None if is_balance else year.first_day, year.last_day, amount)
+                days.add(year.last_day)
+        newest = loaded.trailing(figure)
+        if newest is not None and not newest.worked_out:
+            last_day = newest.rows[-1].last_day
+            # The newest period is the last fiscal year where the newest
+            # report is the yearly one: it is then judged once.
+            if last_day not in days:
+                doubt(figure, None, last_day, newest)
+    return found
+
+
+def check(
+    filings: CompanyFilings, loaded: Loaded, rows: Sequence[AgentRow] = ()
+) -> tuple[Problem, ...]:
+    """Find what is wrong with a company's figures.
+
+    Args:
+        filings: The company's reports, which say which lines each statement
+            shows.
+        loaded: The figures, as the plain load made them with ``rows``.
+        rows: The agent's rows for the company. A row "not printed" settles
+            that a figure is absent, and a row "right as loaded" settles a
+            doubt: neither is then a problem.
+
+    Returns:
+        The problems, each once, in a fixed order.
+    """
+    found = [
+        *_absent(loaded, rows),
+        *_impossible(loaded),
+        *_does_not_add_up(loaded),
+        *_far_off(loaded, rows),
+        *_comes_and_goes(loaded, rows),
+        *_off_statement(filings, loaded, rows),
+    ]
+    once = {problem.key: problem for problem in found}
+    return tuple(sorted(once.values(), key=lambda problem: problem.place))

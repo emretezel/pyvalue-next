@@ -27,7 +27,7 @@ from pyvalue.sources.errors import SourceError
 from pyvalue.sources.sec.folder import LISTING_NAME, TAGGED_KINDS, Kind, folder_address
 from pyvalue.sources.sec.index import Filing
 from pyvalue.sources.sec.source import SOURCE_CODE, SOURCE_FOLDER
-from pyvalue.sources.store import filing_file
+from pyvalue.sources.store import filer_folder, filing_file
 
 # The name of the description inside a zip.
 MANIFEST_NAME: str = "manifest.json"
@@ -129,6 +129,21 @@ class Manifest:
 def package_file(sources_dir: Path, filing: Filing) -> Path:
     """Return where the zip of one filing is kept."""
     return filing_file(sources_dir, SOURCE_FOLDER, filing.cik, filing.accession, ".zip")
+
+
+def saved_packages(sources_dir: Path, cik: str) -> tuple[Path, ...]:
+    """Return the zips saved under one of the SEC's company numbers, in the order of their names.
+
+    What is on disk, asked of no list and no database: the proof of concept
+    of ADR 0068 reads a few companies by their number. A number nothing is
+    saved under gives none.
+
+    Args:
+        sources_dir: The folder of everything downloaded.
+        cik: The SEC's number of the company, ten digits.
+    """
+    folder = filer_folder(sources_dir, SOURCE_FOLDER, cik)
+    return tuple(sorted(folder.glob("*.zip"))) if folder.is_dir() else ()
 
 
 def _manifest_text(manifest: Manifest) -> bytes:

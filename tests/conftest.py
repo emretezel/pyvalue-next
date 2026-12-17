@@ -19,11 +19,14 @@ import pytest
 
 from pyvalue.db import Database, migrate
 from pyvalue.db.connection import connect
-from pyvalue.sources.sec import SavedReport, Statement, StatementKind
+from pyvalue.poc.filings import Company, CompanyFilings, Report, as_read
+from pyvalue.poc.mapping import PlainMapping, Reading, Term
+from pyvalue.sources.sec import PrintedReport, SavedReport, Statement, StatementKind
 from pyvalue.sources.sec.folder import Kind
 from pyvalue.sources.sec.index import Filing
 from pyvalue.sources.sec.package import Member, build_package
-from pyvalue.sources.xbrl import Fact, Instance, Section, Sum
+from pyvalue.sources.xbrl import Fact, Instance, PrintedLine, Section, Sum
+from pyvalue.statements.figures import Figure
 from pyvalue.universe import FUNDS
 
 # The checked-in sample data: tests/fixtures.
@@ -225,3 +228,224 @@ def filings_dir(tmp_path: Path, nport_samples: Path) -> Path:
     for fund in FUNDS:
         shutil.copyfile(nport_samples / f"{fund.code}.xml", folder / fund.filing_file_name)
     return folder
+
+
+# --- The proof of concept (ADR 0068): reports made up by hand, with no file -------------------
+#
+# The company is Alpha Corp, SEC number 0000001001, reporting in dollars
+# rounded to millions. A test says what each report prints, column by column,
+# in a few lines; the amounts are in millions.
+
+POC_COMPANY: Company = Company("Alpha", "0000001001")
+
+# The tags the made-up reports use.
+_POC_REVENUE: str = "us-gaap:Revenues"
+_POC_COST: str = "us-gaap:CostOfRevenue"
+_POC_GROSS: str = "us-gaap:GrossProfit"
+_POC_OPERATING: str = "us-gaap:OperatingIncomeLoss"
+_POC_INTEREST: str = "us-gaap:InterestExpense"
+_POC_PRETAX: str = "us-gaap:PretaxIncome"
+_POC_TAX: str = "us-gaap:IncomeTaxExpenseBenefit"
+_POC_NET: str = "us-gaap:ProfitLoss"
+_POC_CASH_FLOW: str = "us-gaap:NetCashProvidedByUsedInOperatingActivities"
+_POC_DEPRECIATION: str = "us-gaap:Depreciation"
+_POC_AMORTIZATION: str = "us-gaap:AmortizationOfIntangibleAssets"
+_POC_CAPEX: str = "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment"
+_POC_ASSETS: str = "us-gaap:Assets"
+_POC_CURRENT_ASSETS: str = "us-gaap:AssetsCurrent"
+_POC_CASH: str = "us-gaap:CashAndCashEquivalentsAtCarryingValue"
+_POC_BOTH_SIDES: str = "us-gaap:LiabilitiesAndStockholdersEquity"
+_POC_SHORT_DEBT: str = "us-gaap:DebtCurrent"
+_POC_COMMERCIAL_PAPER: str = "us-gaap:CommercialPaper"
+_POC_LONG_DEBT: str = "us-gaap:LongTermDebtNoncurrent"
+_POC_EQUITY: str = "us-gaap:StockholdersEquity"
+_POC_CURRENT_LIABILITIES: str = "us-gaap:LiabilitiesCurrent"
+
+# The tags of a made-up report that stand on its cash-flow statement.
+_ON_CASH_FLOW: frozenset[str] = frozenset(
+    {_POC_CASH_FLOW, _POC_DEPRECIATION, _POC_AMORTIZATION, _POC_CAPEX}
+)
+
+# What a report prints: for each period, or day, the amount of each tag in millions.
+type Columns = Mapping[tuple[date | None, date], Mapping[str, int]]
+
+# Builds one report: (form, filed on, what its statements print) and, by
+# name, what only a note states and the label of each tag.
+type PocReport = Callable[..., Report]
+
+
+@pytest.fixture
+def poc_mapping() -> PlainMapping:
+    """Return a small plain mapping: each figure from one tag, two from several."""
+
+    def one(tag: str) -> tuple[Reading, ...]:
+        return (Reading((Term(tag, 1),)),)
+
+    return {
+        Figure.REVENUE: one(_POC_REVENUE),
+        Figure.COST_OF_REVENUE: one(_POC_COST),
+        Figure.GROSS_PROFIT: one(_POC_GROSS),
+        Figure.OPERATING_INCOME: one(_POC_OPERATING),
+        Figure.INTEREST_EXPENSE: one(_POC_INTEREST),
+        Figure.PRETAX_INCOME: one(_POC_PRETAX),
+        Figure.INCOME_TAX: one(_POC_TAX),
+        Figure.NET_INCOME: one(_POC_NET),
+        Figure.OPERATING_CASH_FLOW: one(_POC_CASH_FLOW),
+        # Depreciation and amortisation only together; then depreciation alone.
+        Figure.DEPRECIATION_AMORTIZATION: (
+            Reading((Term(_POC_DEPRECIATION, 1), Term(_POC_AMORTIZATION, 1)), 2),
+            Reading((Term(_POC_DEPRECIATION, 1),)),
+        ),
+        Figure.CAPITAL_EXPENDITURE: one(_POC_CAPEX),
+        Figure.TOTAL_ASSETS: one(_POC_ASSETS),
+        Figure.CURRENT_ASSETS: one(_POC_CURRENT_ASSETS),
+        Figure.CASH: one(_POC_CASH),
+        Figure.LIABILITIES_AND_EQUITY: one(_POC_BOTH_SIDES),
+        Figure.CURRENT_LIABILITIES: one(_POC_CURRENT_LIABILITIES),
+        # Either line of short-term debt, or both.
+        Figure.SHORT_TERM_DEBT: (
+            Reading((Term(_POC_SHORT_DEBT, 1), Term(_POC_COMMERCIAL_PAPER, 1)), 1),
+        ),
+        Figure.LONG_TERM_DEBT: one(_POC_LONG_DEBT),
+        Figure.EQUITY: one(_POC_EQUITY),
+    }
+
+
+def _facts(columns: Columns) -> list[Fact]:
+    """Turn what a report prints into its facts, in dollars rounded to millions."""
+    return [
+        Fact(tag, start, end, "USD", amount * _MILLION, _MILLION, None)
+        for (start, end), amounts in columns.items()
+        for tag, amount in amounts.items()
+    ]
+
+
+def _kind(fact: Fact) -> StatementKind:
+    """Say which statement a made-up line stands on."""
+    if fact.start is None:
+        return StatementKind.BALANCE_SHEET
+    return StatementKind.CASH_FLOW if fact.tag in _ON_CASH_FLOW else StatementKind.INCOME
+
+
+@pytest.fixture
+def poc_report() -> PocReport:
+    """Return a function that builds one report of Alpha Corp by hand.
+
+    Every tag of ``columns`` is a line of a statement: a balance on the
+    balance sheet, a cash-flow tag on the cash-flow statement, anything else
+    on the income statement. What ``notes`` states is on no statement.
+    """
+
+    def build(
+        form: str,
+        filed_on: date,
+        columns: Columns,
+        *,
+        notes: Columns | None = None,
+        labels: Mapping[str, str] | None = None,
+    ) -> Report:
+        shown = _facts(columns)
+        tags: dict[StatementKind, dict[str, None]] = {}
+        for fact in shown:
+            tags.setdefault(_kind(fact), {})[fact.tag] = None
+        statements = tuple(
+            Statement(
+                kind,
+                Section(
+                    role=f"http://www.alpha.example/role/{kind.value}",
+                    definition=f"000000{number} - Statement - {kind.value.upper()}",
+                    lines=frozenset(tags[kind]),
+                    tree=(),
+                    sums=(),
+                ),
+            )
+            for number, kind in enumerate(StatementKind, start=2)
+            if kind in tags
+        )
+        filing = f"0001001001-{filed_on:%y}-{filed_on:%m%d}00"
+        report = SavedReport(
+            filer=POC_COMPANY.number,
+            filing=filing,
+            form=form,
+            filed_on=filed_on,
+            fetched_on=date(2026, 12, 7),
+            address=f"https://www.sec.gov/Archives/edgar/data/1001/{filing}.xml",
+            checksum=hashlib.sha256(filing.encode()).hexdigest(),
+            instance=Instance((*shown, *_facts(notes or {})), {}, POC_COMPANY.number, {}, 0, 0, ()),
+            statements=statements,
+        )
+        printed = PrintedReport(
+            report,
+            outlines={
+                each.section.role: tuple(PrintedLine(tag, 1, None) for tag in tags[each.kind])
+                for each in statements
+            },
+            labels={tag: {"label": label} for tag, label in (labels or {}).items()},
+        )
+        return as_read(printed, POC_COMPANY.name)
+
+    return build
+
+
+@pytest.fixture
+def poc_filings() -> Callable[[Sequence[Report]], CompanyFilings]:
+    """Return a function that puts reports of Alpha Corp together, the oldest first."""
+
+    def build(reports: Sequence[Report]) -> CompanyFilings:
+        ordered = sorted(
+            reports, key=lambda each: (each.printed.report.filed_on, each.printed.report.filing)
+        )
+        return CompanyFilings(POC_COMPANY, tuple(ordered), 0)
+
+    return build
+
+
+def _quarters(year: int) -> tuple[tuple[date, date], ...]:
+    """Return a calendar year's three quarters to date and the year itself."""
+    first = date(year, 1, 1)
+    return (
+        (first, date(year, 3, 31)),
+        (first, date(year, 6, 30)),
+        (first, date(year, 9, 30)),
+        (first, date(year, 12, 31)),
+    )
+
+
+# Builds the four reports of one calendar year from the amounts each prints
+# for the year to date: (year, tag -> the four amounts) and, by name, what
+# the balance sheet of each report prints and what only a note states.
+type PocYear = Callable[..., list[Report]]
+
+
+@pytest.fixture
+def poc_year(poc_report: PocReport) -> PocYear:
+    """Return a function that builds a year's three quarterly reports and its yearly report.
+
+    Each report prints its year to date, as a cash-flow statement does: the
+    quarters have to be made by subtraction. A report is filed a month after
+    its period ends.
+    """
+
+    def build(
+        year: int,
+        to_date: Mapping[str, Sequence[int]],
+        *,
+        balance: Mapping[str, Sequence[int]] | None = None,
+        notes: Mapping[str, Sequence[int]] | None = None,
+    ) -> list[Report]:
+        reports: list[Report] = []
+        for index, (first, last) in enumerate(_quarters(year)):
+            columns: dict[tuple[date | None, date], dict[str, int]] = {
+                (first, last): {tag: amounts[index] for tag, amounts in to_date.items()}
+            }
+            if balance:
+                columns[(None, last)] = {tag: amounts[index] for tag, amounts in balance.items()}
+            in_notes = {
+                (first, last): {tag: amounts[index] for tag, amounts in (notes or {}).items()}
+            }
+            filed_on = date(year + (last.month == 12), last.month % 12 + 1, 1)
+            form = "10-K" if index == 3 else "10-Q"
+            reports.append(poc_report(form, filed_on, columns, notes=in_notes))
+        return reports
+
+    return build

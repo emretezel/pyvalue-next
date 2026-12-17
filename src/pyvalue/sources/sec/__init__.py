@@ -9,6 +9,7 @@ Author: Emre Tezel
 from pyvalue.sources.sec.companies import Finding, FoundBy, Security
 from pyvalue.sources.sec.download import SecDownload, download_sec
 from pyvalue.sources.sec.index import Filing
+from pyvalue.sources.sec.package import saved_packages
 from pyvalue.sources.sec.reading import (
     READER,
     PrintedReport,
@@ -45,4 +46,5 @@ __all__ = [
     "read_printed_report",
     "read_saved_report",
     "saved_at_sec",
+    "saved_packages",
 ]
