@@ -75,19 +75,13 @@ def rests_on(checked: Checked, rows: Sequence[Row]) -> tuple[str, str]:
     """Say which tags and which report an amount rests on.
 
     Returns:
-        The tags, each once, joined by a space, a tag read for a part of the
-        company with the part in square brackets; and the SEC's number of
-        the newest report among those the amount's facts come from.
+        The tags, each once, joined by a space: a tag read for a part of the
+        company with the part in square brackets, and a number read from a
+        page as its page and line, `page:ex13.htm#52` (ADR 0070); and the
+        SEC's number of the newest report among those the amount rests on.
     """
     sources = [checked.loaded.sources[fact] for row in rows for fact in row.facts]
-    tags = " ".join(
-        dict.fromkeys(
-            source.fact.tag
-            if source.fact.breakdown is None
-            else f"{source.fact.tag}[{source.fact.breakdown}]"
-            for source in sources
-        )
-    )
+    tags = " ".join(dict.fromkeys(source.written for source in sources))
     newest = max((source.report for source in sources), default=None)
     filing = "" if newest is None else checked.filings.reports[newest].printed.report.filing
     return tags, filing

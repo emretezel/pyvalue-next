@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "3"
+PROMPT_VERSION: str = "4"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048).
@@ -115,7 +115,8 @@ be read.
 
 What an answer is
 You answer with rows. A row names lines of the company's own reports by their tags. It holds no \
-amount: code computes every amount from the tagged data. There are three kinds of row:
+amount: code computes every amount from the tagged data. You decide which lines make a figure \
+up and with which sign; you never type an amount of your own. There are three kinds of row:
 - read_as: the figure is the sum of the tags named, each added (+) or taken away (-). One tag \
 with - is a figure the company types with the reverse sign. Several tags are parts that add up. \
 A company's own tag is named like any other. Where a report states only some of the tags, those \
@@ -132,6 +133,20 @@ A row holds for the periods that end between its days 'since' and 'until', or fo
 where they are empty. Companies change their tags over the years, so look at an old report and \
 a new one, and give a row the years it is true for. A row stands in the plain list's place for \
 its figure in those periods: outside them the plain list is read as before.
+
+Where the tagged data has nothing
+Almost every figure of a statement has a tag, for the company as a whole or for a part, and a \
+row reads it. Only where a report's tagged data gives a figure no amount at all for a period, \
+and the report's page prints it, may your answer hold a page amount beside its rows, or in \
+their place. A page amount is one figure of one report for one period, made of numbers the \
+page prints. You name each number by its page and its line and quote it exactly as the line \
+prints it, with its commas and its brackets, and you say the scale the head of the table \
+states. Code looks the number up in that line, reads brackets as a negative, applies your sign, \
+adds the numbers up and multiplies by the scale. So a cost the page prints as (41) is a \
+positive figure with the sign -. The period has to be one the report's statements show, as \
+the heads of their columns say. A report prints its newest periods only: a figure that no tag \
+gives in any year needs a page amount from the report of each year, and of the newest quarter \
+for the trailing twelve months. Give those the case asks about first.
 
 The pages
 Beside the tagged data you can read a report as a person does: search_pages and read_page show \
@@ -160,6 +175,10 @@ impossible or does not add up.
 4. No amount of a fiscal year or of the newest period is lost, of any figure, unless a row of \
 your answer says not_printed for that figure and period. If taking a figure away also takes \
 away a figure worked out from it, your answer has to say so with a row of its own.
+5. A page amount is taken only where each number stands in the line you name as you quote it, \
+the page gives that number no tag, and the tagged data, read with your rows, gives the figure \
+nothing for that report and period. Where the page names a tag for the number, name the tag in \
+a row.
 try_rows shows you exactly this judgement before you answer. If submit is refused you are told \
 why, and may answer once more.
 

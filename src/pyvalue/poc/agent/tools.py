@@ -1,4 +1,4 @@
-"""The fixer's tools: what the model may ask for, and how its rows are read (ADR 0068, ADR 0070).
+"""The fixer's tools: what the model may ask for, and what each gives (ADR 0068, ADR 0070).
 
 Seven tools, and nothing else: the model has no file, no shell and no web.
 
@@ -6,28 +6,33 @@ Seven tools, and nothing else: the model has no file, no shell and no web.
   company's reports state as tagged data (``views``).
 - ``search_pages`` and ``read_page`` show the pages a person reads, where
   they are saved with a report (``pages``, ADR 0070).
-- ``try_rows`` loads and checks the company with candidate rows and says
-  what code would do with them (``accept``): the same judgement an answer
+- ``try_rows`` loads and checks the company with a candidate answer and says
+  what code would do with it (``accept``): the same judgement an answer
   gets.
 - ``submit`` gives the answer. It ends the case, and is the fixer's own
   (``fixer``); its description and the form of its arguments are here.
 
-A row arrives as the model wrote it and is read strictly: a figure that is
-no figure, a tag without a vocabulary or a day that is no day is told back
-to the model as an error, never guessed at. A row has no place for an
-amount, so none can be given.
+The form of an answer, a row and a page amount, and its strict reading are
+in ``answer_form``.
 
 Author: Emre Tezel
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
 
 from pyvalue.poc.accept import Trial, try_rows
+from pyvalue.poc.agent.answer_form import (
+    AMOUNTS_PROPERTY,
+    ROWS_PROPERTY,
+    parse_amounts,
+    parse_rows,
+    text_of,
+    whole_of,
+)
 from pyvalue.poc.agent.conversation import ToolSpec
 from pyvalue.poc.agent.loop import Tool, ToolError, ToolOutput
-from pyvalue.poc.agent.pages import Pages, found, part
+from pyvalue.poc.agent.pages import found, part
 from pyvalue.poc.agent.views import (
     figure_history,
     find_report,
@@ -38,13 +43,14 @@ from pyvalue.poc.agent.views import (
     tag_history,
 )
 from pyvalue.poc.cases import Case
-from pyvalue.poc.errors import PocError
 from pyvalue.poc.filings import CompanyFilings, Report
-from pyvalue.poc.mapping import PlainMapping, Term
+from pyvalue.poc.mapping import PlainMapping
 from pyvalue.poc.output import Checked
-from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.overrides import AgentRow
+from pyvalue.poc.page_amounts import PageAmount
+from pyvalue.poc.pages import PageError, Pages
 from pyvalue.sources.sec import StatementKind
-from pyvalue.statements.figures import STATEMENT_FIGURES, Figure
+from pyvalue.statements.figures import Figure
 
 SHOW_STATEMENT: str = "show_statement"
 SEARCH_LINES: str = "search_lines"
@@ -68,7 +74,9 @@ class Desk:
         mapping: The plain mapping.
         kept: The rows already kept for the company.
         case: The case.
-        before: The company loaded and checked with the rows kept so far.
+        before: The company loaded and checked with the rows and the page
+            amounts kept so far.
+        kept_amounts: The page amounts already kept for the company.
     """
 
     filings: CompanyFilings
@@ -76,77 +84,8 @@ class Desk:
     kept: tuple[AgentRow, ...]
     case: Case
     before: Checked
+    kept_amounts: tuple[PageAmount, ...] = ()
 
-
-# The form of one row. Every property is required and nothing else is
-# allowed, so that the model's rows are held to it exactly. There is no
-# property for an amount.
-_ROW: Mapping[str, object] = {
-    "type": "object",
-    "properties": {
-        "figure": {
-            "type": "string",
-            "enum": sorted(figure.value for figure in STATEMENT_FIGURES),
-            "description": "The figure the row is about.",
-        },
-        "kind": {
-            "type": "string",
-            "enum": [kind.value for kind in RowKind],
-            "description": (
-                "read_as: the figure is the sum of the tags named. not_printed: the company "
-                "prints no line with this figure's meaning. as_loaded: you looked, and the "
-                "figure is right as it is loaded."
-            ),
-        },
-        "tags": {
-            "type": "array",
-            "description": "For read_as, the tags; empty for the other kinds.",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "tag": {
-                        "type": "string",
-                        "description": "A tag as a tool showed it, such as us-gaap:Revenues.",
-                    },
-                    "sign": {
-                        "type": "string",
-                        "enum": ["+", "-"],
-                        "description": "+ where the amount is added, - where it is taken away.",
-                    },
-                    "part": {
-                        "type": "string",
-                        "description": (
-                            "Empty for the company as a whole. For a line a report gives only "
-                            "by a breakdown, the part to read, as a tool showed it, such as "
-                            "srt:ProductOrServiceAxis=us-gaap:ProductMember."
-                        ),
-                    },
-                },
-                "required": ["tag", "sign", "part"],
-                "additionalProperties": False,
-            },
-        },
-        "since": {
-            "type": "string",
-            "description": (
-                "The first day a period may end on for the row to hold, as 2022-01-01. Empty "
-                "for from the first period."
-            ),
-        },
-        "until": {
-            "type": "string",
-            "description": "The last such day. Empty for to the newest period.",
-        },
-    },
-    "required": ["figure", "kind", "tags", "since", "until"],
-    "additionalProperties": False,
-}
-
-_ROWS_PROPERTY: Mapping[str, object] = {
-    "type": "array",
-    "items": _ROW,
-    "description": "The rows of the answer. Together they are tried, and kept or refused, as one.",
-}
 
 SPECS: tuple[ToolSpec, ...] = (
     ToolSpec(
@@ -269,22 +208,22 @@ SPECS: tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         TRY_ROWS,
-        "Load and check the company with candidate rows, and see what code would do with them: "
-        "kept or refused and why, which amounts change, which problems go and which come. It "
-        "changes nothing. Use it before you submit.",
+        "Load and check the company with a candidate answer, rows and page amounts, and see "
+        "what code would do with it: kept or refused and why, which amounts change, which "
+        "problems go and which come. It changes nothing. Use it before you submit.",
         {
             "type": "object",
-            "properties": {"rows": _ROWS_PROPERTY},
-            "required": ["rows"],
+            "properties": {"rows": ROWS_PROPERTY, "page_amounts": AMOUNTS_PROPERTY},
+            "required": ["rows", "page_amounts"],
             "additionalProperties": False,
         },
         strict=True,
     ),
     ToolSpec(
         SUBMIT,
-        "Give your answer to the case. With 'rows', code tries the rows and keeps them only if "
-        "its check holds; if it refuses them you are told why and may answer once more. With "
-        "'cannot_tell' the case goes to a person, with your reason.",
+        "Give your answer to the case. With 'rows', code tries the rows and the page amounts "
+        "and keeps them only if its check holds; if it refuses them you are told why and may "
+        "answer once more. With 'cannot_tell' the case goes to a person, with your reason.",
         {
             "type": "object",
             "properties": {
@@ -293,7 +232,8 @@ SPECS: tuple[ToolSpec, ...] = (
                     "enum": [ROWS, CANNOT_TELL],
                     "description": "rows, or cannot_tell.",
                 },
-                "rows": _ROWS_PROPERTY,
+                "rows": ROWS_PROPERTY,
+                "page_amounts": AMOUNTS_PROPERTY,
                 "label": {
                     "type": "string",
                     "description": (
@@ -310,7 +250,7 @@ SPECS: tuple[ToolSpec, ...] = (
                     "description": "Why, in two or three sentences a person can check.",
                 },
             },
-            "required": ["answer", "rows", "label", "filing", "reason"],
+            "required": ["answer", "rows", "page_amounts", "label", "filing", "reason"],
             "additionalProperties": False,
         },
         strict=True,
@@ -318,114 +258,12 @@ SPECS: tuple[ToolSpec, ...] = (
 )
 
 
-def text_of(arguments: Mapping[str, object], name: str) -> str:
-    """Return an argument that has to be text.
-
-    Raises:
-        ToolError: If it is missing or something else.
-    """
-    value = arguments.get(name)
-    if not isinstance(value, str):
-        raise ToolError(f"'{name}' has to be given, as text.")
-    return value.strip()
-
-
-def whole_of(arguments: Mapping[str, object], name: str) -> int:
-    """Return an argument that has to be a whole number.
-
-    A model sometimes writes a number as text; digits are taken as the
-    number they spell.
-
-    Raises:
-        ToolError: If it is missing or something else.
-    """
-    value = arguments.get(name)
-    if isinstance(value, str) and value.strip().isdigit():
-        return int(value.strip())
-    # A truth value is a whole number to Python, and never meant as one.
-    if not isinstance(value, int) or isinstance(value, bool):
-        raise ToolError(f"'{name}' has to be given, as a whole number.")
-    return value
-
-
-def _day(value: object, name: str) -> date | None:
-    """Read a day of a row; None for an empty one."""
-    if not isinstance(value, str):
-        raise ToolError(f"'{name}' has to be a day written as 2022-01-01, or empty.")
-    if not value.strip():
-        return None
-    try:
-        return date.fromisoformat(value.strip())
-    except ValueError:
-        raise ToolError(f"'{value}' is not a day written as 2022-01-01.") from None
-
-
-def parse_rows(arguments: Mapping[str, object]) -> tuple[AgentRow, ...]:
-    """Read the rows of a tool call, strictly.
-
-    Raises:
-        ToolError: If anything is not what the form asks for. The words say
-            what, so that the model can write the row again.
-    """
-    given = arguments.get("rows")
-    if not isinstance(given, list):
-        raise ToolError("'rows' has to be a list of rows.")
-    rows: list[AgentRow] = []
-    for each in given:
-        if not isinstance(each, dict):
-            raise ToolError("A row has to be an object with figure, kind, tags, since and until.")
-        try:
-            figure = Figure(str(each.get("figure")))
-            kind = RowKind(str(each.get("kind")))
-        except ValueError:
-            raise ToolError(
-                f"'{each.get('figure')}' with kind '{each.get('kind')}' is not a figure with a "
-                "kind of row."
-            ) from None
-        if figure not in STATEMENT_FIGURES:
-            raise ToolError(f"{figure.value} is a share count, which the trial does not read.")
-        tags = each.get("tags")
-        if not isinstance(tags, list):
-            raise ToolError("'tags' has to be a list, empty where the row names no tag.")
-        terms: list[Term] = []
-        for tag in tags:
-            name = tag.get("tag") if isinstance(tag, dict) else None
-            sign = tag.get("sign") if isinstance(tag, dict) else None
-            # A row written before a tag could name a part has none.
-            part = tag.get("part", "") if isinstance(tag, dict) else None
-            if (
-                not isinstance(name, str)
-                or ":" not in name
-                or sign not in ("+", "-")
-                or not isinstance(part, str)
-            ):
-                raise ToolError(
-                    "A tag is written as a tool showed it, such as us-gaap:Revenues, with the "
-                    "sign + or -, and with its part where the line is given only by a "
-                    "breakdown, else an empty part."
-                )
-            terms.append(Term(name.strip(), 1 if sign == "+" else -1, part.strip() or None))
-        try:
-            rows.append(
-                AgentRow(
-                    figure,
-                    kind,
-                    tuple(terms),
-                    _day(each.get("since"), "since"),
-                    _day(each.get("until"), "until"),
-                )
-            )
-        except PocError as failure:
-            raise ToolError(str(failure)) from None
-    return tuple(rows)
-
-
 def trial_text(trial: Trial) -> str:
-    """Write what trying some rows gave, for the model."""
-    out = ["Code would keep these rows." if trial.kept else "Code would refuse these rows:"]
+    """Write what trying an answer gave, for the model."""
+    out = ["Code would keep this answer." if trial.kept else "Code would refuse this answer:"]
     out.extend(f"- {reason}" for reason in trial.refusals)
     if trial.changes:
-        out.append("Amounts that change, in millions (before -> with the rows):")
+        out.append("Amounts that change, in millions (before -> with the answer):")
         out.extend(
             f"- {change.figure.value}, {change.period} to {change.last_day}: "
             f"{millions(change.before)} -> {millions(change.after)}"
@@ -439,10 +277,23 @@ def trial_text(trial: Trial) -> str:
     return "\n".join(out)
 
 
-def reading_tools(desk: Desk) -> dict[str, Tool]:
-    """Return the six tools that look and try, for one case."""
-    # A page is read when it is first asked for, and kept for the case.
-    pages = Pages()
+def reading_tools(desk: Desk, pages: Pages | None = None) -> dict[str, Tool]:
+    """Return the six tools that look and try, for one case.
+
+    Args:
+        desk: The case.
+        pages: The company's saved pages, where the caller shares them with
+            the answer tool; a page is read when it is first asked for, and
+            kept for the case.
+    """
+    pages = Pages() if pages is None else pages
+
+    def shown(view: Callable[[], str]) -> ToolOutput:
+        """Show what a page view gives; a page that is not there is told back to the model."""
+        try:
+            return ToolOutput(view())
+        except PageError as failure:
+            raise ToolError(str(failure)) from None
 
     def report_of(arguments: Mapping[str, object]) -> Report:
         filing = text_of(arguments, "filing")
@@ -482,22 +333,20 @@ def reading_tools(desk: Desk) -> dict[str, Tool]:
         page = arguments.get("page", "")
         if not isinstance(page, str):
             raise ToolError("'page' has to be a page's name, or left out.")
-        return ToolOutput(
-            found(pages, report_of(arguments), text_of(arguments, "words"), page.strip())
-        )
+        report = report_of(arguments)
+        words = text_of(arguments, "words")
+        return shown(lambda: found(pages, report, words, page.strip()))
 
     def read_page(arguments: Mapping[str, object]) -> ToolOutput:
-        return ToolOutput(
-            part(
-                pages,
-                report_of(arguments),
-                text_of(arguments, "page"),
-                whole_of(arguments, "line"),
-            )
-        )
+        report = report_of(arguments)
+        name = text_of(arguments, "page")
+        line = whole_of(arguments, "line")
+        return shown(lambda: part(pages, report, name, line))
 
     def try_them(arguments: Mapping[str, object]) -> ToolOutput:
-        return ToolOutput(trial_text(try_answer(desk, parse_rows(arguments))))
+        return ToolOutput(
+            trial_text(try_answer(desk, parse_rows(arguments), parse_amounts(arguments), pages))
+        )
 
     return {
         SHOW_STATEMENT: show_statement,
@@ -509,6 +358,21 @@ def reading_tools(desk: Desk) -> dict[str, Tool]:
     }
 
 
-def try_answer(desk: Desk, rows: Sequence[AgentRow]) -> Trial:
-    """Try some rows as an answer to the desk's case."""
-    return try_rows(desk.filings, desk.mapping, desk.kept, desk.case, rows, desk.before)
+def try_answer(
+    desk: Desk,
+    rows: Sequence[AgentRow],
+    amounts: Sequence[PageAmount] = (),
+    pages: Pages | None = None,
+) -> Trial:
+    """Try some rows and page amounts as an answer to the desk's case."""
+    return try_rows(
+        desk.filings,
+        desk.mapping,
+        desk.kept,
+        desk.case,
+        rows,
+        desk.before,
+        kept_amounts=desk.kept_amounts,
+        proposed_amounts=amounts,
+        pages=pages,
+    )

@@ -15,9 +15,10 @@ from hypothesis import strategies as st
 
 from pyvalue.db import FoundAs
 from pyvalue.poc.filings import CompanyFilings, Report
-from pyvalue.poc.load import Negative, load
+from pyvalue.poc.load import Negative, load, tagged_amount
 from pyvalue.poc.mapping import PlainMapping, Reading, Term
 from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
 from pyvalue.statements.figures import Figure
 from pyvalue.statements.periods import Row
 
@@ -271,8 +272,9 @@ def test_every_amount_names_the_fact_and_the_report_it_rests_on(
 
     second_quarter = loaded.rows[Figure.REVENUE][1]
     sources = [loaded.sources[fact] for fact in second_quarter.facts]
-    assert {source.fact.tag for source in sources} == {_REVENUE}
-    assert sorted(source.fact.value // _M for source in sources) == [100, 210]
+    facts = [source.fact for source in sources if source.fact is not None]
+    assert {source.written for source in sources} == {_REVENUE}
+    assert sorted(fact.value // _M for fact in facts) == [100, 210]
     assert sorted(source.report for source in sources) == [0, 1]
 
 
@@ -449,9 +451,10 @@ def test_a_row_reads_a_line_the_reports_give_only_by_a_breakdown(
     assert _millions(loaded.rows[Figure.GROSS_PROFIT]) == [75, 75, 75, 75]
     row = loaded.rows[Figure.COST_OF_REVENUE][0]
     assert row.found_as is FoundAs.SUM_OF_PARTS
-    assert {
-        (loaded.sources[fact].fact.tag, loaded.sources[fact].fact.breakdown) for fact in row.facts
-    } == {(_OTHER_COST, None), (_EQUIPMENT, _PRODUCT)}
+    assert {loaded.sources[fact].written for fact in row.facts} == {
+        _OTHER_COST,
+        f"{_EQUIPMENT}[{_PRODUCT}]",
+    }
 
 
 def test_a_row_that_names_a_part_gives_no_amount_where_a_report_leaves_a_tag_out(
@@ -505,3 +508,129 @@ def test_a_tag_is_read_for_the_part_named_and_no_other(
 
     assert _millions(load(filings, poc_mapping, [one]).rows[Figure.INTEREST_EXPENSE]) == [1] * 4
     assert _millions(load(filings, poc_mapping, [both]).rows[Figure.INTEREST_EXPENSE]) == [6] * 4
+
+
+# --- A figure read from a report's page (ADR 0070) ----------------------------------------------
+
+# The reports ``poc_year`` makes for 2025: three quarterly ones and the yearly one.
+_FILINGS_2025: tuple[str, ...] = (
+    "0001001001-25-040100",
+    "0001001001-25-070100",
+    "0001001001-25-100100",
+    "0001001001-26-010100",
+)
+_TO_DATE_2025: tuple[tuple[date, date], ...] = (
+    (date(2025, 1, 1), date(2025, 3, 31)),
+    (date(2025, 1, 1), date(2025, 6, 30)),
+    (date(2025, 1, 1), date(2025, 9, 30)),
+    (date(2025, 1, 1), date(2025, 12, 31)),
+)
+
+
+def _cost_from_page(report: int, *printed: str) -> PageAmount:
+    """A cost of revenue read from the page of one of the reports of 2025, in millions."""
+    first_day, last_day = _TO_DATE_2025[report]
+    numbers = tuple(
+        PrintedNumber("report.htm", 7 + place, each, 1) for place, each in enumerate(printed)
+    )
+    return PageAmount(
+        Figure.COST_OF_REVENUE, _FILINGS_2025[report], first_day, last_day, numbers, Scale.MILLIONS
+    )
+
+
+def test_a_page_amount_stands_where_a_reports_tags_give_the_figure_nothing(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """What the yearly report's page prints is what the report states for the year."""
+    filings = poc_filings(poc_year(2025, {_REVENUE: (100, 200, 300, 400)}))
+
+    loaded = load(filings, poc_mapping, amounts=[_cost_from_page(3, "240")])
+
+    (row,) = loaded.rows[Figure.COST_OF_REVENUE]
+    assert (row.first_day, row.last_day, row.value) == (*_TO_DATE_2025[3], 240 * _M)
+    assert row.found_as is FoundAs.STATED
+    (source,) = (loaded.sources[fact] for fact in row.facts)
+    assert (source.report, source.fact, source.written) == (3, None, "page:report.htm#7")
+    # What is worked out from the figure follows it, for the year and the newest period.
+    gross = loaded.in_year(Figure.GROSS_PROFIT, loaded.closed[-1])
+    newest = loaded.trailing(Figure.GROSS_PROFIT)
+    assert gross is not None and newest is not None
+    assert (gross.value, newest.value) == (160 * _M, 160 * _M)
+
+
+def test_page_amounts_of_the_years_to_date_make_quarters_as_tagged_ones_do(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A page amount goes through the same arithmetic: a quarter is a difference."""
+    filings = poc_filings(poc_year(2025, {_REVENUE: (100, 200, 300, 400)}))
+    amounts = [
+        _cost_from_page(report, printed)
+        for report, printed in enumerate(("60", "130", "180", "240"))
+    ]
+
+    loaded = load(filings, poc_mapping, amounts=amounts)
+
+    assert _millions(loaded.rows[Figure.COST_OF_REVENUE]) == [60, 70, 50, 60]
+    assert _millions(loaded.rows[Figure.GROSS_PROFIT]) == [40, 30, 50, 40]
+
+
+def test_numbers_of_a_page_added_up_are_a_sum_of_parts(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Two lines of the page make the figure, and the row names both."""
+    filings = poc_filings(poc_year(2025, {_REVENUE: (100, 200, 300, 400)}))
+
+    loaded = load(filings, poc_mapping, amounts=[_cost_from_page(3, "190", "50")])
+
+    (row,) = loaded.rows[Figure.COST_OF_REVENUE]
+    assert row.value == 240 * _M
+    assert row.found_as is FoundAs.SUM_OF_PARTS
+    assert [loaded.sources[fact].written for fact in row.facts] == [
+        "page:report.htm#7",
+        "page:report.htm#8",
+    ]
+
+
+def test_a_tagged_amount_comes_before_a_page_amount(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """ADR 0070: tags first. Where a report's tags give the figure, its page is not read."""
+    filings = poc_filings(
+        poc_year(2025, {_REVENUE: (100, 200, 300, 400), _COST: (60, 120, 180, 240)})
+    )
+    yearly = filings.reports[3]
+
+    loaded = load(filings, poc_mapping, amounts=[_cost_from_page(3, "999")])
+
+    assert _millions(loaded.rows[Figure.COST_OF_REVENUE]) == [60, 60, 60, 60]
+    assert tagged_amount(yearly, Figure.COST_OF_REVENUE, *_TO_DATE_2025[3], poc_mapping, ()) == (
+        240 * _M
+    )
+    assert (
+        tagged_amount(yearly, Figure.INTEREST_EXPENSE, *_TO_DATE_2025[3], poc_mapping, ()) is None
+    )
+    # A row of the agent that takes the tag away leaves the page amount to stand.
+    not_it = AgentRow(Figure.COST_OF_REVENUE, RowKind.NOT_PRINTED)
+    assert (
+        tagged_amount(yearly, Figure.COST_OF_REVENUE, *_TO_DATE_2025[3], poc_mapping, [not_it])
+        is None
+    )
+
+
+def test_a_page_amount_for_a_period_the_report_does_not_show_is_not_read(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """The load takes a report's amounts for the periods its statements show, and no other."""
+    filings = poc_filings(poc_year(2025, {_REVENUE: (100, 200, 300, 400)}))
+    of_another_year = PageAmount(
+        Figure.COST_OF_REVENUE,
+        _FILINGS_2025[3],
+        date(2024, 1, 1),
+        date(2024, 12, 31),
+        (PrintedNumber("report.htm", 7, "230", 1),),
+        Scale.MILLIONS,
+    )
+
+    loaded = load(filings, poc_mapping, amounts=[of_another_year])
+
+    assert Figure.COST_OF_REVENUE not in loaded.rows

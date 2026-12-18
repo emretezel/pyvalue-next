@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import StrEnum
 
+from pyvalue.poc.agent.answer_form import parse_amounts, parse_rows, text_of
 from pyvalue.poc.agent.conversation import Model, Reply, Usage
 from pyvalue.poc.agent.ledger import Ledger
 from pyvalue.poc.agent.loop import Stopped, Talk, ToolError, ToolOutput, talk
@@ -31,13 +32,13 @@ from pyvalue.poc.agent.tools import (
     SPECS,
     SUBMIT,
     Desk,
-    parse_rows,
     reading_tools,
-    text_of,
     trial_text,
     try_answer,
 )
 from pyvalue.poc.overrides import AgentRow
+from pyvalue.poc.page_amounts import PageAmount
+from pyvalue.poc.pages import Pages
 
 # How many requests a case may take, and how many answers with rows. Twelve
 # requests were enough for five tools on two models and all used by a third
@@ -75,6 +76,8 @@ class Outcome:
         saved: Whether the answer was read from a saved file, and nothing
             was asked.
         talk: The conversation; None for a saved answer.
+        amounts: The page amounts kept with the rows (ADR 0070); for a
+            refused case, those last answered with.
     """
 
     case: str
@@ -90,6 +93,7 @@ class Outcome:
     cost: Decimal
     saved: bool = False
     talk: Talk | None = None
+    amounts: tuple[PageAmount, ...] = ()
 
 
 @dataclass(slots=True)
@@ -98,6 +102,7 @@ class _Answered:
 
     verdict: Verdict | None = None
     rows: tuple[AgentRow, ...] = ()
+    amounts: tuple[PageAmount, ...] = ()
     label: str = ""
     filing: str = ""
     reason: str = ""
@@ -131,6 +136,9 @@ def fix(
         PocError: If the model cannot be asked, or the ledger not written.
     """
     heard = _Answered()
+    # The pages the model looks at and those an answer quotes are the same,
+    # read once for the case.
+    pages = Pages()
 
     def submit(arguments: Mapping[str, object]) -> ToolOutput:
         answer = text_of(arguments, "answer")
@@ -143,20 +151,26 @@ def fix(
             heard.verdict = Verdict.CANNOT_TELL
             return ToolOutput("Noted. The case goes to a person.", done=True)
         rows = parse_rows(arguments)
-        if not rows:
-            raise ToolError(f"An answer of {ROWS} names a row. Else answer {CANNOT_TELL}.")
-        trial = try_answer(desk, rows)
+        amounts = parse_amounts(arguments)
+        if not rows and not amounts:
+            raise ToolError(
+                f"An answer of {ROWS} names a row or a page amount. Else answer {CANNOT_TELL}."
+            )
+        trial = try_answer(desk, rows, amounts, pages)
         heard.rows = rows
+        heard.amounts = amounts
         heard.refusals = trial.refusals
         heard.answers += 1
         if trial.kept:
             heard.verdict = Verdict.KEPT
-            return ToolOutput("Code kept the rows.", done=True)
+            return ToolOutput("Code kept the answer.", done=True)
         if heard.answers >= MAX_ANSWERS:
             heard.verdict = Verdict.REFUSED
-            return ToolOutput("Code refused the rows again. The case goes to a person.", done=True)
+            return ToolOutput(
+                "Code refused the answer again. The case goes to a person.", done=True
+            )
         return ToolOutput(
-            f"{trial_text(trial)}\nYou may answer once more: other rows, or {CANNOT_TELL}."
+            f"{trial_text(trial)}\nYou may answer once more: another answer, or {CANNOT_TELL}."
         )
 
     used = Usage()
@@ -171,7 +185,7 @@ def fix(
     held = talk(
         conversation,
         brief(desk),
-        {**reading_tools(desk), SUBMIT: submit},
+        {**reading_tools(desk, pages), SUBMIT: submit},
         max_turns=max_turns,
         may_ask=lambda: ledger.open,
         asked=asked,
@@ -197,4 +211,5 @@ def fix(
         usage=used,
         cost=spent,
         talk=held,
+        amounts=heard.amounts,
     )

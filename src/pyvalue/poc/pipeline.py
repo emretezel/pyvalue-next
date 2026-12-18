@@ -25,6 +25,13 @@ from pyvalue.poc.load import load
 from pyvalue.poc.mapping import PlainMapping, packaged_plain_mapping
 from pyvalue.poc.output import Checked, CheckFiles, write_check, write_score
 from pyvalue.poc.overrides import ROWS_FILE, AgentRow, StoredRow, read_rows, rows_of
+from pyvalue.poc.page_amounts import (
+    AMOUNTS_FILE,
+    PageAmount,
+    StoredAmount,
+    amounts_of,
+    read_amounts,
+)
 from pyvalue.sources.sec import saved_packages
 
 
@@ -37,12 +44,15 @@ class CheckOutcome:
         files: Where the files are.
         seconds: How long the run took.
         agent_rows: How many rows of the agent were read and applied.
+        page_amounts: How many amounts the agent read from pages were read
+            and applied (ADR 0070).
     """
 
     companies: tuple[Checked, ...]
     files: CheckFiles
     seconds: float
     agent_rows: int = 0
+    page_amounts: int = 0
 
     @property
     def reports(self) -> int:
@@ -79,7 +89,10 @@ class CheckOutcome:
 
 
 def checked(
-    filings: CompanyFilings, mapping: PlainMapping, rows: Sequence[AgentRow] = ()
+    filings: CompanyFilings,
+    mapping: PlainMapping,
+    rows: Sequence[AgentRow] = (),
+    amounts: Sequence[PageAmount] = (),
 ) -> Checked:
     """Load and check one company, in memory.
 
@@ -90,8 +103,9 @@ def checked(
         filings: The company and its reports.
         mapping: The plain mapping.
         rows: The agent's rows for the company.
+        amounts: The amounts the agent read from the pages of its reports.
     """
-    loaded = load(filings, mapping, rows)
+    loaded = load(filings, mapping, rows, amounts)
     problems = check(filings, loaded, rows)
     return Checked(filings, loaded, problems, scorecard(loaded, problems))
 
@@ -136,6 +150,7 @@ def check_companies(
     companies: Sequence[Company] = COMPANIES,
     mapping: PlainMapping | None = None,
     rows: Sequence[StoredRow] | None = None,
+    amounts: Sequence[StoredAmount] | None = None,
     progress: Progress | None = None,
 ) -> CheckOutcome:
     """Load and check the trial's companies, and write the files.
@@ -147,6 +162,8 @@ def check_companies(
         mapping: The plain mapping; the shipped one when not given.
         rows: The agent's rows; those of the file under ``out_dir`` when
             not given, and none where there is no file yet.
+        amounts: The amounts the agent read from pages; those of the file
+            under ``out_dir`` when not given, and none where there is none.
         progress: Told after each saved filing how far the reading is.
 
     Raises:
@@ -157,9 +174,15 @@ def check_companies(
     started = time.monotonic()
     plain = packaged_plain_mapping() if mapping is None else mapping
     stored = read_rows(out_dir / ROWS_FILE) if rows is None else rows
+    quoted = read_amounts(out_dir / AMOUNTS_FILE) if amounts is None else amounts
     numbers = {company.number for company in companies}
     done = tuple(
-        checked(filings, plain, rows_of(stored, filings.company.number))
+        checked(
+            filings,
+            plain,
+            rows_of(stored, filings.company.number),
+            amounts_of(quoted, filings.company.number),
+        )
         for filings in read_companies(sources_dir, companies, progress)
     )
     return CheckOutcome(
@@ -167,6 +190,7 @@ def check_companies(
         write_check(out_dir, done),
         time.monotonic() - started,
         sum(1 for each in stored if each.number in numbers),
+        sum(1 for each in quoted if each.number in numbers),
     )
 
 
@@ -178,11 +202,14 @@ class ScoreOutcome:
         scored: Every row of the key, with what the state has for it.
         file: Where the rows are written.
         agent_rows: How many rows of the agent the state was made with.
+        page_amounts: How many amounts the agent read from pages it was
+            made with.
     """
 
     scored: tuple[Scored, ...]
     file: Path
     agent_rows: int
+    page_amounts: int = 0
 
     @property
     def marks(self) -> Counter[Mark]:
@@ -218,11 +245,12 @@ def score_companies(
     plain = packaged_plain_mapping() if mapping is None else mapping
     known = packaged_answer_key() if key is None else tuple(key)
     stored = read_rows(out_dir / ROWS_FILE)
+    quoted = read_amounts(out_dir / AMOUNTS_FILE)
     scored: list[Scored] = []
     for filings in read_companies(sources_dir, companies, progress):
         number = filings.company.number
         applied = rows_of(stored, number)
-        state = checked(filings, plain, applied)
+        state = checked(filings, plain, applied, amounts_of(quoted, number))
         of_company = tuple(row for row in known if row.number == number)
         scored.extend(score(state.loaded, of_company, applied))
     numbers = {company.number for company in companies}
@@ -230,4 +258,5 @@ def score_companies(
         tuple(scored),
         write_score(out_dir, scored),
         sum(1 for each in stored if each.number in numbers),
+        sum(1 for each in quoted if each.number in numbers),
     )

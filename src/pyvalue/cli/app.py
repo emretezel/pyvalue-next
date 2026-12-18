@@ -268,6 +268,7 @@ def _poc_check(arguments: argparse.Namespace) -> int:
     print(f"Reports read: {outcome.reports:,}")
     print(f"Rows of figures: {outcome.rows:,}")
     print(f"Rows of the agent applied: {outcome.agent_rows:,}")
+    print(f"Amounts the agent read from pages, applied: {outcome.page_amounts:,}")
     for kind in ProblemKind:
         print(f"Problems {kind.value}: {outcome.problems[kind]:,}")
     print(f"Problems in older quarters, counted and not asked: {outcome.not_asked:,}")
@@ -293,6 +294,7 @@ def _poc_score(arguments: argparse.Namespace) -> int:
 
     print(f"State: {'the run ' + run if run else 'the plain load'}")
     print(f"Rows of the agent applied: {outcome.agent_rows:,}")
+    print(f"Amounts the agent read from pages, applied: {outcome.page_amounts:,}")
     print(f"Rows of the answer key: {len(outcome.scored):,}")
     for mark in Mark:
         print(f"Answers {mark.value}: {outcome.marks[mark]:,}")
@@ -333,6 +335,7 @@ def _poc_fix(arguments: argparse.Namespace) -> int:
     for verdict in Verdict:
         print(f"Cases {verdict.value}: {outcome.verdicts[verdict]:,}")
     print(f"Rows code kept: {outcome.rows_kept:,}")
+    print(f"Amounts read from pages that code kept: {outcome.amounts_kept:,}")
     print(f"Cases left with the rows: {outcome.cases_after:,}")
     print(
         f"Gates that can be worked out, of {gates:,}: {ready_before:,} before, "

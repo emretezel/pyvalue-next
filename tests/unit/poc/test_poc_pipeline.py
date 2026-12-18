@@ -19,7 +19,15 @@ from pyvalue.poc.load import load
 from pyvalue.poc.mapping import PlainMapping
 from pyvalue.poc.output import rests_on, write_check
 from pyvalue.poc.overrides import ROWS_FILE, AgentRow, RowKind, StoredRow, write_rows
-from pyvalue.poc.pipeline import check_companies, checked
+from pyvalue.poc.page_amounts import (
+    AMOUNTS_FILE,
+    PageAmount,
+    PrintedNumber,
+    Scale,
+    StoredAmount,
+    write_amounts,
+)
+from pyvalue.poc.pipeline import check_companies, checked, score_companies
 from pyvalue.statements.figures import Figure
 
 type SaveSample = Callable[[Path, str, date, str, Mapping[bytes, bytes]], Path]
@@ -164,3 +172,49 @@ def test_an_amount_names_its_tags_and_the_newest_report_it_rests_on(
     # The files are written for any company the check was run on.
     files = write_check(tmp_path, [done])
     assert files.figures.read_text(encoding="utf-8").count("\n") == 1 + 4
+
+
+def test_the_agents_page_amounts_reach_the_load_and_the_files(
+    tmp_path: Path, save_sample: SaveSample
+) -> None:
+    """ADR 0070: an amount read from a page is applied as a row is, from its own file."""
+    sources = _saved(tmp_path, save_sample)
+    out = tmp_path / "poc"
+    # The sample report tags its interest expense and leaves it empty.
+    stored = StoredAmount(
+        _ALPHA.name,
+        _ALPHA.number,
+        PageAmount(
+            Figure.INTEREST_EXPENSE,
+            "0001001001-26-000003",
+            date(2025, 1, 1),
+            date(2025, 12, 31),
+            (PrintedNumber("alph-20251231.htm", 8, "(25)", -1),),
+            Scale.MILLIONS,
+        ),
+        "0000001001-interest_expense",
+        "author",
+        date(2026, 12, 18),
+        "a test",
+    )
+
+    without = check_companies(sources, out, companies=[_ALPHA])
+    given = check_companies(sources, out, companies=[_ALPHA], amounts=[stored])
+    # The file of the trial's folder is read where no amounts are given.
+    write_amounts(out / AMOUNTS_FILE, [stored, replace(stored, number="0000009999")])
+    from_file = check_companies(sources, out, companies=[_ALPHA])
+    scored = score_companies(sources, out, companies=[_ALPHA], key=[])
+
+    assert Figure.INTEREST_EXPENSE not in without.companies[0].loaded.rows
+    for outcome in (given, from_file):
+        (row,) = outcome.companies[0].loaded.rows[Figure.INTEREST_EXPENSE]
+        assert row.value == 25_000_000
+    # An amount of a company the check was not run on is not counted.
+    assert (without.page_amounts, given.page_amounts, from_file.page_amounts) == (0, 1, 1)
+    assert scored.page_amounts == 1
+    # The files name the page and the line where they name a tag.
+    figures = from_file.files.figures.read_text(encoding="utf-8")
+    assert (
+        "interest_expense,2025-01-01,2025-12-31,25000000,USD,stated,page:alph-20251231.htm#8,"
+        in (figures)
+    )

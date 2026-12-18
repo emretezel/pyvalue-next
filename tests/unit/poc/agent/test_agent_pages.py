@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from pyvalue.poc.agent.loop import ToolError
-from pyvalue.poc.agent.pages import MOST_HITS, PART_CHARACTERS, PART_LINES, Pages, found, part
+from pyvalue.poc.agent.pages import MOST_HITS, PART_CHARACTERS, PART_LINES, found, part
 from pyvalue.poc.filings import Report
+from pyvalue.poc.pages import PageError, Pages
 from pyvalue.sources.pages import PageLine
 from pyvalue.sources.sec import document_lines
 from pyvalue.sources.sec.folder import Kind
@@ -31,7 +31,7 @@ _ANNUAL_REPORT: str = "annual-report-2015.htm"
 _PDF: str = "alph10k.pdf"
 
 # The module whose reading of pages a test stands in for.
-_PAGES: str = "pyvalue.poc.agent.pages"
+_PAGES: str = "pyvalue.poc.pages"
 
 
 @pytest.fixture
@@ -196,7 +196,7 @@ def test_no_words_is_no_search(report: Report) -> None:
 
 def test_a_page_that_is_not_saved_is_told_back_with_those_that_are(report: Report) -> None:
     """A name the model made up is an error it can mend."""
-    with pytest.raises(ToolError, match=r"has no saved page named 'ex99\.htm'\. Its saved pages: "):
+    with pytest.raises(PageError, match=r"has no saved page named 'ex99\.htm'\. Its saved pages: "):
         found(Pages(), report, "revenue", "ex99.htm")
 
 
@@ -204,9 +204,9 @@ def test_a_report_saved_without_pages_says_so(poc_report: PocReport) -> None:
     """A report made in memory, or one of a company whose pages are not kept, has none."""
     bare = poc_report("10-K", date(2026, 2, 1), {(date(2025, 1, 1), date(2025, 12, 31)): {}})
 
-    with pytest.raises(ToolError, match="No page is saved for the report 0001001001-26-020100"):
+    with pytest.raises(PageError, match="No page is saved for the report 0001001001-26-020100"):
         found(Pages(), bare, "revenue")
-    with pytest.raises(ToolError, match="has no saved page named 'a.htm'. No page is saved"):
+    with pytest.raises(PageError, match="has no saved page named 'a.htm'. No page is saved"):
         part(Pages(), bare, "a.htm", 1)
 
 
@@ -228,7 +228,7 @@ def test_a_pdf_without_readable_text_points_to_the_web_page(
     )
     made = poc_report("10-K", date(2026, 2, 1), {(date(2025, 1, 1), date(2025, 12, 31)): {}})
 
-    with pytest.raises(ToolError, match=r"a PDF whose text a program cannot read.*report\.htm"):
+    with pytest.raises(PageError, match=r"a PDF whose text a program cannot read.*report\.htm"):
         found(Pages(), replace(made, path=path), "net sales", "copy.pdf")
 
 
@@ -274,9 +274,9 @@ def test_a_part_of_a_page_is_shown_from_a_line_on(report: Report) -> None:
 
 def test_a_line_the_page_does_not_have_is_told_back(report: Report) -> None:
     """The model is told how long the page is."""
-    with pytest.raises(ToolError, match=f"The page {_REPORT_PAGE} has the lines 1 to 12"):
+    with pytest.raises(PageError, match=f"The page {_REPORT_PAGE} has the lines 1 to 12"):
         part(Pages(), report, _REPORT_PAGE, 13)
-    with pytest.raises(ToolError, match="has the lines 1 to 12"):
+    with pytest.raises(PageError, match="has the lines 1 to 12"):
         part(Pages(), report, _REPORT_PAGE, 0)
 
 

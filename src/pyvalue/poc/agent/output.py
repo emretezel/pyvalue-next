@@ -3,8 +3,9 @@
 Under the run's folder, beside the rows code kept (``overrides``) and the
 saved answers (``answers``):
 
-- ``outcomes.csv``: every case, with how it ended, the rows, the label and
-  the report the answer rests on, the reason, and what it cost. The answers
+- ``outcomes.csv``: every case, with how it ended, the rows and the amounts
+  read from a page, the label and the report the answer rests on, the
+  reason, and what it cost. The answers
   code cannot check, "not printed" and "right as loaded", are read here.
 - ``review.csv``: the cases that are not settled, for a person: the model
   could not tell, code refused its rows, or no answer came.
@@ -24,6 +25,7 @@ from pyvalue.poc.agent.fixer import Outcome, Verdict
 from pyvalue.poc.errors import PocError
 from pyvalue.poc.filings import Company
 from pyvalue.poc.overrides import AgentRow, tags_text
+from pyvalue.poc.page_amounts import PageAmount, numbers_text
 
 OUTCOMES_FILE: str = "outcomes.csv"
 REVIEW_FILE: str = "review.csv"
@@ -54,6 +56,23 @@ def rows_text(rows: Sequence[AgentRow]) -> str:
         tags = f" {tags_text(row.terms)}" if row.terms else ""
         written.append(f"{row.figure.value} {row.kind.value}{tags}{days}")
     return "; ".join(written)
+
+
+def amounts_text(amounts: Sequence[PageAmount]) -> str:
+    """Write page amounts for a person: each with its figure, report, period and numbers."""
+    return "; ".join(
+        f"{each.figure.value} from_page {each.filing} "
+        f"[{each.first_day or ''}..{each.last_day}] {numbers_text(each.numbers)} "
+        f"in {each.scale.value}"
+        for each in amounts
+    )
+
+
+def answer_text(outcome: Outcome) -> str:
+    """Write an answer for a person: its rows, then the amounts it read from pages."""
+    return "; ".join(
+        text for text in (rows_text(outcome.rows), amounts_text(outcome.amounts)) if text
+    )
 
 
 def write_outcomes(run_dir: Path, worked: Sequence[Worked]) -> tuple[Path, Path]:
@@ -96,7 +115,7 @@ def write_outcomes(run_dir: Path, worked: Sequence[Worked]) -> tuple[Path, Path]
                 each.outcome.case.partition("-")[2],
                 each.outcome.verdict.value,
                 each.outcome.model,
-                rows_text(each.outcome.rows),
+                answer_text(each.outcome),
                 each.outcome.label,
                 each.outcome.filing,
                 each.outcome.reason,
@@ -136,7 +155,7 @@ def write_outcomes(run_dir: Path, worked: Sequence[Worked]) -> tuple[Path, Path]
                 each.outcome.verdict.value,
                 each.outcome.reason,
                 " | ".join(each.outcome.refusals),
-                rows_text(each.outcome.rows),
+                answer_text(each.outcome),
                 each.outcome.label,
                 each.outcome.filing,
                 str(each.answer),

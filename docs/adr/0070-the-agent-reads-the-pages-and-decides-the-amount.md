@@ -1,6 +1,6 @@
 # ADR 0070: The agent reads the pages of a report, and decides a figure's amount from a tag, a part or the page
 
-- Status: Accepted. Decided by the author on 2026-12-18, in the plan of that day. It is built in four steps, each with its own commit and a run of the agent; what each step gave is recorded in [`docs/poc-agent.md`](../poc-agent.md).
+- Status: Accepted. Decided by the author on 2026-12-18, in the plan of that day, and built the same day in four steps, each with its own commit and a run of the agent; what each step gave is recorded in [`docs/poc-agent.md`](../poc-agent.md). Two points were made more exact while building, listed under "Changed while it was built".
 - Date: 2026-12-18
 - Changes ADR 0068 in one point: its decision 5, "the agent's answer names lines of the company's own filings and holds no amount". An answer may now also name a number printed in a page of a report, and a tag for a part of the company. Code still works out every amount.
 - Settles ADR 0069's open point "who reads the pages, and how", and the third finding of the trial, the fourth kind of row (`docs/poc-agent.md`, "For the author").
@@ -73,6 +73,13 @@ An amount in a page is shown as the page prints it: in its scale, with its brack
 - It is one figure of one report for one period: the numbers it is made of, each with its page, its line, the number as printed and its sign; the scale the page prints them in; and the amount code worked out.
 - It stands where a tagged amount of that report would stand, and goes through the same arithmetic: a quarter is the difference of two years to date, and the newest report that states a period wins (ADR 0050, ADR 0068).
 - It is kept in `page_amounts.csv`, beside `rows.csv`. A row is a rule for many periods; a page amount is one figure as one document states it, which is what `reported_fact` is in the design of ADR 0041.
+
+## Changed while it was built
+
+| Point | As first written | As built | Why |
+|---|---|---|---|
+| PDFs | Web pages and PDFs are read | 48 of the 67 PDFs are read; 19 are refused with a message that names the web page of the same report | Every PDF Adobe filed since March 2022 draws its letters with fonts that carry no map from a shape to a character. A program gets noise from them, whichever library reads them. Reading them would mean reading the page as an image, which is not built: each is a second copy of a report saved as a web page |
+| Who reads a page for the acceptance | Not said | The saved pages have one reader for the trial, `pyvalue.poc.pages`, which the agent's two tools and the acceptance of a quote share | The acceptance has to find a quoted number in the page the model read it in |
 
 ## Why
 

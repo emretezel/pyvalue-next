@@ -9,7 +9,9 @@ Author: Emre Tezel
 """
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import date
+from pathlib import Path
 
 import pytest
 from hypothesis import HealthCheck, given, settings
@@ -21,6 +23,8 @@ from pyvalue.poc.checks import ProblemKind
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import PlainMapping, Term
 from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
+from pyvalue.poc.pages import Pages
 from pyvalue.poc.pipeline import checked
 from pyvalue.statements.figures import Figure
 
@@ -366,3 +370,184 @@ def test_a_part_no_report_states_is_refused_before_anything_is_loaded(
     )
     assert trial.after is None
     assert unknown_tags(by_business, [row]) == row.terms[1:]
+
+
+# --- A figure read from a report's page (ADR 0070) ----------------------------------------------
+
+# The yearly report of 2025 that ``poc_year`` makes, and its third quarterly one.
+_YEARLY: str = "0001001001-26-010100"
+_THIRD_QUARTER: str = "0001001001-25-100100"
+_YEAR_2025 = (date(2025, 1, 1), date(2025, 12, 31))
+# Two of the sample pages (``tests/fixtures/pages``): an annual report without
+# tags, and a report tagged inside its page.
+_OLD_PAGE: str = "annual-report-2015.htm"
+_TAGGED_PAGE: str = "alph-20251231.htm"
+
+
+@pytest.fixture
+def unprinted(poc_year: PocYear, poc_filings: PocFilings, saved_pages: Path) -> CompanyFilings:
+    """Return Alpha with no cost of revenue in its tagged data, and pages for its yearly report."""
+    reports = poc_year(2025, {_REVENUE: (250, 500, 750, 1000)})
+    reports[-1] = replace(reports[-1], path=saved_pages)
+    return poc_filings(reports)
+
+
+def _from_page(
+    *numbers: PrintedNumber,
+    figure: Figure = Figure.COST_OF_REVENUE,
+    filing: str = _YEARLY,
+    period: tuple[date | None, date] = _YEAR_2025,
+) -> PageAmount:
+    """A page amount in millions."""
+    return PageAmount(figure, filing, period[0], period[1], numbers, Scale.MILLIONS)
+
+
+_EQUIPMENT_AND_OTHER = (
+    PrintedNumber(_OLD_PAGE, 7, "190", 1),
+    PrintedNumber(_OLD_PAGE, 8, "350", 1),
+)
+
+
+def test_a_page_amount_that_mends_the_case_is_kept(
+    unprinted: CompanyFilings, poc_mapping: PlainMapping
+) -> None:
+    """No tag gives the cost of revenue; two lines of the page do, and code adds them."""
+    case = _case(unprinted, poc_mapping, Figure.GROSS_PROFIT)
+
+    trial = try_rows(
+        unprinted, poc_mapping, (), case, [], proposed_amounts=[_from_page(*_EQUIPMENT_AND_OTHER)]
+    )
+
+    assert trial.kept
+    assert trial.refusals == ()
+    assert Change(Figure.COST_OF_REVENUE, "fiscal year", date(2025, 12, 31), None, 540 * _M) in (
+        trial.changes
+    )
+    assert Change(Figure.GROSS_PROFIT, "fiscal year", date(2025, 12, 31), None, 460 * _M) in (
+        trial.changes
+    )
+    assert {problem.key for problem in case.problems} <= {
+        problem.key for problem in trial.difference.gone
+    }
+
+
+def test_a_number_without_a_tag_is_quoted_from_a_page_that_tags_others(
+    unprinted: CompanyFilings, poc_mapping: PlainMapping
+) -> None:
+    """The column of 2024 of the tagged page has no tags: its numbers can be quoted."""
+    case = _case(unprinted, poc_mapping, Figure.GROSS_PROFIT)
+    amount = _from_page(
+        PrintedNumber(_TAGGED_PAGE, 6, "380", 1), PrintedNumber(_TAGGED_PAGE, 7, "190", 1)
+    )
+
+    trial = try_rows(unprinted, poc_mapping, (), case, [], proposed_amounts=[amount])
+
+    assert trial.kept
+
+
+@pytest.mark.parametrize(
+    ("amount", "reason"),
+    [
+        (
+            _from_page(PrintedNumber(_OLD_PAGE, 7, "191", 1)),
+            f"cost_of_revenue of {_YEARLY} for 2025-01-01 to 2025-12-31: line 7 of {_OLD_PAGE}: "
+            "'191' does not stand in the line as a number of its own",
+        ),
+        (
+            _from_page(PrintedNumber(_OLD_PAGE, 9, "41", -1), figure=Figure.INTEREST_EXPENSE),
+            f"line 9 of {_OLD_PAGE}: the line prints (41): quote the number with its brackets",
+        ),
+        (
+            _from_page(PrintedNumber(_TAGGED_PAGE, 7, "200", 1)),
+            f"line 7 of {_TAGGED_PAGE} tags this number as us-gaap:OtherCostOfOperatingRevenue: "
+            "name the tag in a row",
+        ),
+        (
+            _from_page(PrintedNumber(_TAGGED_PAGE, 6, "400", 1)),
+            "tags this number as us-gaap:CostOfGoodsAndServicesSold for the part "
+            "srt:ProductOrServiceAxis=us-gaap:ProductMember",
+        ),
+        (
+            _from_page(PrintedNumber("ex99.htm", 7, "190", 1)),
+            f"The report {_YEARLY} has no saved page named 'ex99.htm'",
+        ),
+        (
+            _from_page(PrintedNumber(_OLD_PAGE, 99, "190", 1)),
+            f"the page {_OLD_PAGE} has the lines 1 to 15, and no 99",
+        ),
+        (
+            _from_page(*_EQUIPMENT_AND_OTHER, filing="0009999999-26-000001"),
+            "Alpha has no report with the filing number 0009999999-26-000001",
+        ),
+        (
+            _from_page(*_EQUIPMENT_AND_OTHER, period=(date(2024, 1, 1), date(2024, 12, 31))),
+            "the report's statements show no such period; they show: 2025-01-01 to 2025-12-31",
+        ),
+        (
+            _from_page(PrintedNumber(_OLD_PAGE, 5, "$800", 1), figure=Figure.REVENUE),
+            "the tagged data gives 1,000,000,000 for it; a number from a page is only for a "
+            "report and period the tagged data gives nothing for",
+        ),
+        (
+            _from_page(
+                *_EQUIPMENT_AND_OTHER,
+                filing=_THIRD_QUARTER,
+                period=(date(2025, 1, 1), date(2025, 9, 30)),
+            ),
+            f"No page is saved for the report {_THIRD_QUARTER}",
+        ),
+    ],
+)
+def test_a_page_amount_that_is_not_where_the_answer_says_is_refused(
+    unprinted: CompanyFilings, poc_mapping: PlainMapping, amount: PageAmount, reason: str
+) -> None:
+    """Each before anything is loaded, with the reason in words the model can act on."""
+    case = _case(unprinted, poc_mapping, Figure.GROSS_PROFIT)
+
+    trial = try_rows(unprinted, poc_mapping, (), case, [], proposed_amounts=[amount])
+
+    assert not trial.kept
+    assert trial.after is None
+    assert len(trial.refusals) == 1
+    assert reason in trial.refusals[0]
+
+
+def test_one_report_figure_and_period_has_one_page_amount(
+    unprinted: CompanyFilings, poc_mapping: PlainMapping
+) -> None:
+    """Twice in one answer, or once more beside one already kept."""
+    case = _case(unprinted, poc_mapping, Figure.GROSS_PROFIT)
+    amount = _from_page(*_EQUIPMENT_AND_OTHER)
+    other = _from_page(PrintedNumber(_OLD_PAGE, 7, "190", 1))
+    twice = "a page amount is already given for it"
+
+    in_one_answer = try_rows(unprinted, poc_mapping, (), case, [], proposed_amounts=[amount, other])
+    beside_a_kept_one = try_rows(
+        unprinted, poc_mapping, (), case, [], kept_amounts=[amount], proposed_amounts=[other]
+    )
+
+    assert [twice in each for each in in_one_answer.refusals] == [True]
+    assert [twice in each for each in beside_a_kept_one.refusals] == [True]
+
+
+def test_a_row_and_a_page_amount_are_tried_as_one_answer(
+    unprinted: CompanyFilings, poc_mapping: PlainMapping
+) -> None:
+    """A tag no report states refuses the answer, and so does its page amount, each by name."""
+    case = _case(unprinted, poc_mapping, Figure.GROSS_PROFIT)
+    row = AgentRow(Figure.INTEREST_EXPENSE, RowKind.READ_AS, (Term("us-gaap:Nothing", 1),))
+
+    trial = try_rows(
+        unprinted,
+        poc_mapping,
+        (),
+        case,
+        [row],
+        proposed_amounts=[_from_page(PrintedNumber(_OLD_PAGE, 7, "191", 1))],
+        pages=Pages(),
+    )
+
+    assert [each.partition(" has no amount")[0] for each in trial.refusals[:1]] == [
+        "us-gaap:Nothing"
+    ]
+    assert "does not stand in the line" in trial.refusals[1]

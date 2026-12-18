@@ -28,6 +28,7 @@ from pyvalue.poc.errors import PocError
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import PlainMapping, Term
 from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
 from pyvalue.poc.pipeline import checked
 from pyvalue.statements.figures import Figure
 
@@ -145,7 +146,7 @@ def test_a_model_that_looks_tries_and_answers_rightly_has_its_rows_kept(
     # What it tried was judged as its answer is.
     tried = model.sent[2]
     assert isinstance(tried, tuple)
-    assert tried[0].text.startswith("Code would keep these rows.")
+    assert tried[0].text.startswith("Code would keep this answer.")
 
 
 def test_rows_code_refuses_go_back_with_the_reasons_and_the_model_answers_once_more(
@@ -161,9 +162,9 @@ def test_rows_code_refuses_go_back_with_the_reasons_and_the_model_answers_once_m
     assert outcome.turns == 2
     refused = model.sent[1]
     assert isinstance(refused, tuple)
-    assert refused[0].text.startswith("Code would refuse these rows:")
+    assert refused[0].text.startswith("Code would refuse this answer:")
     assert "- lost: capital_expenditure of 20000000" in refused[0].text
-    assert refused[0].text.endswith("You may answer once more: other rows, or cannot_tell.")
+    assert refused[0].text.endswith("You may answer once more: another answer, or cannot_tell.")
     assert not refused[0].is_error
 
 
@@ -255,7 +256,7 @@ def test_an_answer_that_is_not_in_the_form_is_told_back_and_can_be_given_again(
     first, second = model.sent[1], model.sent[2]
     assert isinstance(first, tuple) and isinstance(second, tuple)
     assert (first[0].text, first[0].is_error) == (
-        "An answer of rows names a row. Else answer cannot_tell.",
+        "An answer of rows names a row or a page amount. Else answer cannot_tell.",
         True,
     )
     assert second[0].text == "'answer' is rows or cannot_tell."
@@ -380,3 +381,123 @@ def test_a_case_with_no_answer_is_saved_too(
         (_TOO_WIDE,),
         outcome.refusals,
     )
+
+
+# --- An answer that quotes a number from a page (ADR 0070) --------------------------------------
+
+_YEARLY: str = "0001001001-26-010100"
+_FROM_THE_PAGE = PageAmount(
+    Figure.COST_OF_REVENUE,
+    _YEARLY,
+    date(2025, 1, 1),
+    date(2025, 12, 31),
+    (
+        PrintedNumber("annual-report-2015.htm", 7, "190", 1),
+        PrintedNumber("annual-report-2015.htm", 8, "350", 1),
+    ),
+    Scale.MILLIONS,
+)
+
+
+@pytest.fixture
+def unprinted(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping, saved_pages: Path
+) -> Desk:
+    """Return the case of Alpha's gross profit: no tag gives its cost of revenue, its page does."""
+    reports = poc_year(2025, {_REVENUE: (250, 500, 750, 1000)})
+    reports[-1] = replace(reports[-1], path=saved_pages)
+    filings = poc_filings(reports)
+    state = checked(filings, poc_mapping)
+    case = next(
+        each
+        for each in cases(filings.company, state.problems)
+        if each.figure is Figure.GROSS_PROFIT
+    )
+    return Desk(filings, poc_mapping, (), case, state)
+
+
+def _quotes(*numbers: tuple[int, str]) -> Reply:
+    """A reply that answers with a page amount: the lines of the old annual report, and quotes."""
+    return _asks(
+        "submit",
+        {
+            "answer": "rows",
+            "rows": [],
+            "page_amounts": [
+                {
+                    "figure": "cost_of_revenue",
+                    "filing": _YEARLY,
+                    "first_day": "2025-01-01",
+                    "last_day": "2025-12-31",
+                    "scale": "millions",
+                    "numbers": [
+                        {
+                            "page": "annual-report-2015.htm",
+                            "line": line,
+                            "printed": printed,
+                            "sign": "+",
+                        }
+                        for line, printed in numbers
+                    ],
+                }
+            ],
+            "label": "Equipment; Other cost of services",
+            "filing": _YEARLY,
+            "reason": "no tag gives the cost lines; the page prints them",
+        },
+    )
+
+
+def test_an_answer_that_quotes_a_page_is_kept_when_the_numbers_stand_there(
+    unprinted: Desk, ledger: Ledger, scripted: Callable[..., _Scripted]
+) -> None:
+    """The model looks in the page and answers with what it prints; code adds the numbers up."""
+    model = scripted(
+        _in_turn(
+            _asks("search_pages", {"filing": _YEARLY, "words": "cost of services", "page": ""}),
+            _quotes((7, "190"), (8, "350")),
+        )
+    )
+
+    outcome = fix(unprinted, model, ledger, "trial")
+
+    assert outcome.verdict is Verdict.KEPT
+    assert (outcome.rows, outcome.amounts) == ((), (_FROM_THE_PAGE,))
+    assert outcome.amounts[0].value == 540_000_000
+    # The search showed the lines the answer quotes.
+    searched = model.sent[1]
+    assert isinstance(searched, tuple)
+    assert "8: Other cost of services | 350 | 340" in searched[0].text
+
+
+def test_a_quote_that_does_not_stand_in_the_page_goes_back_and_can_be_mended(
+    unprinted: Desk, ledger: Ledger, scripted: Callable[..., _Scripted]
+) -> None:
+    """A mistyped number is refused with its line; the second answer is kept."""
+    model = scripted(_in_turn(_quotes((7, "191"), (8, "350")), _quotes((7, "190"), (8, "350"))))
+
+    outcome = fix(unprinted, model, ledger, "trial")
+
+    assert outcome.verdict is Verdict.KEPT
+    assert outcome.amounts == (_FROM_THE_PAGE,)
+    refused = model.sent[1]
+    assert isinstance(refused, tuple)
+    assert "line 7 of annual-report-2015.htm: '191' does not stand in the line" in refused[0].text
+    assert refused[0].text.endswith("You may answer once more: another answer, or cannot_tell.")
+
+
+def test_a_saved_answer_keeps_its_page_amounts(
+    unprinted: Desk, ledger: Ledger, scripted: Callable[..., _Scripted], tmp_path: Path
+) -> None:
+    """A second run reads the amounts back as they were kept."""
+    outcome = fix(unprinted, scripted(_in_turn(_quotes((7, "190"), (8, "350")))), ledger, "trial")
+    path = answer_file(tmp_path, unprinted, OPUS, "effort=medium")
+
+    save_answer(path, outcome)
+    read = load_answer(path)
+
+    assert read is not None
+    assert (read.verdict, read.rows, read.amounts) == (Verdict.KEPT, (), (_FROM_THE_PAGE,))
+    # A page amount kept before changes what the next case of the company is given.
+    after = replace(unprinted, kept_amounts=(_FROM_THE_PAGE,))
+    assert answer_file(tmp_path, after, OPUS, "effort=medium") != path

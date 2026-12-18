@@ -26,6 +26,7 @@ from pyvalue.poc.agent.tools import Desk
 from pyvalue.poc.errors import PocError
 from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
 from pyvalue.statements.figures import Figure
 
 ANSWERS_FOLDER: str = "answers"
@@ -49,6 +50,7 @@ def answer_file(run_dir: Path, desk: Desk, model: str, settings: str) -> Path:
             desk.case.key,
             repr(sorted(problem.place for problem in (*desk.case.problems, *desk.case.others))),
             repr(desk.kept),
+            repr(desk.kept_amounts),
             repr(sorted((figure.value, readings) for figure, readings in desk.mapping.items())),
             repr([report.printed.report.checksum for report in desk.filings.reports]),
         )
@@ -78,6 +80,26 @@ def _row(row: AgentRow) -> dict[str, object]:
         ],
         "since": None if row.since is None else row.since.isoformat(),
         "until": None if row.until is None else row.until.isoformat(),
+    }
+
+
+def _amount(amount: PageAmount) -> dict[str, object]:
+    """A page amount, as the file writes it."""
+    return {
+        "figure": amount.figure.value,
+        "filing": amount.filing,
+        "first_day": None if amount.first_day is None else amount.first_day.isoformat(),
+        "last_day": amount.last_day.isoformat(),
+        "scale": amount.scale.value,
+        "numbers": [
+            {
+                "page": number.page,
+                "line": number.line,
+                "printed": number.printed,
+                "weight": number.weight,
+            }
+            for number in amount.numbers
+        ],
     }
 
 
@@ -113,6 +135,7 @@ def save_answer(path: Path, outcome: Outcome) -> None:
         "model": outcome.model,
         "verdict": outcome.verdict.value,
         "rows": [_row(row) for row in outcome.rows],
+        "amounts": [_amount(amount) for amount in outcome.amounts],
         "label": outcome.label,
         "filing": outcome.filing,
         "reason": outcome.reason,
@@ -168,13 +191,17 @@ def load_answer(path: Path) -> Outcome | None:
     if not isinstance(content, dict):
         raise PocError(f"{path} is not a saved answer")
     rows: list[AgentRow] = []
+    amounts: list[PageAmount] = []
     usage = content.get("usage")
     listed = content.get("rows")
     refusals = content.get("refusals")
+    # An answer saved before an answer could quote a page has no amounts.
+    quoted = content.get("amounts", [])
     if (
         not isinstance(listed, list)
         or not isinstance(usage, dict)
         or not isinstance(refusals, list)
+        or not isinstance(quoted, list)
     ):
         raise PocError(f"{path} is not a saved answer")
     try:
@@ -190,6 +217,29 @@ def load_answer(path: Path) -> Outcome | None:
                     ),
                     _day(each["since"]),
                     _day(each["until"]),
+                )
+            )
+        for each in quoted:
+            first_day = _day(each["first_day"])
+            last_day = _day(each["last_day"])
+            if last_day is None:
+                raise PocError(f"{path} is not a saved answer: a page amount has no last day")
+            amounts.append(
+                PageAmount(
+                    Figure(each["figure"]),
+                    str(each["filing"]),
+                    first_day,
+                    last_day,
+                    tuple(
+                        PrintedNumber(
+                            str(number["page"]),
+                            int(number["line"]),
+                            str(number["printed"]),
+                            int(number["weight"]),
+                        )
+                        for number in each["numbers"]
+                    ),
+                    Scale(each["scale"]),
                 )
             )
         return Outcome(
@@ -210,6 +260,7 @@ def load_answer(path: Path) -> Outcome | None:
             ),
             cost=Decimal(0),
             saved=True,
+            amounts=tuple(amounts),
         )
     except (KeyError, TypeError, ValueError) as failure:
         raise PocError(f"{path} is not a saved answer: {failure}") from failure

@@ -22,8 +22,7 @@ what a row can name.
 
 A page is two hundred thousand characters and more, which is why the agent
 is given a search and a part, never the page. A page is read when it is
-first asked for and kept for the case (``Pages``): reading one takes a
-fraction of a second, a PDF up to a few.
+first asked for and kept for the case (``pyvalue.poc.pages``).
 
 Author: Emre Tezel
 """
@@ -31,11 +30,9 @@ Author: Emre Tezel
 import re
 from collections.abc import Sequence
 
-from pyvalue.poc.agent.loop import ToolError
 from pyvalue.poc.filings import Report
-from pyvalue.sources import PageNotReadableError
+from pyvalue.poc.pages import PageError, Pages
 from pyvalue.sources.pages import CELL_SEPARATOR, PageLine
-from pyvalue.sources.sec import SavedDocument, document_lines, report_documents, saved_documents
 
 # The most lines a search gives back, and how much of one is shown there.
 MOST_HITS: int = 20
@@ -60,83 +57,6 @@ _HEAD_CHARACTERS: int = 160
 _NUMBER: re.Pattern[str] = re.compile(r"[$€£¥(]*[0-9][0-9,]*(?:\.[0-9]+)?\)?%?")
 # A year, which heads a column and is no amount.
 _YEAR: re.Pattern[str] = re.compile(r"(?:19|20)[0-9]{2}")
-
-
-class Pages:
-    """A company's saved pages, each read when first asked for and kept.
-
-    Nothing is read when it is made. A report made in memory, or saved
-    without its pages, has none.
-    """
-
-    def __init__(self) -> None:
-        """Start with nothing read."""
-        self._documents: dict[str, tuple[SavedDocument, ...]] = {}
-        self._lines: dict[tuple[str, str], tuple[PageLine, ...]] = {}
-
-    def documents(self, report: Report) -> tuple[SavedDocument, ...]:
-        """Return the pages saved for a report, the report itself first.
-
-        Raises:
-            SourceError: If the saved filing cannot be read.
-        """
-        filing = report.printed.report.filing
-        if filing not in self._documents:
-            self._documents[filing] = () if report.path is None else saved_documents(report.path)
-        return self._documents[filing]
-
-    def of_the_report(self, report: Report) -> tuple[SavedDocument, ...]:
-        """Return the pages that are the report itself (``sources.sec.report_documents``)."""
-        return report_documents(self.documents(report), report.printed.report.form)
-
-    def lines(self, report: Report, page: str) -> tuple[PageLine, ...]:
-        """Return one page of a report as lines.
-
-        Raises:
-            ToolError: If the report has no page of that name, or
-                the page is a PDF whose text cannot be read. The words say
-                which pages there are.
-            SourceError: If the saved filing cannot be read, or the page is
-                not the one the download saved.
-        """
-        saved = report.printed.report
-        known = {each.name for each in self.documents(report)}
-        if report.path is None or page not in known:
-            raise ToolError(
-                f"The report {saved.filing} has no saved page named '{page}'. "
-                + self.listing(report)
-            )
-        key = (saved.filing, page)
-        if key not in self._lines:
-            try:
-                self._lines[key] = document_lines(report.path, page)
-            except PageNotReadableError:
-                others = ", ".join(each.name for each in self.of_the_report(report))
-                raise ToolError(
-                    f"The page {page} is a PDF whose text a program cannot read: its fonts "
-                    f"carry no map of characters. The same report is saved as: {others}."
-                ) from None
-        return self._lines[key]
-
-    def listing(self, report: Report) -> str:
-        """Say which pages are saved for a report, each with what the SEC says it is."""
-        documents = self.documents(report)
-        if not documents:
-            return f"No page is saved for the report {report.printed.report.filing}."
-        the_report = {each.name for each in self.of_the_report(report)}
-        return "Its saved pages: " + "; ".join(
-            f"{each.name} ({_what(each, each.name in the_report)})" for each in documents
-        )
-
-
-def _what(document: SavedDocument, is_report: bool) -> str:
-    """Say in a few words what a page is."""
-    words = document.type or "not listed by the SEC"
-    if document.description:
-        words += f", {document.description}"
-    if document.is_pdf:
-        words += ", a PDF"
-    return ("the report, " if is_report else "") + words
 
 
 def _cut(text: str, most: int) -> str:
@@ -209,7 +129,7 @@ def found(pages: Pages, report: Report, words: str, page: str = "") -> str:
         and the heads of its columns.
 
     Raises:
-        ToolError: If the page asked for is not there or cannot be
+        PageError: If the page asked for is not there or cannot be
             read, or no page is saved for the report.
     """
     saved = report.printed.report
@@ -218,7 +138,7 @@ def found(pages: Pages, report: Report, words: str, page: str = "") -> str:
         return "Give the words to look for, such as: interest expense."
     names = [page] if page else [each.name for each in pages.of_the_report(report)]
     if not names:
-        raise ToolError(pages.listing(report))
+        raise PageError(pages.listing(report))
     by_page = {name: pages.lines(report, name) for name in names}
     matching = [
         (name, line)
@@ -281,13 +201,13 @@ def part(pages: Pages, report: Report, page: str, line: int) -> str:
         characters, each with its number and the tags of its amounts.
 
     Raises:
-        ToolError: If the page is not there or cannot be read, or
+        PageError: If the page is not there or cannot be read, or
             has no such line.
     """
     saved = report.printed.report
     lines = pages.lines(report, page)
     if not 1 <= line <= len(lines):
-        raise ToolError(f"The page {page} has the lines 1 to {len(lines)}.")
+        raise PageError(f"The page {page} has the lines 1 to {len(lines)}.")
     shown: list[str] = []
     size = 0
     for each in lines[line - 1 : line - 1 + PART_LINES]:

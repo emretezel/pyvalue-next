@@ -17,6 +17,17 @@ of this holds:
    equipment takes gross profit with it; the answer has to say so, in a row
    of its own, or it is refused.
 
+An answer may also hold **page amounts**: figures the agent read from a
+report's page, where the tagged data gives none (``page_amounts``, ADR
+0070). Each is checked before anything is loaded:
+
+- The report is the company's, and its statements show the period.
+- Each number stands in the line of the page the answer names, as quoted.
+- The page gives the number no tag. Where it does, the answer has to name
+  the tag: tags first.
+- The tagged data, read with the answer's rows, gives the figure no amount
+  for that report and period: a page is read only where no tag is.
+
 The same function is the agent's tool for trying a row before it answers, so
 what it is shown is exactly what it will be judged by.
 
@@ -33,13 +44,17 @@ from datetime import date
 
 from pyvalue.poc.cases import Case, Difference, difference
 from pyvalue.poc.checks import Problem
-from pyvalue.poc.filings import CompanyFilings
+from pyvalue.poc.errors import PocError
+from pyvalue.poc.filings import CompanyFilings, Report
+from pyvalue.poc.load import tagged_amount
 from pyvalue.poc.mapping import PlainMapping, Term, breakdown_key, tag_key
 from pyvalue.poc.output import Checked
 from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, printed_value, stands_in
+from pyvalue.poc.pages import PageError, Pages
 from pyvalue.poc.pipeline import checked
 from pyvalue.poc.screen import TEN_YEARS
-from pyvalue.statements.figures import Figure
+from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, Figure
 
 # What a period is called where an amount is compared.
 _YEAR: str = "fiscal year"
@@ -126,6 +141,117 @@ def _words(problem: Problem) -> str:
     return f"{problem.figure.value} {problem.kind.value} for the period to {problem.last_day}"
 
 
+def _days(period: tuple[date | None, date]) -> str:
+    """Write a period, or a day, as a reason names it."""
+    first_day, last_day = period
+    return f"{last_day}" if first_day is None else f"{first_day} to {last_day}"
+
+
+def _quote_refusals(pages: Pages, report: Report, number: PrintedNumber) -> list[str]:
+    """Say why a number an answer quotes from a page is not taken; nothing where it is.
+
+    The number has to stand in the line named, and the page must give it no
+    tag: a number the page tags is read from the tagged data, by a row.
+    """
+    try:
+        lines = pages.lines(report, number.page)
+    except PageError as failure:
+        return [str(failure)]
+    if not 1 <= number.line <= len(lines):
+        return [f"the page {number.page} has the lines 1 to {len(lines)}, and no {number.line}"]
+    line = lines[number.line - 1]
+    reason = stands_in(line.text, number.printed)
+    if reason is not None:
+        return [f"line {number.line} of {number.page}: {reason}"]
+    size = abs(printed_value(number.printed))
+    for tagged in line.tagged:
+        try:
+            same = abs(printed_value(tagged.printed)) == size
+        except PocError:
+            # The page tags a dash or a word here, which is no number.
+            same = False
+        if same:
+            name = (
+                tagged.tag
+                if tagged.breakdown is None
+                else f"{tagged.tag} for the part {tagged.breakdown}"
+            )
+            return [
+                f"line {number.line} of {number.page} tags this number as {name}: name the tag "
+                "in a row; a number is quoted from a page only where the page gives it no tag"
+            ]
+    return []
+
+
+def page_refusals(
+    filings: CompanyFilings,
+    mapping: PlainMapping,
+    rows: Sequence[AgentRow],
+    kept: Sequence[PageAmount],
+    proposed: Sequence[PageAmount],
+    pages: Pages,
+) -> tuple[str, ...]:
+    """Say why page amounts of an answer are not taken; nothing where all of them are.
+
+    Args:
+        filings: The company and its reports.
+        mapping: The plain mapping.
+        rows: The rows the company would be read with: those kept and those
+            of the answer.
+        kept: The page amounts already kept for the company.
+        proposed: The page amounts of the answer.
+        pages: The company's saved pages.
+
+    Returns:
+        Each reason in words. A page amount is taken where the report is the
+        company's and its statements show the period, no other page amount
+        stands for the same report, figure and period, the tagged data gives
+        the figure nothing there, and every number stands in its line
+        without a tag of the page.
+    """
+    reports = {report.printed.report.filing: report for report in filings.reports}
+    taken = {each.place for each in kept}
+    reasons: list[str] = []
+    for amount in proposed:
+        where = f"{amount.figure.value} of {amount.filing} for {_days(amount.period)}"
+        report = reports.get(amount.filing)
+        if report is None:
+            reasons.append(
+                f"{filings.company.name} has no report with the filing number {amount.filing}"
+            )
+            continue
+        if amount.place in taken:
+            reasons.append(f"{where}: a page amount is already given for it")
+        taken.add(amount.place)
+        on_a_day = amount.figure in BALANCE_SHEET_FIGURES
+        shown: list[tuple[date | None, date]] = (
+            [(None, day) for day in sorted(report.view.balance_days)]
+            if on_a_day
+            else sorted(report.view.flow_periods)
+        )
+        if amount.period not in shown:
+            kind = "day" if on_a_day else "period"
+            listed = ", ".join(_days(each) for each in shown) or "none"
+            reasons.append(
+                f"{where}: the report's statements show no such {kind}; they show: {listed}"
+            )
+            continue
+        tagged = tagged_amount(
+            report, amount.figure, amount.first_day, amount.last_day, mapping, rows
+        )
+        if tagged is not None:
+            reasons.append(
+                f"{where}: the tagged data gives {tagged:,} for it; a number from a page is only "
+                "for a report and period the tagged data gives nothing for"
+            )
+        for number in amount.numbers:
+            reasons.extend(
+                f"{where}: {reason}" for reason in _quote_refusals(pages, report, number)
+            )
+    # Two numbers of one page that is not there give the reason once.
+    return tuple(dict.fromkeys(reasons))
+
+
 def try_rows(
     filings: CompanyFilings,
     mapping: PlainMapping,
@@ -133,6 +259,10 @@ def try_rows(
     case: Case,
     proposed: Sequence[AgentRow],
     before: Checked | None = None,
+    *,
+    kept_amounts: Sequence[PageAmount] = (),
+    proposed_amounts: Sequence[PageAmount] = (),
+    pages: Pages | None = None,
 ) -> Trial:
     """Try an answer to a case, and say whether code keeps it.
 
@@ -142,25 +272,37 @@ def try_rows(
         kept: The rows already kept for the company.
         case: The case the answer is for.
         proposed: The rows of the answer.
-        before: The company loaded and checked with ``kept``, where the
-            caller has it; it is made here otherwise.
+        before: The company loaded and checked with ``kept`` and
+            ``kept_amounts``, where the caller has it; it is made here
+            otherwise.
+        kept_amounts: The page amounts already kept for the company.
+        proposed_amounts: The page amounts of the answer.
+        pages: The company's saved pages, where the caller has read some;
+            they are read here otherwise.
 
     Returns:
-        Whether the rows are kept, why not, and what they change.
+        Whether the answer is kept, why not, and what it changes.
     """
-    was = before if before is not None else checked(filings, mapping, kept)
-    unknown = unknown_tags(filings, proposed)
-    if unknown:
-        name = filings.company.name
-        not_there = tuple(
-            f"{term.tag} has no amount for the company as a whole in any report of {name}"
-            if term.breakdown is None
-            else f"{term.tag} has no amount for the part {term.breakdown} in any report of {name}"
-            for term in unknown
-        )
-        return Trial(False, not_there, (), Difference((), (), was.problems), None)
+    was = before if before is not None else checked(filings, mapping, kept, kept_amounts)
+    rows = (*kept, *proposed)
+    name = filings.company.name
+    not_there = tuple(
+        f"{term.tag} has no amount for the company as a whole in any report of {name}"
+        if term.breakdown is None
+        else f"{term.tag} has no amount for the part {term.breakdown} in any report of {name}"
+        for term in unknown_tags(filings, proposed)
+    )
+    not_quoted = (
+        page_refusals(filings, mapping, rows, kept_amounts, proposed_amounts, pages or Pages())
+        if proposed_amounts
+        else ()
+    )
+    if not_there or not_quoted:
+        # Refused before anything is loaded: a tag or a number that is not
+        # where the answer says it is.
+        return Trial(False, (*not_there, *not_quoted), (), Difference((), (), was.problems), None)
 
-    now = checked(filings, mapping, (*kept, *proposed))
+    now = checked(filings, mapping, rows, (*kept_amounts, *proposed_amounts))
     changed = difference(was.problems, now.problems)
     amounts_before, amounts_after = _amounts(was), _amounts(now)
     changes = tuple(

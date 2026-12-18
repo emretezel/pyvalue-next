@@ -16,6 +16,10 @@ Three steps, with no rule of judgement in any of them:
    gross profit, EBIT, the debt total, the equity lines. Again the load's own
    second pass (``pyvalue.statements.rules``, ADR 0049).
 
+Where a report's tags give a figure no amount for a period, an amount the
+agent read from the report's page stands in its place (``page_amounts``,
+ADR 0070): tags first, the page only where there is none.
+
 What the statements load does beyond this is left out on purpose: no sign is
 turned, no line is preferred because of where it stands, no company has rows
 of its own. What that leaves wrong is what the agent is tried on.
@@ -37,6 +41,7 @@ from pyvalue.db import FoundAs
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import PlainMapping, Reading, Term, breakdown_key, tag_key
 from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.page_amounts import FACTORS, PageAmount, PrintedNumber
 from pyvalue.sources.xbrl import Fact
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, NEVER_NEGATIVE, Figure
 from pyvalue.statements.load.years import Year, YearlyPeriods, fiscal_years
@@ -54,15 +59,31 @@ _LONGEST_TWELVE_MONTHS: int = 380
 
 @dataclass(frozen=True, slots=True)
 class Source:
-    """Where an amount comes from: one fact of one report.
+    """Where an amount comes from: one fact of one report, or one number of one of its pages.
 
     Attributes:
         report: The report's place among the company's, the oldest first.
-        fact: The fact.
+        fact: The tagged fact; None for a number read from a page.
+        printed: The number a page prints, where the agent read the amount
+            from the report's page (ADR 0070); None for a tagged fact.
     """
 
     report: int
-    fact: Fact
+    fact: Fact | None = None
+    printed: PrintedNumber | None = None
+
+    @property
+    def written(self) -> str:
+        """What the amount rests on, as a file writes it.
+
+        A tag, a tag with the part of the company it is read for in square
+        brackets, or the page and line of a printed number: `page:ex13.htm#52`.
+        """
+        if self.fact is None:
+            return "" if self.printed is None else self.printed.written
+        if self.fact.breakdown is None:
+            return self.fact.tag
+        return f"{self.fact.tag}[{self.fact.breakdown}]"
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,19 +315,45 @@ def _read(
     return None
 
 
-def load(filings: CompanyFilings, mapping: PlainMapping, rows: Sequence[AgentRow] = ()) -> Loaded:
+def tagged_amount(
+    report: Report,
+    figure: Figure,
+    first_day: date | None,
+    last_day: date,
+    mapping: PlainMapping,
+    rows: Sequence[AgentRow],
+) -> int | None:
+    """Return what a report's tags give a figure for one period; None where they give nothing.
+
+    Read as the load reads it, with the agent's rows. A number from a page
+    is taken only where this is None (ADR 0070).
+    """
+    found = _read(report, _readings(figure, last_day, mapping, rows), first_day, last_day)
+    return None if found is None else found[0]
+
+
+def load(
+    filings: CompanyFilings,
+    mapping: PlainMapping,
+    rows: Sequence[AgentRow] = (),
+    amounts: Sequence[PageAmount] = (),
+) -> Loaded:
     """Make one company's figures from its reports.
 
     Args:
         filings: The company and its reports, the oldest first.
         mapping: The plain mapping.
         rows: The agent's rows for this company, in the order of their file.
+        amounts: The amounts the agent read from the pages of this company's
+            reports. Each stands for one report, figure and period, and
+            counts only where the report's tags give that figure no amount.
 
     Returns:
         The fiscal years, each figure's rows, where each amount comes from,
         and the negative amounts no row holds.
     """
-    figures = sorted({*mapping, *(row.figure for row in rows)})
+    figures = sorted({*mapping, *(row.figure for row in rows), *(each.figure for each in amounts)})
+    from_pages = {each.place: each for each in amounts}
     sources: list[Source] = []
     stated: dict[Figure, list[Stated]] = {}
     negatives: list[Negative] = []
@@ -315,6 +362,7 @@ def load(filings: CompanyFilings, mapping: PlainMapping, rows: Sequence[AgentRow
         view = report.view
         if view.currency is None:
             continue
+        filing = report.printed.report.filing
         flows = sorted(view.flow_periods)
         days = sorted(view.balance_days)
         for figure in figures:
@@ -325,22 +373,24 @@ def load(filings: CompanyFilings, mapping: PlainMapping, rows: Sequence[AgentRow
                 found = _read(
                     report, _readings(figure, last_day, mapping, rows), first_day, last_day
                 )
-                if found is None:
+                quoted = from_pages.get((filing, figure, first_day, last_day))
+                if found is not None:
+                    value, facts, found_as = found
+                    rounding = max(fact.rounded_to or 1 for fact in facts)
+                    resting_on = [Source(rank, fact) for fact in facts]
+                elif quoted is not None:
+                    # No tag gives the figure here: what the page prints
+                    # stands for what the report states (ADR 0070).
+                    value = quoted.value
+                    found_as = FoundAs.STATED if len(quoted.numbers) == 1 else FoundAs.SUM_OF_PARTS
+                    rounding = FACTORS[quoted.scale]
+                    resting_on = [Source(rank, printed=number) for number in quoted.numbers]
+                else:
                     continue
-                value, facts, found_as = found
-                ids = tuple(range(len(sources), len(sources) + len(facts)))
-                sources.extend(Source(rank, fact) for fact in facts)
+                ids = tuple(range(len(sources), len(sources) + len(resting_on)))
+                sources.extend(resting_on)
                 stated.setdefault(figure, []).append(
-                    Stated(
-                        rank,
-                        first_day,
-                        last_day,
-                        value,
-                        view.currency,
-                        max(fact.rounded_to or 1 for fact in facts),
-                        found_as,
-                        ids,
-                    )
+                    Stated(rank, first_day, last_day, value, view.currency, rounding, found_as, ids)
                 )
                 if first_day is not None and figure in NEVER_NEGATIVE and value < 0:
                     negatives.append(Negative(figure, first_day, last_day, value, True))

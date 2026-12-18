@@ -6,7 +6,8 @@ Code owns the order of work. For each company:
 2. Its first case not yet worked in this run is given to the fixer, or its
    saved answer is read.
 3. Rows that code kept are written to the run's file at once, so that a run
-   that stops keeps what it has.
+   that stops keeps what it has. So are the amounts an answer read from a
+   page, to a file of their own (ADR 0070).
 4. The company is checked again, and the next case is taken. A row often
    settles more than its own case: a debt total follows its parts.
 
@@ -39,6 +40,13 @@ from pyvalue.poc.filings import COMPANIES, Company, Progress
 from pyvalue.poc.mapping import PlainMapping, packaged_plain_mapping
 from pyvalue.poc.output import Checked, CheckFiles, write_check
 from pyvalue.poc.overrides import ROWS_FILE, StoredRow, read_rows, rows_of, write_rows
+from pyvalue.poc.page_amounts import (
+    AMOUNTS_FILE,
+    StoredAmount,
+    amounts_of,
+    read_amounts,
+    write_amounts,
+)
 from pyvalue.poc.pipeline import checked, read_companies
 
 RUNS_FOLDER: str = "runs"
@@ -89,6 +97,15 @@ class FixOutcome:
         """How many rows code kept in this run."""
         return sum(
             len(each.outcome.rows) for each in self.worked if each.outcome.verdict is Verdict.KEPT
+        )
+
+    @property
+    def amounts_kept(self) -> int:
+        """How many amounts read from a page code kept in this run."""
+        return sum(
+            len(each.outcome.amounts)
+            for each in self.worked
+            if each.outcome.verdict is Verdict.KEPT
         )
 
     @staticmethod
@@ -161,6 +178,7 @@ def fix_companies(
     plain = packaged_plain_mapping() if mapping is None else mapping
     run_dir = out_dir / RUNS_FOLDER / run
     stored = list(read_rows(run_dir / ROWS_FILE))
+    quoted = list(read_amounts(run_dir / AMOUNTS_FILE))
     every = read_companies(sources_dir, companies, reports_progress)
     before = tuple(checked(filings, plain) for filings in every)
     total = sum(len(cases(each.filings.company, each.problems)) for each in before)
@@ -173,13 +191,14 @@ def fix_companies(
         tried: set[str] = set()
         while True:
             kept = rows_of(stored, company.number)
-            state = checked(filings, plain, kept)
+            kept_amounts = amounts_of(quoted, company.number)
+            state = checked(filings, plain, kept, kept_amounts)
             waiting = [each for each in cases(company, state.problems) if each.key not in tried]
             if not waiting:
                 break
             case = waiting[0]
             tried.add(case.key)
-            desk = Desk(filings, plain, kept, case, state)
+            desk = Desk(filings, plain, kept, case, state, kept_amounts)
             path = answer_file(run_dir, desk, model.name, settings)
             outcome = load_answer(path)
             if outcome is None:
@@ -204,12 +223,32 @@ def fix_companies(
                     for row in outcome.rows
                 )
                 write_rows(run_dir / ROWS_FILE, stored)
+                if outcome.amounts:
+                    quoted.extend(
+                        StoredAmount(
+                            company.name,
+                            company.number,
+                            amount,
+                            case.key,
+                            outcome.model,
+                            today,
+                            outcome.reason,
+                        )
+                        for amount in outcome.amounts
+                    )
+                    write_amounts(run_dir / AMOUNTS_FILE, quoted)
             worked.append(Worked(company, outcome, path))
             if cases_progress is not None:
                 cases_progress(min(len(worked), total), total)
 
     after = tuple(
-        checked(filings, plain, rows_of(stored, filings.company.number)) for filings in every
+        checked(
+            filings,
+            plain,
+            rows_of(stored, filings.company.number),
+            amounts_of(quoted, filings.company.number),
+        )
+        for filings in every
     )
     outcomes, review = write_outcomes(run_dir, worked)
     return FixOutcome(

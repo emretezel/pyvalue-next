@@ -485,10 +485,12 @@ def _off_statement(
         lines = shown.get(STATEMENT_OF[figure], set())
         tags: dict[str, None] = {}
         for row in amount.rows:
-            for fact in row.facts:
-                tag = loaded.sources[fact].fact.tag
-                if lines and tag not in lines:
-                    tags[tag] = None
+            for source in (loaded.sources[fact] for fact in row.facts):
+                # A number the agent read from a page is on no tagged line:
+                # where it was read is in the answer, and no doubt of this
+                # kind is raised about it (ADR 0070).
+                if source.fact is not None and lines and source.fact.tag not in lines:
+                    tags[source.fact.tag] = None
         return list(tags)
 
     def doubt(figure: Figure, first_day: date | None, last_day: date, amount: Amount) -> None:

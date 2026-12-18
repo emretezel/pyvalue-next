@@ -1,4 +1,4 @@
-"""Tests for the agent's ``tools``, ``views`` and ``prompt``: what the model may ask and is told.
+"""Tests for the agent's ``tools``, ``answer_form``, ``views`` and ``prompt``: what it may ask.
 
 The company is Alpha Corp, made up by hand (``tests/conftest.py``): its
 capital expenditure is under a standard tag in 2024 and under a tag of its
@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from pyvalue.poc.agent.answer_form import parse_amounts, parse_rows, text_of, whole_of
 from pyvalue.poc.agent.conversation import ToolSpec
 from pyvalue.poc.agent.loop import ToolError
 from pyvalue.poc.agent.prompt import MEANINGS, PROMPT_VERSION, SYSTEM, brief
@@ -27,22 +28,21 @@ from pyvalue.poc.agent.tools import (
     SUBMIT,
     TRY_ROWS,
     Desk,
-    parse_rows,
     reading_tools,
-    text_of,
-    whole_of,
 )
 from pyvalue.poc.agent.views import millions
 from pyvalue.poc.cases import cases
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import PlainMapping, Term, packaged_plain_mapping
 from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
 from pyvalue.poc.pipeline import checked
 from pyvalue.poc.screen import needs
 from pyvalue.statements.figures import Figure
 
 type PocReport = Callable[..., Report]
 type PocFilings = Callable[[Sequence[Report]], CompanyFilings]
+type PocYear = Callable[..., list[Report]]
 
 _REVENUE: str = "us-gaap:Revenues"
 _CAPEX: str = "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment"
@@ -144,8 +144,12 @@ def test_a_tools_arguments_are_all_required_and_nothing_else_is_allowed(spec: To
     assert schema["required"] == list(properties)
 
 
-def test_a_row_has_no_place_for_an_amount() -> None:
-    """The agent chooses lines; code computes the amounts."""
+def test_an_answer_has_no_place_for_an_amount_of_the_agents_own() -> None:
+    """The agent chooses lines; code computes the amounts.
+
+    A page amount (ADR 0070) holds numbers too, but each is a quote: the
+    number as a named line of a page prints it, which code looks up there.
+    """
     names = {name for spec in SPECS for name in _properties(dict(spec.schema))}
 
     assert names == {
@@ -164,6 +168,12 @@ def test_a_row_has_no_place_for_an_amount() -> None:
         "part",
         "since",
         "until",
+        "page_amounts",
+        "first_day",
+        "last_day",
+        "scale",
+        "numbers",
+        "printed",
         "answer",
         "label",
         "reason",
@@ -306,9 +316,9 @@ def test_trying_rows_says_what_code_would_do_and_changes_nothing(desk: Desk) -> 
     kept = attempt({"rows": [_row()]}).text
     refused = attempt({"rows": [_row(since="")]}).text
 
-    assert kept.splitlines()[0] == "Code would keep these rows."
+    assert kept.splitlines()[0] == "Code would keep this answer."
     assert "- capital_expenditure, fiscal year to 2025-12-31: - -> 24" in kept
-    assert refused.splitlines()[0] == "Code would refuse these rows:"
+    assert refused.splitlines()[0] == "Code would refuse this answer:"
     assert "- lost: capital_expenditure of 20000000 for the fiscal year to 2024-12-31" in refused
     assert desk.kept == ()
 
@@ -446,13 +456,152 @@ def test_trying_a_row_that_names_parts_says_what_code_would_do(by_product: Desk)
 
     text = reading_tools(by_product)[TRY_ROWS]({"rows": [row]}).text
 
-    assert "Code would keep these rows." in text
+    assert "Code would keep this answer." in text
     assert "cost_of_revenue, fiscal year to 2026-12-31: - -> 115" in text
     assert "gross_profit, fiscal year to 2026-12-31: - -> 385" in text
 
     row["tags"] = [{"tag": _COST, "sign": "+", "part": "srt:ProductOrServiceAxis=us-gaap:Ships"}]
     refused = reading_tools(by_product)[TRY_ROWS]({"rows": [row]}).text
     assert f"{_COST} has no amount for the part srt:ProductOrServiceAxis=us-gaap:Ships" in refused
+
+
+# --- A figure read from a report's page (ADR 0070) ----------------------------------------------
+
+
+def _page_amount(**changed: object) -> dict[str, object]:
+    """Make a page amount as a model writes it: Alpha's cost of revenue of 2025, two lines."""
+    amount: dict[str, object] = {
+        "figure": "cost_of_revenue",
+        "filing": _FILING_2025,
+        "first_day": "2025-01-01",
+        "last_day": "2025-12-31",
+        "scale": "millions",
+        "numbers": [
+            {"page": "annual-report-2015.htm", "line": 7, "printed": "190", "sign": "+"},
+            {"page": "annual-report-2015.htm", "line": "8", "printed": " 350 ", "sign": "+"},
+        ],
+    }
+    return {**amount, **changed}
+
+
+def test_a_page_amount_is_read_as_the_model_wrote_it() -> None:
+    """The numbers are quotes with their place; a line written as text is its number."""
+    amounts = parse_amounts({"page_amounts": [_page_amount()]})
+
+    assert amounts == (
+        PageAmount(
+            Figure.COST_OF_REVENUE,
+            _FILING_2025,
+            date(2025, 1, 1),
+            date(2025, 12, 31),
+            (
+                PrintedNumber("annual-report-2015.htm", 7, "190", 1),
+                PrintedNumber("annual-report-2015.htm", 8, "350", 1),
+            ),
+            Scale.MILLIONS,
+        ),
+    )
+    assert amounts[0].value == 540_000_000
+    # An answer written before there were page amounts names none.
+    assert parse_amounts({"rows": []}) == ()
+    assert parse_amounts({"page_amounts": []}) == ()
+
+
+def test_a_balance_read_from_a_page_has_no_first_day() -> None:
+    """An empty first day is a day's figure."""
+    (cash,) = parse_amounts(
+        {
+            "page_amounts": [
+                _page_amount(
+                    figure="cash",
+                    first_day="",
+                    numbers=[{"page": "r.htm", "line": 3, "printed": "$5,121", "sign": "+"}],
+                )
+            ]
+        }
+    )
+
+    assert (cash.first_day, cash.last_day, cash.value) == (None, date(2025, 12, 31), 5_121_000_000)
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        ({"page_amounts": "none"}, "'page_amounts' has to be a list"),
+        ({"page_amounts": ["cost"]}, "A page amount has to be an object"),
+        ({"page_amounts": [_page_amount(figure="costs")]}, "is not a figure with a scale"),
+        ({"page_amounts": [_page_amount(scale="dozens")]}, "is not a figure with a scale"),
+        ({"page_amounts": [_page_amount(numbers="190")]}, "'numbers' has to be a list"),
+        (
+            {
+                "page_amounts": [
+                    _page_amount(numbers=[{"page": "r.htm", "line": 7, "printed": "1"}])
+                ]
+            },
+            "A number names its page, its line, the number as printed and \\+ or -",
+        ),
+        (
+            {
+                "page_amounts": [
+                    _page_amount(
+                        numbers=[{"page": "r.htm", "line": "seven", "printed": "1", "sign": "+"}]
+                    )
+                ]
+            },
+            "'line' has to be given, as a whole number",
+        ),
+        ({"page_amounts": [_page_amount(last_day="")]}, "'last_day' has to be the last day"),
+        ({"page_amounts": [_page_amount(first_day="January")]}, "is not a day written as"),
+        ({"page_amounts": [_page_amount(first_day="")]}, "a balance-sheet figure is for a day"),
+        ({"page_amounts": [_page_amount(numbers=[])]}, "names no number of a page"),
+        (
+            {
+                "page_amounts": [
+                    _page_amount(
+                        numbers=[{"page": "r.htm", "line": 7, "printed": "about 190", "sign": "+"}]
+                    )
+                ]
+            },
+            "is not a number as a page prints one",
+        ),
+    ],
+)
+def test_a_page_amount_that_is_not_what_the_form_asks_for_is_told_back(
+    arguments: dict[str, object], message: str
+) -> None:
+    """Told back in words, so that the model can write it again."""
+    with pytest.raises(ToolError, match=message):
+        parse_amounts(arguments)
+
+
+def test_trying_a_page_amount_says_what_code_would_do(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping, saved_pages: Path
+) -> None:
+    """The same judgement an answer gets: the quote is looked up in the page."""
+    reports = poc_year(2025, {_REVENUE: (250, 500, 750, 1000)})
+    reports[-1] = replace(reports[-1], path=saved_pages)
+    filings = poc_filings(reports)
+    state = checked(filings, poc_mapping)
+    case = next(
+        each
+        for each in cases(filings.company, state.problems)
+        if each.figure is Figure.GROSS_PROFIT
+    )
+    tools = reading_tools(Desk(filings, poc_mapping, (), case, state))
+    yearly = "0001001001-26-010100"
+
+    kept = tools[TRY_ROWS]({"rows": [], "page_amounts": [_page_amount(filing=yearly)]}).text
+    wrong = _page_amount(
+        filing=yearly,
+        numbers=[{"page": "annual-report-2015.htm", "line": 7, "printed": "191", "sign": "+"}],
+    )
+    refused = tools[TRY_ROWS]({"rows": [], "page_amounts": [wrong]}).text
+
+    assert kept.splitlines()[0] == "Code would keep this answer."
+    assert "cost_of_revenue, fiscal year to 2025-12-31: - -> 540" in kept
+    assert "gross_profit, fiscal year to 2025-12-31: - -> 460" in kept
+    assert refused.splitlines()[0] == "Code would refuse this answer:"
+    assert "line 7 of annual-report-2015.htm: '191' does not stand in the line" in refused
 
 
 def _with_pages(desk: Desk, saved_pages: Path) -> Desk:
@@ -543,6 +692,14 @@ def test_the_system_prompt_says_how_a_row_reads_a_part_of_the_company() -> None:
     assert "Name every part the line is made of" in SYSTEM
     assert "counts in a report only where the report states every tag of the row" in SYSTEM
     assert "cannot be read by a row" not in SYSTEM
+
+
+def test_the_system_prompt_says_when_an_answer_may_quote_a_page() -> None:
+    """ADR 0070: only where no tag gives the figure, quoted as printed, the sum made by code."""
+    assert "Where the tagged data has nothing" in SYSTEM
+    assert "quote it exactly as the line prints it" in SYSTEM
+    assert "you never type an amount of your own" in SYSTEM
+    assert "Where the page names a tag for the number, name the tag in a row" in SYSTEM
 
 
 def test_the_system_prompt_says_when_to_look_in_the_page() -> None:

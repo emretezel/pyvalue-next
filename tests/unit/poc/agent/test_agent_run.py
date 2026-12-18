@@ -8,6 +8,7 @@ Author: Emre Tezel
 """
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -19,11 +20,18 @@ from pyvalue.poc.agent.conversation import Model, Reply, ToolCall, ToolResult, U
 from pyvalue.poc.agent.fixer import Verdict
 from pyvalue.poc.agent.ledger import LEDGER_FILE, Ledger
 from pyvalue.poc.agent.model import OPUS, cost
-from pyvalue.poc.agent.output import OUTCOMES_FILE, REVIEW_FILE, rows_text
+from pyvalue.poc.agent.output import OUTCOMES_FILE, REVIEW_FILE, amounts_text, rows_text
 from pyvalue.poc.agent.run import RUNS_FOLDER, FixOutcome, fix_companies
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import PlainMapping, Term
 from pyvalue.poc.overrides import ROWS_FILE, AgentRow, RowKind, read_rows
+from pyvalue.poc.page_amounts import (
+    AMOUNTS_FILE,
+    PageAmount,
+    PrintedNumber,
+    Scale,
+    read_amounts,
+)
 from pyvalue.statements.figures import Figure
 
 type PocYear = Callable[..., list[Report]]
@@ -256,3 +264,142 @@ def test_rows_are_written_for_a_person_with_their_tags_and_days() -> None:
         "[2022-01-01..2024-12-31]; gross_profit not_printed; cash as_loaded [..2019-12-31]"
     )
     assert rows_text([]) == ""
+
+
+# --- A run whose answer quotes a page (ADR 0070) ------------------------------------------------
+
+_YEARLY: str = "0001001001-26-010100"
+_FROM_THE_PAGE = PageAmount(
+    Figure.COST_OF_REVENUE,
+    _YEARLY,
+    date(2025, 1, 1),
+    date(2025, 12, 31),
+    (
+        PrintedNumber("annual-report-2015.htm", 7, "190", 1),
+        PrintedNumber("annual-report-2015.htm", 8, "350", 1),
+    ),
+    Scale.MILLIONS,
+)
+
+
+def _quotes_the_page(opening: str, turn: int, sent: str | Sequence[ToolResult]) -> Reply:
+    """Answer the case of gross profit with two lines of the page, and no other case."""
+    gross = "Figure: gross_profit." in opening
+    arguments: dict[str, object] = {
+        "answer": "rows" if gross else "cannot_tell",
+        "rows": [],
+        "page_amounts": [
+            {
+                "figure": "cost_of_revenue",
+                "filing": _YEARLY,
+                "first_day": "2025-01-01",
+                "last_day": "2025-12-31",
+                "scale": "millions",
+                "numbers": [
+                    {"page": "annual-report-2015.htm", "line": 7, "printed": "190", "sign": "+"},
+                    {"page": "annual-report-2015.htm", "line": 8, "printed": "350", "sign": "+"},
+                ],
+            }
+        ]
+        if gross
+        else [],
+        "label": "Equipment; Other cost of services" if gross else "",
+        "filing": _YEARLY if gross else "",
+        "reason": "only the page prints the cost lines" if gross else "nothing to see",
+    }
+    return Reply("", (ToolCall("call", "submit", arguments),), "tool_use", _USAGE)
+
+
+@pytest.fixture
+def unprinted(
+    poc_year: PocYear,
+    poc_filings: PocFilings,
+    saved_pages: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> CompanyFilings:
+    """Put in place of what a run reads: Alpha without a tagged cost of revenue, with pages."""
+    reports = poc_year(2025, {_REVENUE: (250, 500, 750, 1000)})
+    reports[-1] = replace(reports[-1], path=saved_pages)
+    filings = poc_filings(reports)
+    monkeypatch.setattr(
+        "pyvalue.poc.agent.run.read_companies", lambda sources, companies, progress: (filings,)
+    )
+    return filings
+
+
+def test_a_page_amount_code_keeps_is_written_to_its_own_file_at_once(
+    tmp_path: Path,
+    unprinted: CompanyFilings,
+    poc_mapping: PlainMapping,
+    scripted: Callable[..., _Scripted],
+) -> None:
+    """Beside the rows, with who decided it, when and why, and the amount code worked out."""
+    outcome, _ = _run(tmp_path, scripted(_quotes_the_page), poc_mapping)
+
+    assert outcome.amounts_kept == 1
+    assert outcome.rows_kept == 0
+    (stored,) = read_amounts(outcome.run_dir / AMOUNTS_FILE)
+    assert stored.amount == _FROM_THE_PAGE
+    assert (stored.company, stored.number, stored.case) == (
+        "Alpha",
+        "0000001001",
+        "0000001001-gross_profit",
+    )
+    assert (stored.decided_by, stored.decided_on, stored.reason) == (
+        OPUS,
+        _TODAY,
+        "only the page prints the cost lines",
+    )
+    # The figures after the run rest on the page, and say where.
+    years = outcome.files.years.read_text(encoding="utf-8")
+    assert (
+        "Alpha,0000001001,cost_of_revenue,fiscal_year,2025-12-31,540000000,USD,1,"
+        "page:annual-report-2015.htm#7 page:annual-report-2015.htm#8,0001001001-26-010100"
+    ) in years
+    assert "Alpha,0000001001,gross_profit,fiscal_year,2025-12-31,460000000,USD," in years
+    every = (outcome.run_dir / OUTCOMES_FILE).read_text(encoding="utf-8")
+    assert (
+        "cost_of_revenue from_page 0001001001-26-010100 [2025-01-01..2025-12-31] "
+        "+annual-report-2015.htm#7=190 +annual-report-2015.htm#8=350 in millions"
+    ) in every
+
+
+def test_a_second_run_applies_the_page_amounts_of_the_first(
+    tmp_path: Path,
+    unprinted: CompanyFilings,
+    poc_mapping: PlainMapping,
+    scripted: Callable[..., _Scripted],
+) -> None:
+    """The file is read at the start, so the case it settled is not there to ask again."""
+    first, _ = _run(tmp_path, scripted(_quotes_the_page), poc_mapping)
+    written = (first.run_dir / AMOUNTS_FILE).read_bytes()
+    again = scripted(_quotes_the_page)
+
+    second, _ = _run(tmp_path, again, poc_mapping)
+
+    asked = [sent for sent in again.sent if isinstance(sent, str)]
+    assert not any("Figure: gross_profit." in opening for opening in asked)
+    assert (first.run_dir / AMOUNTS_FILE).read_bytes() == written
+    assert second.gates_after == first.gates_after
+    assert second.cases_after == first.cases_after
+    # Nothing new was kept: the amount of the first run is applied, not kept again.
+    assert second.amounts_kept == 0
+
+
+def test_page_amounts_are_written_for_a_person_with_their_report_period_and_numbers() -> None:
+    """As ``outcomes.csv`` shows an answer that quotes a page."""
+    cash = PageAmount(
+        Figure.CASH,
+        _YEARLY,
+        None,
+        date(2025, 12, 31),
+        (PrintedNumber("r.htm", 3, "(5)", -1),),
+        Scale.THOUSANDS,
+    )
+
+    assert amounts_text([_FROM_THE_PAGE, cash]) == (
+        "cost_of_revenue from_page 0001001001-26-010100 [2025-01-01..2025-12-31] "
+        "+annual-report-2015.htm#7=190 +annual-report-2015.htm#8=350 in millions; "
+        "cash from_page 0001001001-26-010100 [..2025-12-31] -r.htm#3=(5) in thousands"
+    )
+    assert amounts_text([]) == ""

@@ -50,6 +50,7 @@ def test_the_command_prints_its_counts_once(
         "Reports read: 0",
         "Rows of figures: 0",
         "Rows of the agent applied: 0",
+        "Amounts the agent read from pages, applied: 0",
         "Problems absent: 0",
         "Problems no_trailing_twelve_months: 0",
         "Problems impossible: 0",
@@ -157,6 +158,7 @@ def test_the_fix_command_runs_on_the_reference_model_and_prints_its_counts_once(
         "Cases cannot_tell: 0",
         "Cases not_settled: 0",
         "Rows code kept: 0",
+        "Amounts read from pages that code kept: 0",
         "Cases left with the rows: 0",
         "Gates that can be worked out, of 0: 0 before, 0 after",
         "Spent in this run: USD 1.23",
@@ -256,6 +258,7 @@ def test_the_score_command_holds_the_plain_load_or_a_run_against_the_key(
     assert plain == [
         "State: the plain load",
         "Rows of the agent applied: 3",
+        "Amounts the agent read from pages, applied: 0",
         "Rows of the answer key: 0",
         "Answers right: 0",
         "Answers wrong: 0",
