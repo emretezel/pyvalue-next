@@ -17,6 +17,13 @@
 
 Against 36 figures read in the pages the companies filed. The plain load with any of the three models has 31 right, where today's load with its ten rules has 17. All four runs together cost USD 3.51.
 
+## Since the record: 2026-12-18
+
+The record below is of 2026-12-17 and of 308 reports. On 2026-12-18 two things changed, and the numbers of the record stand:
+
+- **The pages a person reads are saved** for every report of the seven companies, in the filing's zip (ADR 0069, [`docs/sources.md`](sources.md)). An answer of the key, or a line an agent's row names, can be opened in the page: `unzip -p <zip> <page> > page.htm`.
+- **The trial reads 309 reports.** Nvidia filed a quarterly report on 2026-12-09, for the quarter that ended on 2026-10-25, and the author decided that the trial reads it. Its trailing twelve months now end on that day, so the two rows of the answer key for Nvidia's trailing twelve months, revenue and capital expenditure, were read again in the new report's page: 361,808 and 10,140 million, where they were 302,970 and 7,354 for the twelve months to 2026-07-26. The plain load gives 7,425 rows of figures and the same problems and gates as before. The plain load and the four runs of the agent score as in the table below. No model was asked for this: each run's saved rows were applied to the 309 reports.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.

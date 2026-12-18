@@ -460,10 +460,17 @@ When the checks held, the 308 copies set aside were deleted.
 - **The script tag is now 119 bytes.** On 2026-12-07 the SEC's site added a script tag of 109 bytes to each web page it served; on 2026-12-18 the tag has 119. It is one tag in each of the 2,037 web pages and in each of the 308 pages of documents, none in a PDF. The record of 2026-12-07 said the address inside the tag may change, and it has. A saved web page is therefore the filed page plus that one line, and a page saved on another day can differ from it in that line.
 - **The SEC lists two more files in a folder.** 307 of the 308 listings name two files they did not name on 2026-12-07: `<filing number>-index.json` and `<filing number>.zip`. Both are the SEC's own, neither is a page a company filed, and the download takes neither. No name was taken away, and the tagged files and the pages are the same. The saved listing is the new one.
 - **The statements are not always in the main document.** AT&T's four yearly reports filed from 2016 to 2019 have theirs in exhibit 13, a page of 2.4 to 3.5 MB, beside a main document of about 0.3 MB.
-- **Nvidia's quarterly report filed on 2026-12-09** is new since the last download: the quarter that ended on 2026-10-25. With it the trial's newest period moves on, and the two rows of the answer key for Nvidia's trailing twelve months to 2026-07-26 (revenue and capital expenditure) are marked `absent` where they were `right`, both for the plain load and with the rows of the run `claude-opus-5-5`. Nothing else of `score.csv`, `problems.csv` or `scorecard.csv` changes. So that the trial reads the reports it was scored on, the zip was moved out of `data/sources/` to `data/set-aside/sec-filings-new-since-the-trial/`, whole, with its five pages. The next `pyvalue sources download --poc-only` fetches it again.
+- **Nvidia's quarterly report filed on 2026-12-09** is new since the last download: the quarter that ended on 2026-10-25. With it the trial's newest period moves on, and the two rows of the answer key for Nvidia's trailing twelve months to 2026-07-26 (revenue and capital expenditure) are marked `absent` where they were `right`, both for the plain load and with the rows of the run `claude-opus-5-5`. Nothing else of `score.csv`, `problems.csv` or `scorecard.csv` changes. The author decided the same day that the trial reads it ("trial can read latest nvidia reports it is fine"), so the trial now reads 309 reports. The two rows were read again in the pages: the year from the yearly report filed on 2026-02-25, the two nine months from the new report.
+
+  | Figure, twelve months to 2026-10-25 | The year | Less nine months to 2025-10-26 | Plus nine months to 2026-10-25 | Answer |
+  |---|---|---|---|---|
+  | Revenue | 215,938 | 147,811 | 293,681 | 361,808 |
+  | Purchases related to property and equipment and intangible assets | 6,042 | 4,758 | 8,856 | 10,140 |
+
+  In millions of US dollars. The plain load makes the same two amounts. With the two rows read again, every state scores as it did on the 308 reports: the plain load 11 right, 7 wrong and 18 absent, and each of the five runs saved under `data/poc/runs/` 31 right. No model was asked: each run's saved rows were applied.
 
 ### What is open
 
-- **Whether the trial reads Nvidia's new report.** The author's to decide. If it does, the two rows of the answer key are read again in the new report's page, and the agent's cases for Nvidia are asked again.
+- **Whether the trial is pinned to the reports it was scored on.** It reads whatever is saved, so a new report of one of the seven moves its newest period, as Nvidia's did. The agent's cases for Nvidia may be asked again by the next `pyvalue poc fix`; they cost between USD 0.01 and USD 0.27 in the five runs so far.
 - **Who reads the pages.** Nothing does yet (ADR 0069).
 - **The pages of the other companies.** Not asked for.

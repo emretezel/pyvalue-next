@@ -15,8 +15,8 @@ Nvidia,0001045810,capital_expenditure,fiscal_year,,2018-01-28,amount,593000000,P
 Nvidia,0001045810,capital_expenditure,fiscal_year,,2017-01-29,amount,176000000,Purchases of property and equipment and intangible assets,0001045810-18-000010,2026-12-17,
 Nvidia,0001045810,total_debt,fiscal_year,,2018-01-28,amount,2000000000,Convertible short-term debt; Long-term debt,0001045810-18-000010,2026-12-17,"15 + 1,985"
 Nvidia,0001045810,total_debt,fiscal_year,,2017-01-29,amount,2779000000,Convertible short-term debt; Long-term debt,0001045810-18-000010,2026-12-17,"796 + 1,983"
-Nvidia,0001045810,revenue,trailing_twelve_months,,2026-07-26,amount,302970000000,Revenue,0001045810-26-000075,2026-12-17,"the year 215,938 less six months 90,805 plus six months 177,837"
-Nvidia,0001045810,capital_expenditure,trailing_twelve_months,,2026-07-26,amount,7354000000,Purchases related to property and equipment and intangible assets,0001045810-26-000075,2026-12-17,"the year 6,042 less six months 3,122 plus six months 4,434"
+Nvidia,0001045810,revenue,trailing_twelve_months,,2026-10-25,amount,361808000000,Revenue,0001045810-26-000101,2026-12-18,"the year 215,938 less nine months 147,811 plus nine months 293,681"
+Nvidia,0001045810,capital_expenditure,trailing_twelve_months,,2026-10-25,amount,10140000000,Purchases related to property and equipment and intangible assets,0001045810-26-000101,2026-12-18,"the year 6,042 less nine months 4,758 plus nine months 8,856"
 Nvidia,0001045810,revenue,quarter,2026-04-27,2026-07-26,amount,96221000000,Revenue,0001045810-26-000075,2026-12-17,"printed for the three months; the two years to date differ by 96,222"
 Adobe,0000796343,long_term_debt,fiscal_year,,2025-11-28,amount,6210000000,Debt,0000796343-26-000003,2026-12-17,the line under long-term liabilities
 Adobe,0000796343,long_term_debt,fiscal_year,,2024-11-29,amount,4129000000,Debt,0000796343-26-000003,2026-12-17,the line under long-term liabilities

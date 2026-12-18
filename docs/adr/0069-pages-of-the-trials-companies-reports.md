@@ -115,7 +115,7 @@ What a folder holds beside its pages, on Apple's yearly report filed on 2026-11-
 
 ## Not decided here
 
-- **Whether the trial reads a report one of its companies files after it was scored.** Nvidia filed a quarterly report on 2026-12-09. The run saved it, and it was then moved out of `data/sources/`, so that the trial reads the 308 reports it was scored on: with it, two rows of the answer key for Nvidia's trailing twelve months are marked `absent` (`docs/sources.md`). The next run with `--poc-only` fetches it again. The author's to decide.
+- **Whether the trial is pinned to the reports it was scored on.** Nvidia filed a quarterly report on 2026-12-09, and the run saved it. The author decided the same day that the trial reads it: "trial can read latest nvidia reports it is fine". The two rows of the answer key for Nvidia's trailing twelve months were read again in the new report's page (`docs/sources.md`). A rule for the next such report is not decided: today the trial reads whatever is saved.
 - **Who reads the pages, and how.** A reader that gives one page of a saved filing, and whether the agent is shown a page, come with the step that needs them.
 - **The pages of the other companies.**
 - **Images.** Left out as before; the saved listing names them.
