@@ -395,3 +395,75 @@ The years with more than three:
 | The 6,109 zips of the yearly reports | Unchanged: none was written after the morning of 2026-12-07 |
 | A report with tagged statements that has a page, or one without that has none | None |
 | The database | Not written by the download. Migrated to schema version 3 on 2026-12-08, before the second run |
+
+## The SEC: the pages of the proof of concept's companies
+
+The state on 2026-12-18, after the reports of the seven companies of the proof of concept (ADR 0068) were fetched again with the pages a person reads (ADR 0069): Nvidia, Adobe, Microsoft, Apple, AT&T, Caterpillar and Broadridge. No other company's saved report was fetched again or changed, and nothing was read into the database.
+
+### In short
+
+| What | Count |
+|---|---|
+| Reports of the seven companies fetched again | 308: 77 of form 10-K, 230 of form 10-Q, one 10-Q/A. All have tagged statements |
+| Pages saved for them | 2,104: 2,037 web pages and 67 PDFs |
+| The SEC's page of a filing's documents | 308, one in each zip |
+| Size of the pages | 1.18 GB as served, 115 MB in the zips |
+| Size of the 308 zips | 212 MB, where they were 95 MB; the same files as served are 2.95 GB |
+| Files in the 308 zips | 4,828: a description and a listing each, 1,800 tagged files, 308 pages of documents, 2,104 pages |
+| Failed, or not downloaded | 0 |
+
+| Company | Reports | Pages | Of them PDFs | Pages as served | Zips before | Zips now |
+|---|---|---|---|---|---|---|
+| Nvidia | 43 | 270 | 0 | 79 MB | 9.7 MB | 16.0 MB |
+| Adobe | 44 | 324 | 44 | 160 MB | 11.9 MB | 45.9 MB |
+| Microsoft | 44 | 315 | 0 | 237 MB | 13.4 MB | 23.6 MB |
+| Apple | 44 | 241 | 0 | 73 MB | 9.4 MB | 14.7 MB |
+| AT&T | 45 | 331 | 0 | 181 MB | 16.2 MB | 28.3 MB |
+| Caterpillar | 44 | 310 | 23 | 340 MB | 23.5 MB | 64.2 MB |
+| Broadridge | 44 | 313 | 0 | 106 MB | 10.9 MB | 19.0 MB |
+| **All** | **308** | **2,104** | **67** | **1.18 GB** | **95.1 MB** | **211.8 MB** |
+
+A report has between 4 and 16 pages: the report itself and its exhibits. In the zip the web pages take a seventeenth of their size (1,049 MB as served, 62 MB), and the PDFs two fifths (128 MB, 54 MB), which is why Adobe's and Caterpillar's zips grew most. Both file a report a second time as a PDF: Adobe every one of its 44, 48 MB in all, and Caterpillar 23 of its reports until 2021, 80 MB.
+
+### The runs
+
+| Run | What happened |
+|---|---|
+| Before | The seven companies' 308 zips were moved out of `data/sources/` to a folder beside it. The trial's check and score were written to a scratch folder, plain and with the rows of the run `claude-opus-5-5` |
+| First run, 16:19 to 16:28 | The ordinary command. It saved 65 of the 308 (Caterpillar's 44 and 21 of Apple's), and six reports other companies had filed since 2026-12-08: Applied Materials, Kroger, HEICO, Nordson, General Mills and Deere. The author did not want anything of the other companies fetched, and the run was stopped. The six are whole zips of tagged data and stay |
+| Second run, 16:30 to 17:08 | `--poc-only`, the flag added for it (ADR 0069). 238 saved: 237 of the 308, and a quarterly report Nvidia filed on 2026-12-09. 6 failed: the SEC answered one of their files with a gateway error three times in a row (HTTP 502 for three, HTTP 504 for three) |
+| Third run, 17:10 to 17:11 | `--poc-only`. The 6 were saved; none failed |
+
+The 308 took about 4,500 requests to `www.sec.gov`: 308 listings, 1,800 tagged files, 308 pages of documents and 2,104 pages. The pace was a little over six reports a minute.
+
+17 reports that other companies filed between 2026-12-08 and 2026-12-17 (ten of form 10-Q, six of form 10-K, one 40-F) are listed in `filings.csv` as `not_downloaded`. A run without `--poc-only` fetches them.
+
+### Checks made on the saved files
+
+| Check | Result |
+|---|---|
+| All 308 are back, each `saved` in `filings.csv` | Yes |
+| Every tagged file against the copy set aside: name, kind, size, checksum, order | The same for all 1,800 |
+| Every file in the 308 zips has the size and the checksum its description states | All 4,520 files the descriptions list |
+| The pages in each zip against the pages the rule chooses from the listing saved on 2026-12-07 | The same names in the same order, in all 308 |
+| An image among the pages | None: 2,037 names end `.htm`, 67 `.pdf` |
+| Each description is of layout 2 and says the statements are tagged | All 308 |
+| The size of each page against the size the SEC's listing states | The 67 PDFs are equal. Each of the 2,037 web pages is 119 bytes longer than listed (see below) |
+| The trial's check and score on the 308 fetched again, against the state before: `figures.csv`, `years.csv`, `problems.csv`, `scorecard.csv` and `score.csv`, plain and with the rows of the run `claude-opus-5-5` | Byte for byte the same, all ten files |
+| A saved report of another company fetched again or written | None of the 20,157 |
+| The database | Not written |
+
+When the checks held, the 308 copies set aside were deleted.
+
+### What the run found
+
+- **The script tag is now 119 bytes.** On 2026-12-07 the SEC's site added a script tag of 109 bytes to each web page it served; on 2026-12-18 the tag has 119. It is one tag in each of the 2,037 web pages and in each of the 308 pages of documents, none in a PDF. The record of 2026-12-07 said the address inside the tag may change, and it has. A saved web page is therefore the filed page plus that one line, and a page saved on another day can differ from it in that line.
+- **The SEC lists two more files in a folder.** 307 of the 308 listings name two files they did not name on 2026-12-07: `<filing number>-index.json` and `<filing number>.zip`. Both are the SEC's own, neither is a page a company filed, and the download takes neither. No name was taken away, and the tagged files and the pages are the same. The saved listing is the new one.
+- **The statements are not always in the main document.** AT&T's four yearly reports filed from 2016 to 2019 have theirs in exhibit 13, a page of 2.4 to 3.5 MB, beside a main document of about 0.3 MB.
+- **Nvidia's quarterly report filed on 2026-12-09** is new since the last download: the quarter that ended on 2026-10-25. With it the trial's newest period moves on, and the two rows of the answer key for Nvidia's trailing twelve months to 2026-07-26 (revenue and capital expenditure) are marked `absent` where they were `right`, both for the plain load and with the rows of the run `claude-opus-5-5`. Nothing else of `score.csv`, `problems.csv` or `scorecard.csv` changes. So that the trial reads the reports it was scored on, the zip was moved out of `data/sources/` to `data/set-aside/sec-filings-new-since-the-trial/`, whole, with its five pages. The next `pyvalue sources download --poc-only` fetches it again.
+
+### What is open
+
+- **Whether the trial reads Nvidia's new report.** The author's to decide. If it does, the two rows of the answer key are read again in the new report's page, and the agent's cases for Nvidia are asked again.
+- **Who reads the pages.** Nothing does yet (ADR 0069).
+- **The pages of the other companies.** Not asked for.

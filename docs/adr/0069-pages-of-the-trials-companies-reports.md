@@ -1,6 +1,6 @@
 # ADR 0069: The pages of the trial's companies' reports are saved too
 
-- Status: Accepted. Decided by the author on 2026-12-18, in the plan of that day.
+- Status: Accepted. Decided by the author on 2026-12-18, in the plan of that day, and built and run the same day: the 308 reports of the seven companies were fetched again with 2,104 pages, 1.18 GB as served and 115 MB in the zips, and every tagged file is the one saved before. What the run saved and found is recorded in [`docs/sources.md`](../sources.md). One decision was added during the run, the flag `--poc-only`.
 - Date: 2026-12-18
 - Changes ADR 0046 in one point: its decision 7, "nothing changes for a filing with tagged statements". For the companies the download is told, the pages of such a filing are now kept as well. It settles, for those companies, ADR 0046's open point "pages of a filing with tagged statements".
 - Changes ADR 0045 and ADR 0046 in the zip's description: it says outright whether statements are tagged, under a second layout number.
@@ -115,6 +115,7 @@ What a folder holds beside its pages, on Apple's yearly report filed on 2026-11-
 
 ## Not decided here
 
+- **Whether the trial reads a report one of its companies files after it was scored.** Nvidia filed a quarterly report on 2026-12-09. The run saved it, and it was then moved out of `data/sources/`, so that the trial reads the 308 reports it was scored on: with it, two rows of the answer key for Nvidia's trailing twelve months are marked `absent` (`docs/sources.md`). The next run with `--poc-only` fetches it again. The author's to decide.
 - **Who reads the pages, and how.** A reader that gives one page of a saved filing, and whether the agent is shown a page, come with the step that needs them.
 - **The pages of the other companies.**
 - **Images.** Left out as before; the saved listing names them.
