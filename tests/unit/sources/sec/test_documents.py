@@ -39,19 +39,9 @@ def _save(folder: Path, members: Sequence[Member], form: str = "10-K") -> Path:
 
 
 @pytest.fixture
-def saved(tmp_path: Path, pages_samples: Path, make_pdf: MakePdf) -> Path:
+def saved(saved_pages: Path) -> Path:
     """The sample filing, saved: the SEC's page of documents, three web pages and a PDF."""
-    return _save(
-        tmp_path,
-        [
-            Member(_HEADER, Kind.HEADER, (pages_samples / _HEADER).read_bytes()),
-            # In the order of their names, as the download keeps them.
-            Member(_PDF, Kind.DOCUMENT, make_pdf(["Alpha Corp", "Net sales $ 1,000 $ 900"])),
-            Member(_REPORT, Kind.DOCUMENT, (pages_samples / _REPORT).read_bytes()),
-            Member(_ANNUAL, Kind.DOCUMENT, (pages_samples / _ANNUAL).read_bytes()),
-            Member("ex31.htm", Kind.DOCUMENT, b"<p>I, the chief executive, certify.</p>"),
-        ],
-    )
+    return saved_pages
 
 
 def test_the_pages_are_listed_with_what_the_sec_says_each_is(saved: Path) -> None:

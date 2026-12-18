@@ -4,7 +4,8 @@ Code owns the order of work, and the model decides only inside a case. This
 package holds the one module that asks a model (``model``), the words of a
 conversation in a form no library owns (``conversation``), the ledger of what
 every call cost (``ledger``), the bounded loop (``loop``), what the agent is
-shown (``views``), the fixer's five tools (``tools``), its prompt
+shown of the tagged data (``views``) and of the pages a person reads
+(``pages``, ADR 0070), the fixer's tools (``tools``), its prompt
 (``prompt``), the handling of one case from start to finish (``fixer``), the
 saved answers (``answers``), the run over the companies (``run``) and the
 files it writes (``output``).

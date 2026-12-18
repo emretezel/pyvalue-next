@@ -71,11 +71,16 @@ class Report:
         facts: Its amounts for the company as a whole, in the report's
             currency, for the periods and days its statements show, by what a
             tag is matched by (``mapping.tag_key``) and the period.
+        path: The zip the report was read from, where the pages a person
+            reads are kept beside the tagged data (ADR 0069). They are not
+            read with the report: a page is opened when the agent first asks
+            for it (ADR 0070). None for a report that was made in memory.
     """
 
     printed: PrintedReport
     view: ReportView
     facts: Facts
+    path: Path | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,13 +101,14 @@ class CompanyFilings:
     left_out: int
 
 
-def as_read(printed: PrintedReport, company: str) -> Report:
+def as_read(printed: PrintedReport, company: str, path: Path | None = None) -> Report:
     """Make the trial's view of one report.
 
     Args:
         printed: The report as saved, with its lines and labels.
         company: The company's name, which the view writes into what it
             reports.
+        path: The zip the report was read from; None where there is none.
     """
     view = ReportView(printed.report, company)
     facts: dict[tuple[str, date | None, date], Fact] = {}
@@ -111,7 +117,7 @@ def as_read(printed: PrintedReport, company: str) -> Report:
             # A company that changed its prefix between two tags of one name
             # states the line once; the first in the file is kept.
             facts.setdefault((tag_key(fact.tag), fact.start, fact.end), fact)
-    return Report(printed, view, facts)
+    return Report(printed, view, facts, path)
 
 
 def read_filings(
@@ -137,7 +143,7 @@ def read_filings(
         if printed is None or printed.report.form not in FORMS:
             left_out += 1
         else:
-            reports.append(as_read(printed, company.name))
+            reports.append(as_read(printed, company.name, path))
         if progress is not None:
             progress(done, len(paths))
     reports.sort(key=lambda each: (each.printed.report.filed_on, each.printed.report.filing))

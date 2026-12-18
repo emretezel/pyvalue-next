@@ -1,6 +1,6 @@
 """One case from start to finish: the conversation, the answer, and its judgement (ADR 0068).
 
-The fixer opens a conversation with the prompt and the five tools, lets the
+The fixer opens a conversation with the prompt and the tools, lets the
 loop run it, and judges the answer:
 
 - ``kept``: the rows passed code's check (``accept``).
@@ -39,8 +39,10 @@ from pyvalue.poc.agent.tools import (
 )
 from pyvalue.poc.overrides import AgentRow
 
-# How many requests a case may take, and how many answers with rows.
-MAX_TURNS: int = 12
+# How many requests a case may take, and how many answers with rows. Twelve
+# requests were enough for five tools on two models and all used by a third
+# in one case; with the two tools that read the pages it is sixteen (ADR 0070).
+MAX_TURNS: int = 16
 MAX_ANSWERS: int = 2
 
 

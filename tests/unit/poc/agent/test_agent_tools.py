@@ -8,7 +8,9 @@ Author: Emre Tezel
 """
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -16,7 +18,9 @@ from pyvalue.poc.agent.conversation import ToolSpec
 from pyvalue.poc.agent.loop import ToolError
 from pyvalue.poc.agent.prompt import MEANINGS, PROMPT_VERSION, SYSTEM, brief
 from pyvalue.poc.agent.tools import (
+    READ_PAGE,
     SEARCH_LINES,
+    SEARCH_PAGES,
     SHOW_HISTORY,
     SHOW_STATEMENT,
     SPECS,
@@ -26,6 +30,7 @@ from pyvalue.poc.agent.tools import (
     parse_rows,
     reading_tools,
     text_of,
+    whole_of,
 )
 from pyvalue.poc.agent.views import millions
 from pyvalue.poc.cases import cases
@@ -101,12 +106,14 @@ def _row(
 # --- The tools the model is told about ---------------------------------------------------------
 
 
-def test_the_model_has_five_tools_and_no_other() -> None:
-    """No file, no shell, no web (ADR 0068)."""
+def test_the_model_has_seven_tools_and_no_other() -> None:
+    """No file, no shell, no web (ADR 0068); two tools read the saved pages (ADR 0070)."""
     assert [spec.name for spec in SPECS] == [
         SHOW_STATEMENT,
         SEARCH_LINES,
         SHOW_HISTORY,
+        SEARCH_PAGES,
+        READ_PAGE,
         TRY_ROWS,
         SUBMIT,
     ]
@@ -146,6 +153,8 @@ def test_a_row_has_no_place_for_an_amount() -> None:
         "statement",
         "words",
         "name",
+        "page",
+        "line",
         "rows",
         "figure",
         "kind",
@@ -303,6 +312,69 @@ def test_trying_rows_says_what_code_would_do_and_changes_nothing(desk: Desk) -> 
     assert desk.kept == ()
 
 
+def _with_pages(desk: Desk, saved_pages: Path) -> Desk:
+    """Give the newest report of a desk's company the sample pages."""
+    *older, newest = desk.filings.reports
+    filings = replace(desk.filings, reports=(*older, replace(newest, path=saved_pages)))
+    return replace(desk, filings=filings)
+
+
+def test_the_pages_of_a_report_are_searched_by_its_filing_number(
+    desk: Desk, saved_pages: Path
+) -> None:
+    """ADR 0070: the page a person reads, found by the words of a line."""
+    tools = reading_tools(_with_pages(desk, saved_pages))
+
+    text = tools[SEARCH_PAGES](
+        {"filing": _FILING_2025, "words": "interest expense", "page": ""}
+    ).text
+
+    assert "8: Interest expense | (25) | (20)   [us-gaap:InterestExpense]" in text
+    # A model that leaves the page out means the report itself.
+    assert tools[SEARCH_PAGES]({"filing": _FILING_2025, "words": "interest expense"}).text == text
+
+
+def test_a_part_of_a_page_is_read_from_a_line(desk: Desk, saved_pages: Path) -> None:
+    """The line number comes from a search; a model may write it as text."""
+    tools = reading_tools(_with_pages(desk, saved_pages))
+
+    as_number = tools[READ_PAGE]({"filing": _FILING_2025, "page": "alph-20251231.htm", "line": 8})
+    as_text = tools[READ_PAGE]({"filing": _FILING_2025, "page": "alph-20251231.htm", "line": "8"})
+
+    assert as_number.text.splitlines()[1].startswith("8: Interest expense | (25) | (20)")
+    assert as_text.text == as_number.text
+    assert not as_number.done
+
+
+def test_a_page_tool_asked_wrongly_is_told_back(desk: Desk, saved_pages: Path) -> None:
+    """A report that is not the company's, a page that is not saved, a line that is no number."""
+    tools = reading_tools(_with_pages(desk, saved_pages))
+
+    with pytest.raises(ToolError, match="has no report with the filing number"):
+        tools[SEARCH_PAGES]({"filing": "0000000000-00-000000", "words": "revenue", "page": ""})
+    with pytest.raises(ToolError, match="has no saved page named 'nowhere.htm'"):
+        tools[READ_PAGE]({"filing": _FILING_2025, "page": "nowhere.htm", "line": 1})
+    with pytest.raises(ToolError, match="'line' has to be given, as a whole number"):
+        tools[READ_PAGE]({"filing": _FILING_2025, "page": "alph-20251231.htm", "line": "eight"})
+    with pytest.raises(ToolError, match="'page' has to be a page's name"):
+        tools[SEARCH_PAGES]({"filing": _FILING_2025, "words": "revenue", "page": 3})
+
+
+def test_a_report_without_saved_pages_says_so_to_the_model(desk: Desk) -> None:
+    """The made-up reports of this desk have no zip: the tool says that no page is saved."""
+    with pytest.raises(ToolError, match="No page is saved for the report"):
+        reading_tools(desk)[SEARCH_PAGES]({"filing": _FILING_2025, "words": "revenue", "page": ""})
+
+
+def test_an_argument_that_has_to_be_a_whole_number_is_asked_for() -> None:
+    """Digits written as text are the number; a truth value or a fraction is not."""
+    assert whole_of({"line": 12}, "line") == 12
+    assert whole_of({"line": " 12 "}, "line") == 12
+    for wrong in (True, 1.5, None, "", "-3"):
+        with pytest.raises(ToolError, match="'line' has to be given, as a whole number"):
+            whole_of({"line": wrong}, "line")
+
+
 def test_amounts_are_written_in_millions() -> None:
     """Whole where they are, with one decimal otherwise, a dash for none."""
     assert millions(38_534_000_000) == "38,534"
@@ -320,6 +392,13 @@ def test_every_figure_the_trial_loads_or_a_gate_reads_has_its_meaning() -> None:
 
     assert (set(packaged_plain_mapping()) | read) <= set(MEANINGS)
     assert all(f"- {figure.value}: " in SYSTEM for figure in MEANINGS)
+
+
+def test_the_system_prompt_says_when_to_look_in_the_page() -> None:
+    """ADR 0070: before "not printed", and where a label does not settle what a line is."""
+    assert "search_pages and read_page" in SYSTEM
+    assert "before you answer not_printed" in SYSTEM
+    assert "as printed: in its own scale" in SYSTEM
 
 
 def test_the_system_prompt_says_what_a_row_is_and_how_it_is_judged() -> None:

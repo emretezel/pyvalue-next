@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "1"
+PROMPT_VERSION: str = "2"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048).
@@ -128,6 +128,20 @@ A row holds for the periods that end between its days 'since' and 'until', or fo
 where they are empty. Companies change their tags over the years, so look at an old report and \
 a new one, and give a row the years it is true for. A row stands in the plain list's place for \
 its figure in those periods: outside them the plain list is read as before.
+
+The pages
+Beside the tagged data you can read a report as a person does: search_pages and read_page show \
+the page the company filed. A page shows amounts as printed: in its own scale, which the head \
+of a table says (often millions or thousands), and with brackets for a negative amount or a \
+payment. The other tools show amounts as tagged, in millions. Look in the page:
+- before you answer not_printed. The tagged data can leave a line out that the page prints, or \
+give it only by a breakdown. Search the newest yearly report for the words such a line usually \
+has.
+- where a label does not settle what a line is, or two lines could be the figure. The page \
+shows the words in brackets after a label, the lines above and below, and the notes.
+A page of a report filed since about 2020 names the tag of each amount, so a line you find \
+there tells you the tag a row can name, and whether the amount is for a part of the company \
+only. An older page has no tags: find the line's tag with show_statement or search_lines.
 
 How an answer is judged
 Nobody approves a row. Code loads and checks the company again with your rows, and keeps them \

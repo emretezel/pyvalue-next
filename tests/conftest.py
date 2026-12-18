@@ -159,6 +159,45 @@ def make_pdf() -> MakePdf:
     return make
 
 
+# The filing number of the sample pages, and the names of its pages.
+PAGES_FILING: str = "0001001001-26-000001"
+PAGES_HEADER: str = f"{PAGES_FILING}-index-headers.html"
+PAGES_REPORT: str = "alph-20251231.htm"
+PAGES_ANNUAL_REPORT: str = "annual-report-2015.htm"
+PAGES_CERTIFICATION: str = "ex31.htm"
+PAGES_PDF: str = "alph10k.pdf"
+
+
+@pytest.fixture
+def saved_pages(tmp_path: Path, pages_samples: Path, make_pdf: MakePdf) -> Path:
+    """Return the sample pages saved as the download saves a filing's zip.
+
+    The zip holds the SEC's page of the filing's documents, the report as a
+    web page tagged inside, an annual report of the old kind filed as
+    exhibit 13, a certification, and the report a second time as a PDF. It
+    holds no tagged file: the readers of pages need none.
+    """
+    members = [
+        Member(PAGES_HEADER, Kind.HEADER, (pages_samples / PAGES_HEADER).read_bytes()),
+        # In the order of their names, as the download keeps them.
+        Member(PAGES_PDF, Kind.DOCUMENT, make_pdf(["Alpha Corp", "Net sales $ 1,000 $ 900"])),
+        Member(PAGES_REPORT, Kind.DOCUMENT, (pages_samples / PAGES_REPORT).read_bytes()),
+        Member(
+            PAGES_ANNUAL_REPORT,
+            Kind.DOCUMENT,
+            (pages_samples / PAGES_ANNUAL_REPORT).read_bytes(),
+        ),
+        Member(PAGES_CERTIFICATION, Kind.DOCUMENT, b"<p>I, the chief executive, certify.</p>"),
+    ]
+    filing = Filing("0000001001", "ALPHA CORP", "10-K", date(2026, 2, 1), PAGES_FILING)
+    path = tmp_path / "pages" / f"{PAGES_FILING}.zip"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(
+        build_package(filing, date(2026, 12, 18), b"{}", members, with_statements=True)
+    )
+    return path
+
+
 # Packs the sample tagged report into a saved zip: (folder, form, filed on,
 # filing number, replacements in the data file) -> the zip.
 type SaveSample = Callable[[Path, str, date, str, Mapping[bytes, bytes]], Path]

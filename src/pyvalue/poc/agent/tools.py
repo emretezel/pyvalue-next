@@ -1,9 +1,11 @@
-"""The fixer's tools: what the model may ask for, and how its rows are read (ADR 0068).
+"""The fixer's tools: what the model may ask for, and how its rows are read (ADR 0068, ADR 0070).
 
-Five tools, and nothing else: the model has no file, no shell and no web.
+Seven tools, and nothing else: the model has no file, no shell and no web.
 
 - ``show_statement``, ``search_lines`` and ``show_history`` show what the
-  company's reports print (``views``).
+  company's reports state as tagged data (``views``).
+- ``search_pages`` and ``read_page`` show the pages a person reads, where
+  they are saved with a report (``pages``, ADR 0070).
 - ``try_rows`` loads and checks the company with candidate rows and says
   what code would do with them (``accept``): the same judgement an answer
   gets.
@@ -25,6 +27,7 @@ from datetime import date
 from pyvalue.poc.accept import Trial, try_rows
 from pyvalue.poc.agent.conversation import ToolSpec
 from pyvalue.poc.agent.loop import Tool, ToolError, ToolOutput
+from pyvalue.poc.agent.pages import Pages, found, part
 from pyvalue.poc.agent.views import (
     figure_history,
     find_report,
@@ -36,7 +39,7 @@ from pyvalue.poc.agent.views import (
 )
 from pyvalue.poc.cases import Case
 from pyvalue.poc.errors import PocError
-from pyvalue.poc.filings import CompanyFilings
+from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import PlainMapping, Term
 from pyvalue.poc.output import Checked
 from pyvalue.poc.overrides import AgentRow, RowKind
@@ -46,6 +49,8 @@ from pyvalue.statements.figures import STATEMENT_FIGURES, Figure
 SHOW_STATEMENT: str = "show_statement"
 SEARCH_LINES: str = "search_lines"
 SHOW_HISTORY: str = "show_history"
+SEARCH_PAGES: str = "search_pages"
+READ_PAGE: str = "read_page"
 TRY_ROWS: str = "try_rows"
 SUBMIT: str = "submit"
 
@@ -195,6 +200,66 @@ SPECS: tuple[ToolSpec, ...] = (
         },
     ),
     ToolSpec(
+        SEARCH_PAGES,
+        "Find lines in the pages of one report as a person reads them: the page the company "
+        "filed, not the tagged data. Give words of a label, a number as printed (25,424), or a "
+        "tag's name. Each line found comes with its page and line number, the tags of its "
+        "amounts where the page carries them (reports filed since about 2020), and the head "
+        "of its table, which says the columns and the scale. Use it to see whether a line is "
+        "printed at all, what the words around a label say, and what a line the tagged data "
+        "gives only by a breakdown looks like in print.",
+        {
+            "type": "object",
+            "properties": {
+                "filing": {
+                    "type": "string",
+                    "description": "The filing number of the report, from the list in the case.",
+                },
+                "words": {
+                    "type": "string",
+                    "description": (
+                        "What to look for, such as: cost of revenues. Every word has to be in "
+                        "the line."
+                    ),
+                },
+                "page": {
+                    "type": "string",
+                    "description": (
+                        "A page's name, to look in that page only: an exhibit, or a PDF. Leave "
+                        "it empty to look in the report itself and, where the company files "
+                        "its annual report as an exhibit, in that."
+                    ),
+                },
+            },
+            "required": ["filing", "words", "page"],
+            "additionalProperties": False,
+        },
+    ),
+    ToolSpec(
+        READ_PAGE,
+        "Read a part of one page of a report from a line on, about 80 lines: a statement as "
+        "printed, or a note. Take the page and the line from search_pages.",
+        {
+            "type": "object",
+            "properties": {
+                "filing": {
+                    "type": "string",
+                    "description": "The filing number of the report.",
+                },
+                "page": {
+                    "type": "string",
+                    "description": "The page's name, as search_pages showed it.",
+                },
+                "line": {
+                    "type": "integer",
+                    "description": "The number of the first line to read.",
+                },
+            },
+            "required": ["filing", "page", "line"],
+            "additionalProperties": False,
+        },
+    ),
+    ToolSpec(
         TRY_ROWS,
         "Load and check the company with candidate rows, and see what code would do with them: "
         "kept or refused and why, which amounts change, which problems go and which come. It "
@@ -255,6 +320,24 @@ def text_of(arguments: Mapping[str, object], name: str) -> str:
     if not isinstance(value, str):
         raise ToolError(f"'{name}' has to be given, as text.")
     return value.strip()
+
+
+def whole_of(arguments: Mapping[str, object], name: str) -> int:
+    """Return an argument that has to be a whole number.
+
+    A model sometimes writes a number as text; digits are taken as the
+    number they spell.
+
+    Raises:
+        ToolError: If it is missing or something else.
+    """
+    value = arguments.get(name)
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value.strip())
+    # A truth value is a whole number to Python, and never meant as one.
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise ToolError(f"'{name}' has to be given, as a whole number.")
+    return value
 
 
 def _day(value: object, name: str) -> date | None:
@@ -341,9 +424,11 @@ def trial_text(trial: Trial) -> str:
 
 
 def reading_tools(desk: Desk) -> dict[str, Tool]:
-    """Return the four tools that look and try, for one case."""
+    """Return the six tools that look and try, for one case."""
+    # A page is read when it is first asked for, and kept for the case.
+    pages = Pages()
 
-    def show_statement(arguments: Mapping[str, object]) -> ToolOutput:
+    def report_of(arguments: Mapping[str, object]) -> Report:
         filing = text_of(arguments, "filing")
         report = find_report(desk.filings, filing)
         if report is None:
@@ -351,6 +436,10 @@ def reading_tools(desk: Desk) -> dict[str, Tool]:
                 f"{desk.filings.company.name} has no report with the filing number '{filing}'. "
                 "Take one from the list in the case."
             )
+        return report
+
+    def show_statement(arguments: Mapping[str, object]) -> ToolOutput:
+        report = report_of(arguments)
         try:
             kind = StatementKind(text_of(arguments, "statement"))
         except ValueError:
@@ -373,6 +462,24 @@ def reading_tools(desk: Desk) -> dict[str, Tool]:
                 "us-gaap:Revenues."
             ) from None
 
+    def search_pages(arguments: Mapping[str, object]) -> ToolOutput:
+        page = arguments.get("page", "")
+        if not isinstance(page, str):
+            raise ToolError("'page' has to be a page's name, or left out.")
+        return ToolOutput(
+            found(pages, report_of(arguments), text_of(arguments, "words"), page.strip())
+        )
+
+    def read_page(arguments: Mapping[str, object]) -> ToolOutput:
+        return ToolOutput(
+            part(
+                pages,
+                report_of(arguments),
+                text_of(arguments, "page"),
+                whole_of(arguments, "line"),
+            )
+        )
+
     def try_them(arguments: Mapping[str, object]) -> ToolOutput:
         return ToolOutput(trial_text(try_answer(desk, parse_rows(arguments))))
 
@@ -380,6 +487,8 @@ def reading_tools(desk: Desk) -> dict[str, Tool]:
         SHOW_STATEMENT: show_statement,
         SEARCH_LINES: search_lines,
         SHOW_HISTORY: show_history,
+        SEARCH_PAGES: search_pages,
+        READ_PAGE: read_page,
         TRY_ROWS: try_them,
     }
 
