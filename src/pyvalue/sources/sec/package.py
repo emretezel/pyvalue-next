@@ -1,15 +1,20 @@
-"""The zip that holds everything saved for one filing (ADR 0045, ADR 0046).
+"""The zip that holds everything saved for one filing (ADR 0045, ADR 0046, ADR 0069).
 
 One filing is one file: an ordinary zip named by the SEC's number for the
 filing, in the folder of the SEC's number for the company. Inside are a short
 description of the download (``manifest.json``), the SEC's own listing of the
 filing's folder (``index.json``), and the tagged files under the SEC's names.
 A filing without tagged statements also holds the pages the company filed,
-and the SEC's page that says which of them is what.
+and the SEC's page that says which of them is what. So does every filing of
+a company the download was told to keep the pages of (ADR 0069).
 
 The description is inside the zip, not beside it, so the two are whole or
 absent together. A filing without tagged data still gets its zip: the gap is
 then on record, and a later run does not ask again.
+
+The description also says whether a data file of the zip tags statements.
+Since ADR 0069 the files alone no longer tell: a zip with pages can be a
+report whose statements are tagged.
 
 Author: Emre Tezel
 """
@@ -32,9 +37,19 @@ from pyvalue.sources.store import filer_folder, filing_file
 # The name of the description inside a zip.
 MANIFEST_NAME: str = "manifest.json"
 
-# The number of this layout of a zip. A reader refuses a number it does not
-# know, so a later layout can be told from this one.
-FORMAT: int = 1
+# The number of the layout a zip is written in. A reader refuses a number it
+# does not know, so a later layout can be told from this one.
+FORMAT: int = 2
+
+# The layout before ADR 0069, which every zip saved before 2026-12-18 has.
+# Its description does not say whether statements are tagged: the files say
+# it, because pages were then kept only for a filing without tagged
+# statements (ADR 0046).
+_FORMAT_TOLD_BY_ITS_FILES: int = 1
+
+# The key under which a description of layout 2 says whether a data file of
+# the zip tags statements.
+_TAGGED_STATEMENTS: str = "tagged_statements"
 
 # The date every file inside a zip carries: the earliest a zip can state. A
 # real one would make two builds of the same download differ.
@@ -87,6 +102,10 @@ class Manifest:
         filed_on: The day it was filed.
         fetched_on: The day it was downloaded.
         folder: The address of the filing's folder at the SEC.
+        with_statements: Whether a data file of the zip tags at least one
+            figure of a statement, as the download found when it read the
+            data file. False for a cover page only, and for a zip without a
+            data file: the statements of such a filing are in its pages.
         files: The files in the zip beside the description itself.
     """
 
@@ -96,6 +115,7 @@ class Manifest:
     filed_on: date
     fetched_on: date
     folder: str
+    with_statements: bool
     files: tuple[ManifestFile, ...]
 
     def count(self, kind: Kind) -> int:
@@ -111,19 +131,12 @@ class Manifest:
     def documents(self) -> int:
         """How many pages of the company the zip holds.
 
-        More than none says the filing has no tagged statements: pages are
-        kept for such a filing only (ADR 0046).
+        Pages are kept for a filing without tagged statements (ADR 0046),
+        and for every filing of a company the download was told (ADR 0069).
+        So their number does not say whether statements are tagged:
+        ``with_statements`` does.
         """
         return self.count(Kind.DOCUMENT)
-
-    @property
-    def with_statements(self) -> bool:
-        """Whether the zip holds a data file that tags statements.
-
-        Pages are kept only for a filing without tagged statements, so a data
-        file and no page say it without opening the data file (ADR 0046).
-        """
-        return self.count(Kind.INSTANCE) > 0 and not self.documents
 
 
 def package_file(sources_dir: Path, filing: Filing) -> Path:
@@ -157,6 +170,7 @@ def _manifest_text(manifest: Manifest) -> bytes:
         "filed_on": manifest.filed_on.isoformat(),
         "fetched_on": manifest.fetched_on.isoformat(),
         "folder": manifest.folder,
+        _TAGGED_STATEMENTS: manifest.with_statements,
         "files": [
             {"name": each.name, "kind": each.kind.value, "bytes": each.size, "sha256": each.sha256}
             for each in manifest.files
@@ -166,7 +180,12 @@ def _manifest_text(manifest: Manifest) -> bytes:
 
 
 def build_package(
-    filing: Filing, fetched_on: date, listing: bytes, members: Sequence[Member]
+    filing: Filing,
+    fetched_on: date,
+    listing: bytes,
+    members: Sequence[Member],
+    *,
+    with_statements: bool,
 ) -> bytes:
     """Build the zip of one filing.
 
@@ -179,8 +198,11 @@ def build_package(
         filing: The filing, as the index names it.
         fetched_on: The day of the download.
         listing: The SEC's listing of the filing's folder, as served.
-        members: The tagged files and, for a filing without tagged
-            statements, its pages, in the order they are to be kept.
+        members: The tagged files, and the pages where they are kept, in
+            the order they are to be kept.
+        with_statements: Whether a data file among them tags a figure of a
+            statement. The caller has read the data file to decide about
+            the pages, and says here what it found.
 
     Returns:
         The bytes of the zip.
@@ -193,6 +215,7 @@ def build_package(
         filed_on=filing.filed_on,
         fetched_on=fetched_on,
         folder=folder_address(filing.cik, filing.accession),
+        with_statements=with_statements,
         files=tuple(
             ManifestFile(
                 name=each.name,
@@ -233,9 +256,12 @@ def read_manifest(path: Path) -> Manifest:
     Args:
         path: The zip of one filing.
 
+    A zip of the layout before ADR 0069 is read by the rule it was written
+    under: it has tagged statements when it holds a data file and no page.
+
     Raises:
         SourceError: If the file cannot be read, is not a zip, has no
-            description, or the description is not of the layout this code
+            description, or the description is not of a layout this code
             knows.
     """
     try:
@@ -247,8 +273,11 @@ def read_manifest(path: Path) -> Manifest:
         content = json.loads(raw)
     except ValueError as failure:
         raise SourceError(f"{path}: the description is not JSON: {failure}") from failure
-    if not isinstance(content, dict) or content.get("format") != FORMAT:
-        raise SourceError(f"{path}: the description is not of layout {FORMAT}")
+    layout = content.get("format") if isinstance(content, dict) else None
+    if layout not in (FORMAT, _FORMAT_TOLD_BY_ITS_FILES):
+        raise SourceError(
+            f"{path}: the description is not of layout {_FORMAT_TOLD_BY_ITS_FILES} or {FORMAT}"
+        )
     where = str(path)
     listed = content.get("files")
     if not isinstance(listed, list):
@@ -269,6 +298,17 @@ def read_manifest(path: Path) -> Manifest:
                     sha256=_text(each, "sha256", where),
                 )
             )
+        if layout == FORMAT:
+            with_statements = content.get(_TAGGED_STATEMENTS)
+            if not isinstance(with_statements, bool):
+                raise SourceError(
+                    f"{where}: the description does not say whether statements are tagged"
+                )
+        else:
+            # Written while pages were kept only for a filing without tagged
+            # statements (ADR 0046): a data file and no page say it.
+            kinds = {each.kind for each in files}
+            with_statements = Kind.INSTANCE in kinds and Kind.DOCUMENT not in kinds
         return Manifest(
             filer=_text(content, "filer", where),
             filing=_text(content, "filing", where),
@@ -276,6 +316,7 @@ def read_manifest(path: Path) -> Manifest:
             filed_on=date.fromisoformat(_text(content, "filed_on", where)),
             fetched_on=date.fromisoformat(_text(content, "fetched_on", where)),
             folder=_text(content, "folder", where),
+            with_statements=with_statements,
             files=tuple(files),
         )
     except ValueError as failure:

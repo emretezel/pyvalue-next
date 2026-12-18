@@ -15,6 +15,7 @@ import pytest
 
 from pyvalue.cli import main
 from pyvalue.db import Database
+from pyvalue.poc import COMPANIES
 from pyvalue.sources import DEFAULT_REPORTS_DIR, DEFAULT_SOURCES_DIR, FilingStatus, SecDownload
 from pyvalue.sources.sec import (
     Filing,
@@ -42,9 +43,11 @@ def _filing(number: int) -> Filing:
     )
 
 
-# How many pages a made-up filing has, by its state: a filing with tagged
-# statements has none (ADR 0046).
+# How many pages a made-up filing has, by its state. A filing with tagged
+# statements has them only for a company the download was told (ADR 0046,
+# ADR 0069): here, as if every such filing were one of those.
 _PAGES: dict[FilingStatus, int] = {
+    FilingStatus.SAVED: 7,
     FilingStatus.NO_TAGGED_STATEMENTS: 4,
     FilingStatus.NO_DATA_FILE: 2,
     FilingStatus.NO_TAGGED_DATA: 3,
@@ -136,6 +139,8 @@ def test_the_command_prints_its_counts_once(
         "Saved without tagged data: 2",
         # ADR 0046: 4 for the cover page, 2 without a data file, 3 and 3.
         "Pages saved for the filings without tagged statements: 12",
+        # ADR 0069: counted apart, 7 and 7 for the two reports that are saved.
+        "Pages saved for the filings with tagged statements: 14",
         "Failed in this run: 0",
         "Not downloaded yet: 1",
         f"How each security was found: {_REPORTS.securities}",
@@ -159,6 +164,26 @@ def test_the_command_hands_the_download_its_folders_and_the_settings_reader(
     assert callable(seen["user_agent"])
     assert callable(seen["lists_progress"])
     assert callable(seen["filings_progress"])
+
+
+def test_the_command_tells_the_download_the_trials_companies(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0069: their reports are saved with their pages, on every run and without a flag."""
+    seen = _stub(monkeypatch, _outcome([FilingStatus.SAVED]))
+
+    assert main(["sources", "download"]) == 0
+
+    assert seen["pages_for"] == frozenset(each.number for each in COMPANIES)
+    assert seen["pages_for"] == {
+        "0001045810",  # Nvidia
+        "0000796343",  # Adobe
+        "0000789019",  # Microsoft
+        "0000320193",  # Apple
+        "0000732717",  # AT&T
+        "0000018230",  # Caterpillar
+        "0001383312",  # Broadridge
+    }
 
 
 def test_without_a_limit_every_company_is_downloaded(

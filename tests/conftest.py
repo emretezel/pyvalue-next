@@ -140,7 +140,9 @@ def save_sample(xbrl_samples: Path) -> SaveSample:
         filing = Filing("0000001001", "ALPHA CORP", form, filed_on, accession)
         path = folder / f"{accession}.zip"
         folder.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(build_package(filing, date(2026, 12, 7), b"{}", members))
+        path.write_bytes(
+            build_package(filing, date(2026, 12, 7), b"{}", members, with_statements=True)
+        )
         return path
 
     return save

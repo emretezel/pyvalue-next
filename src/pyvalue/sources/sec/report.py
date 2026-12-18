@@ -1,4 +1,6 @@
-"""The two files the SEC download writes for a person to read (ADR 0045, ADR 0046, ADR 0054).
+"""The two files the SEC download writes for a person to read.
+
+The decisions are in ADR 0045, ADR 0046, ADR 0054 and ADR 0069.
 
 ``securities.csv`` says how each security of the universe was found at the
 SEC, or why it was not. ``filings.csv`` lists every yearly and quarterly report
@@ -55,7 +57,8 @@ class FilingStatus(StrEnum):
     """What is on disk for one report after a run."""
 
     # A zip with a data file that tags statements: the report's figures are
-    # saved.
+    # saved. The company's pages are saved with it only for a company the
+    # download was told (ADR 0069).
     SAVED = "saved"
     # A zip with a data file that tags the cover page and no statement. The
     # company's pages are saved with it.
@@ -80,7 +83,8 @@ class FilingOutcome:
         status: What is on disk for it.
         tagged_files: How many tagged files its zip holds.
         documents: How many pages of the company its zip holds. None for a
-            filing with tagged statements: its pages are not kept.
+            filing with tagged statements, unless the download was told to
+            keep the pages of its company (ADR 0069).
         detail: Why a download failed; empty otherwise.
     """
 

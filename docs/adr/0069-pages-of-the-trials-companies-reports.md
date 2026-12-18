@@ -44,7 +44,7 @@ Every zip saved from this record on is of layout 2, for every company. A zip of 
 
 ## Why
 
-- **Every page, because the statements are not always in the main document.** AT&T's yearly report filed on 2016-02-18 has a main document of 0.33 MB; its statements are in exhibit 13, `ex13.htm`, of 3.4 MB. Telling which exhibit matters is the reader's work, and the SEC's page of documents is saved for it.
+- **Every page, because the statements are not always in the main document.** AT&T's yearly report filed on 2016-02-18 has a main document of 0.33 MB; its statements are in exhibit 13, `ex13.htm`, of 3.4 MB. Its four yearly reports filed from 2016 to 2019 are made that way; from 2020 the statements are in the main document. Telling which exhibit matters is the reader's work, and the SEC's page of documents is saved for it.
 - **In the zip, because a filing's pages then live in one place.** The 391 filings without tagged statements keep theirs there (ADR 0046). A second file for the others would be a second place for one kind of thing.
 - **An argument, not a second list.** `pyvalue.sources` may not import `pyvalue.poc` (ADR 0047), and the seven are named once, in `poc/filings.py`. The command line may call both, so it hands the numbers over.
 - **On every run, not behind a flag.** A saved filing is never fetched again (ADR 0045). A run without the flag would save a company's next report without its pages, for good.
@@ -89,7 +89,7 @@ What a folder holds beside its pages, on Apple's yearly report filed on 2026-11-
 
 | Alternative | Why not |
 |---|---|
-| Only the main document of a filing | AT&T's statements of 2015 are in an exhibit. Telling the main document from the rest needs the SEC's page of documents, which is saved with the pages |
+| Only the main document of a filing | AT&T's statements of 2015 to 2018 are in an exhibit. Telling the main document from the rest needs the SEC's page of documents, which is saved with the pages |
 | A second file beside the zip for the pages | Two places for a filing's pages, one for the 391 filings without tagged statements and one for the others (ADR 0046 turned it down too) |
 | Logic in the command that adds pages to a saved zip | It would save fetching the tagged files of 308 filings again, a few minutes. Worth another look only if the pages of every company are wanted |
 | A list of the companies inside `pyvalue.sources` | The seven would be named twice |

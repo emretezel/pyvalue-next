@@ -158,6 +158,10 @@ def _sources_download(arguments: argparse.Namespace) -> int:
             # reads the settings itself, and only once the universe is read.
             user_agent=sec_user_agent,
             limit=arguments.limit,
+            # The trial's companies (ADR 0068): every report of theirs is
+            # saved with the pages a person reads (ADR 0069). Told on every
+            # run, because a saved filing is never fetched again.
+            pages_for=frozenset(each.number for each in COMPANIES),
             lists_progress=bars.bar("Lists  "),
             filings_progress=bars.bar("Filings"),
         )
@@ -190,6 +194,10 @@ def _sources_download(arguments: argparse.Namespace) -> int:
     print(f"Saved without a data file: {outcome.count(FilingStatus.NO_DATA_FILE):,}")
     print(f"Saved without tagged data: {outcome.count(FilingStatus.NO_TAGGED_DATA):,}")
     print(f"Pages saved for the filings without tagged statements: {outcome.documents:,}")
+    print(
+        "Pages saved for the filings with tagged statements: "
+        f"{outcome.documents_beside_statements:,}"
+    )
     print(f"Failed in this run: {outcome.count(FilingStatus.FAILED):,}")
     print(f"Not downloaded yet: {outcome.count(FilingStatus.NOT_DOWNLOADED):,}")
     print(f"How each security was found: {outcome.reports.securities}")

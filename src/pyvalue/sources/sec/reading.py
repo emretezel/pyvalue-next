@@ -1,9 +1,10 @@
 """Read one saved report of the SEC: its description, its figures, its statements (ADR 0055).
 
 The download keeps each report as a zip (``package``); this module is its
-reader. It checks every file against the checksum the download wrote, reads
-the data file and the companion files with ``pyvalue.sources.xbrl``, and says
-which sections are the three main statements.
+reader. It checks every tagged file against the checksum the download wrote,
+reads the data file and the companion files with ``pyvalue.sources.xbrl``,
+and says which sections are the three main statements. The pages a zip may
+hold beside them are not opened here (ADR 0069).
 
 Which section is which statement is the SEC's own convention: its rules make
 a company describe every section as "<number> - <type> - <title>", with the
@@ -32,7 +33,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from pyvalue.sources.errors import SavedFileChangedError, SourceError
-from pyvalue.sources.sec.folder import Kind
+from pyvalue.sources.sec.folder import TAGGED_KINDS, Kind
 from pyvalue.sources.sec.index import YEARLY_FORMS
 from pyvalue.sources.sec.package import Manifest, read_manifest
 from pyvalue.sources.xbrl import (
@@ -202,19 +203,25 @@ class PrintedReport:
 
 
 def _bodies(path: Path, manifest: Manifest) -> dict[str, bytes]:
-    """Read every file of a saved filing, and check each against its checksum.
+    """Read the tagged files of a saved filing, and check each against its checksum.
+
+    The pages a zip may hold are left alone: a report's pages are several
+    times the size of its tagged data, and a reader of figures never looks
+    at them (ADR 0069). Whoever reads a page checks that page.
 
     Raises:
-        SavedFileChangedError: If a file is not the one the download saved.
-        SourceError: If the zip or one of its files cannot be read.
+        SavedFileChangedError: If a tagged file is not the one the download
+            saved.
+        SourceError: If the zip or one of its tagged files cannot be read.
     """
     where = str(path)
+    tagged = [each for each in manifest.files if each.kind in TAGGED_KINDS]
     try:
         with zipfile.ZipFile(path) as archive:
-            bodies = {each.name: archive.read(each.name) for each in manifest.files}
+            bodies = {each.name: archive.read(each.name) for each in tagged}
     except (OSError, KeyError, zipfile.BadZipFile) as failure:
         raise SourceError(f"cannot read the saved filing {where}: {failure}") from failure
-    for each in manifest.files:
+    for each in tagged:
         if hashlib.sha256(bodies[each.name]).hexdigest() != each.sha256:
             raise SavedFileChangedError(
                 f"{where}: {each.name} is not the file the download saved; delete the zip and "

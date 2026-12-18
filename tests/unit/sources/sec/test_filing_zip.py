@@ -6,6 +6,7 @@ Author: Emre Tezel
 import hashlib
 import json
 import zipfile
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
@@ -44,7 +45,7 @@ _MEMBERS: tuple[Member, ...] = (
 # What the description of the sample says, word for word. A change here is a
 # change of the layout, and needs a new format number.
 _MANIFEST: str = f"""{{
-  "format": 1,
+  "format": 2,
   "source": "SEC",
   "filer": "0000001001",
   "filing": "0001001001-16-000001",
@@ -52,6 +53,7 @@ _MANIFEST: str = f"""{{
   "filed_on": "2016-02-01",
   "fetched_on": "2026-12-07",
   "folder": "https://www.sec.gov/Archives/edgar/data/1001/000100100116000001/",
+  "tagged_statements": true,
   "files": [
     {{
       "name": "index.json",
@@ -76,6 +78,11 @@ _MANIFEST: str = f"""{{
 """
 
 
+def _build(members: Sequence[Member] = _MEMBERS, with_statements: bool = True) -> bytes:
+    """Build the zip of the sample filing: by default a report with tagged statements."""
+    return build_package(_FILING, _FETCHED, _LISTING, members, with_statements=with_statements)
+
+
 def _saved(tmp_path: Path, body: bytes) -> Path:
     """Write a zip to a temporary file and return its path."""
     path = tmp_path / "filing.zip"
@@ -87,7 +94,7 @@ def test_the_zip_holds_the_description_the_listing_and_the_files_as_served(
     tmp_path: Path,
 ) -> None:
     """ADR 0045: everything saved for one filing is inside one ordinary zip."""
-    path = _saved(tmp_path, build_package(_FILING, _FETCHED, _LISTING, _MEMBERS))
+    path = _saved(tmp_path, _build())
 
     with zipfile.ZipFile(path) as archive:
         assert archive.testzip() is None
@@ -107,20 +114,20 @@ def test_the_zip_holds_the_description_the_listing_and_the_files_as_served(
 
 def test_the_zip_is_much_smaller_than_what_it_holds() -> None:
     """The author asked for compressed payloads."""
-    assert len(build_package(_FILING, _FETCHED, _LISTING, _MEMBERS)) < len(_INSTANCE) // 5
+    assert len(_build()) < len(_INSTANCE) // 5
 
 
 def test_the_same_download_gives_the_same_zip_byte_for_byte() -> None:
     """Fixed order, fixed date: two builds on one machine do not differ."""
-    one = build_package(_FILING, _FETCHED, _LISTING, _MEMBERS)
-    other = build_package(_FILING, _FETCHED, _LISTING, _MEMBERS)
+    one = _build()
+    other = _build()
 
     assert one == other
 
 
 def test_no_entry_carries_the_time_of_the_build(tmp_path: Path) -> None:
     """A real time would make two builds of one download differ."""
-    path = _saved(tmp_path, build_package(_FILING, _FETCHED, _LISTING, _MEMBERS))
+    path = _saved(tmp_path, _build())
 
     with zipfile.ZipFile(path) as archive:
         assert {entry.date_time for entry in archive.infolist()} == {(1980, 1, 1, 0, 0, 0)}
@@ -129,7 +136,7 @@ def test_no_entry_carries_the_time_of_the_build(tmp_path: Path) -> None:
 
 def test_the_checksums_are_of_the_files_as_served(tmp_path: Path) -> None:
     """Never of the zip, whose bytes depend on the compression library."""
-    path = _saved(tmp_path, build_package(_FILING, _FETCHED, _LISTING, _MEMBERS))
+    path = _saved(tmp_path, _build())
 
     manifest = read_manifest(path)
 
@@ -142,7 +149,7 @@ def test_the_checksums_are_of_the_files_as_served(tmp_path: Path) -> None:
 
 def test_the_description_is_read_back_as_it_was_written(tmp_path: Path) -> None:
     """What the download knows about the filing."""
-    path = _saved(tmp_path, build_package(_FILING, _FETCHED, _LISTING, _MEMBERS))
+    path = _saved(tmp_path, _build())
 
     manifest = read_manifest(path)
 
@@ -153,6 +160,7 @@ def test_the_description_is_read_back_as_it_was_written(tmp_path: Path) -> None:
         filed_on=date(2016, 2, 1),
         fetched_on=_FETCHED,
         folder="https://www.sec.gov/Archives/edgar/data/1001/000100100116000001/",
+        with_statements=True,
         files=(
             ManifestFile(
                 "index.json", Kind.LISTING, len(_LISTING), hashlib.sha256(_LISTING).hexdigest()
@@ -174,7 +182,7 @@ def test_the_description_is_read_back_as_it_was_written(tmp_path: Path) -> None:
 
 def test_a_filing_without_tagged_data_still_gets_its_zip(tmp_path: Path) -> None:
     """ADR 0045: the description and the listing only, so the gap is on record."""
-    path = _saved(tmp_path, build_package(_FILING, _FETCHED, _LISTING, ()))
+    path = _saved(tmp_path, _build((), with_statements=False))
 
     manifest = read_manifest(path)
 
@@ -183,6 +191,7 @@ def test_a_filing_without_tagged_data_still_gets_its_zip(tmp_path: Path) -> None
     assert manifest.tagged_files == 0
     assert manifest.count(Kind.INSTANCE) == 0
     assert manifest.documents == 0
+    assert not manifest.with_statements
 
 
 # The pages of a filing without tagged statements (ADR 0046): the SEC's page
@@ -204,7 +213,7 @@ def test_the_pages_of_a_filing_without_tagged_statements_go_into_the_same_zip(
 ) -> None:
     """ADR 0046: one filing stays one file, and each page has its checksum."""
     cover = (Member(name="alph_40f_htm.xml", kind=Kind.INSTANCE, body=b"<xbrl/>"), _MEMBERS[1])
-    path = _saved(tmp_path, build_package(_FILING, _FETCHED, _LISTING, (*cover, *_PAGES)))
+    path = _saved(tmp_path, _build((*cover, *_PAGES), with_statements=False))
 
     manifest = read_manifest(path)
 
@@ -231,11 +240,38 @@ def test_the_pages_of_a_filing_without_tagged_statements_go_into_the_same_zip(
         Kind.DOCUMENT,
         Kind.DOCUMENT,
     ]
+    assert not manifest.with_statements
+
+
+def test_a_report_with_tagged_statements_can_hold_its_pages_too(tmp_path: Path) -> None:
+    """ADR 0069: the description says the statements are tagged; the pages do not say otherwise."""
+    path = _saved(tmp_path, _build((*_MEMBERS, *_PAGES), with_statements=True))
+
+    manifest = read_manifest(path)
+
+    with zipfile.ZipFile(path) as archive:
+        assert archive.namelist() == [
+            "manifest.json",
+            "index.json",
+            "alph-20151231.xml",
+            "alph-20151231.xsd",
+            "0001001001-16-000001-index-headers.html",
+            "alph_40f.htm",
+            "alph_ex99-1.htm",
+            "annual-report.pdf",
+        ]
+        assert json.loads(archive.read(MANIFEST_NAME))["tagged_statements"] is True
+        # A page is compressed like every other file of the zip.
+        report = archive.getinfo("alph_40f.htm")
+        assert report.compress_type == zipfile.ZIP_DEFLATED
+        assert report.compress_size < report.file_size // 5
+    assert manifest.with_statements
+    assert (manifest.tagged_files, manifest.documents) == (2, 3)
 
 
 def test_the_description_counts_tagged_files_and_pages_apart(tmp_path: Path) -> None:
     """Neither the listing nor the SEC's page of documents is one or the other."""
-    path = _saved(tmp_path, build_package(_FILING, _FETCHED, _LISTING, (*_MEMBERS, *_PAGES)))
+    path = _saved(tmp_path, _build((*_MEMBERS, *_PAGES)))
 
     manifest = read_manifest(path)
 
@@ -247,21 +283,20 @@ def test_the_description_counts_tagged_files_and_pages_apart(tmp_path: Path) -> 
 
 def test_a_filing_without_tagged_data_holds_its_pages_alone(tmp_path: Path) -> None:
     """Most of the reports without tagged statements: no tagged file at all."""
-    path = _saved(tmp_path, build_package(_FILING, _FETCHED, _LISTING, _PAGES))
+    path = _saved(tmp_path, _build(_PAGES, with_statements=False))
 
     manifest = read_manifest(path)
 
     assert manifest.tagged_files == 0
     assert manifest.documents == 3
+    assert not manifest.with_statements
 
 
 def test_a_zip_with_pages_is_built_the_same_twice() -> None:
     """The pages go in the order they are given, like the tagged files."""
     members = (*_MEMBERS, *_PAGES)
 
-    assert build_package(_FILING, _FETCHED, _LISTING, members) == build_package(
-        _FILING, _FETCHED, _LISTING, members
-    )
+    assert _build(members) == _build(members)
 
 
 def _zip_with(tmp_path: Path, manifest: object | None) -> Path:
@@ -289,6 +324,12 @@ def _content(**changes: object) -> dict[str, object]:
         pytest.param("not json", id="not JSON"),
         pytest.param([1, 2], id="not an object"),
         pytest.param(_content(format=FORMAT + 1), id="a later layout"),
+        pytest.param(_content(format=0), id="a layout that never was"),
+        pytest.param(
+            {key: value for key, value in _content().items() if key != "tagged_statements"},
+            id="layout 2 that does not say whether statements are tagged",
+        ),
+        pytest.param(_content(tagged_statements="yes"), id="an answer that is not yes or no"),
         pytest.param(_content(files="none"), id="files is no list"),
         pytest.param(_content(files=["text"]), id="a file that is no object"),
         pytest.param(
@@ -311,6 +352,49 @@ def test_a_zip_whose_description_cannot_be_read_is_refused(
 
     with pytest.raises(SourceError, match="filing.zip"):
         read_manifest(path)
+
+
+def _file(name: str, kind: str) -> dict[str, object]:
+    """Return what a description says of one file."""
+    return {"name": name, "kind": kind, "bytes": 1, "sha256": "x"}
+
+
+@pytest.mark.parametrize(
+    ("kinds", "with_statements"),
+    [
+        pytest.param(("instance", "schema"), True, id="a data file and no page"),
+        pytest.param(("instance", "schema", "header", "document"), False, id="a cover page"),
+        pytest.param(("schema",), False, id="no data file"),
+        pytest.param(("header", "document"), False, id="pages alone"),
+        pytest.param((), False, id="the listing alone"),
+    ],
+)
+def test_a_zip_of_the_first_layout_is_read_by_the_rule_it_was_written_under(
+    tmp_path: Path, kinds: tuple[str, ...], with_statements: bool
+) -> None:
+    """ADR 0046: pages were kept only without tagged statements, so the files say it.
+
+    Every zip saved before ADR 0069 is of this layout, and stays valid.
+    """
+    content = _content(
+        format=1,
+        files=[_file("index.json", "listing"), *(_file(f"file.{kind}", kind) for kind in kinds)],
+    )
+    del content["tagged_statements"]
+
+    manifest = read_manifest(_zip_with(tmp_path, content))
+
+    assert manifest.with_statements is with_statements
+    assert manifest.filing == "0001001001-16-000001"
+
+
+def test_what_a_zip_of_the_first_layout_claims_about_statements_is_not_read(
+    tmp_path: Path,
+) -> None:
+    """The first layout has no such key; only the files of such a zip are believed."""
+    content = _content(format=1, tagged_statements=False)
+
+    assert read_manifest(_zip_with(tmp_path, content)).with_statements
 
 
 def test_a_file_that_is_no_zip_is_refused(tmp_path: Path) -> None:

@@ -47,11 +47,31 @@ def _members(samples: Path) -> list[Member]:
     return [Member(name, kind, (samples / name).read_bytes()) for name, kind in _SAMPLE]
 
 
-def _save(tmp_path: Path, members: list[Member], filing: Filing = _FILING) -> Path:
-    """Write a zip as the download does, and return where it is."""
+def _save(
+    tmp_path: Path,
+    members: list[Member],
+    filing: Filing = _FILING,
+    with_statements: bool = True,
+) -> Path:
+    """Write a zip as the download does, and return where it is.
+
+    By default the zip of a report whose data file tags statements.
+    """
     path = tmp_path / f"{filing.accession}.zip"
-    path.write_bytes(build_package(filing, _FETCHED, _LISTING, members))
+    path.write_bytes(
+        build_package(filing, _FETCHED, _LISTING, members, with_statements=with_statements)
+    )
     return path
+
+
+def _rewritten(path: Path, name_part: str, old: bytes, new: bytes) -> None:
+    """Change bytes in the files of a saved zip whose names hold a text, behind its description."""
+    changed = io.BytesIO()
+    with zipfile.ZipFile(path) as original, zipfile.ZipFile(changed, "w") as copy:
+        for name in original.namelist():
+            body = original.read(name)
+            copy.writestr(name, body.replace(old, new) if name_part in name else body)
+    path.write_bytes(changed.getvalue())
 
 
 def test_a_saved_report_gives_its_details_its_figures_and_its_statements(
@@ -130,24 +150,62 @@ def test_a_report_without_tagged_statements_is_left_to_the_agent(tmp_path: Path)
             Member("alph10k.htm", Kind.DOCUMENT, b"<html>The report</html>"),
             Member("alph-20251231.xsd", Kind.SCHEMA, b"<schema/>"),
         ],
+        with_statements=False,
     )
 
     assert read_saved_report(path) is None
 
 
+# The pages of a report whose statements are tagged (ADR 0069): the SEC's
+# page of the filing's documents, and the report a person reads.
+_PAGES: tuple[Member, ...] = (
+    Member("0001001001-26-000003-index-headers.html", Kind.HEADER, b"<html>10-K/A</html>"),
+    Member("alph-20251231.htm", Kind.DOCUMENT, b"<html>The report, for a person</html>"),
+)
+
+
+def test_a_report_saved_with_its_pages_is_read_as_one_without(
+    tmp_path: Path, xbrl_samples: Path
+) -> None:
+    """ADR 0069: the description says the statements are tagged, whatever else the zip holds."""
+    for folder in ("plain", "paged"):
+        (tmp_path / folder).mkdir()
+    plain = read_saved_report(_save(tmp_path / "plain", _members(xbrl_samples)))
+
+    paged = read_saved_report(_save(tmp_path / "paged", [*_members(xbrl_samples), *_PAGES]))
+
+    assert paged is not None
+    assert paged == plain
+
+
+def test_a_page_changed_since_the_download_does_not_stop_the_reading_of_the_figures(
+    tmp_path: Path, xbrl_samples: Path
+) -> None:
+    """ADR 0069: the reader of figures opens the tagged files only; a page's reader checks it."""
+    path = _save(tmp_path, [*_members_with_labels(xbrl_samples), *_PAGES])
+    _rewritten(path, "alph-20251231.htm", b"for a person", b"for nobody")
+
+    assert read_saved_report(path) is not None
+    assert read_printed_report(path) is not None
+
+
+def test_a_tagged_file_changed_in_a_zip_with_pages_still_stops_the_reading(
+    tmp_path: Path, xbrl_samples: Path
+) -> None:
+    """The pages beside it change nothing for the data file."""
+    path = _save(tmp_path, [*_members(xbrl_samples), *_PAGES])
+    _rewritten(path, "_htm.xml", b"1000000000", b"2000000000")
+
+    with pytest.raises(SavedFileChangedError, match="alph-20251231_htm.xml"):
+        read_saved_report(path)
+
+
 def test_a_file_changed_since_the_download_stops_the_reading(
     tmp_path: Path, xbrl_samples: Path
 ) -> None:
-    """ADR 0041: every file's checksum is worked out again; a difference stops the load."""
+    """ADR 0041: a tagged file's checksum is worked out again; a difference stops the load."""
     path = _save(tmp_path, _members(xbrl_samples))
-    changed = io.BytesIO()
-    with zipfile.ZipFile(path) as original, zipfile.ZipFile(changed, "w") as copy:
-        for name in original.namelist():
-            body = original.read(name)
-            copy.writestr(
-                name, body.replace(b"1000000000", b"2000000000") if "htm" in name else body
-            )
-    path.write_bytes(changed.getvalue())
+    _rewritten(path, "_htm.xml", b"1000000000", b"2000000000")
 
     with pytest.raises(SavedFileChangedError, match="alph-20251231_htm.xml"):
         read_saved_report(path)
@@ -271,7 +329,7 @@ def test_a_filing_without_tagged_statements_is_not_read_as_a_printed_report(
     """Its pages are for the agent that reads untagged reports (ADR 0046)."""
     members = [*_members_with_labels(xbrl_samples), Member("report.htm", Kind.DOCUMENT, b"<html/>")]
 
-    assert read_printed_report(_save(tmp_path, members)) is None
+    assert read_printed_report(_save(tmp_path, members, with_statements=False)) is None
 
 
 def test_a_changed_label_file_stops_the_reading(tmp_path: Path, xbrl_samples: Path) -> None:

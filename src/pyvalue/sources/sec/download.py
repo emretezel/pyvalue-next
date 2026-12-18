@@ -1,10 +1,13 @@
-"""The download of the SEC's reports, from start to finish (ADR 0045, ADR 0046, ADR 0054).
+"""The download of the SEC's reports, from start to finish (ADR 0045, ADR 0046, ADR 0054, ADR 0069).
 
 This is the one function the command line calls. It reads the securities of
 the universe from the database, brings the lists up to date, finds the
 companies, downloads the tagged data of every yearly and quarterly report that
 is not saved yet, and writes the two report files. For a report without tagged statements
-it downloads the company's pages as well, for an agent to read later.
+it downloads the company's pages as well, for an agent to read later. For
+the companies it is told, it downloads the pages of every report, tagged
+statements or not, for whoever has to check a figure against the page
+(ADR 0069).
 
 It writes no table: a download saves files and never the database (ADR 0041).
 And it can be run again at any time. A filing that is saved is a whole file
@@ -14,7 +17,7 @@ Author: Emre Tezel
 """
 
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from datetime import date
 from functools import partial
@@ -110,7 +113,18 @@ class SecDownload:
     @property
     def documents(self) -> int:
         """How many pages are saved, over all reports without tagged statements."""
-        return sum(each.documents for each in self.outcomes)
+        return sum(
+            each.documents for each in self.outcomes if each.status is not FilingStatus.SAVED
+        )
+
+    @property
+    def documents_beside_statements(self) -> int:
+        """How many pages are saved, over all reports with tagged statements.
+
+        None unless the download was told a company to keep the pages of
+        (ADR 0069).
+        """
+        return sum(each.documents for each in self.outcomes if each.status is FilingStatus.SAVED)
 
     @property
     def yearly(self) -> int:
@@ -139,13 +153,27 @@ def _spread(numbers: Sequence[str], limit: int | None) -> tuple[str, ...]:
 
 
 def _download_filing(
-    filing: Filing, destination: Path, fetched_on: date, get: Callable[[str], bytes]
+    filing: Filing,
+    destination: Path,
+    fetched_on: date,
+    get: Callable[[str], bytes],
+    keep_pages: bool,
 ) -> None:
     """Fetch what is kept of one filing and keep it as one zip.
 
     The tagged data always. The company's pages too when no data file tags a
     statement: the statements are then in the pages, which an agent reads,
-    and an agent reads saved files only (ADR 0046).
+    and an agent reads saved files only (ADR 0046). And whenever the caller
+    says so, for a company whose every report is kept with its pages
+    (ADR 0069).
+
+    Args:
+        filing: The filing, as the index names it.
+        destination: Where its zip is kept.
+        fetched_on: The day of the download.
+        get: What fetches an address of the SEC, at the SEC's pace.
+        keep_pages: Whether the pages are kept even when the statements are
+            tagged.
 
     Raises:
         SourceError: If the folder's listing or one of the files cannot be
@@ -169,13 +197,16 @@ def _download_filing(
         for each in members
         if each.kind is Kind.INSTANCE
     )
-    if not with_statements:
+    if keep_pages or not with_statements:
         for name, kind in pages(names, filing.accession):
             body = get(folder + name)
             if not is_page(name, body):
                 raise SourceError(f"{folder}{name} is not the page its name says it is")
             members.append(Member(name=name, kind=kind, body=body))
-    save_whole(build_package(filing, fetched_on, listing, members), destination)
+    # The description says what was found in the data file: with pages kept
+    # for some companies' tagged reports, the files no longer tell (ADR 0069).
+    package = build_package(filing, fetched_on, listing, members, with_statements=with_statements)
+    save_whole(package, destination)
 
 
 def _outcome(sources_dir: Path, filing: Filing, failure: str | None) -> FilingOutcome:
@@ -191,9 +222,8 @@ def _outcome(sources_dir: Path, filing: Filing, failure: str | None) -> FilingOu
     elif manifest.with_statements:
         status = FilingStatus.SAVED
     else:
-        # Pages are kept only when no data file tags a statement, so their
-        # presence says what the download found in the data file. No data
-        # file has to be opened again to know it.
+        # The description says what the download found in the data file, so
+        # no data file has to be opened again to know it.
         status = FilingStatus.NO_TAGGED_STATEMENTS
     return FilingOutcome(filing, status, manifest.tagged_files, manifest.documents, "")
 
@@ -205,6 +235,7 @@ def download_sec(
     user_agent: Callable[[], str],
     *,
     limit: int | None = None,
+    pages_for: Collection[str] = frozenset(),
     today: date | None = None,
     fetch: source.Fetch = source.fetch,
     ask: openfigi.Ask = openfigi.fetch_from_openfigi,
@@ -226,6 +257,11 @@ def download_sec(
         limit: Download the filings of this many companies only, spread
             evenly over those found. For a trial run. The lists are brought
             up to date in full all the same.
+        pages_for: The SEC's numbers, ten digits, of the companies whose
+            every report is saved with its pages, tagged statements or not
+            (ADR 0069). A filing already saved is not fetched again for it:
+            delete its zip. None by default: pages are then kept only for a
+            report without tagged statements.
         today: The day of the run; today when not given. Tests pass their
             own.
         fetch: What fetches an address of the SEC. Tests pass their own.
@@ -289,7 +325,7 @@ def download_sec(
         destination = package_file(sources_dir, filing)
         if not destination.is_file():
             try:
-                _download_filing(filing, destination, day, get)
+                _download_filing(filing, destination, day, get, filing.cik in pages_for)
             except SourceError as failure:
                 failures[(filing.cik, filing.accession)] = str(failure)
                 in_a_row += 1
