@@ -88,6 +88,36 @@ The three cases nobody could answer before are answered, each with rows that nam
 
 So with the pages and rows by part, Claude Haiku 5.5 has 33 of the 36 answers of the key right for USD 0.13, where Claude Opus 5.5 without them had 31 for USD 1.64. What it still gets wrong are the figures no check asks about.
 
+### Step 4: an answer may quote a number from a page (`claude-haiku-5-5-amounts`)
+
+Prompt and tools of version 4. Where a report's tagged data gives a figure no amount at all, an answer may hold a page amount: the figure, the report, the period, and the numbers a page prints, each named by its page and line and quoted as printed. Code looks each number up, refuses one the page tags, and adds them up.
+
+| | With rows by part | And page amounts |
+|---|---|---|
+| Cases worked | 20 | 19 |
+| Answered with rows code kept | 20 | 19 |
+| Rows kept; of them rows that name a part | 32; 10 | 29; 7 |
+| Amounts read from a page that code kept | | 0 |
+| Requests; the most in one case | 120; 13 | 93; 11 |
+| Cost, USD | 0.13 | 0.09 |
+| Time | 8 minutes | 5.7 minutes |
+| Gates that can be worked out, of 91 | 90 | 90 |
+| Against the key: right, wrong, absent, said "not printed" wrongly | 33, 1, 2, 0 | 32, 2, 2, 0 |
+
+- **No answer quoted a page**, as expected: every amount of these companies' statements has a tag, whole or by a part, and the order is tags first. The model never tried a page amount.
+- **The mechanism was checked by hand on real pages instead.** Six figures whose tagged amount is known were quoted from pages of reports filed in 2016 and 2017, which carry no tags: AT&T's revenue and interest expense of 2015, Apple's revenue of 2016, Microsoft's operating cash flow and Broadridge's net income of fiscal 2017 (printed as 326.8), and Nvidia's total assets. Each page amount equals the tagged amount to the dollar, and each is refused for the right reason: the tagged data gives the figure. Caterpillar's cash at the end of 2017, which the plain load does not have, is filled from the page with 8,261 million.
+- **The same model on the same cases answered differently in two places**, and both are worse than the run before:
+
+| Figure | The run with rows by part | This run | Why |
+|---|---|---|---|
+| Caterpillar, total debt of 2025 | 43,330, right | 36,210, wrong | The case was never raised. The model's rows for long-term debt this time hold to the newest balance sheet, so a debt total could be worked out there from the long-term debt alone: 32,166, where the report states 45,201. A total that is there and plausible raises no problem, so nobody was asked about total debt |
+| AT&T, gross profit of 2017 and 2018 | 82,736 and 91,337, as the pages print | 122,604 and 137,850, wrong | The model wrote one row for 2016 to 2018 with three whole-company cost tags. The newest report that states 2017 gives only one of the three for the company as a whole, and a row of whole-company tags adds whichever of its tags a report states: revenue less one cost line of three |
+
+- **The first is the limit ADR 0068 names**, a figure that is there, plausible and wrong, and here a right row of the agent hid it. It belongs to finding 4 below.
+- **The second is a rule of the row, and it is mended in the next step.** Neither year is in the answer key, so the score does not show it.
+
+So the 33 of the run before was in part the luck of which years the model's rows covered. What holds in both runs: AT&T's gross profit of the key's year is right, Caterpillar's interest expense is answered with the two printed lines, and no case is closed wrongly.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -214,12 +244,23 @@ The trial's findings, and what each leaves to decide. None is decided here.
 | 5 | "Not printed" and "right as loaded" are kept on the model's word: 12 of Opus's 19 rows, 13 of Sonnet's 21, 14 of Haiku's 24 | Whether they are read by a person, or by a second model |
 | 6 | Caterpillar's interest expense: the line without the financing arm, or both | What interest expense means for a company with a financing arm |
 
+Since 2026-12-18, what the runs with the pages add to this table (see "The agent reads the pages" above):
+
+| # | What changed |
+|---|---|
+| 2 | With the pages, Claude Haiku 5.5 no longer closes the unclear cases: it answered them as Opus had, and with rows by part it answered them rightly. The choice of model can be looked at again on these runs |
+| 3 | Decided by the author and built (ADR 0070): a row may name a part of a breakdown. All three cases it was needed for are answered |
+| 4 | Still open, and now the main source of wrong figures: Caterpillar's short-term debt in every year and its total debt before 2022 are wrong, and no check asks about them |
+| 5 | Still open. With the pages, four of Haiku's five "not printed" answers were given after a search of the page; nothing makes the model look |
+| 6 | Still open. The run with rows by part reads both lines together, because the model chose so |
+
 ## Where everything is
 
 | What | Where |
 |---|---|
 | The figures, the problems and the gates without the agent | `data/poc/figures.csv`, `years.csv`, `problems.csv`, `scorecard.csv` |
-| A run's rows, every case, the cases for a person, the figures after, the score | `data/poc/runs/<run>/rows.csv`, `outcomes.csv`, `review.csv`, `years.csv`, `score.csv` |
+| A run's rows, the amounts it read from pages (where there are any), every case, the cases for a person, the figures after, the score | `data/poc/runs/<run>/rows.csv`, `page_amounts.csv`, `outcomes.csv`, `review.csv`, `years.csv`, `score.csv` |
 | Every case with its whole conversation | `data/poc/runs/<run>/answers/` |
 | Every request with its cost | `data/poc/ledger.csv` |
-| The runs | `claude-opus-5-5`, `claude-opus-5-5-low`, `claude-sonnet-5-5`, `claude-haiku-5-5` |
+| The runs of 2026-12-17 | `claude-opus-5-5`, `claude-opus-5-5-low`, `claude-sonnet-5-5`, `claude-haiku-5-5` |
+| The runs of 2026-12-18, all on Claude Haiku 5.5 | `claude-haiku-5-5-max` (maximum effort, before the pages), `claude-haiku-5-5-pages`, `claude-haiku-5-5-parts`, `claude-haiku-5-5-amounts` |
