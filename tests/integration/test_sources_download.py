@@ -384,6 +384,7 @@ def _run(
     limit: int | None = None,
     today: date = _TODAY,
     pages_for: Collection[str] = frozenset(),
+    only: Collection[str] | None = None,
 ) -> SecDownload:
     """Run the download on the made-up world, without waiting."""
     return download_sec(
@@ -392,6 +393,7 @@ def _run(
         tmp_path / "reports",
         lambda: _CONTACT,
         limit=limit,
+        only=only,
         pages_for=pages_for,
         today=today,
         fetch=sec.fetch,
@@ -979,6 +981,48 @@ def test_a_trial_run_takes_the_same_few_companies_every_time(
 
     again = _run(universe, tmp_path, sec, figi, limit=2)
     assert (again.chosen, again.downloaded) == (3, 1)
+
+
+def test_a_run_for_named_companies_downloads_theirs_alone(
+    universe: Database, tmp_path: Path, sec: _FakeSec
+) -> None:
+    """ADR 0069: the author wants nothing of the other companies fetched while the trial runs."""
+    figi = _FakeOpenFigi()
+
+    outcome = _run(universe, tmp_path, sec, figi, only={_BETA})
+
+    # Beta's own report, and Zeta's, which Beta files together with Zeta.
+    assert _tree(tmp_path / "sources" / "sec" / "filings") == [
+        f"{_BETA}/0001002002-16-000003.zip",
+        f"{_BETA}/0001006006-16-000006.zip",
+    ]
+    assert (outcome.chosen, outcome.downloaded) == (2, 2)
+    # The lists are brought up to date in full, and every report is listed
+    # with what is on disk for it.
+    assert (outcome.indexes_fetched, outcome.asked_of_openfigi) == (3, 9)
+    assert len(outcome.outcomes) == 9
+    assert outcome.count(FilingStatus.SAVED) == 2
+    assert outcome.count(FilingStatus.NOT_DOWNLOADED) == 7
+    assert outcome.count(FilingStatus.FAILED) == 0
+    # No folder of another company was asked for.
+    folders = {url.rsplit("/", 2)[0] for url in sec.urls if "/edgar/data/" in url}
+    assert folders == {f"{_ARCHIVES}edgar/data/1002"}
+
+    # A run without the names fetches what was left.
+    later = _run(universe, tmp_path, sec, figi)
+
+    assert later.count(FilingStatus.NOT_DOWNLOADED) == 0
+    assert later.downloaded == 6
+
+
+def test_a_number_named_that_no_company_files_under_downloads_nothing(
+    universe: Database, tmp_path: Path, sec: _FakeSec
+) -> None:
+    """Naming adds no company: only numbers the universe's companies were found under count."""
+    outcome = _run(universe, tmp_path, sec, _FakeOpenFigi(), only={"0000009999"})
+
+    assert (outcome.chosen, outcome.downloaded) == (0, 0)
+    assert not (tmp_path / "sources" / "sec" / "filings").exists()
 
 
 def test_a_limit_as_large_as_the_universe_takes_everything(

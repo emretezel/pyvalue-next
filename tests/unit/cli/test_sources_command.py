@@ -26,6 +26,19 @@ from pyvalue.sources.sec import (
     Security,
 )
 
+# The SEC's numbers of the seven companies of the proof of concept (ADR 0068).
+_TRIAL: frozenset[str] = frozenset(
+    {
+        "0001045810",  # Nvidia
+        "0000796343",  # Adobe
+        "0000789019",  # Microsoft
+        "0000320193",  # Apple
+        "0000732717",  # AT&T
+        "0000018230",  # Caterpillar
+        "0001383312",  # Broadridge
+    }
+)
+
 _REPORTS = ReportFiles(
     securities=DEFAULT_REPORTS_DIR / "sec" / "securities.csv",
     filings=DEFAULT_REPORTS_DIR / "sec" / "filings.csv",
@@ -175,15 +188,23 @@ def test_the_command_tells_the_download_the_trials_companies(
     assert main(["sources", "download"]) == 0
 
     assert seen["pages_for"] == frozenset(each.number for each in COMPANIES)
-    assert seen["pages_for"] == {
-        "0001045810",  # Nvidia
-        "0000796343",  # Adobe
-        "0000789019",  # Microsoft
-        "0000320193",  # Apple
-        "0000732717",  # AT&T
-        "0000018230",  # Caterpillar
-        "0001383312",  # Broadridge
-    }
+    assert seen["pages_for"] == _TRIAL
+    # Without the flag the run is for every company found.
+    assert seen["only"] is None
+
+
+def test_with_the_flag_the_run_is_for_the_trials_companies_alone(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The author's word of 2026-12-18: nothing of the other companies while the trial runs."""
+    seen = _stub(monkeypatch, _outcome([FilingStatus.SAVED]))
+
+    assert main(["sources", "download", "--poc-only"]) == 0
+
+    assert seen["only"] == _TRIAL
+    # Their pages are kept with the flag as without it.
+    assert seen["pages_for"] == _TRIAL
+    assert seen["limit"] is None
 
 
 def test_without_a_limit_every_company_is_downloaded(

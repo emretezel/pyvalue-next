@@ -42,6 +42,22 @@ Every zip saved from this record on is of layout 2, for every company. A zip of 
 - **`filings.csv`:** a row of status `saved` can now have a number in `documents`. Before, that column was 0 for every such row.
 - **The command prints two counts of pages**: those of filings without tagged statements, as before, and those of filings with tagged statements.
 
+## Added during the first run
+
+The first run was the ordinary command. Beside the seven companies' filings it began to save what the other companies had filed since 2026-12-08, as every run does. The author stopped that:
+
+> "It is only doing it for 7 companies correct? I don't want the universe re-downloaded"
+
+> "only care for now the 7 companies because we are working on poc"
+
+The run was stopped after 65 of the 308 filings, and one decision was added:
+
+| # | Decision |
+|---|---|
+| 8 | **The command has a flag, `--poc-only`, that keeps a run to the trial's companies.** With it the lists are still brought up to date, and filings are downloaded only under the seven numbers. What the other companies filed since the last run waits for a run without the flag. The pages of the seven are kept with the flag and without it |
+
+The download takes the numbers as a second argument (`only`), beside the one that says whose pages are kept. Six reports of other companies were saved before the run was stopped: Applied Materials, Kroger, HEICO, Nordson, General Mills and Deere. Each is a whole, valid zip of tagged data, the one a later run would have fetched, and they stay.
+
 ## Why
 
 - **Every page, because the statements are not always in the main document.** AT&T's yearly report filed on 2016-02-18 has a main document of 0.33 MB; its statements are in exhibit 13, `ex13.htm`, of 3.4 MB. Its four yearly reports filed from 2016 to 2019 are made that way; from 2020 the statements are in the main document. Telling which exhibit matters is the reader's work, and the SEC's page of documents is saved for it.

@@ -146,6 +146,8 @@ def _universe_load(arguments: argparse.Namespace) -> int:
 def _sources_download(arguments: argparse.Namespace) -> int:
     """Download the reports of the universe's companies and say what was done."""
     database = Database(arguments.db)
+    # The trial's companies (ADR 0068), by the SEC's number of each.
+    trial = frozenset(each.number for each in COMPANIES)
     # Two bars, one after the other: how many filings there are is known only
     # when the lists are in (ADR 0045).
     bars = SuccessiveBars(sys.stderr)
@@ -158,10 +160,14 @@ def _sources_download(arguments: argparse.Namespace) -> int:
             # reads the settings itself, and only once the universe is read.
             user_agent=sec_user_agent,
             limit=arguments.limit,
-            # The trial's companies (ADR 0068): every report of theirs is
-            # saved with the pages a person reads (ADR 0069). Told on every
-            # run, because a saved filing is never fetched again.
-            pages_for=frozenset(each.number for each in COMPANIES),
+            # While the work is on the trial, the author wants nothing of the
+            # other companies fetched: with the flag the run is for the
+            # trial's companies alone (ADR 0069).
+            only=trial if arguments.poc_only else None,
+            # Every report of the trial's companies is saved with the pages a
+            # person reads (ADR 0069). Told on every run, with the flag or
+            # without, because a saved filing is never fetched again.
+            pages_for=trial,
             lists_progress=bars.bar("Lists  "),
             filings_progress=bars.bar("Filings"),
         )
@@ -435,7 +441,8 @@ def build_parser() -> argparse.ArgumentParser:
             "Find each company of the universe at the SEC, list its yearly and quarterly "
             "reports filed since 2016, and save the tagged data of each one as a zip under "
             f"{DEFAULT_SOURCES_DIR}. For a report without tagged statements the company's "
-            "pages are saved too. Nothing is written to the database. How each security "
+            "pages are saved too, and for every report of the proof of concept's seven "
+            "companies. Nothing is written to the database. How each security "
             f"was found, and what is saved for each filing, is written to {DEFAULT_REPORTS_DIR}. "
             "Running it again fetches only what is missing."
         ),
@@ -449,6 +456,15 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "download the filings of N companies only, spread evenly over those found, for a "
             "trial run; the lists are still brought up to date in full"
+        ),
+    )
+    sources_download.add_argument(
+        "--poc-only",
+        action="store_true",
+        help=(
+            "download the filings of the proof of concept's seven companies only; what the "
+            "other companies filed since the last run waits for a run without this flag; the "
+            "lists are still brought up to date in full"
         ),
     )
     sources_download.set_defaults(run=_sources_download)

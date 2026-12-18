@@ -235,6 +235,7 @@ def download_sec(
     user_agent: Callable[[], str],
     *,
     limit: int | None = None,
+    only: Collection[str] | None = None,
     pages_for: Collection[str] = frozenset(),
     today: date | None = None,
     fetch: source.Fetch = source.fetch,
@@ -257,6 +258,11 @@ def download_sec(
         limit: Download the filings of this many companies only, spread
             evenly over those found. For a trial run. The lists are brought
             up to date in full all the same.
+        only: Download the filings of these SEC numbers only, ten digits
+            each: what the other companies have filed since the last run
+            is left for a run without it (ADR 0069). The lists are brought
+            up to date in full all the same. Every company found when not
+            given. With a limit, the limit is taken among these.
         pages_for: The SEC's numbers, ten digits, of the companies whose
             every report is saved with its pages, tagged statements or not
             (ADR 0069). A filing already saved is not fetched again for it:
@@ -315,7 +321,10 @@ def download_sec(
     at_sec = find_at_sec(securities, lists.filings, lists.tickers_of, lists.ticker_list, decisions)
     findings, filings_of = at_sec.findings, at_sec.filings_of
     numbers = sorted({number for each in findings for number, _ in each.numbers})
-    chosen = [filing for number in _spread(numbers, limit) for filing in filings_of.get(number, ())]
+    # The numbers this run downloads for: all that were found, or of them
+    # the ones the caller named.
+    wanted = numbers if only is None else [number for number in numbers if number in only]
+    chosen = [filing for number in _spread(wanted, limit) for filing in filings_of.get(number, ())]
 
     failures: dict[tuple[str, str], str] = {}
     downloaded = 0
