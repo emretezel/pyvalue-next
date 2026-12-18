@@ -25,3 +25,13 @@ class SavedFileChangedError(SourceError):
     something changed what is on disk, and nothing read from it can be
     trusted until the file is downloaded again.
     """
+
+
+class PageNotReadableError(SourceError):
+    """A saved page holds no text a program can read.
+
+    A PDF can draw its letters with fonts that carry no map from a drawn
+    shape to a character. A person reads such a page; a program gets noise.
+    It is told apart from a page that is broken, because the answer to it is
+    another page of the same report, not another download (ADR 0070).
+    """

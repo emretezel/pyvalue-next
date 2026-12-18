@@ -106,6 +106,59 @@ def xbrl_samples() -> Path:
     return _FIXTURES / "xbrl"
 
 
+@pytest.fixture
+def pages_samples() -> Path:
+    """Return the folder of the sample pages of a filing, ``tests/fixtures/pages``.
+
+    The pages, and the cases each holds, are described in the folder's README.
+    """
+    return _FIXTURES / "pages"
+
+
+# Builds a small PDF of one page: its lines of text -> the PDF's bytes.
+type MakePdf = Callable[[Sequence[str]], bytes]
+
+
+@pytest.fixture
+def make_pdf() -> MakePdf:
+    """Return a function that builds a one-page PDF out of lines of text.
+
+    The PDF is written by hand, so that a test says in its own words what
+    the page holds: a catalogue, one page, its text and a standard font,
+    then the table of where each object starts, which a reader needs.
+    """
+
+    def make(lines: Sequence[str]) -> bytes:
+        escaped = (
+            line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)") for line in lines
+        )
+        text = "BT /F1 12 Tf 72 720 Td 14 TL " + " ".join(f"({line}) Tj T*" for line in escaped)
+        content = (text + " ET").encode("latin-1")
+        objects: tuple[bytes, ...] = (
+            b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+            b"/Resources << /Font << /F1 5 0 R >> >> >>",
+            b"<< /Length %d >>\nstream\n%b\nendstream" % (len(content), content),
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        )
+        out = bytearray(b"%PDF-1.4\n")
+        starts: list[int] = []
+        for number, body in enumerate(objects, start=1):
+            starts.append(len(out))
+            out += b"%d 0 obj\n%b\nendobj\n" % (number, body)
+        table = len(out)
+        out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+        out += b"".join(b"%010d 00000 n \n" % start for start in starts)
+        out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+            len(objects) + 1,
+            table,
+        )
+        return bytes(out)
+
+    return make
+
+
 # Packs the sample tagged report into a saved zip: (folder, form, filed on,
 # filing number, replacements in the data file) -> the zip.
 type SaveSample = Callable[[Path, str, date, str, Mapping[bytes, bytes]], Path]

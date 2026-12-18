@@ -13,7 +13,7 @@ The agent of the proof of concept sees a company's tagged data: its statements w
 - **A line given only by a breakdown.** AT&T prints its cost of revenues as two lines, one of them tagged only by product. Caterpillar tags its debt and its interest only by business in its newer reports. All three "cannot tell" answers of Claude Opus 5.5, and both wrong answers of every state, have this one cause.
 - **What the tags do not say.** A row says "not printed" on the model's word, without the page a person would open.
 
-Since ADR 0069 the pages are saved for the trial's seven companies, 2,104 pages in 309 zips, and nothing reads them. The author asked on 2026-12-18 for tools that let the agent search them:
+Since ADR 0069 the pages are saved for the trial's seven companies, 2,109 pages in 309 zips, and nothing reads them. The author asked on 2026-12-18 for tools that let the agent search them:
 
 > "I want you to plan designing extra tools for agent model to be able to search within these reports to be able to find some figures which would ultimately be used by metrics."
 
@@ -89,9 +89,9 @@ Measured on 2026-12-18 on the saved files of the seven companies. No request was
 
 | Measure | Result |
 |---|---|
-| Pages saved | 2,104: 2,037 web pages and 67 PDFs |
-| Pages by what they are | The reports themselves, 376 web pages; exhibit 13, 4 (AT&T's yearly reports filed from 2016 to 2019, which hold the statements); certifications (exhibits 31 and 32), 1,103; contracts (exhibit 10), 329; the rest other exhibits |
-| The 67 PDFs | Each is a second copy of a report that is also a web page: 17 yearly and 50 quarterly reports, of Adobe (44) and Caterpillar (23) |
+| Pages saved for the 309 reports | 2,109: 2,042 web pages and 67 PDFs |
+| Pages by what they are | The report itself as a web page, 309, one for each report; exhibit 13, 4 (AT&T's yearly reports filed from 2016 to 2019, which hold the statements); certifications (exhibits 31 and 32), 1,103; contracts (exhibit 10), 329; other exhibits, 297; and the 67 PDFs |
+| The 67 PDFs | Each is a second copy of a report that is also a web page: 17 yearly and 50 quarterly reports, of Adobe (44) and Caterpillar (23). Found while building, the same day: 19 of them, every one Adobe filed since March 2022, hold no text a program can read, because their fonts carry no map of characters. The reader refuses those and says so (`docs/sources.md`) |
 | Text of a report's page | Between 56,000 and 532,000 characters; the middle value by company between 136,000 (Nvidia) and 238,000 (Caterpillar) |
 | A page read into lines | 0.06 to 0.26 seconds with Python's own reader of web pages, for pages of 1.7 to 6.1 MB |
 | Reports whose page carries its tags | None of those filed in 2016 to 2018; 15 of 29 filed in 2019; all 28 a year since 2020 |

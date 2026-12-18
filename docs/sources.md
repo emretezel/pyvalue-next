@@ -472,5 +472,22 @@ When the checks held, the 308 copies set aside were deleted.
 ### What is open
 
 - **Whether the trial is pinned to the reports it was scored on.** It reads whatever is saved, so a new report of one of the seven moves its newest period, as Nvidia's did. The agent's cases for Nvidia may be asked again by the next `pyvalue poc fix`; they cost between USD 0.01 and USD 0.27 in the five runs so far.
-- **Who reads the pages.** Nothing does yet (ADR 0069).
+- **Who reads the pages.** Since 2026-12-18 a reader in `pyvalue.sources` gives a saved page as lines of text (ADR 0070); see below.
 - **The pages of the other companies.** Not asked for.
+
+### The pages as text, read on 2026-12-18
+
+The reader of ADR 0070 was tried on the saved pages the same day. No request was made.
+
+| Measure | Result |
+|---|---|
+| The pages of the 309 reports the trial reads, by what the SEC's page of documents says they are | 2,109 in all, five of them of Nvidia's report of 2026-12-09. The report itself as a web page, 309, one for each report; the report a second time as a PDF, 67; exhibit 13, the annual report, 4 (AT&T's yearly reports filed from 2016 to 2019); certifications (exhibits 31 and 32), 1,103; contracts (exhibit 10), 329; other exhibits, 297 |
+| Text of a report's web page | Between 56,000 and 532,000 characters |
+| A web page read into lines | 0.02 to 0.34 seconds; 2,000 to 3,000 lines for a yearly report |
+| Reports whose web page carries its tags | None of those filed in 2016 to 2018; 15 of 29 filed in 2019; all 28 a year since 2020 |
+| Tags and breakdowns read from a page against the data file of the same report | 42 reports, the six newest of each company: 48,159 of 48,172 tagged amounts name a tag and breakdown the data file states. The other 13 are amounts in another currency, which the reader of a data file leaves out |
+| The 67 PDFs read with `pypdf` 7.4.1 | All open; 0.3 to 4.2 seconds each, 51 to 240 pages |
+| PDFs whose text is the report's | 48: every PDF of Caterpillar (23) and Adobe's filed until January 2022 (25). In each, every number of the web page is found in the PDF's text |
+| PDFs whose text is noise | 19: every PDF Adobe filed from 2022-03-30 on. They are made by another program than the earlier ones, and their fonts carry no map from a drawn shape to a character. The reader refuses them and says so; the same reports are saved as web pages |
+
+Reading a PDF of the second kind would need the page to be read as an image. That is not built, and nothing is lost by it for these companies: no statement is in a PDF only.

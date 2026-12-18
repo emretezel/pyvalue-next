@@ -20,7 +20,7 @@ from pyvalue.sources.xbrl.linkbase import (
     read_outlines,
     read_sections,
 )
-from pyvalue.sources.xbrl.names import OWN, qualified, vocabulary
+from pyvalue.sources.xbrl.names import OWN, breakdown_text, qualified, vocabulary
 
 __all__ = [
     "OWN",
@@ -32,6 +32,7 @@ __all__ = [
     "Section",
     "StatedTwice",
     "Sum",
+    "breakdown_text",
     "qualified",
     "read_instance",
     "read_labels",

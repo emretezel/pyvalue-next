@@ -29,7 +29,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from xml.etree import ElementTree as ET
 
 from pyvalue.sources.errors import SourceError
-from pyvalue.sources.xbrl.names import qualified, vocabulary
+from pyvalue.sources.xbrl.names import breakdown_text, qualified, vocabulary
 
 _XBRLI: str = "http://www.xbrl.org/2003/instance"
 _XBRLDI: str = "http://xbrl.org/2006/xbrldi"
@@ -216,16 +216,15 @@ def _contexts(
         if end is None or (start is not None and start >= end):
             continue
         # The breakdown may sit in the entity's segment or in the scenario.
-        members: list[str] = []
+        members: list[tuple[str, str]] = []
         for member in context.iter(f"{{{_XBRLDI}}}explicitMember"):
             axis = _name(member.get("dimension"), by_prefix, prefixes)
-            members.append(f"{axis}={_name(member.text, by_prefix, prefixes)}")
+            members.append((axis, _name(member.text, by_prefix, prefixes)))
         for member in context.iter(f"{{{_XBRLDI}}}typedMember"):
             axis = _name(member.get("dimension"), by_prefix, prefixes)
             # A typed member is a value, not a name: a date, a number, a code.
-            value = "".join(member.itertext()).strip() or "?"
-            members.append(f"{axis}={value}")
-        contexts[identity] = _Context(start, end, "|".join(sorted(members)) or None)
+            members.append((axis, "".join(member.itertext()).strip() or "?"))
+        contexts[identity] = _Context(start, end, breakdown_text(members))
     return contexts
 
 

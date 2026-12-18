@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from pyvalue.sources.errors import SourceError
+from pyvalue.sources.errors import SavedFileChangedError, SourceError
 from pyvalue.sources.sec.folder import LISTING_NAME, TAGGED_KINDS, Kind, folder_address
 from pyvalue.sources.sec.index import Filing
 from pyvalue.sources.sec.source import SOURCE_CODE, SOURCE_FOLDER
@@ -240,6 +240,31 @@ def build_package(
             entry.external_attr = 0o644 << 16
             archive.writestr(entry, body, compresslevel=_COMPRESSION_LEVEL)
     return buffer.getvalue()
+
+
+def read_checked(path: Path, archive: zipfile.ZipFile, saved: ManifestFile) -> bytes:
+    """Read one file out of a saved zip, and check it against the checksum the download wrote.
+
+    Every reader of a saved file goes through here, the reader of the tagged
+    files and the reader of the pages alike, so that a file changed on disk
+    is told the same way wherever it is met (ADR 0041, ADR 0069).
+
+    Args:
+        path: The zip, for the message.
+        archive: The zip, opened.
+        saved: What the zip's description says of the file.
+
+    Raises:
+        SavedFileChangedError: If the file is not the one the download saved.
+        KeyError: If the zip does not hold the file.
+    """
+    body = archive.read(saved.name)
+    if hashlib.sha256(body).hexdigest() != saved.sha256:
+        raise SavedFileChangedError(
+            f"{path}: {saved.name} is not the file the download saved; delete the zip and "
+            "run `pyvalue sources download` to fetch it again"
+        )
+    return body
 
 
 def _text(content: dict[str, object], key: str, where: str) -> str:

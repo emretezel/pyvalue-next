@@ -5,7 +5,7 @@ Author: Emre Tezel
 
 import pytest
 
-from pyvalue.sources.xbrl import OWN, qualified, vocabulary
+from pyvalue.sources.xbrl import OWN, breakdown_text, qualified, vocabulary
 
 
 @pytest.mark.parametrize(
@@ -42,3 +42,21 @@ def test_a_tag_is_written_with_the_standard_name_or_the_files_own_prefix() -> No
     assert qualified("http://fasb.org/us-gaap/2025", "Revenues", prefixes) == "us-gaap:Revenues"
     assert qualified("http://www.meta.example/2025", "Buybacks", prefixes) == "meta:Buybacks"
     assert qualified("http://www.other.example/2025", "Thing", prefixes) == f"{OWN}:Thing"
+
+
+def test_a_breakdown_is_written_in_the_order_of_its_names() -> None:
+    """ADR 0051, ADR 0070: a data file and a page name one part of a company one way."""
+    members = [
+        ("us-gaap:StatementClassOfStockAxis", "us-gaap:CommonClassAMember"),
+        ("srt:Axis", "x:M"),
+    ]
+
+    assert breakdown_text(members) == (
+        "srt:Axis=x:M|us-gaap:StatementClassOfStockAxis=us-gaap:CommonClassAMember"
+    )
+    assert breakdown_text(reversed(members)) == breakdown_text(members)
+
+
+def test_no_member_is_the_company_as_a_whole() -> None:
+    """A figure without a breakdown has none, not an empty one."""
+    assert breakdown_text([]) is None

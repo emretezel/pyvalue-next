@@ -26,6 +26,9 @@ dependencies = [
     # Anthropic's library, for the agent of the proof of concept (ADR 0038,
     # ADR 0068). One module imports it: pyvalue.poc.agent.model.
     "anthropic>=1.0",
+    # The text of a PDF a company filed, for the agent's page tools (ADR 0070).
+    # One module imports it: pyvalue.sources.pages.pdf.
+    "pypdf>=5.0",
 ]
 
 [project.optional-dependencies]

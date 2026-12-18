@@ -15,7 +15,7 @@ Author: Emre Tezel
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from urllib.parse import urlsplit
 
 # The hosts of the standard setters: the FASB for US accounting rules and
@@ -67,3 +67,21 @@ def qualified(namespace: str, name: str, prefixes: Mapping[str, str]) -> str:
     standard = vocabulary(namespace)
     prefix = standard if standard is not None else (prefixes.get(namespace) or OWN)
     return f"{prefix}:{name}"
+
+
+def breakdown_text(members: Iterable[tuple[str, str]]) -> str | None:
+    """Write a breakdown as pyvalue does: `axis=member`, joined by `|` in the order of their names.
+
+    A figure can be stated for a part of the company: a business, a product,
+    a class of share. Every reader of a tagged file writes that part the same
+    way, so that a figure of a data file and the same figure tagged inside a
+    web page name one breakdown (ADR 0051, ADR 0070).
+
+    Args:
+        members: Each axis with its member, both already written as pyvalue
+            writes a name.
+
+    Returns:
+        The breakdown; None for no member, which is the company as a whole.
+    """
+    return "|".join(sorted(f"{axis}={member}" for axis, member in members)) or None

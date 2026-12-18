@@ -23,7 +23,6 @@ for them; the proof of concept of ADR 0068 shows them to its agent.
 Author: Emre Tezel
 """
 
-import hashlib
 import re
 import zipfile
 from collections.abc import Mapping
@@ -32,10 +31,10 @@ from datetime import date
 from enum import StrEnum
 from pathlib import Path
 
-from pyvalue.sources.errors import SavedFileChangedError, SourceError
+from pyvalue.sources.errors import SourceError
 from pyvalue.sources.sec.folder import TAGGED_KINDS, Kind
 from pyvalue.sources.sec.index import YEARLY_FORMS
-from pyvalue.sources.sec.package import Manifest, read_manifest
+from pyvalue.sources.sec.package import Manifest, read_checked, read_manifest
 from pyvalue.sources.xbrl import (
     Instance,
     PrintedLine,
@@ -218,16 +217,9 @@ def _bodies(path: Path, manifest: Manifest) -> dict[str, bytes]:
     tagged = [each for each in manifest.files if each.kind in TAGGED_KINDS]
     try:
         with zipfile.ZipFile(path) as archive:
-            bodies = {each.name: archive.read(each.name) for each in tagged}
+            return {each.name: read_checked(path, archive, each) for each in tagged}
     except (OSError, KeyError, zipfile.BadZipFile) as failure:
         raise SourceError(f"cannot read the saved filing {where}: {failure}") from failure
-    for each in tagged:
-        if hashlib.sha256(bodies[each.name]).hexdigest() != each.sha256:
-            raise SavedFileChangedError(
-                f"{where}: {each.name} is not the file the download saved; delete the zip and "
-                "run `pyvalue sources download` to fetch it again"
-            )
-    return bodies
 
 
 def _report(path: Path, manifest: Manifest, bodies: Mapping[str, bytes]) -> SavedReport:

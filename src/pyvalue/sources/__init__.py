@@ -26,7 +26,7 @@ from pyvalue.sources.decisions.identifier import (
     packaged_identifier_decisions,
     read_identifier_decisions,
 )
-from pyvalue.sources.errors import NotAtSourceError, SourceError
+from pyvalue.sources.errors import NotAtSourceError, PageNotReadableError, SourceError
 from pyvalue.sources.sec import FilingStatus, SecDownload, download_sec
 from pyvalue.sources.store import DEFAULT_REPORTS_DIR, DEFAULT_SOURCES_DIR
 
@@ -36,6 +36,7 @@ __all__ = [
     "FilingStatus",
     "IdentifierDecision",
     "NotAtSourceError",
+    "PageNotReadableError",
     "SecDownload",
     "SourceError",
     "download_sec",
