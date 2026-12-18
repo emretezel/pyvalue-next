@@ -1,9 +1,9 @@
-"""Read the figures an XBRL instance states (ADR 0041, ADR 0051, ADR 0055).
+"""Read the facts an XBRL instance states (ADR 0041, ADR 0051, ADR 0055).
 
-An instance is the data file of a tagged report: every figure with its tag,
+An instance is the data file of a tagged report: every fact with its tag,
 its period (a context) and what it counts (a unit). This module reads the
 amounts of money and the numbers of shares, for every breakdown, and the
-cover page's text figures for the company as a whole. Which breakdowns are
+cover page's text facts for the company as a whole. Which breakdowns are
 kept as facts is the load's rule (ADR 0051); this module keeps them all.
 
 Three things are settled while reading, because they are about what the
@@ -12,7 +12,7 @@ document states and not about any rule of pyvalue:
 - An amount with a fraction is rounded to whole units, half away from zero
   (ADR 0055): an option's exercise price of 54.64 dollars is 55. They are
   counted.
-- A figure stated twice is kept once: the more exactly stated. Two equally
+- A fact stated twice is kept once: the more exactly stated. Two equally
   exact statements with two values are both left out, and listed (ADR 0041).
 - An amount too large for the database is left out and counted.
 
@@ -45,7 +45,7 @@ _CURRENCY: re.Pattern[str] = re.compile(r"[A-Z]{3}")
 # The largest whole number SQLite stores. A larger amount is a tagging error.
 _LARGEST: int = 2**63 - 1
 
-# The vocabulary of the cover page, whose text figures are kept.
+# The vocabulary of the cover page, whose text facts are kept.
 _COVER: str = "dei"
 
 
@@ -60,10 +60,10 @@ class Fact:
         end: The last day of the period, or the day of the balance.
         unit: A currency's code, or `shares`.
         value: The amount in whole units of ``unit``.
-        rounded_to: The rounding the instance states: 1000000 for a figure
+        rounded_to: The rounding the instance states: 1000000 for a fact
             given in millions, 1 for one given exactly. None where it does
             not say.
-        breakdown: The breakdown the figure is stated for,
+        breakdown: The breakdown the fact is stated for,
             `dimension=member` joined by `|` in the order of their names
             (ADR 0051). None for the company as a whole.
     """
@@ -79,7 +79,7 @@ class Fact:
 
 @dataclass(frozen=True, slots=True)
 class StatedTwice:
-    """A figure the instance states twice, equally exactly, with two values.
+    """A fact the instance states twice, equally exactly, with two values.
 
     Attributes:
         tag: The tag.
@@ -105,7 +105,7 @@ class Instance:
     Attributes:
         facts: The amounts of money and numbers of shares, each once, in the
             order of the file.
-        cover: The cover page's text figures for the company as a whole,
+        cover: The cover page's text facts for the company as a whole,
             by tag: `dei:EntityCentralIndexKey` and the like.
         entity: The identifier the contexts give the company that reports,
             the one most of them give; None where none does. At the SEC it
@@ -116,7 +116,7 @@ class Instance:
             them, as here.
         rounded: How many amounts had a fraction and were rounded.
         too_large: How many amounts were too large to keep.
-        stated_twice: The figures left out because they were stated twice
+        stated_twice: The facts left out because they were stated twice
             with two values.
     """
 
@@ -131,7 +131,7 @@ class Instance:
 
 @dataclass(frozen=True, slots=True)
 class _Context:
-    """The period and the breakdown one context gives its figures."""
+    """The period and the breakdown one context gives its facts."""
 
     start: date | None
     end: date
@@ -248,7 +248,7 @@ def _units(root: ET.Element, by_prefix: Mapping[str, str]) -> dict[str, str]:
 
 
 def _rounding(decimals: str | None) -> int | None:
-    """Return the rounding a figure's `decimals` states, as a whole number of units."""
+    """Return the rounding a fact's `decimals` states, as a whole number of units."""
     if decimals is None:
         return None
     if decimals.strip() == "INF":
@@ -257,7 +257,7 @@ def _rounding(decimals: str | None) -> int | None:
         places = int(decimals)
     except ValueError:
         return None
-    # A figure stated to the cent is rounded to whole units here, so it is
+    # A fact stated to the cent is rounded to whole units here, so it is
     # as exact as one stated in units.
     return 10 ** (-places) if places < 0 else 1
 
@@ -284,7 +284,7 @@ def read_instance(body: bytes, where: str) -> Instance:
     statements: dict[tuple[str, date | None, date, str, str | None], list[tuple[int, int | None]]]
     statements = {}
     rounded = too_large = 0
-    # The figures are the root's children; a fact inside a tuple is not
+    # The facts are the root's children; one inside a tuple is not
     # read, and the statements of a report have none.
     for element in root:
         context = contexts.get(element.get("contextRef", ""))
@@ -295,14 +295,14 @@ def read_instance(body: bytes, where: str) -> Instance:
         text = (element.text or "").strip()
         unit_ref = element.get("unitRef")
         if unit_ref is None:
-            # A text figure. Only the cover page's, for the company as a
+            # A text fact. Only the cover page's, for the company as a
             # whole, is wanted: its number at the SEC, its year end.
             if vocabulary(namespace) == _COVER and context.breakdown is None and text:
                 cover.setdefault(tag, text)
             continue
         unit = units.get(unit_ref)
         if unit is None or element.get(_NIL) == "true" or not text:
-            # Per share, a ratio, a count of something else; or a figure
+            # Per share, a ratio, a count of something else; or a fact
             # tagged and left empty, which is not a statement of zero.
             continue
         try:

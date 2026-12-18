@@ -16,7 +16,7 @@ class TaggedAmount:
     """An amount a web page tags at the place where it prints it.
 
     Reports filed since about 2020 carry their tags inside the page. The
-    number a reader sees and the figure of the data file are then one thing,
+    number a reader sees and the fact of the data file are then one thing,
     and the page says which.
 
     Attributes:

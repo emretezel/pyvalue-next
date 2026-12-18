@@ -2,7 +2,7 @@
 
 The SEC's reports are tagged in XBRL, and so are those of the European store
 of filings and of EDINET. This package reads what any of them states: the
-figures of the data file (``instance``), and which lines each section shows
+facts of the data file (``instance``), and which lines each section shows
 and which add up, in which order it prints them and under which words
 (``linkbase``). What a section is called, and which source a
 file came from, is each source's own business.

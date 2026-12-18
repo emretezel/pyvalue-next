@@ -13,7 +13,7 @@ The pyvalue database is one SQLite file, `data/pyvalue.db` by default. Its schem
 | [`source`](source.md) | A place statements are read from | ADR 0041 |
 | [`company_source`](company_source.md) | The identifier one source knows one company by | ADR 0041 |
 | [`document`](document.md) | One downloaded file of one filing | ADR 0041 |
-| [`reported_fact`](reported_fact.md) | One figure, exactly as a document states it | ADR 0041, ADR 0051 |
+| [`reported_fact`](reported_fact.md) | One fact: a number, exactly as a document states it | ADR 0041, ADR 0051 |
 | [`fiscal_year`](fiscal_year.md) | One fiscal year of a company | ADR 0052 |
 | [`statement_figure`](statement_figure.md) | One figure of a company for one period or day | ADR 0048, ADR 0052 |
 | [`share_count`](share_count.md) | One share count, as a report states it | ADR 0052 |

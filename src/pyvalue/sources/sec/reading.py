@@ -1,4 +1,4 @@
-"""Read one saved report of the SEC: its description, its figures, its statements (ADR 0055).
+"""Read one saved report of the SEC: its description, its facts, its statements (ADR 0055).
 
 The download keeps each report as a zip (``package``); this module is its
 reader. It checks every tagged file against the checksum the download wrote,
@@ -205,7 +205,7 @@ def _bodies(path: Path, manifest: Manifest) -> dict[str, bytes]:
     """Read the tagged files of a saved filing, and check each against its checksum.
 
     The pages a zip may hold are left alone: a report's pages are several
-    times the size of its tagged data, and a reader of figures never looks
+    times the size of its tagged data, and a reader of facts never looks
     at them (ADR 0069). Whoever reads a page checks that page.
 
     Raises:
@@ -223,7 +223,7 @@ def _bodies(path: Path, manifest: Manifest) -> dict[str, bytes]:
 
 
 def _report(path: Path, manifest: Manifest, bodies: Mapping[str, bytes]) -> SavedReport:
-    """Read a saved filing's figures and statements from its files."""
+    """Read a saved filing's facts and statements from its files."""
     where = str(path)
     data_files = [each for each in manifest.files if each.kind is Kind.INSTANCE]
     if len(data_files) != 1:

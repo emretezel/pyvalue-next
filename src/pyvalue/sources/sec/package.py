@@ -103,7 +103,7 @@ class Manifest:
         fetched_on: The day it was downloaded.
         folder: The address of the filing's folder at the SEC.
         with_statements: Whether a data file of the zip tags at least one
-            figure of a statement, as the download found when it read the
+            fact of a statement, as the download found when it read the
             data file. False for a cover page only, and for a zip without a
             data file: the statements of such a filing are in its pages.
         files: The files in the zip beside the description itself.
@@ -200,7 +200,7 @@ def build_package(
         listing: The SEC's listing of the filing's folder, as served.
         members: The tagged files, and the pages where they are kept, in
             the order they are to be kept.
-        with_statements: Whether a data file among them tags a figure of a
+        with_statements: Whether a data file among them tags a fact of a
             statement. The caller has read the data file to decide about
             the pages, and says here what it found.
 

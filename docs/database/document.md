@@ -14,7 +14,7 @@ For a tagged report of the SEC, the document is its data file; the schema and th
 | `source_document_id` | TEXT | | yes | Not empty. Unique together with `source_code` and `tagged` | The source's own number for the filing |
 | `tagged` | INTEGER | | yes | 0 or 1 | 1: a parser reads the file. 0: it is a document for people, which an agent reads |
 | `kind` | TEXT | | yes | `yearly` or `interim` | Whether it is a yearly report |
-| `period_end` | TEXT | | yes | A date | The last day of the period the report is for, read from the dates of its figures |
+| `period_end` | TEXT | | yes | A date | The last day of the period the report is for, read from the dates of its facts |
 | `published_on` | TEXT | | yes | A date, after `period_end` | The day the source dates the filing |
 | `address` | TEXT | | yes | Starts with `https://` | Where the file was fetched from. It never carries a key |
 | `fetched_on` | TEXT | | yes | A date | The day it was downloaded |

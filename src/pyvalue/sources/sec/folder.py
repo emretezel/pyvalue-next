@@ -4,9 +4,9 @@ The decisions are in ADR 0045, ADR 0046 and ADR 0069.
 
 The SEC keeps a filing as a folder of files: the report as a page, its
 exhibits, its images, the rendered statements, and the tagged data. The tagged
-data is always kept: the data file with every tagged figure, the company's own
+data is always kept: the data file with every tagged fact, the company's own
 schema, and four companion files that say which lines add up to which total,
-how the figures are broken down, what each tag is called, and where each line
+how the facts are broken down, what each tag is called, and where each line
 stands on a statement.
 
 Some filings have no tagged statements: no data file at all, or a data file
@@ -223,7 +223,7 @@ def pages(names: Sequence[str], accession: str) -> tuple[tuple[str, Kind], ...]:
 
 
 def carries_statements(body: bytes, where: str) -> bool:
-    """Say whether a data file tags at least one figure of a statement.
+    """Say whether a data file tags at least one fact of a statement.
 
     A data file can hold the cover page and nothing else: the company's name,
     its fiscal year, its shares. The statements of such a filing are in its
@@ -236,7 +236,7 @@ def carries_statements(body: bytes, where: str) -> bool:
 
     Raises:
         SourceError: If the file cannot be read as far as it has to be: to
-            its first figure of a statement, or to its end when it has none.
+            its first fact of a statement, or to its end when it has none.
             So a cover page that was cut off is not taken for a whole one.
     """
     try:

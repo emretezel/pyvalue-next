@@ -56,7 +56,7 @@ _FILINGS_HEADER: tuple[str, ...] = (
 class FilingStatus(StrEnum):
     """What is on disk for one report after a run."""
 
-    # A zip with a data file that tags statements: the report's figures are
+    # A zip with a data file that tags statements: the report's facts are
     # saved. The company's pages are saved with it only for a company the
     # download was told (ADR 0069).
     SAVED = "saved"

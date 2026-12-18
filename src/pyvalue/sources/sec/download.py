@@ -190,7 +190,7 @@ def _download_filing(
             # A server in trouble answers with a page of text under any name.
             raise SourceError(f"{folder}{name} is not the {kind.value} file its name says it is")
         members.append(Member(name=name, kind=kind, body=body))
-    # Decided on the data file itself, not on its size: one tagged figure of
+    # Decided on the data file itself, not on its size: one tagged fact of
     # a statement is enough, and a cover page has none.
     with_statements = any(
         carries_statements(each.body, folder + each.name)

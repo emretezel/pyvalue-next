@@ -72,9 +72,9 @@ def qualified(namespace: str, name: str, prefixes: Mapping[str, str]) -> str:
 def breakdown_text(members: Iterable[tuple[str, str]]) -> str | None:
     """Write a breakdown as pyvalue does: `axis=member`, joined by `|` in the order of their names.
 
-    A figure can be stated for a part of the company: a business, a product,
+    A fact can be stated for a part of the company: a business, a product,
     a class of share. Every reader of a tagged file writes that part the same
-    way, so that a figure of a data file and the same figure tagged inside a
+    way, so that a fact of a data file and the same fact tagged inside a
     web page name one breakdown (ADR 0051, ADR 0070).
 
     Args:
