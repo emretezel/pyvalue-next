@@ -54,6 +54,40 @@ The prompt and the tools are version 2: `search_pages` and `read_page` beside th
 
 The two wrong answers are the same as in every state: Caterpillar's short-term and total debt of 2025, which no check raises.
 
+### Step 3: a row may name a part of a breakdown (`claude-haiku-5-5-parts`)
+
+Prompt and tools of version 3. A tag of a row may be read for a part of the company, written `tag[axis=member]`, and such a row counts in a report only where the report states every one of its tags. A line given only by a breakdown is shown with its parts and their amounts.
+
+| | Without the pages | With the page tools | And rows by part |
+|---|---|---|---|
+| Cases worked | 20 | 20 | 20 |
+| Answered with rows code kept | 19 | 17 | 20 |
+| Answered "cannot tell" | 1 | 3 | 0 |
+| Rows code refused; no answer | 0 | 0 | 0 |
+| Rows kept; of them rows that name a part | 24; 0 | 20; 0 | 32; 10 |
+| Requests; the most in one case | 98; 12 | 108; 10 | 120; 13 |
+| Cost, USD | 0.09 | 0.10 | 0.13 |
+| Time | 7 minutes | 7.5 minutes | 8 minutes |
+| Gates that can be worked out, of 91 | 83 | 82 | 90 |
+| Against the key: right, wrong, absent, said "not printed" wrongly | 31, 2, 2, 1 | 31, 2, 3, 0 | 33, 1, 2, 0 |
+
+The three cases nobody could answer before are answered, each with rows that name parts:
+
+| Case | The rows | Read against the pages |
+|---|---|---|
+| AT&T, gross profit | Revenue less the cost lines, in three stretches of years as the tags change: three whole-company tags for 2016; from 2017 to 2021 the cost of goods and services for the equipment part and for the entertainment part, and the other cost of revenues; from 2022 the product part and the other cost of revenues | Agrees in each of the six years read: 2016 (86,596, as the report filed in 2019 states that year again), 2017 (82,736), 2018 (91,337), 2019 (97,052), 2023 (72,305) and 2025 (74,828, the key's answer) |
+| Caterpillar, interest expense | The two lines the income statement prints, "Interest expense of Financial Products" and "Interest expense excluding Financial Products", added: the company's own two tags to 2019, then the standard tags for the two parts, which change in 2020, 2021 and 2022 | Agrees in each of the four years read: 1,126 for 2018, 1,175 for 2019, 1,103 for 2020 and 943 for 2021. For 2025 it gives 1,861, the two lines together |
+| Caterpillar, total debt | Short-term borrowings and, for each of the two businesses, the long-term debt due within one year and after one year. Three rows, because the machinery business is renamed in 2024 and the short-term borrowings are given by business from 2026 | 43,330 at the end of 2025, the key's answer, which every earlier state had wrong. 45,201 on 2026-09-30, the total the report itself states in its text |
+
+- **One answer of the key that was wrong in every state is right**: Caterpillar's total debt of 2025. No check had raised it. The model mended it while it answered the case of the newest balance sheet, because its rows hold from 2022.
+- **Two answers of the key stay absent**, AT&T's cost of revenue of 2024 and 2025. The model read gross profit itself as revenue less the cost lines, and left cost of revenue without a row, although the prompt says to mend the input.
+- **One answer stays wrong**: Caterpillar's short-term debt of 2025, 5,514 where the report prints 12,634 with the long-term debt due within one year. No check raises it, and the model wrote its rows for the debt total, not for this figure.
+- **What no check raises is still not mended.** Caterpillar's total debt of 2016 to 2021 is as it was, without the debt due within one year: 31,437 at the end of 2021, where the balance sheet prints 5,404, 6,352 and 26,033, which is 37,789. The rows hold from 2022, the years the model looked at.
+- **The model chose for the author on one point.** Caterpillar's interest expense is now both lines together. Which of the two readings is meant is finding 6 below, and it is still the author's to say.
+- **No answer was refused and none ran out of requests**; the longest case took 13 of the 16 it may take. The model looked in a page in 18 of the 20 cases.
+
+So with the pages and rows by part, Claude Haiku 5.5 has 33 of the 36 answers of the key right for USD 0.13, where Claude Opus 5.5 without them had 31 for USD 1.64. What it still gets wrong are the figures no check asks about.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
