@@ -688,9 +688,17 @@ def test_every_figure_the_trial_loads_or_a_gate_reads_has_its_meaning() -> None:
 
 def test_the_system_prompt_says_how_a_row_reads_a_part_of_the_company() -> None:
     """ADR 0070: a tag with its part, every part of the line, and all of them or none."""
-    assert "A tag may be named for a part of the company" in SYSTEM
+    assert "a tag may be named for a part of the company" in SYSTEM
     assert "Name every part the line is made of" in SYSTEM
-    assert "counts in a report only where the report states every tag of the row" in SYSTEM
+    assert "A row that names a part counts only where the report states every tag" in SYSTEM
+
+
+def test_the_system_prompt_tells_parts_of_a_sum_from_lines_printed_apart() -> None:
+    """Found by a run (ADR 0070): a difference read with a line missing is no figure."""
+    assert "- read_all: the figure is all the tags named, together." in SYSTEM
+    assert "never a part of the sum" in SYSTEM
+    assert "- read_as: the figure is whichever of the tags named a report states" in SYSTEM
+    assert "is refused as read_as: give it as read_all" in SYSTEM
     assert "cannot be read by a row" not in SYSTEM
 
 

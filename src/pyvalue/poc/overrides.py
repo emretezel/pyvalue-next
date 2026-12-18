@@ -5,16 +5,23 @@ names lines of the company's own filings and holds no amount: code computes
 every amount from the tagged data, so the agent can choose a wrong line and
 cannot invent a number.
 
-There are three kinds:
+There are four kinds, two of which read the figure from tags:
 
-- ``read_as``: the figure is the sum of the tags a report states, each added
-  or taken away. One tag with weight -1 is a sign the company types
-  reversed; several are parts; a company's own tag is named like any other.
-  A tag may be named for a part of the company, where a report gives the
-  line only by a breakdown (ADR 0070): cost of equipment by product. A row
-  that names such a part counts in a report only where the report states
-  every one of its tags, so that a part left out never gives a smaller sum
-  without a word.
+- ``read_all``: the figure is the tags the row names together, each added or
+  taken away: revenue less its cost lines, the parts of a breakdown. It
+  counts in a report only where the report states every one of them, so
+  that a line left out never gives a smaller sum without a word: the figure
+  is then absent there, which a check sees (ADR 0070).
+- ``read_as``: the figure is whichever of the tags a report states, added
+  up: lines a company prints apart and that are each whole by themselves,
+  such as commercial paper and the current part of long-term debt. One tag
+  alone is such a row, and one tag with weight -1 is a sign the company
+  types reversed.
+
+  In both, a company's own tag is named like any other, and a tag may be
+  named for a part of the company, where a report gives the line only by a
+  breakdown: cost of equipment by product. A row that names a part counts
+  only where every one of its tags is stated, whichever kind it is.
 - ``not_printed``: the company states no such line, and the figure has no
   amount. A cost-of-revenue tag on a line labelled "Cost of equipment" is
   taken out this way.
@@ -83,8 +90,13 @@ class RowKind(StrEnum):
     """What a row of the agent says."""
 
     READ_AS = "read_as"
+    READ_ALL = "read_all"
     NOT_PRINTED = "not_printed"
     AS_LOADED = "as_loaded"
+
+
+# The kinds that read the figure from tags.
+_READS: frozenset[RowKind] = frozenset({RowKind.READ_AS, RowKind.READ_ALL})
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,7 +121,7 @@ class AgentRow:
 
     def __post_init__(self) -> None:
         """Refuse a row whose tags do not go with its kind, or whose days are out of order."""
-        if (self.kind is RowKind.READ_AS) != bool(self.terms):
+        if (self.kind in _READS) != bool(self.terms):
             raise PocError(
                 f"a row of {self.figure.value}: only a row that reads the figure from tags "
                 "names tags, and it names at least one"
@@ -136,14 +148,30 @@ class AgentRow:
 
     @property
     def reading(self) -> Reading:
-        """A ``read_as`` row as a way to read its figure: the sum of the tags a report states.
+        """A row that reads its figure from tags, as a way to read the figure.
 
-        A row that names a part of the company counts only where a report
-        states every one of its tags: the parts of a line are the line only
-        together (ADR 0070).
+        ``read_all``, and any row that names a part of the company, counts
+        in a report only where the report states every one of its tags.
+        ``read_as`` adds whichever of its tags a report states. The two are
+        what the plain mapping tells apart for each of its ways by how many
+        tags a report must state.
         """
-        names_a_part = any(term.breakdown is not None for term in self.terms)
-        return Reading(self.terms, len(self.terms) if names_a_part else 1)
+        every = self.kind is RowKind.READ_ALL or any(
+            term.breakdown is not None for term in self.terms
+        )
+        return Reading(self.terms, len(self.terms) if every else 1)
+
+    @property
+    def takes_a_tag_away(self) -> bool:
+        """Whether a ``read_as`` row adds some tags and takes others away.
+
+        Such a row is a difference, and a difference with one of its lines
+        missing is no figure: revenue less one cost line of three is not a
+        gross profit (``tests/regression/test_poc_row_partial_sum.py``). An
+        answer has to give it as ``read_all`` (``accept``). One tag taken
+        away alone is a sign turned, and is no difference.
+        """
+        return self.kind is RowKind.READ_AS and len({term.weight for term in self.terms}) > 1
 
 
 @dataclass(frozen=True, slots=True)

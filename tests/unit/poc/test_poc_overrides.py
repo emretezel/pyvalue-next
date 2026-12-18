@@ -240,12 +240,37 @@ def test_a_part_that_is_not_an_axis_and_a_member_is_refused(part: str) -> None:
         AgentRow(Figure.COST_OF_REVENUE, RowKind.READ_AS, (Term("us-gaap:Cost", 1, part),))
 
 
-def test_a_row_that_names_a_part_counts_only_with_every_one_of_its_tags() -> None:
-    """ADR 0070: the parts of a line are the line only together."""
+def test_a_row_says_whether_it_counts_only_with_every_one_of_its_tags() -> None:
+    """ADR 0070: parts of one sum only together; lines printed apart, whichever are there."""
     tags = (Term("us-gaap:OtherCost", 1), Term("us-gaap:Cost", 1))
     with_a_part = (Term("us-gaap:OtherCost", 1), Term("us-gaap:Cost", 1, _PRODUCT))
 
+    assert AgentRow(Figure.COST_OF_REVENUE, RowKind.READ_ALL, tags).reading == Reading(tags, 2)
     assert AgentRow(Figure.COST_OF_REVENUE, RowKind.READ_AS, tags).reading == Reading(tags, 1)
-    assert AgentRow(Figure.COST_OF_REVENUE, RowKind.READ_AS, with_a_part).reading == Reading(
-        with_a_part, 2
-    )
+    # A part of the company is a part of a line: all of them, whichever kind the row is.
+    for kind in (RowKind.READ_AS, RowKind.READ_ALL):
+        assert AgentRow(Figure.COST_OF_REVENUE, kind, with_a_part).reading == Reading(
+            with_a_part, 2
+        )
+
+
+def test_a_row_that_reads_tags_names_at_least_one_and_no_other_row_names_any() -> None:
+    """Both kinds that read tags, and the two that do not."""
+    for kind in (RowKind.READ_AS, RowKind.READ_ALL):
+        with pytest.raises(PocError, match="names at least one"):
+            AgentRow(Figure.CASH, kind)
+    for kind in (RowKind.NOT_PRINTED, RowKind.AS_LOADED):
+        with pytest.raises(PocError, match="only a row that reads the figure from tags"):
+            AgentRow(Figure.CASH, kind, (Term("us-gaap:Cash", 1),))
+
+
+def test_a_difference_is_told_apart_from_a_sum_and_from_a_sign_turned() -> None:
+    """A row that adds some tags and takes others away cannot be read with a line missing."""
+    difference = (Term("us-gaap:Revenues", 1), Term("us-gaap:Cost", -1))
+    turned = (Term("us-gaap:InterestExpense", -1),)
+    both_taken_away = (Term("us-gaap:A", -1), Term("us-gaap:B", -1))
+
+    assert AgentRow(Figure.GROSS_PROFIT, RowKind.READ_AS, difference).takes_a_tag_away
+    assert not AgentRow(Figure.GROSS_PROFIT, RowKind.READ_ALL, difference).takes_a_tag_away
+    assert not AgentRow(Figure.INTEREST_EXPENSE, RowKind.READ_AS, turned).takes_a_tag_away
+    assert not AgentRow(Figure.INTEREST_EXPENSE, RowKind.READ_AS, both_taken_away).takes_a_tag_away

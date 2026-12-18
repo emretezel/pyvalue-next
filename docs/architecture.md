@@ -234,7 +234,7 @@ with database.unit_of_work() as work:
 | Directory | Holds |
 |---|---|
 | `tests/unit/` | Tests of single functions and modules. Its tree mirrors `src/pyvalue/`: `tests/unit/db/` tests `pyvalue.db` |
-| `tests/regression/` | One test per fixed bug, marked `regression`. Empty at present: the tests it held pinned rules of the EODHD load and went with it |
+| `tests/regression/` | One test per fixed bug, marked `regression`. The tests it held before pinned rules of the EODHD load and went with it; since 2026-12-18 it holds the case of a row of the agent that gave a part of its sum |
 | `tests/integration/` | End-to-end runs on a small checked-in dataset, marked `integration` |
 | `tests/fixtures/` | Checked-in sample data: one small made-up holdings filing, with sample decisions and the output files it should give |
 | `tests/conftest.py` | Shared fixtures, such as a temporary database at the latest schema version |

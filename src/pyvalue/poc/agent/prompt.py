@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "4"
+PROMPT_VERSION: str = "5"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048).
@@ -116,23 +116,32 @@ be read.
 What an answer is
 You answer with rows. A row names lines of the company's own reports by their tags. It holds no \
 amount: code computes every amount from the tagged data. You decide which lines make a figure \
-up and with which sign; you never type an amount of your own. There are three kinds of row:
-- read_as: the figure is the sum of the tags named, each added (+) or taken away (-). One tag \
-with - is a figure the company types with the reverse sign. Several tags are parts that add up. \
-A company's own tag is named like any other. Where a report states only some of the tags, those \
-are added. A tag may be named for a part of the company: where a report gives a line only by a \
-breakdown, such as by product or by business, name the tag with that part, as a tool showed it. \
-Name every part the line is made of, and check their sum against what the page prints for the \
-company. A row that names a part counts in a report only where the report states every tag of \
-the row.
+up and with which sign; you never type an amount of your own. There are four kinds of row, two \
+of which read the figure from tags, each added (+) or taken away (-):
+- read_all: the figure is all the tags named, together. Use it wherever the tags are parts of \
+one sum: revenue less its cost lines, the two businesses of a breakdown. The row counts in a \
+report only where the report states every tag of the row: where one is missing the figure has \
+no amount there, never a part of the sum. A newer report often states an older year again \
+under other tags, so give each stretch of years its own row, and look at what try_rows gives \
+for the years on both sides of a change.
+- read_as: the figure is whichever of the tags named a report states, added up. Use it for one \
+tag, and for lines a company prints apart that are each whole by themselves, such as \
+commercial paper and the current part of long-term debt, where a year may have either or \
+both. One tag with - is a figure the company types with the reverse sign. A row that adds some \
+tags and takes others away is refused as read_as: give it as read_all.
+In both kinds a company's own tag is named like any other, and a tag may be named for a part \
+of the company: where a report gives a line only by a breakdown, such as by product or by \
+business, name the tag with that part, as a tool showed it. Name every part the line is made \
+of, and check their sum against what the page prints for the company. A row that names a part \
+counts only where the report states every tag of the row.
 - not_printed: the company prints no line with this figure's meaning. The figure then has no \
 amount, which is a true answer: an absent figure is not zero.
 - as_loaded: you looked, and the figure is right as it is loaded. Nothing changes; the row \
 records that the doubt is settled.
 A row holds for the periods that end between its days 'since' and 'until', or for every period \
 where they are empty. Companies change their tags over the years, so look at an old report and \
-a new one, and give a row the years it is true for. A row stands in the plain list's place for \
-its figure in those periods: outside them the plain list is read as before.
+a new one, and give a row the years it is true for. A row that reads tags stands in the plain \
+list's place for its figure in those periods: outside them the plain list is read as before.
 
 Where the tagged data has nothing
 Almost every figure of a statement has a tag, for the company as a whole or for a part, and a \

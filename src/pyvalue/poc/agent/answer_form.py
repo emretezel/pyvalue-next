@@ -45,14 +45,17 @@ _ROW: Mapping[str, object] = {
             "type": "string",
             "enum": [kind.value for kind in RowKind],
             "description": (
-                "read_as: the figure is the sum of the tags named. not_printed: the company "
-                "prints no line with this figure's meaning. as_loaded: you looked, and the "
-                "figure is right as it is loaded."
+                "read_all: the figure is all the tags named together, and where a report "
+                "leaves one out the figure has no amount there. read_as: the figure is "
+                "whichever of the tags a report states, added up; for one tag, or for lines "
+                "a company prints apart that are each whole by themselves. not_printed: the "
+                "company prints no line with this figure's meaning. as_loaded: you looked, "
+                "and the figure is right as it is loaded."
             ),
         },
         "tags": {
             "type": "array",
-            "description": "For read_as, the tags; empty for the other kinds.",
+            "description": "For read_all and read_as, the tags; empty for the other kinds.",
             "items": {
                 "type": "object",
                 "properties": {

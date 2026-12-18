@@ -258,7 +258,7 @@ def test_a_row_is_tried_on_top_of_the_rows_already_kept(
 # either sign, from the first year or from 2025.
 _ROWS = st.builds(
     lambda figure, kind, tags, since: AgentRow(
-        figure, kind, tuple(tags) if kind is RowKind.READ_AS else (), since
+        figure, kind, tuple(tags) if kind in (RowKind.READ_AS, RowKind.READ_ALL) else (), since
     ),
     st.sampled_from([_CAPEX_FIGURE, Figure.COST_OF_REVENUE, Figure.GROSS_PROFIT]),
     st.sampled_from(list(RowKind)),

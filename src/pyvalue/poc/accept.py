@@ -8,6 +8,9 @@ of this holds:
    statement shows: for the company as a whole, or for the part of it the
    row names (ADR 0070). A tag the agent remembers from elsewhere is refused
    before anything is loaded.
+   A row that adds some tags and takes others away has to be of the kind
+   that counts only where a report states every one of its tags
+   (``read_all``): a difference with a line missing is no figure.
 2. **The case's problems are gone.**
 3. **No problem is new** among those about what the screen reads, anywhere
    in the company and whatever figure it is about.
@@ -292,15 +295,25 @@ def try_rows(
         else f"{term.tag} has no amount for the part {term.breakdown} in any report of {name}"
         for term in unknown_tags(filings, proposed)
     )
+    # A difference that would be read with a line missing (ADR 0070).
+    not_whole = tuple(
+        f"the row of {row.figure.value} adds some tags and takes others away, so it has to "
+        f"count only where a report states every one of them: give it as "
+        f"{RowKind.READ_ALL.value}, not {RowKind.READ_AS.value}"
+        for row in proposed
+        if row.takes_a_tag_away
+    )
     not_quoted = (
         page_refusals(filings, mapping, rows, kept_amounts, proposed_amounts, pages or Pages())
         if proposed_amounts
         else ()
     )
-    if not_there or not_quoted:
+    if not_there or not_whole or not_quoted:
         # Refused before anything is loaded: a tag or a number that is not
-        # where the answer says it is.
-        return Trial(False, (*not_there, *not_quoted), (), Difference((), (), was.problems), None)
+        # where the answer says it is, or a row that could give a part of
+        # its sum.
+        before_loading = (*not_there, *not_whole, *not_quoted)
+        return Trial(False, before_loading, (), Difference((), (), was.problems), None)
 
     now = checked(filings, mapping, rows, (*kept_amounts, *proposed_amounts))
     changed = difference(was.problems, now.problems)
