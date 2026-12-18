@@ -24,6 +24,36 @@ The record below is of 2026-12-17 and of 308 reports. On 2026-12-18 two things c
 - **The pages a person reads are saved** for every report of the seven companies, in the filing's zip (ADR 0069, [`docs/sources.md`](sources.md)). An answer of the key, or a line an agent's row names, can be opened in the page: `unzip -p <zip> <page> > page.htm`.
 - **The trial reads 309 reports.** Nvidia filed a quarterly report on 2026-12-09, for the quarter that ended on 2026-10-25, and the author decided that the trial reads it. Its trailing twelve months now end on that day, so the two rows of the answer key for Nvidia's trailing twelve months, revenue and capital expenditure, were read again in the new report's page: 361,808 and 10,140 million, where they were 302,970 and 7,354 for the twelve months to 2026-07-26. The plain load gives 7,425 rows of figures and the same problems and gates as before. The plain load and the four runs of the agent score as in the table below. No model was asked for this: each run's saved rows were applied to the 309 reports.
 
+## The agent reads the pages: the runs of 2026-12-18
+
+ADR 0070 gives the agent two tools that search and read the saved pages of a report, lets a row name a part of a breakdown, and lets an answer quote a number from a page. It is built in steps, and after each one the agent was run again on Claude Haiku 5.5 at medium effort, the model the author chose to work with ("for now let us focus on Haiku"). The run to compare with is `claude-haiku-5-5` of 2026-12-17, without the pages.
+
+### Step 2: the two page tools (`claude-haiku-5-5-pages`)
+
+The prompt and the tools are version 2: `search_pages` and `read_page` beside the five tools of the trial, and a paragraph that says when to look in the page. A row is what it was: tags for the company as a whole.
+
+| | Without the pages (2026-12-17) | With the page tools |
+|---|---|---|
+| Cases worked | 20 | 20 |
+| Answered with rows code kept | 19 | 17 |
+| Answered "cannot tell" | 1 | 3 |
+| Rows code refused; no answer | 0 | 0 |
+| Rows kept | 24 | 20 |
+| Requests; the most in one case | 98; 12 | 108; 10 |
+| Cost, USD | 0.09 | 0.10 |
+| Time | 7 minutes | 7.5 minutes |
+| Gates that can be worked out, of 91 | 83 | 82 |
+| Against the key: right, wrong, absent, said "not printed" wrongly | 31, 2, 2, 1 | 31, 2, 3, 0 |
+
+- **The model used the pages in 15 of the 20 cases**: 48 searches and 8 readings of a part of a page. It asked the tagged data less often for it (38 statements where 48, 22 searches of lines where 37).
+- **The wrong answer of the earlier run is gone.** AT&T's gross profit was closed as "not printed" from 2017. With the page in front of it the model answers "cannot tell": the page prints "Cost of revenues" as two lines, "Equipment" and "Other cost of revenues", and names the first as tagged for the product part only, which no row could read at this step.
+- **The doubtful answer is gone too.** Caterpillar's interest expense was rebuilt from eight other tags as a remainder. Now the model says what Claude Opus 5.5 said: two lines, both tagged only by business in the newer reports, so no row can read them.
+- **So on the unclear cases Haiku with the pages answers as Opus did without them**, and its score against the key is Opus's: 31 right, 2 wrong, 3 absent, none closed wrongly. One gate fewer can be worked out, because the two answers that are gone had filled gates with figures nobody should trust.
+- **Four of the five "not printed" answers were given after a look in the page.** Apple's interest expense: the model searched the yearly reports of 2022 to 2026 and found the line "Interest expense (3,933) (2,931) (2,645)" in the note of the report filed in 2023, and no such line from 2024. The one given without a look is Adobe's short-term debt of 2016 and 2017.
+- **The pages show what the next two steps are for.** On Caterpillar's total debt the model writes that the newest balance sheet gives the debt lines by business only, and that "the consolidating table shows consolidated amounts (short-term 4,855; long-term 32,166)", which it could not use.
+
+The two wrong answers are the same as in every state: Caterpillar's short-term and total debt of 2025, which no check raises.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
