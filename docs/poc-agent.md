@@ -118,6 +118,52 @@ Prompt and tools of version 4. Where a report's tagged data gives a figure no am
 
 So the 33 of the run before was in part the luck of which years the model's rows covered. What holds in both runs: AT&T's gross profit of the key's year is right, Caterpillar's interest expense is answered with the two printed lines, and no case is closed wrongly.
 
+### Step 5: a row says whether it needs all its tags (`claude-haiku-5-5-v5`)
+
+Found by the run before, mended the same day. Prompt and tools of version 5: a fourth kind of row, `read_all`, counts in a report only where the report states every one of its tags, and an answer that gives a difference as `read_as` is refused. `read_as` means what it meant. Every earlier run's rows give the same figures as before, row for row: all eight runs were replayed under the old rule and the new code and compared.
+
+| | With page amounts | And `read_all` |
+|---|---|---|
+| Cases worked; answered with rows code kept | 19; 19 | 19; 19 |
+| Rows kept | 29 | 28: 9 `read_all`, 7 `read_as`, 8 "right as loaded", 4 "not printed" |
+| Rows that name a part; amounts read from a page | 7; 0 | 6; 0 |
+| Requests; the most in one case | 93; 11 | 98; 10 |
+| Cost, USD | 0.09 | 0.10 |
+| Time | 5.7 minutes | 6.4 minutes |
+| Gates that can be worked out, of 91 | 90 | 90 |
+| Against the key: right, wrong, absent, said "not printed" wrongly | 32, 2, 2, 0 | 32, 2, 2, 0 |
+
+The key cannot tell the two runs apart, because the years that were wrong are not in it. So each run was held against 19 amounts read on 2026-12-18 in the printed pages of AT&T's and Caterpillar's reports:
+
+| Figure, and the years read | Rows by part | Page amounts | `read_all` |
+|---|---|---|---|
+| AT&T, gross profit: 2016, 2017, 2018, 2019, 2023, 2025 | 6 of 6 | 4 of 6 | 6 of 6 |
+| Caterpillar, interest expense: 2018 to 2021 | 4 of 4 | 4 of 4 | 4 of 4 |
+| Caterpillar, long-term debt: 2019, 2020, 2021, 2025 | 4 of 4 | 4 of 4 | 4 of 4 |
+| Caterpillar, total debt: 2021, 2025, 2026-09-30 | 2 of 3 | 0 of 3 | 0 of 3 |
+| Caterpillar, short-term debt: 2021, 2025 | 0 of 2 | 0 of 2 | 0 of 2 |
+
+- **AT&T's gross profit is right in every year read.** The model wrote the three stretches of years as `read_all` rows, 2016 by itself this time.
+- **Caterpillar's debt is where it was.** The total is worked out from the long-term debt alone on the newest balance sheet and without the debt due within one year before it, the short-term debt is the borrowings alone, and no check asks about either. One run in three happened to mend the total from 2022.
+- **All four "not printed" answers were given after a search of the page.**
+
+### What the day shows
+
+| | Right of 36 | Closed wrongly | Gates of 91 | Cost, USD |
+|---|---|---|---|---|
+| Claude Opus 5.5, without the pages (2026-12-17) | 31 | 0 | 82 | 1.64 |
+| Claude Haiku 5.5, without the pages (2026-12-17) | 31 | 1 | 83 | 0.09 |
+| Claude Haiku 5.5 with the page tools | 31 | 0 | 82 | 0.10 |
+| With rows by part | 33 | 0 | 90 | 0.13 |
+| With page amounts | 32 | 0 | 90 | 0.09 |
+| With `read_all` | 32 | 0 | 90 | 0.10 |
+
+- **The pages make the cheap model careful.** With them Haiku stops closing a case it cannot answer, which was the reason to prefer Opus.
+- **Rows by part answer what nobody could.** Seven more gates can be worked out, and the figures behind them agree with the pages where they were read.
+- **A page amount was never needed for these seven companies.** It is built and checked by hand, and waits for a report without tags.
+- **One answer of the key moves between runs of the same model**: Caterpillar's total debt of 2025, right in one run of three. What decides it is whether the check happens to ask.
+- **What is wrong now is what no check raises.** A second reader, or a check that the debt total rests on both its parts, is the next thing the figures need (finding 4).
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -249,7 +295,7 @@ Since 2026-12-18, what the runs with the pages add to this table (see "The agent
 | # | What changed |
 |---|---|
 | 2 | With the pages, Claude Haiku 5.5 no longer closes the unclear cases: it answered them as Opus had, and with rows by part it answered them rightly. The choice of model can be looked at again on these runs |
-| 3 | Decided by the author and built (ADR 0070): a row may name a part of a breakdown. All three cases it was needed for are answered |
+| 3 | Decided by the author and built (ADR 0070): a row may name a part of a breakdown. All three cases it was needed for are answered. A row now also says whether it needs all its tags |
 | 4 | Still open, and now the main source of wrong figures: Caterpillar's short-term debt in every year and its total debt before 2022 are wrong, and no check asks about them |
 | 5 | Still open. With the pages, four of Haiku's five "not printed" answers were given after a search of the page; nothing makes the model look |
 | 6 | Still open. The run with rows by part reads both lines together, because the model chose so |
@@ -263,4 +309,4 @@ Since 2026-12-18, what the runs with the pages add to this table (see "The agent
 | Every case with its whole conversation | `data/poc/runs/<run>/answers/` |
 | Every request with its cost | `data/poc/ledger.csv` |
 | The runs of 2026-12-17 | `claude-opus-5-5`, `claude-opus-5-5-low`, `claude-sonnet-5-5`, `claude-haiku-5-5` |
-| The runs of 2026-12-18, all on Claude Haiku 5.5 | `claude-haiku-5-5-max` (maximum effort, before the pages), `claude-haiku-5-5-pages`, `claude-haiku-5-5-parts`, `claude-haiku-5-5-amounts` |
+| The runs of 2026-12-18, all on Claude Haiku 5.5 | `claude-haiku-5-5-max` (maximum effort, before the pages), `claude-haiku-5-5-pages`, `claude-haiku-5-5-parts`, `claude-haiku-5-5-amounts`, `claude-haiku-5-5-v5` |
