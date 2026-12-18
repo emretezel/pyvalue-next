@@ -413,3 +413,95 @@ def test_a_years_quarter_rows_add_up_to_the_year_the_report_prints(
         later.first_day is not None and (later.first_day - earlier.last_day).days == 1
         for earlier, later in zip(rows, rows[1:], strict=False)
     )
+
+
+# --- A line a report gives only by a breakdown (ADR 0070) ---------------------------------------
+
+_PRODUCT: str = "srt:ProductOrServiceAxis=us-gaap:ProductMember"
+_EQUIPMENT: str = "us-gaap:CostOfGoodsAndServicesSold"
+_OTHER_COST: str = "us-gaap:OtherCostOfOperatingRevenue"
+_BY_PRODUCT = AgentRow(
+    Figure.COST_OF_REVENUE,
+    RowKind.READ_AS,
+    (Term(_OTHER_COST, 1), Term(_EQUIPMENT, 1, _PRODUCT)),
+)
+
+
+def test_a_row_reads_a_line_the_reports_give_only_by_a_breakdown(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """The other cost for the whole company, and the cost of equipment by product."""
+    filings = poc_filings(
+        poc_year(
+            2025,
+            {_REVENUE: (100, 200, 300, 400), _OTHER_COST: (15, 30, 45, 60)},
+            parts={(_EQUIPMENT, _PRODUCT): (10, 20, 30, 40)},
+        )
+    )
+
+    plain = load(filings, poc_mapping)
+    loaded = load(filings, poc_mapping, [_BY_PRODUCT])
+
+    # The plain mapping reads a tag for the company as a whole, and never a part.
+    assert Figure.COST_OF_REVENUE not in plain.rows
+    assert _millions(loaded.rows[Figure.COST_OF_REVENUE]) == [25, 25, 25, 25]
+    # What is worked out from the figure follows it.
+    assert _millions(loaded.rows[Figure.GROSS_PROFIT]) == [75, 75, 75, 75]
+    row = loaded.rows[Figure.COST_OF_REVENUE][0]
+    assert row.found_as is FoundAs.SUM_OF_PARTS
+    assert {
+        (loaded.sources[fact].fact.tag, loaded.sources[fact].fact.breakdown) for fact in row.facts
+    } == {(_OTHER_COST, None), (_EQUIPMENT, _PRODUCT)}
+
+
+def test_a_row_that_names_a_part_gives_no_amount_where_a_report_leaves_a_tag_out(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A part left out never gives a smaller sum without a word: the year stays absent."""
+    filings = poc_filings(
+        [
+            # In 2024 the reports state the other cost and not the equipment's.
+            *poc_year(2024, {_REVENUE: (100, 200, 300, 400), _OTHER_COST: (15, 30, 45, 60)}),
+            *poc_year(
+                2025,
+                {_REVENUE: (100, 200, 300, 400), _OTHER_COST: (15, 30, 45, 60)},
+                parts={(_EQUIPMENT, _PRODUCT): (10, 20, 30, 40)},
+            ),
+        ]
+    )
+
+    loaded = load(filings, poc_mapping, [_BY_PRODUCT])
+
+    first, second = loaded.closed
+    assert loaded.in_year(Figure.COST_OF_REVENUE, first) is None
+    amount = loaded.in_year(Figure.COST_OF_REVENUE, second)
+    assert amount is not None
+    assert amount.value == 100 * _M
+
+
+def test_a_tag_is_read_for_the_part_named_and_no_other(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Two businesses state one tag; a row adds those it names."""
+    machines = "srt:ConsolidationItemsAxis=alph:MachinesMember"
+    finance = "srt:ConsolidationItemsAxis=alph:FinanceMember"
+    filings = poc_filings(
+        poc_year(
+            2025,
+            {_REVENUE: (100, 200, 300, 400)},
+            parts={(_INTEREST, machines): (1, 2, 3, 4), (_INTEREST, finance): (5, 10, 15, 20)},
+        )
+    )
+    one = AgentRow(Figure.INTEREST_EXPENSE, RowKind.READ_AS, (Term(_INTEREST, 1, machines),))
+    # A later report may write the company's own member under another prefix.
+    both = AgentRow(
+        Figure.INTEREST_EXPENSE,
+        RowKind.READ_AS,
+        (
+            Term(_INTEREST, 1, machines),
+            Term(_INTEREST, 1, "srt:ConsolidationItemsAxis=alpha:FinanceMember"),
+        ),
+    )
+
+    assert _millions(load(filings, poc_mapping, [one]).rows[Figure.INTEREST_EXPENSE]) == [1] * 4
+    assert _millions(load(filings, poc_mapping, [both]).rows[Figure.INTEREST_EXPENSE]) == [6] * 4

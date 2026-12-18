@@ -13,11 +13,11 @@ Author: Emre Tezel
 """
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from pyvalue.poc.mapping import tag_key
+from pyvalue.poc.mapping import breakdown_key, tag_key
 from pyvalue.sources.sec import PrintedReport, read_printed_report, saved_packages
 from pyvalue.sources.xbrl import Fact
 from pyvalue.statements.load.report_view import ReportView
@@ -59,6 +59,9 @@ type Progress = Callable[[int, int], None]
 # A report's amounts for the company as a whole, by tag and period.
 type Facts = Mapping[tuple[str, date | None, date], Fact]
 
+# A report's amounts for a part of the company, by tag, breakdown and period.
+type Parts = Mapping[tuple[str, str, date | None, date], Fact]
+
 
 @dataclass(frozen=True, slots=True)
 class Report:
@@ -75,12 +78,19 @@ class Report:
             reads are kept beside the tagged data (ADR 0069). They are not
             read with the report: a page is opened when the agent first asks
             for it (ADR 0070). None for a report that was made in memory.
+        parts: Its amounts for a part of the company, in the report's
+            currency, for the periods and days its statements show, by what
+            a tag and a breakdown are matched by (``mapping.tag_key``,
+            ``mapping.breakdown_key``) and the period. A row of the agent
+            may read a line from them that the report gives only by a
+            breakdown (ADR 0070); the plain mapping never does.
     """
 
     printed: PrintedReport
     view: ReportView
     facts: Facts
     path: Path | None = None
+    parts: Parts = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,7 +127,13 @@ def as_read(printed: PrintedReport, company: str, path: Path | None = None) -> R
             # A company that changed its prefix between two tags of one name
             # states the line once; the first in the file is kept.
             facts.setdefault((tag_key(fact.tag), fact.start, fact.end), fact)
-    return Report(printed, view, facts, path)
+    parts: dict[tuple[str, str, date | None, date], Fact] = {}
+    for fact in printed.report.instance.facts:
+        if fact.breakdown is not None and fact.unit == view.currency and view.shows(fact):
+            parts.setdefault(
+                (tag_key(fact.tag), breakdown_key(fact.breakdown), fact.start, fact.end), fact
+            )
+    return Report(printed, view, facts, path, parts)
 
 
 def read_filings(

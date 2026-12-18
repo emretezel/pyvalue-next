@@ -161,6 +161,7 @@ def test_a_row_has_no_place_for_an_amount() -> None:
         "tags",
         "tag",
         "sign",
+        "part",
         "since",
         "until",
         "answer",
@@ -312,6 +313,148 @@ def test_trying_rows_says_what_code_would_do_and_changes_nothing(desk: Desk) -> 
     assert desk.kept == ()
 
 
+# --- A line a report gives only by a breakdown (ADR 0070) ---------------------------------------
+
+_PRODUCT: str = "srt:ProductOrServiceAxis=us-gaap:ProductMember"
+_SERVICE: str = "srt:ProductOrServiceAxis=us-gaap:ServiceMember"
+_COST: str = "us-gaap:CostOfGoodsAndServicesSold"
+_OTHER_COST: str = "us-gaap:OtherCostOfOperatingRevenue"
+_FILING_2026: str = "0001001001-27-020100"
+
+
+@pytest.fixture
+def by_product(poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping) -> Desk:
+    """Return the case of Alpha's cost of revenue, one line of which is given only by product."""
+    filings = poc_filings(
+        [
+            poc_report(
+                "10-K",
+                date(2027, 2, 1),
+                {(date(2026, 1, 1), date(2026, 12, 31)): {_REVENUE: 500, _OTHER_COST: 60}},
+                parts={
+                    (date(2026, 1, 1), date(2026, 12, 31)): {
+                        _COST: {
+                            _PRODUCT: 40,
+                            _SERVICE: 15,
+                            f"{_PRODUCT}|srt:StatementGeographicalAxis=country:US": 30,
+                        },
+                    }
+                },
+                labels={_COST: "Cost of equipment", _OTHER_COST: "Other cost of sales"},
+            )
+        ]
+    )
+    state = checked(filings, poc_mapping)
+    case = next(
+        each
+        for each in cases(filings.company, state.problems)
+        if each.figure is Figure.GROSS_PROFIT
+    )
+    return Desk(filings, poc_mapping, (), case, state)
+
+
+def test_a_row_may_name_the_part_of_the_company_a_tag_is_read_for() -> None:
+    """The part as a tool showed it; an empty part, or none, is the company as a whole."""
+    rows = parse_rows(
+        {
+            "rows": [
+                {
+                    "figure": "cost_of_revenue",
+                    "kind": "read_as",
+                    "tags": [
+                        {"tag": _OTHER_COST, "sign": "+", "part": ""},
+                        {"tag": _COST, "sign": "+", "part": f" {_PRODUCT} "},
+                        {"tag": "us-gaap:Rebates", "sign": "-"},
+                    ],
+                    "since": "",
+                    "until": "",
+                }
+            ]
+        }
+    )
+
+    assert rows[0].terms == (
+        Term(_OTHER_COST, 1),
+        Term(_COST, 1, _PRODUCT),
+        Term("us-gaap:Rebates", -1),
+    )
+
+
+@pytest.mark.parametrize("part", [7, None, "not a part", "a=b c"])
+def test_a_part_that_is_no_part_is_told_back(part: object) -> None:
+    """Something else than text, or text that names no axis and member."""
+    row = _row(figure="cost_of_revenue")
+    row["tags"] = [{"tag": _COST, "sign": "+", "part": part}]
+
+    with pytest.raises(ToolError, match="part"):
+        parse_rows({"rows": [row]})
+
+
+def test_a_line_given_only_by_a_breakdown_is_shown_with_its_parts(by_product: Desk) -> None:
+    """ADR 0070: each part with its amount, under the name a row can read it by."""
+    shown = reading_tools(by_product)[SHOW_STATEMENT](
+        {"filing": _FILING_2026, "statement": "income"}
+    )
+
+    lines = shown.text.splitlines()
+    start = lines.index(f"Cost of equipment | {_COST} | (amounts only by a breakdown: its parts)")
+    assert lines[start + 1 : start + 4] == [
+        f"  part {_PRODUCT} | 40",
+        f"  part {_SERVICE} | 15",
+        # A part of a part, by country, comes after the single ones.
+        f"  part {_PRODUCT}|srt:StatementGeographicalAxis=country:US | 30",
+    ]
+    assert f"Other cost of sales | {_OTHER_COST} | 60" in lines
+
+
+def test_a_tags_history_lists_the_parts_reports_state_it_for(by_product: Desk) -> None:
+    """Where the company as a whole has no amount, the parts say what a row could read."""
+    history = reading_tools(by_product)[SHOW_HISTORY]({"name": _COST}).text
+
+    assert history.splitlines()[2:] == [
+        "fiscal year to 2026-12-31 | - |",
+        "No report gives this tag an amount for the company as a whole in a fiscal year a "
+        "statement shows.",
+        "Its parts, where a report states the tag by a breakdown; a row can read a part:",
+        "part | to 2026-12-31",
+        f"{_PRODUCT} | 40",
+        f"{_SERVICE} | 15",
+        f"{_PRODUCT}|srt:StatementGeographicalAxis=country:US | 30",
+    ]
+    # A tag stated for the company as a whole only lists no part.
+    assert "Its parts" not in reading_tools(by_product)[SHOW_HISTORY]({"name": _OTHER_COST}).text
+
+
+def test_a_search_says_where_a_line_is_given_only_by_a_breakdown(by_product: Desk) -> None:
+    """The model is sent to the tag's history for the parts."""
+    found = reading_tools(by_product)[SEARCH_LINES]({"words": "cost of equipment"}).text
+
+    assert (
+        f"Cost of equipment | {_COST} | income statement | (amounts only by a breakdown: "
+        "show_history with the tag lists its parts)"
+    ) in found
+
+
+def test_trying_a_row_that_names_parts_says_what_code_would_do(by_product: Desk) -> None:
+    """The cost of revenue is the other cost and the cost of equipment and of services."""
+    row = _row(figure="cost_of_revenue", since="")
+    row["tags"] = [
+        {"tag": _OTHER_COST, "sign": "+", "part": ""},
+        {"tag": _COST, "sign": "+", "part": _PRODUCT},
+        {"tag": _COST, "sign": "+", "part": _SERVICE},
+    ]
+
+    text = reading_tools(by_product)[TRY_ROWS]({"rows": [row]}).text
+
+    assert "Code would keep these rows." in text
+    assert "cost_of_revenue, fiscal year to 2026-12-31: - -> 115" in text
+    assert "gross_profit, fiscal year to 2026-12-31: - -> 385" in text
+
+    row["tags"] = [{"tag": _COST, "sign": "+", "part": "srt:ProductOrServiceAxis=us-gaap:Ships"}]
+    refused = reading_tools(by_product)[TRY_ROWS]({"rows": [row]}).text
+    assert f"{_COST} has no amount for the part srt:ProductOrServiceAxis=us-gaap:Ships" in refused
+
+
 def _with_pages(desk: Desk, saved_pages: Path) -> Desk:
     """Give the newest report of a desk's company the sample pages."""
     *older, newest = desk.filings.reports
@@ -392,6 +535,14 @@ def test_every_figure_the_trial_loads_or_a_gate_reads_has_its_meaning() -> None:
 
     assert (set(packaged_plain_mapping()) | read) <= set(MEANINGS)
     assert all(f"- {figure.value}: " in SYSTEM for figure in MEANINGS)
+
+
+def test_the_system_prompt_says_how_a_row_reads_a_part_of_the_company() -> None:
+    """ADR 0070: a tag with its part, every part of the line, and all of them or none."""
+    assert "A tag may be named for a part of the company" in SYSTEM
+    assert "Name every part the line is made of" in SYSTEM
+    assert "counts in a report only where the report states every tag of the row" in SYSTEM
+    assert "cannot be read by a row" not in SYSTEM
 
 
 def test_the_system_prompt_says_when_to_look_in_the_page() -> None:

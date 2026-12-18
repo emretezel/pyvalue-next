@@ -34,8 +34,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from pyvalue.db import FoundAs
-from pyvalue.poc.filings import CompanyFilings, Facts
-from pyvalue.poc.mapping import PlainMapping, Reading, tag_key
+from pyvalue.poc.filings import CompanyFilings, Report
+from pyvalue.poc.mapping import PlainMapping, Reading, Term, breakdown_key, tag_key
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.sources.xbrl import Fact
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, NEVER_NEGATIVE, Figure
@@ -261,8 +261,19 @@ def _readings(
     return () if chosen.kind is RowKind.NOT_PRINTED else (chosen.reading,)
 
 
+def _stated(report: Report, term: Term, first_day: date | None, last_day: date) -> Fact | None:
+    """Return a report's amount for one tag of a reading and one period; None where it has none.
+
+    For the company as a whole, or for the part of it the term names
+    (ADR 0070).
+    """
+    if term.breakdown is None:
+        return report.facts.get((tag_key(term.tag), first_day, last_day))
+    return report.parts.get((tag_key(term.tag), breakdown_key(term.breakdown), first_day, last_day))
+
+
 def _read(
-    facts: Facts, readings: Sequence[Reading], first_day: date | None, last_day: date
+    report: Report, readings: Sequence[Reading], first_day: date | None, last_day: date
 ) -> tuple[int, tuple[Fact, ...], FoundAs] | None:
     """Read a figure for one period of one report: the first way the report has the tags for.
 
@@ -274,7 +285,7 @@ def _read(
         found = [
             (term.weight, fact)
             for term in reading.terms
-            if (fact := facts.get((tag_key(term.tag), first_day, last_day))) is not None
+            if (fact := _stated(report, term, first_day, last_day)) is not None
         ]
         if found and len(found) >= reading.at_least:
             value = sum(weight * fact.value for weight, fact in found)
@@ -312,7 +323,7 @@ def load(filings: CompanyFilings, mapping: PlainMapping, rows: Sequence[AgentRow
             )
             for first_day, last_day in periods:
                 found = _read(
-                    report.facts, _readings(figure, last_day, mapping, rows), first_day, last_day
+                    report, _readings(figure, last_day, mapping, rows), first_day, last_day
                 )
                 if found is None:
                     continue

@@ -201,3 +201,51 @@ def test_a_row_of_the_file_that_cannot_be_meant_is_refused(
 
     with pytest.raises(PocError, match=message):
         read_rows(path)
+
+
+_PRODUCT: str = "srt:ProductOrServiceAxis=us-gaap:ProductMember"
+
+
+def test_a_tag_read_for_a_part_is_written_with_the_part_and_read_back() -> None:
+    """ADR 0070: the part stands in square brackets after its tag."""
+    terms = (
+        Term("us-gaap:OtherCostOfOperatingRevenue", 1),
+        Term("us-gaap:CostOfGoodsAndServicesSold", 1, _PRODUCT),
+        Term("alph:Rebates", -1, "srt:ConsolidationItemsAxis=alph:FinanceMember|a:B=2030"),
+    )
+    text = (
+        "+us-gaap:OtherCostOfOperatingRevenue "
+        f"+us-gaap:CostOfGoodsAndServicesSold[{_PRODUCT}] "
+        "-alph:Rebates[srt:ConsolidationItemsAxis=alph:FinanceMember|a:B=2030]"
+    )
+
+    assert tags_text(terms) == text
+    assert tags_read(text, "row 2") == terms
+
+
+@pytest.mark.parametrize(
+    "word",
+    ["+us-gaap:Cost[", "+us-gaap:Cost[]", "+us-gaap:Cost[a=b]tail", "+us-gaap:Cost[a=b][c=d]"],
+)
+def test_a_tag_whose_part_is_not_closed_is_refused(word: str) -> None:
+    """A file a person edited by hand is read as strictly as one code wrote."""
+    with pytest.raises(PocError, match="is not a tag with its sign"):
+        tags_read(word, "row 2")
+
+
+@pytest.mark.parametrize("part", ["no equals", "a=b c", "a=b]", "=b", "a=", "a=b|", "a=b||c=d"])
+def test_a_part_that_is_not_an_axis_and_a_member_is_refused(part: str) -> None:
+    """A row is written to a file and read back: what the file cannot write is no part."""
+    with pytest.raises(PocError, match="is not a part as a tool shows one"):
+        AgentRow(Figure.COST_OF_REVENUE, RowKind.READ_AS, (Term("us-gaap:Cost", 1, part),))
+
+
+def test_a_row_that_names_a_part_counts_only_with_every_one_of_its_tags() -> None:
+    """ADR 0070: the parts of a line are the line only together."""
+    tags = (Term("us-gaap:OtherCost", 1), Term("us-gaap:Cost", 1))
+    with_a_part = (Term("us-gaap:OtherCost", 1), Term("us-gaap:Cost", 1, _PRODUCT))
+
+    assert AgentRow(Figure.COST_OF_REVENUE, RowKind.READ_AS, tags).reading == Reading(tags, 1)
+    assert AgentRow(Figure.COST_OF_REVENUE, RowKind.READ_AS, with_a_part).reading == Reading(
+        with_a_part, 2
+    )

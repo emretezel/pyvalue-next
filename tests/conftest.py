@@ -364,6 +364,10 @@ _ON_CASH_FLOW: frozenset[str] = frozenset(
 # What a report prints: for each period, or day, the amount of each tag in millions.
 type Columns = Mapping[tuple[date | None, date], Mapping[str, int]]
 
+# What a report prints only by a breakdown: for each period, or day, and each
+# tag, the amount of each part of the company in millions.
+type PartColumns = Mapping[tuple[date | None, date], Mapping[str, Mapping[str, int]]]
+
 # Builds one report: (form, filed on, what its statements print) and, by
 # name, what only a note states and the label of each tag.
 type PocReport = Callable[..., Report]
@@ -431,7 +435,9 @@ def poc_report() -> PocReport:
     balance sheet, a cash-flow tag on the cash-flow statement, anything else
     on the income statement. What ``notes`` states is on no statement. A
     company's own tag stands on the cash-flow statement where ``on_cash_flow``
-    names it.
+    names it. What ``parts`` states is a line of a statement that the report
+    gives only by a breakdown: for each period and tag, the amount of each
+    part of the company (ADR 0070).
     """
 
     def build(
@@ -442,10 +448,17 @@ def poc_report() -> PocReport:
         notes: Columns | None = None,
         labels: Mapping[str, str] | None = None,
         on_cash_flow: Collection[str] = (),
+        parts: PartColumns | None = None,
     ) -> Report:
         shown = _facts(columns)
+        split = [
+            Fact(tag, start, end, "USD", amount * _MILLION, _MILLION, breakdown)
+            for (start, end), by_tag in (parts or {}).items()
+            for tag, by_part in by_tag.items()
+            for breakdown, amount in by_part.items()
+        ]
         tags: dict[StatementKind, dict[str, None]] = {}
-        for fact in shown:
+        for fact in (*shown, *split):
             tags.setdefault(_kind(fact, on_cash_flow), {})[fact.tag] = None
         statements = tuple(
             Statement(
@@ -470,7 +483,9 @@ def poc_report() -> PocReport:
             fetched_on=date(2026, 12, 7),
             address=f"https://www.sec.gov/Archives/edgar/data/1001/{filing}.xml",
             checksum=hashlib.sha256(filing.encode()).hexdigest(),
-            instance=Instance((*shown, *_facts(notes or {})), {}, POC_COMPANY.number, {}, 0, 0, ()),
+            instance=Instance(
+                (*shown, *split, *_facts(notes or {})), {}, POC_COMPANY.number, {}, 0, 0, ()
+            ),
             statements=statements,
         )
         printed = PrintedReport(
@@ -522,7 +537,8 @@ def poc_year(poc_report: PocReport) -> PocYear:
 
     Each report prints its year to date, as a cash-flow statement does: the
     quarters have to be made by subtraction. A report is filed a month after
-    its period ends.
+    its period ends. ``parts`` gives, for a tag and a part of the company,
+    the four amounts of a line the reports state only by a breakdown.
     """
 
     def build(
@@ -531,6 +547,7 @@ def poc_year(poc_report: PocReport) -> PocYear:
         *,
         balance: Mapping[str, Sequence[int]] | None = None,
         notes: Mapping[str, Sequence[int]] | None = None,
+        parts: Mapping[tuple[str, str], Sequence[int]] | None = None,
     ) -> list[Report]:
         reports: list[Report] = []
         for index, (first, last) in enumerate(_quarters(year)):
@@ -544,7 +561,10 @@ def poc_year(poc_report: PocReport) -> PocYear:
             }
             filed_on = date(year + (last.month == 12), last.month % 12 + 1, 1)
             form = "10-K" if index == 3 else "10-Q"
-            reports.append(poc_report(form, filed_on, columns, notes=in_notes))
+            split: dict[tuple[date | None, date], dict[str, dict[str, int]]] = {}
+            for (tag, breakdown), amounts in (parts or {}).items():
+                split.setdefault((first, last), {}).setdefault(tag, {})[breakdown] = amounts[index]
+            reports.append(poc_report(form, filed_on, columns, notes=in_notes, parts=split))
         return reports
 
     return build

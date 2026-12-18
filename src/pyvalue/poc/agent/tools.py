@@ -113,8 +113,16 @@ _ROW: Mapping[str, object] = {
                         "enum": ["+", "-"],
                         "description": "+ where the amount is added, - where it is taken away.",
                     },
+                    "part": {
+                        "type": "string",
+                        "description": (
+                            "Empty for the company as a whole. For a line a report gives only "
+                            "by a breakdown, the part to read, as a tool showed it, such as "
+                            "srt:ProductOrServiceAxis=us-gaap:ProductMember."
+                        ),
+                    },
                 },
-                "required": ["tag", "sign"],
+                "required": ["tag", "sign", "part"],
                 "additionalProperties": False,
             },
         },
@@ -383,12 +391,20 @@ def parse_rows(arguments: Mapping[str, object]) -> tuple[AgentRow, ...]:
         for tag in tags:
             name = tag.get("tag") if isinstance(tag, dict) else None
             sign = tag.get("sign") if isinstance(tag, dict) else None
-            if not isinstance(name, str) or ":" not in name or sign not in ("+", "-"):
+            # A row written before a tag could name a part has none.
+            part = tag.get("part", "") if isinstance(tag, dict) else None
+            if (
+                not isinstance(name, str)
+                or ":" not in name
+                or sign not in ("+", "-")
+                or not isinstance(part, str)
+            ):
                 raise ToolError(
                     "A tag is written as a tool showed it, such as us-gaap:Revenues, with the "
-                    "sign + or -."
+                    "sign + or -, and with its part where the line is given only by a "
+                    "breakdown, else an empty part."
                 )
-            terms.append(Term(name.strip(), 1 if sign == "+" else -1))
+            terms.append(Term(name.strip(), 1 if sign == "+" else -1, part.strip() or None))
         try:
             rows.append(
                 AgentRow(

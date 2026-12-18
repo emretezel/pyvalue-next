@@ -10,6 +10,11 @@ There are three kinds:
 - ``read_as``: the figure is the sum of the tags a report states, each added
   or taken away. One tag with weight -1 is a sign the company types
   reversed; several are parts; a company's own tag is named like any other.
+  A tag may be named for a part of the company, where a report gives the
+  line only by a breakdown (ADR 0070): cost of equipment by product. A row
+  that names such a part counts in a report only where the report states
+  every one of its tags, so that a part left out never gives a smaller sum
+  without a word.
 - ``not_printed``: the company states no such line, and the figure has no
   amount. A cost-of-revenue tag on a line labelled "Cost of equipment" is
   taken out this way.
@@ -26,10 +31,13 @@ the case it answers, the model that wrote it, the day, and the label and the
 report it rests on. The load reads that file and asks nobody, so the same
 files give the same figures (ADR 0049). The file is sorted, and the tags of a
 row are written with their sign: `+us-gaap:Depreciation +alph:Amortization`.
+A tag read for a part carries the part in square brackets:
+`+us-gaap:CostOfGoodsAndServicesSold[srt:ProductOrServiceAxis=us-gaap:ProductMember]`.
 
 Author: Emre Tezel
 """
 
+import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -59,6 +67,16 @@ _HEADER: tuple[str, ...] = (
     "filing",
     "reason",
 )
+
+
+# One tag of a row as the file writes it: its sign, the tag, and in square
+# brackets the part of the company it is read for, where it names one.
+_WRITTEN_TAG: re.Pattern[str] = re.compile(r"([+-])([^\s\[\]]+:[^\s\[\]]+)(?:\[([^\s\[\]]+)\])?")
+
+# A part of the company as a row may name it: an axis and a member, or
+# several joined by `|`, with no space and no bracket, which the file could
+# not write.
+_PART: re.Pattern[str] = re.compile(r"[^\s\[\]|=]+=[^\s\[\]|=]+(?:\|[^\s\[\]|=]+=[^\s\[\]|=]+)*")
 
 
 class RowKind(StrEnum):
@@ -98,6 +116,12 @@ class AgentRow:
             )
         if self.since is not None and self.until is not None and self.since > self.until:
             raise PocError(f"a row of {self.figure.value}: its first day is after its last")
+        for term in self.terms:
+            if term.breakdown is not None and _PART.fullmatch(term.breakdown) is None:
+                raise PocError(
+                    f"a row of {self.figure.value}: '{term.breakdown}' is not a part as a tool "
+                    "shows one, such as srt:ProductOrServiceAxis=us-gaap:ProductMember"
+                )
 
     @property
     def changes_reading(self) -> bool:
@@ -112,8 +136,14 @@ class AgentRow:
 
     @property
     def reading(self) -> Reading:
-        """A ``read_as`` row as a way to read its figure: the sum of the tags a report states."""
-        return Reading(self.terms, 1)
+        """A ``read_as`` row as a way to read its figure: the sum of the tags a report states.
+
+        A row that names a part of the company counts only where a report
+        states every one of its tags: the parts of a line are the line only
+        together (ADR 0070).
+        """
+        names_a_part = any(term.breakdown is not None for term in self.terms)
+        return Reading(self.terms, len(self.terms) if names_a_part else 1)
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,8 +174,12 @@ class StoredRow:
 
 
 def tags_text(terms: Sequence[Term]) -> str:
-    """Write a row's tags with their signs: `+us-gaap:Depreciation -alph:Recoveries`."""
-    return " ".join(("+" if term.weight > 0 else "-") + term.tag for term in terms)
+    """Write a row's tags with their signs: `+us-gaap:Depreciation -alph:Recoveries`.
+
+    A tag read for a part of the company carries the part in square
+    brackets: `+us-gaap:CostOfRevenue[srt:ProductOrServiceAxis=us-gaap:ProductMember]`.
+    """
+    return " ".join(("+" if term.weight > 0 else "-") + term.written for term in terms)
 
 
 def tags_read(text: str, where: str) -> tuple[Term, ...]:
@@ -156,9 +190,11 @@ def tags_read(text: str, where: str) -> tuple[Term, ...]:
     """
     terms: list[Term] = []
     for word in text.split():
-        if word[0] not in "+-" or ":" not in word[1:]:
+        read = _WRITTEN_TAG.fullmatch(word)
+        if read is None:
             raise PocError(f"{where}: '{word}' is not a tag with its sign, as in +us-gaap:Revenues")
-        terms.append(Term(word[1:], 1 if word[0] == "+" else -1))
+        sign, tag, part = read.groups()
+        terms.append(Term(tag, 1 if sign == "+" else -1, part))
     return tuple(terms)
 
 

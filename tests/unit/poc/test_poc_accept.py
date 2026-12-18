@@ -300,3 +300,69 @@ def test_a_row_that_makes_anything_worse_is_never_kept(
                 and row.covers(change.last_day)
                 for row in proposed
             )
+
+
+# --- A line the reports give only by a breakdown (ADR 0070) -------------------------------------
+
+_MACHINES: str = "srt:ConsolidationItemsAxis=alph:MachinesMember"
+_FINANCE: str = "srt:ConsolidationItemsAxis=alph:FinanceMember"
+
+
+@pytest.fixture
+def by_business(poc_year: PocYear, poc_filings: PocFilings) -> CompanyFilings:
+    """Return Alpha with its capital expenditure stated only by business from 2025."""
+    return poc_filings(
+        [
+            *poc_year(2024, {_REVENUE: (100, 200, 300, 400), _CAPEX: (5, 10, 15, 20)}),
+            *poc_year(
+                2025,
+                {_REVENUE: (100, 200, 300, 400)},
+                parts={(_CAPEX, _MACHINES): (4, 8, 12, 16), (_CAPEX, _FINANCE): (2, 4, 6, 8)},
+            ),
+        ]
+    )
+
+
+def test_a_row_that_reads_a_line_by_its_parts_is_kept(
+    by_business: CompanyFilings, poc_mapping: PlainMapping
+) -> None:
+    """The two businesses together are the company's capital expenditure."""
+    case = _case(by_business, poc_mapping, _CAPEX_FIGURE)
+    row = AgentRow(
+        _CAPEX_FIGURE,
+        RowKind.READ_AS,
+        (Term(_CAPEX, 1, _MACHINES), Term(_CAPEX, 1, _FINANCE)),
+        _FROM_2025,
+    )
+
+    trial = try_rows(by_business, poc_mapping, (), case, [row])
+
+    assert trial.kept
+    assert trial.changes == (
+        Change(_CAPEX_FIGURE, "fiscal year", date(2025, 12, 31), None, 24 * _M),
+        Change(_CAPEX_FIGURE, "newest period", date(2025, 12, 31), None, 24 * _M),
+    )
+
+
+def test_a_part_no_report_states_is_refused_before_anything_is_loaded(
+    by_business: CompanyFilings, poc_mapping: PlainMapping
+) -> None:
+    """A part the agent made up, or one of another tag, is told back by its name."""
+    case = _case(by_business, poc_mapping, _CAPEX_FIGURE)
+    made_up = "srt:ConsolidationItemsAxis=alph:ShipsMember"
+    row = AgentRow(
+        _CAPEX_FIGURE,
+        RowKind.READ_AS,
+        (Term(_CAPEX, 1, _MACHINES), Term(_CAPEX, 1, made_up), Term(_REVENUE, 1, _FINANCE)),
+        _FROM_2025,
+    )
+
+    trial = try_rows(by_business, poc_mapping, (), case, [row])
+
+    assert not trial.kept
+    assert trial.refusals == (
+        f"{_CAPEX} has no amount for the part {made_up} in any report of Alpha",
+        f"{_REVENUE} has no amount for the part {_FINANCE} in any report of Alpha",
+    )
+    assert trial.after is None
+    assert unknown_tags(by_business, [row]) == row.terms[1:]

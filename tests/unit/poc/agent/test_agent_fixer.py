@@ -8,6 +8,7 @@ Author: Emre Tezel
 """
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -297,6 +298,35 @@ def test_an_answer_comes_back_from_its_file_marked_saved_and_costing_nothing(
     assert "fiscal year to 2025-12-31 | - | no amount" in written
     assert path.parent == tmp_path / ANSWERS_FOLDER
     assert path.name.startswith("0000001001-capital_expenditure-")
+
+
+def test_a_saved_answer_keeps_the_part_a_tag_is_read_for(
+    desk: Desk, ledger: Ledger, scripted: Callable[..., _Scripted], tmp_path: Path
+) -> None:
+    """ADR 0070: a row that names a part comes back as it was; an older file has no part."""
+    part = "srt:ProductOrServiceAxis=us-gaap:ProductMember"
+    row = AgentRow(
+        Figure.COST_OF_REVENUE,
+        RowKind.READ_AS,
+        (Term("us-gaap:OtherCost", 1), Term("us-gaap:Cost", 1, part)),
+    )
+    outcome = replace(_kept(desk, ledger, scripted), rows=(row,))
+    path = tmp_path / "answer.json"
+
+    save_answer(path, outcome)
+    read = load_answer(path)
+
+    assert read is not None
+    assert read.rows == (row,)
+
+    # An answer saved before a tag could name a part says nothing of one.
+    earlier = outcome.rows[0].terms[0]
+    path.write_text(
+        path.read_text(encoding="utf-8").replace('"breakdown": null,', ""), encoding="utf-8"
+    )
+    older = load_answer(path)
+    assert older is not None
+    assert older.rows[0].terms[0] == earlier
 
 
 def test_an_answers_file_is_named_by_what_the_model_was_given(desk: Desk, tmp_path: Path) -> None:

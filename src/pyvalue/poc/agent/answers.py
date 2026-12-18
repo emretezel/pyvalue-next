@@ -72,7 +72,10 @@ def _row(row: AgentRow) -> dict[str, object]:
     return {
         "figure": row.figure.value,
         "kind": row.kind.value,
-        "tags": [{"tag": term.tag, "weight": term.weight} for term in row.terms],
+        "tags": [
+            {"tag": term.tag, "weight": term.weight, "breakdown": term.breakdown}
+            for term in row.terms
+        ],
         "since": None if row.since is None else row.since.isoformat(),
         "until": None if row.until is None else row.until.isoformat(),
     }
@@ -180,7 +183,11 @@ def load_answer(path: Path) -> Outcome | None:
                 AgentRow(
                     Figure(each["figure"]),
                     RowKind(each["kind"]),
-                    tuple(Term(str(tag["tag"]), int(tag["weight"])) for tag in each["tags"]),
+                    # An answer saved before a tag could name a part has none.
+                    tuple(
+                        Term(str(tag["tag"]), int(tag["weight"]), tag.get("breakdown"))
+                        for tag in each["tags"]
+                    ),
                     _day(each["since"]),
                     _day(each["until"]),
                 )

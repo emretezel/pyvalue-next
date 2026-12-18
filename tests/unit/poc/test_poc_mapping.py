@@ -11,6 +11,7 @@ from pyvalue.poc.errors import PocError
 from pyvalue.poc.mapping import (
     Reading,
     Term,
+    breakdown_key,
     packaged_plain_mapping,
     read_plain_mapping,
     tag_key,
@@ -119,3 +120,31 @@ def test_the_shipped_mapping_keeps_the_reviewed_order_of_short_term_debt() -> No
     assert first == Reading((Term("us-gaap:DebtCurrent", 1),), 1)
     assert parts.at_least == 1
     assert Term("us-gaap:CommercialPaper", 1) in parts.terms
+
+
+def test_a_breakdown_is_matched_whatever_prefix_a_report_gives_a_companys_own_names() -> None:
+    """ADR 0070: a company's own member, like its own tag, is matched by its name."""
+    standard = "srt:ProductOrServiceAxis=us-gaap:ProductMember"
+
+    assert breakdown_key(standard) == standard
+    assert breakdown_key("srt:ConsolidationItemsAxis=cat:FinancialProductsMember") == (
+        breakdown_key("srt:ConsolidationItemsAxis=caterpillar:FinancialProductsMember")
+    )
+    assert breakdown_key("srt:ConsolidationItemsAxis=cat:FinancialProductsMember") != (
+        breakdown_key("srt:ConsolidationItemsAxis=cat:MachineryMember")
+    )
+
+
+def test_a_breakdown_of_several_members_has_one_order_and_a_value_is_itself() -> None:
+    """Two members are one part whichever is written first; a year is a value, not a name."""
+    assert breakdown_key(
+        "us-gaap:DebtAxis=2030|srt:ProductOrServiceAxis=us-gaap:ProductMember"
+    ) == ("srt:ProductOrServiceAxis=us-gaap:ProductMember|us-gaap:DebtAxis=2030")
+
+
+def test_a_tag_read_for_a_part_is_written_with_the_part() -> None:
+    """As the row file and a message write it."""
+    assert Term("us-gaap:CostOfRevenue", 1).written == "us-gaap:CostOfRevenue"
+    assert Term("us-gaap:CostOfRevenue", 1, "srt:Axis=us-gaap:ProductMember").written == (
+        "us-gaap:CostOfRevenue[srt:Axis=us-gaap:ProductMember]"
+    )

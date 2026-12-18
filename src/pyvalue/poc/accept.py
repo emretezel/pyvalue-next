@@ -4,9 +4,10 @@ Nobody approves a row. Code tries it: the company is loaded and checked
 again with the row, and the two checks are compared. A row is kept when all
 of this holds:
 
-1. **Every tag is in the company's filings**, with an amount for the company
-   as a whole in a period a statement shows. A tag the agent remembers from
-   elsewhere is refused before anything is loaded.
+1. **Every tag is in the company's filings**, with an amount in a period a
+   statement shows: for the company as a whole, or for the part of it the
+   row names (ADR 0070). A tag the agent remembers from elsewhere is refused
+   before anything is loaded.
 2. **The case's problems are gone.**
 3. **No problem is new** among those about what the screen reads, anywhere
    in the company and whatever figure it is about.
@@ -33,7 +34,7 @@ from datetime import date
 from pyvalue.poc.cases import Case, Difference, difference
 from pyvalue.poc.checks import Problem
 from pyvalue.poc.filings import CompanyFilings
-from pyvalue.poc.mapping import PlainMapping, tag_key
+from pyvalue.poc.mapping import PlainMapping, Term, breakdown_key, tag_key
 from pyvalue.poc.output import Checked
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.pipeline import checked
@@ -86,19 +87,23 @@ class Trial:
     after: Checked | None
 
 
-def unknown_tags(filings: CompanyFilings, rows: Sequence[AgentRow]) -> tuple[str, ...]:
+def unknown_tags(filings: CompanyFilings, rows: Sequence[AgentRow]) -> tuple[Term, ...]:
     """Return the tags of some rows that no report of the company gives an amount for.
 
-    An amount counts where it is for the company as a whole, in the report's
-    currency, in a period or on a day a statement shows: what the load can
-    read (``filings.Report.facts``).
+    An amount counts where it is in the report's currency, in a period or
+    on a day a statement shows, and for what the row reads the tag for: the
+    company as a whole (``filings.Report.facts``), or the part of it the row
+    names (``filings.Report.parts``).
     """
-    stated = {key for report in filings.reports for key, _, _ in report.facts}
-    return tuple(
-        dict.fromkeys(
-            term.tag for row in rows for term in row.terms if tag_key(term.tag) not in stated
-        )
-    )
+    whole = {key for report in filings.reports for key, _, _ in report.facts}
+    parts = {(key, part) for report in filings.reports for key, part, _, _ in report.parts}
+
+    def known(term: Term) -> bool:
+        if term.breakdown is None:
+            return tag_key(term.tag) in whole
+        return (tag_key(term.tag), breakdown_key(term.breakdown)) in parts
+
+    return tuple(dict.fromkeys(term for row in rows for term in row.terms if not known(term)))
 
 
 def _amounts(state: Checked) -> dict[tuple[Figure, str, date], int]:
@@ -148,8 +153,10 @@ def try_rows(
     if unknown:
         name = filings.company.name
         not_there = tuple(
-            f"{tag} has no amount for the company as a whole in any report of {name}"
-            for tag in unknown
+            f"{term.tag} has no amount for the company as a whole in any report of {name}"
+            if term.breakdown is None
+            else f"{term.tag} has no amount for the part {term.breakdown} in any report of {name}"
+            for term in unknown
         )
         return Trial(False, not_there, (), Difference((), (), was.problems), None)
 

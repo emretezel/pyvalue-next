@@ -62,6 +62,27 @@ def tag_key(tag: str) -> str:
     return tag if name is None else _OWN + name
 
 
+def breakdown_key(breakdown: str) -> str:
+    """Return what a breakdown is matched by: each of its names as ``tag_key`` gives it.
+
+    A breakdown names an axis and a member, `srt:ProductOrServiceAxis=
+    us-gaap:ProductMember`, or several joined by `|`. A company's own axis
+    or member is matched by its name, whatever prefix a report gives it, as
+    its own tags are. A member that is a value and no name, such as a year,
+    is itself.
+    """
+
+    def key(name: str) -> str:
+        return tag_key(name) if ":" in name else name
+
+    return "|".join(
+        sorted(
+            f"{key(axis)}={key(member)}"
+            for axis, _, member in (each.partition("=") for each in breakdown.split("|"))
+        )
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class Term:
     """One tag of a way to read a figure.
@@ -69,10 +90,21 @@ class Term:
     Attributes:
         tag: The tag, as a report writes it.
         weight: 1 where its amount is added, -1 where it is taken away.
+        breakdown: The part of the company the tag is read for, where a
+            report gives the line only by a breakdown: by product, by
+            business (ADR 0070). Written as a report's data file gives it,
+            `srt:ProductOrServiceAxis=us-gaap:ProductMember`. None for the
+            company as a whole, which is what the plain mapping reads.
     """
 
     tag: str
     weight: int
+    breakdown: str | None = None
+
+    @property
+    def written(self) -> str:
+        """The tag with its part, as a file and a message write it: `us-gaap:X[axis=member]`."""
+        return self.tag if self.breakdown is None else f"{self.tag}[{self.breakdown}]"
 
 
 @dataclass(frozen=True, slots=True)

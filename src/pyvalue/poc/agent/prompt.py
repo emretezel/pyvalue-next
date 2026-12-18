@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "2"
+PROMPT_VERSION: str = "3"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048).
@@ -119,7 +119,11 @@ amount: code computes every amount from the tagged data. There are three kinds o
 - read_as: the figure is the sum of the tags named, each added (+) or taken away (-). One tag \
 with - is a figure the company types with the reverse sign. Several tags are parts that add up. \
 A company's own tag is named like any other. Where a report states only some of the tags, those \
-are added.
+are added. A tag may be named for a part of the company: where a report gives a line only by a \
+breakdown, such as by product or by business, name the tag with that part, as a tool showed it. \
+Name every part the line is made of, and check their sum against what the page prints for the \
+company. A row that names a part counts in a report only where the report states every tag of \
+the row.
 - not_printed: the company prints no line with this figure's meaning. The figure then has no \
 amount, which is a true answer: an absent figure is not zero.
 - as_loaded: you looked, and the figure is right as it is loaded. Nothing changes; the row \
@@ -141,13 +145,14 @@ has.
 shows the words in brackets after a label, the lines above and below, and the notes.
 A page of a report filed since about 2020 names the tag of each amount, so a line you find \
 there tells you the tag a row can name, and whether the amount is for a part of the company \
-only. An older page has no tags: find the line's tag with show_statement or search_lines.
+only: what stands after "only for" is the part a row names. An older page has no tags: find the \
+line's tag with show_statement or search_lines.
 
 How an answer is judged
 Nobody approves a row. Code loads and checks the company again with your rows, and keeps them \
 only when all of this holds:
-1. Every tag has an amount for the company as a whole in some report. A line stated only by a \
-breakdown, such as by business, cannot be read by a row.
+1. Every tag has an amount in some report: for the company as a whole or, where you name a \
+part, for that part.
 2. The problems of the case are gone. not_printed settles a figure that is absent; as_loaded \
 settles a doubt (off_statement, comes_and_goes, far_off); neither settles an amount that is \
 impossible or does not add up.

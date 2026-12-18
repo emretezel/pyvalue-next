@@ -12,6 +12,10 @@ both come from here, never from what a model remembers of a company.
 - ``history``: one figure, or one tag, by fiscal year and by quarter, with
   what each amount rests on.
 
+**A line given only by a breakdown is shown with its parts** (ADR 0070): the
+amount for each product or business the report states it for, under the
+name a row can read the part by.
+
 **Amounts are shown as tagged**, in millions. A tag has a sign of its own: a
 payment is a positive amount under a payments tag, though the statement
 prints it in brackets. Where the report asks for a label that shows the
@@ -39,6 +43,13 @@ _MILLION: int = 1_000_000
 # The most lines a search gives back, and the most fiscal years a history shows.
 MOST_LINES: int = 40
 MOST_YEARS: int = 11
+
+# The most parts of one line a statement shows, and the most a tag's history
+# shows, with the fiscal years it shows them for. A tag such as revenue is
+# stated for dozens of parts in the notes.
+MOST_PARTS: int = 8
+MOST_PARTS_IN_HISTORY: int = 12
+PART_YEARS: int = 4
 
 # How many days a period may have to count as a fiscal year, and as a quarter.
 _YEAR_DAYS: tuple[int, int] = (350, 380)
@@ -126,11 +137,6 @@ def statement(report: Report, kind: StatementKind) -> str:
         if kind is StatementKind.BALANCE_SHEET
         else sorted(view.flow_periods, key=lambda period: (period[1], period[0]), reverse=True)
     )
-    split = {
-        (fact.tag, fact.start, fact.end)
-        for fact in saved.instance.facts
-        if fact.breakdown is not None and fact.unit == view.currency
-    }
     out = [
         f"{words.capitalize()} of {saved.form} {saved.filing}, filed {saved.filed_on.isoformat()}. "
         f"Amounts as tagged, in millions of {view.currency}.",
@@ -146,9 +152,21 @@ def statement(report: Report, kind: StatementKind) -> str:
             label = label_of(report, line.tag, line.label)
             indent = "  " * max(line.depth - 1, 0)
             if all(fact is None for fact in facts):
-                only_split = any((line.tag, start, end) in split for start, end in columns)
-                note = " | (amounts only by a breakdown)" if only_split else ""
-                out.append(f"{indent}{label} | {line.tag}{note}")
+                parts = _parts(report, line.tag, columns)
+                if not parts:
+                    out.append(f"{indent}{label} | {line.tag}")
+                    continue
+                out.append(
+                    f"{indent}{label} | {line.tag} | (amounts only by a breakdown: its parts)"
+                )
+                for breakdown, amounts in parts[:MOST_PARTS]:
+                    by_column = " | ".join(millions(amounts.get(column)) for column in columns)
+                    out.append(f"{indent}  part {breakdown} | {by_column}")
+                if len(parts) > MOST_PARTS:
+                    out.append(
+                        f"{indent}  and {len(parts) - MOST_PARTS} more parts: show_history with "
+                        "the tag lists them"
+                    )
                 continue
             shown = " | ".join(millions(None if fact is None else fact.value) for fact in facts)
             reverse = " (shown with the reverse sign)" if "negated" in (line.label or "") else ""
@@ -162,6 +180,34 @@ def statement(report: Report, kind: StatementKind) -> str:
             out.append("Sums the report states:")
             out.extend(f"  {total} = {' '.join(parts)}" for total, parts in totals.items())
     return "\n".join(out)
+
+
+def _fewest_axes_first(breakdown: str) -> tuple[int, str]:
+    """Order parts: a product or a business before a product of a business, then by name."""
+    return (breakdown.count("|"), breakdown)
+
+
+def _parts(
+    report: Report, tag: str, columns: Sequence[tuple[date | None, date]]
+) -> list[tuple[str, dict[tuple[date | None, date], int]]]:
+    """Return the parts a report states a tag for, each with its amounts by column.
+
+    Args:
+        report: The report.
+        tag: The tag, as this report writes it.
+        columns: The periods and days to look at.
+
+    Returns:
+        Each breakdown, as the report's data file writes it, with its
+        amount for each column it has one for; a single product or business
+        before a combination.
+    """
+    wanted = set(columns)
+    found: dict[str, dict[tuple[date | None, date], int]] = {}
+    for fact in report.parts.values():
+        if fact.tag == tag and fact.breakdown is not None and (fact.start, fact.end) in wanted:
+            found.setdefault(fact.breakdown, {})[(fact.start, fact.end)] = fact.value
+    return sorted(found.items(), key=lambda each: _fewest_axes_first(each[0]))
 
 
 @dataclass(slots=True)
@@ -217,7 +263,7 @@ def lines(filings: CompanyFilings, words: str) -> str:
     for line in ordered[:MOST_LINES]:
         where = ", ".join(sorted(_STATEMENT_WORDS[kind] for kind in line.shown_on)) or "a note only"
         if line.only_split:
-            amounts = "(amounts only by a breakdown: no row can read it)"
+            amounts = "(amounts only by a breakdown: show_history with the tag lists its parts)"
         else:
             newest = sorted(line.years.items(), reverse=True)[:4]
             amounts = ", ".join(f"{day}: {millions(value)}" for day, value in newest) or "-"
@@ -307,7 +353,49 @@ def tag_history(filings: CompanyFilings, loaded: Loaded, tag: str) -> str:
             "No report gives this tag an amount for the company as a whole in a fiscal year a "
             "statement shows."
         )
+    out.extend(_parts_by_year(filings, loaded, key))
     return "\n".join(out)
+
+
+def _parts_by_year(filings: CompanyFilings, loaded: Loaded, key: str) -> list[str]:
+    """Write the parts reports state a tag for, with their amounts in the newest fiscal years.
+
+    Args:
+        filings: The company and its reports.
+        loaded: The company's figures, for its fiscal years.
+        key: What the tag is matched by (``mapping.tag_key``).
+
+    Returns:
+        The lines to show; none where no report states the tag for a part.
+    """
+    years = [year for year in loaded.closed[-PART_YEARS:] if year.last_day is not None]
+    # Each part by what it is matched by, under the name the newest report
+    # gives it, with its amount for each year from the newest report that
+    # states it.
+    parts: dict[str, tuple[str, dict[date, int]]] = {}
+    for report in reversed(filings.reports):
+        for (tag, part, start, end), fact in report.parts.items():
+            if tag != key or fact.breakdown is None:
+                continue
+            for year in years:
+                if end == year.last_day and start in (None, year.first_day):
+                    name, by_year = parts.setdefault(part, (fact.breakdown, {}))
+                    by_year.setdefault(end, fact.value)
+    if not parts:
+        return []
+    ordered = sorted(parts.values(), key=lambda each: _fewest_axes_first(each[0]))
+    out = [
+        "Its parts, where a report states the tag by a breakdown; a row can read a part:",
+        "part | " + " | ".join(f"to {year.last_day}" for year in years),
+    ]
+    for name, by_year in ordered[:MOST_PARTS_IN_HISTORY]:
+        amounts = " | ".join(
+            millions(by_year.get(year.last_day)) for year in years if year.last_day is not None
+        )
+        out.append(f"{name} | {amounts}")
+    if len(ordered) > MOST_PARTS_IN_HISTORY:
+        out.append(f"and {len(ordered) - MOST_PARTS_IN_HISTORY} more parts")
+    return out
 
 
 def problem_text(problem: Problem) -> str:
