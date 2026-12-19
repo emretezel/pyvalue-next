@@ -21,10 +21,10 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "5"
+PROMPT_VERSION: str = "6"
 
 # The figures the trial loads, each with its one meaning, in the words of
-# ``docs/metric-inputs.md`` (ADR 0048).
+# ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071).
 MEANINGS: Mapping[Figure, str] = {
     Figure.REVENUE: "Sales to customers, after returns and sales taxes.",
     Figure.COST_OF_REVENUE: (
@@ -45,9 +45,13 @@ MEANINGS: Mapping[Figure, str] = {
         "interest expense."
     ),
     Figure.INTEREST_EXPENSE: "Interest charged on debt in the period. A positive amount.",
+    # The trial's meaning since ADR 0071. ADR 0056 keeps a wider line out, for
+    # the statements load; the plain mapping reads one, and a meaning that
+    # said "never" would have the agent undo its rows.
     Figure.INTEREST_INCOME: (
-        "Interest earned on cash and investments. Never a wider line that also holds "
-        "dividends, gains or other income."
+        "Interest earned on cash and investments. Where a company prints no interest line "
+        "of its own, the wider line it prints instead, such as investment income or "
+        "interest and other income."
     ),
     Figure.NET_INTEREST_EXPENSE: (
         "Interest expense less interest income, where the company prints only the net figure "

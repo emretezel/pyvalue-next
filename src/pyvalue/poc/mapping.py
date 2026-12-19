@@ -1,4 +1,4 @@
-"""The plain mapping: which tags a figure is read from (ADR 0068).
+"""The plain mapping: which tags a figure is read from (ADR 0068, ADR 0071).
 
 ``mapping.csv`` beside this reader holds one idea: a figure is read from one
 tag, or is the sum of several, in an order of preference. Its columns:
@@ -6,8 +6,10 @@ tag, or is the sum of several, in an order of preference. Its columns:
 - figure: one of pyvalue's figures (``pyvalue.statements.figures``).
 - order: among a figure's ways of being read, which is tried first. Rows
   with one figure and one order are one way: their tags are added up.
-- tag: the tag with its vocabulary, `us-gaap:Revenues`.
-- weight: 1 where the tag's amount is added, -1 where it is taken away.
+- tag: the tag with its vocabulary, `us-gaap:Revenues`. A minus before it
+  takes its amount away, as ``rows.csv`` writes a tag of the agent's row:
+  `-us-gaap:InterestIncomeExpenseNet` reads "Interest income (expense),
+  net" of -30 as a net interest expense of 30.
 - at_least: how many of the way's tags a report must state for the sum to
   count. The current part of long-term debt and commercial paper are both
   short-term debt, and a company may print either or both: 1. Depreciation
@@ -16,18 +18,24 @@ tag, or is the sum of several, in an order of preference. Its columns:
 
 The file was seeded on 2026-12-17 from the rows the author reviewed for the
 statements load (ADR 0056): the standard US rows of the figures the trial
-loads that state a figure or are a part of it. Left out on purpose:
+loads. Since 2026-12-19 it leaves out as little as it can (ADR 0071): a tag
+that states a figure at most companies is in the file also where it is wrong
+at some, and what is wrong is for the check to raise and the agent to mend.
+So the file holds the tags the reviewed mapping reads only on a statement
+(`LongTermDebt`, the restricted-cash total, the net-interest lines, the debt
+totals), and wider income lines as interest income, which ADR 0056 keeps
+out. Where a tag stands is not said here: the load reads every way from the
+lines of the figure's own statement first (``load``).
 
-- a company's own rows and sign rows: one company's reading is what the
-  agent is tried on;
-- the rows that count only where a statement shows the line (net interest
-  expense, the debt totals, cash with restricted cash): without that
-  condition they would give a wrong amount silently, and an absent figure is
-  one the check sees;
-- the row of a line beside another (ADR 0062).
+Still not in the file:
 
-So the trial reads no net interest expense and no stated total of debt until
-a row of the agent says where a company prints them.
+- a company's own tags, and a line a report gives only by a breakdown: a
+  row holds for every company, and cannot name a part of one. A row of the
+  agent does (``overrides``);
+- the reviewed mapping's sign rows and its row of a line beside another
+  (ADR 0062): the first is one company's typing error, the second needs the
+  report's own sums, which the plain load does not read;
+- the figures no gate of the screen reads.
 
 A company's own tag is matched by its name, whatever prefix a report gives
 it: a company's prefix can change over the years (``tag_key``).
@@ -45,7 +53,10 @@ from pyvalue.poc.errors import PocError
 from pyvalue.statements.decisions.mapping import own_name
 from pyvalue.statements.figures import SHARE_COUNTS, Figure
 
-_HEADER: tuple[str, ...] = ("figure", "order", "tag", "weight", "at_least")
+_HEADER: tuple[str, ...] = ("figure", "order", "tag", "at_least")
+
+# What stands before a tag whose amount is taken away.
+_TAKEN_AWAY: str = "-"
 
 # How a company's own tag is written once its prefix is taken away.
 _OWN: str = "own:"
@@ -124,15 +135,12 @@ class Reading:
 type PlainMapping = Mapping[Figure, tuple[Reading, ...]]
 
 
-def _whole(text: str, where: str, column: str, allowed: tuple[int, ...] | None = None) -> int:
-    """Read a whole number of a cell, one of a few where only those make sense."""
+def _whole(text: str, where: str, column: str) -> int:
+    """Read a whole number of a cell."""
     try:
-        number = int(text)
+        return int(text)
     except ValueError:
         raise PocError(f"{where}: {column} must be a whole number") from None
-    if allowed is not None and number not in allowed:
-        raise PocError(f"{where}: {column} must be one of {', '.join(map(str, allowed))}")
-    return number
 
 
 def read_plain_mapping(path: Path) -> PlainMapping:
@@ -145,7 +153,7 @@ def read_plain_mapping(path: Path) -> PlainMapping:
     ways: dict[Figure, dict[int, list[Term]]] = {}
     needed: dict[tuple[Figure, int], int] = {}
     for where, cells in read_csv(path, _HEADER, PocError, "the plain mapping"):
-        name, order_text, tag, weight_text, at_least_text = (cell.strip() for cell in cells)
+        name, order_text, written, at_least_text = (cell.strip() for cell in cells)
         try:
             figure = Figure(name)
         except ValueError:
@@ -153,12 +161,15 @@ def read_plain_mapping(path: Path) -> PlainMapping:
         if figure in SHARE_COUNTS:
             raise PocError(f"{where}: a share count is not read by the trial")
         order = _whole(order_text, where, "order")
-        weight = _whole(weight_text, where, "weight", (1, -1))
         at_least = _whole(at_least_text, where, "at_least")
         if order < 1 or at_least < 1:
             raise PocError(f"{where}: order and at_least must be at least 1")
-        if ":" not in tag:
-            raise PocError(f"{where}: '{tag}' is not a tag with its vocabulary")
+        # A tag is added; with a minus before it, it is taken away.
+        weight = -1 if written.startswith(_TAKEN_AWAY) else 1
+        tag = written.removeprefix(_TAKEN_AWAY)
+        # A vocabulary begins with a letter: a plus, or a second minus, is no tag.
+        if ":" not in tag or not tag[0].isalpha():
+            raise PocError(f"{where}: '{written}' is not a tag with its vocabulary")
         terms = ways.setdefault(figure, {}).setdefault(order, [])
         if any(tag_key(each.tag) == tag_key(tag) for each in terms):
             raise PocError(f"{where}: {tag} is named twice in one way of reading {name}")

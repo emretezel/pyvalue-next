@@ -20,7 +20,7 @@ from pyvalue.poc.screen import needs
 from pyvalue.statements.figures import Figure
 from pyvalue.statements.rules import RULES, SECOND_WAYS
 
-_HEADER: str = "figure,order,tag,weight,at_least\n"
+_HEADER: str = "figure,order,tag,at_least\n"
 
 
 def _file(tmp_path: Path, rows: str) -> Path:
@@ -35,10 +35,10 @@ def test_a_figure_is_read_from_one_tag_or_the_sum_of_several_in_an_order(tmp_pat
     mapping = read_plain_mapping(
         _file(
             tmp_path,
-            "depreciation_amortization,2,us-gaap:Depreciation,1,2\n"
-            "depreciation_amortization,2,us-gaap:AmortizationOfIntangibleAssets,1,2\n"
-            "depreciation_amortization,1,us-gaap:DepreciationDepletionAndAmortization,1,1\n"
-            "revenue,1,us-gaap:Revenues,1,1\n",
+            "depreciation_amortization,2,us-gaap:Depreciation,2\n"
+            "depreciation_amortization,2,us-gaap:AmortizationOfIntangibleAssets,2\n"
+            "depreciation_amortization,1,us-gaap:DepreciationDepletionAndAmortization,1\n"
+            "revenue,1,us-gaap:Revenues,1\n",
         )
     )
 
@@ -51,29 +51,38 @@ def test_a_figure_is_read_from_one_tag_or_the_sum_of_several_in_an_order(tmp_pat
     )
 
 
-def test_a_tag_may_be_taken_away(tmp_path: Path) -> None:
-    """Net interest income is the reverse of net interest expense."""
+def test_a_tag_with_a_minus_before_it_is_taken_away(tmp_path: Path) -> None:
+    """Net interest income is the reverse of net interest expense; a tag alone is added."""
     mapping = read_plain_mapping(
-        _file(tmp_path, "net_interest_expense,1,us-gaap:InterestIncomeExpenseNet,-1,1\n")
+        _file(
+            tmp_path,
+            "net_interest_expense,1,-us-gaap:InterestIncomeExpenseNet,1\n"
+            "interest_expense,1,us-gaap:InterestExpense,1\n",
+        )
     )
 
     assert mapping[Figure.NET_INTEREST_EXPENSE][0].terms == (
         Term("us-gaap:InterestIncomeExpenseNet", -1),
     )
+    assert mapping[Figure.INTEREST_EXPENSE][0].terms == (Term("us-gaap:InterestExpense", 1),)
 
 
 @pytest.mark.parametrize(
     ("rows", "message"),
     [
-        ("sales,1,us-gaap:Revenues,1,1\n", "'sales' is not a figure"),
-        ("shares_outstanding,1,dei:Shares,1,1\n", "a share count is not read"),
-        ("revenue,first,us-gaap:Revenues,1,1\n", "order must be a whole number"),
-        ("revenue,0,us-gaap:Revenues,1,1\n", "must be at least 1"),
-        ("revenue,1,us-gaap:Revenues,2,1\n", "weight must be one of 1, -1"),
-        ("revenue,1,Revenues,1,1\n", "is not a tag with its vocabulary"),
-        ("revenue,1,us-gaap:Revenues,1,2\n", "asks for 2 tags and names 1"),
+        ("sales,1,us-gaap:Revenues,1\n", "'sales' is not a figure"),
+        ("shares_outstanding,1,dei:Shares,1\n", "a share count is not read"),
+        ("revenue,first,us-gaap:Revenues,1\n", "order must be a whole number"),
+        ("revenue,1,us-gaap:Revenues,one\n", "at_least must be a whole number"),
+        ("revenue,0,us-gaap:Revenues,1\n", "must be at least 1"),
+        ("revenue,1,Revenues,1\n", "is not a tag with its vocabulary"),
+        # Only a minus stands before a tag: the agent's rows write a plus, this file none.
+        ("revenue,1,+us-gaap:Revenues,1\n", "'\\+us-gaap:Revenues' is not a tag"),
+        ("revenue,1,--us-gaap:Revenues,1\n", "is not a tag with its vocabulary"),
+        ("revenue,1,-,1\n", "is not a tag with its vocabulary"),
+        ("revenue,1,us-gaap:Revenues,2\n", "asks for 2 tags and names 1"),
         (
-            "revenue,1,us-gaap:Revenues,1,1\nrevenue,1,us-gaap:Revenues,-1,1\n",
+            "revenue,1,us-gaap:Revenues,1\nrevenue,1,-us-gaap:Revenues,1\n",
             "is named twice in one way",
         ),
     ],
@@ -99,18 +108,52 @@ def test_the_shipped_mapping_reads_or_works_out_every_input_of_the_screen() -> N
         assert any(figure in mapping or figure in worked_out for figure in need.any_of), need.name
 
 
-def test_the_shipped_mapping_leaves_out_the_rows_that_need_a_statement() -> None:
-    """Net interest and the debt totals count only on a statement (ADR 0056, ADR 0060)."""
-    mapping = packaged_plain_mapping()
-
-    assert Figure.NET_INTEREST_EXPENSE not in mapping
-    assert Figure.TOTAL_DEBT not in mapping
-    assert all(
-        term.tag.startswith("us-gaap:")
-        for readings in mapping.values()
+def test_the_shipped_mapping_names_standard_tags_and_takes_only_net_interest_away() -> None:
+    """A company's own tag is the agent's; the net-interest lines are income less expense."""
+    terms = [
+        (figure, term)
+        for figure, readings in packaged_plain_mapping().items()
         for reading in readings
         for term in reading.terms
+    ]
+
+    assert all(term.tag.startswith("us-gaap:") for _, term in terms)
+    assert {figure for figure, term in terms if term.weight < 0} == {Figure.NET_INTEREST_EXPENSE}
+    assert all(term.weight < 0 for figure, term in terms if figure is Figure.NET_INTEREST_EXPENSE)
+
+
+def test_the_shipped_mapping_holds_the_rows_the_reviewed_one_reads_only_on_a_statement() -> None:
+    """ADR 0071: left out before for want of a statement condition; the load's rule stands in."""
+    mapping = packaged_plain_mapping()
+
+    def tags(figure: Figure) -> list[str]:
+        return [term.tag for reading in mapping[figure] for term in reading.terms]
+
+    assert tags(Figure.LONG_TERM_DEBT)[-1] == "us-gaap:LongTermDebt"
+    assert tags(Figure.CASH)[-1] == (
+        "us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
     )
+    assert tags(Figure.TOTAL_DEBT) == [
+        "us-gaap:DebtLongtermAndShorttermCombinedAmount",
+        "us-gaap:DebtAndCapitalLeaseObligations",
+    ]
+    assert len(mapping[Figure.NET_INTEREST_EXPENSE]) == 3
+
+
+def test_the_shipped_mapping_reads_a_wider_income_line_only_after_the_interest_lines() -> None:
+    """ADR 0071: interest income from a wider line, where a company prints no interest line."""
+    ways = packaged_plain_mapping()[Figure.INTEREST_INCOME]
+
+    assert [len(way.terms) for way in ways] == [1] * 7
+    assert [way.terms[0].tag for way in ways] == [
+        "us-gaap:InvestmentIncomeInterest",
+        "us-gaap:InterestIncomeOther",
+        "us-gaap:InterestIncomeOperating",
+        "us-gaap:InvestmentIncomeInterestAndDividend",
+        "us-gaap:InvestmentIncomeNet",
+        "us-gaap:InvestmentIncomeNonoperating",
+        "us-gaap:InterestAndOtherIncome",
+    ]
 
 
 def test_the_shipped_mapping_keeps_the_reviewed_order_of_short_term_debt() -> None:
@@ -120,6 +163,29 @@ def test_the_shipped_mapping_keeps_the_reviewed_order_of_short_term_debt() -> No
     assert first == Reading((Term("us-gaap:DebtCurrent", 1),), 1)
     assert parts.at_least == 1
     assert Term("us-gaap:CommercialPaper", 1) in parts.terms
+    assert Term("us-gaap:ConvertibleDebtCurrent", 1) in parts.terms
+
+
+def test_the_shipped_mapping_adds_two_lines_before_it_reads_the_first_alone() -> None:
+    """ADR 0071: goods and services, depreciation and amortization, each printed as two lines."""
+    mapping = packaged_plain_mapping()
+
+    def place(figure: Figure, *tags: str) -> int:
+        wanted = tuple(f"us-gaap:{tag}" for tag in tags)
+        return next(
+            index
+            for index, way in enumerate(mapping[figure])
+            if tuple(term.tag for term in way.terms) == wanted
+        )
+
+    cost = Figure.COST_OF_REVENUE
+    both = place(cost, "CostOfGoodsSold", "CostOfServices")
+    assert mapping[cost][both].at_least == 2
+    assert both < place(cost, "CostOfGoodsSold")
+    wear = Figure.DEPRECIATION_AMORTIZATION
+    two_lines = place(wear, "Depreciation", "AdjustmentForAmortization")
+    assert mapping[wear][two_lines].at_least == 2
+    assert two_lines < place(wear, "Depreciation")
 
 
 def test_a_breakdown_is_matched_whatever_prefix_a_report_gives_a_companys_own_names() -> None:
