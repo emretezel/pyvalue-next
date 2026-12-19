@@ -16,6 +16,8 @@ Against the answer key of 36 figures the run has 32 right. These are the other f
 | 4 | AT&T, cost of revenue | 2024 | 49,221 | No amount | Absent |
 | 5 | AT&T, cost of revenue | 2025 | 50,820 | No amount | Absent |
 
+**Since 2026-12-19** (ADR 0071): figures 4 and 5 are right in the run `claude-haiku-5-5-mapping2`, 49,221 and 50,820. The plain mapping now reads AT&T's cost of revenue for some years, the check raises the figure as one that comes and goes, and the agent wrote it by part for the others. Figures 1 to 3 are as they were: 2 and 3 are still wrong, and still no check raises them ([`docs/poc-agent.md`](poc-agent.md)).
+
 What they have in common: **none of the four was put to the agent as its own case.** Figures 2 and 3 are there and plausible, so no check raises them. Figures 4 and 5 are an input of gross profit, and the case was raised for gross profit, which the agent mended directly.
 
 ## 1. Apple, interest expense from fiscal 2024

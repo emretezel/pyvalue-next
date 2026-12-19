@@ -164,6 +164,128 @@ The key cannot tell the two runs apart, because the years that were wrong are no
 - **One answer of the key moves between runs of the same model**: Caterpillar's total debt of 2025, right in one run of three. What decides it is whether the check happens to ask.
 - **What is wrong now is what no check raises.** A second reader, or a check that the debt total rests on both its parts, is the next thing the figures need (finding 4).
 
+## The plain mapping leaves out little, and a sum is read from its statement first: 2026-12-19
+
+ADR 0071. A census of every saved 10-Q and 10-K against the plain mapping found tags it did not read, amounts read too small, and a debt sum that counted one amount twice. The author decided the design on 2026-12-19: prefer the statement and read the notes only where it shows nothing; no weight column; leave out as little as possible and let the checks after the load raise what is wrong; read wider income lines as interest income.
+
+| What changed | |
+|---|---|
+| The load | A way of the mapping is read from the lines of the figure's own statement where they are enough for it, and from anywhere in the report where they are not. It works inside one way, never between the orders of the file. A row of the agent is read as written |
+| The file | Four columns, `figure,order,tag,at_least`; a minus before a tag takes it away. 38 rows more, 144 in all |
+| The prompt | Version 6: interest income may be the wider line a company prints where it prints no interest line of its own |
+
+Every number below is of the built code. "Before" is the file and the load as they were on 2026-12-18.
+
+### The seven companies without the agent
+
+| | Before | After |
+|---|---|---|
+| Rows of figures | 7,425 | 7,912 |
+| Against the key: right, wrong, absent | 11, 7, 18 | 22, 6, 8 |
+| Cases for the agent | 21 | 22 |
+| Gates that can be worked out, of 91 | 63 | 72 |
+| Problems asked: absent | 28 | 13 |
+| Problems asked: no trailing twelve months | 5 | 4 |
+| Problems asked: comes and goes | 17 | 18 |
+| Problems asked: off statement | 83 | 125 |
+
+Twelve answers of the key changed, and none got worse than it was:
+
+| Company and figure | Period | The page prints | Before | After |
+|---|---|---|---|---|
+| Nvidia, total debt | End of fiscal 2017 and 2018 | 2,779; 2,000 | Absent | Right |
+| Adobe, long-term debt | End of fiscal 2022 to 2025 | 3,629; 3,634; 4,129; 6,210 | Absent | Right |
+| Adobe, total debt | End of fiscal 2025 | 6,210 | Wrong: 0 | Right |
+| Adobe, total debt | 2026-08-28 | 6,363 | Wrong: 1,597 | Right |
+| Broadridge, pretax income | Fiscal 2025 and 2026 | 1,059; 1,446 | Absent | Right |
+| Caterpillar, cash | End of 2019 | 8,284 | Absent | Right: 8,292, within the thousandth the key allows |
+| Caterpillar, cash | End of 2018 | 7,857 | Absent | Wrong: 7,890 |
+
+- **The debt totals** come from `LongTermDebt`, which the file now reads, and `ConvertibleDebtCurrent`, a new line of short-term debt.
+- **Caterpillar's cash** comes from the restricted-cash total of the cash-flow statement, where its balance sheet of those years prints "Cash and short-term investments". It includes 33 million of restricted cash in 2018. The check raises both years as off their statement, and the agent mends them (below).
+- **Of the 42 more doubts "off statement", 40** are interest income read from a note at Apple, Broadridge, Caterpillar and Microsoft, which the wider income lines bring. The others are Caterpillar's cash.
+
+Of the 14 answers still not right, a check raises 13. The one it does not is Caterpillar's short-term debt of 2025.
+
+### Every saved 10-Q and 10-K
+
+19,065 reports with tagged statements, each report's own newest column, the old file read as the load read it against the new file and load. No report loses an amount.
+
+| Figure | 10-Q: gains an amount | Of them, the tag is not on the figure's statement | 10-Q: amount changes | 10-K: gains | 10-K: changes |
+|---|---|---|---|---|---|
+| Net interest expense | 3,714 reports, 182 companies | 657 | 0 | 1,243, 174 | 0 |
+| Interest income | 2,258, 119 | 626 | 0 | 870, 122 | 0 |
+| Cash | 934, 65 | 287 | 0 | 303, 57 | 0 |
+| Long-term debt | 514, 49 | 76 | 170, 11 | 174, 41 | 56, 10 |
+| Pretax income | 289, 23 | 0 | 0 | 128, 21 | 0 |
+| Short-term debt | 222, 29 | 13 | 1,086, 116 | 77, 23 | 471, 108 |
+| Cost of revenue | 113, 17 | 0 | 116, 17 | 42, 16 | 46, 17 |
+| Equity and total equity | 78, 8 | 0 | 0 | 28, 6 | 0 |
+| Capital expenditure | 44, 2 | 0 | 0 | 7, 2 | 0 |
+| Revenue | 36, 6 | 0 | 0 | 15, 6 | 0 |
+| Depreciation and amortisation | 0 | 0 | 326, 17 | 0 | 51, 7 |
+
+- **Short-term debt is smaller in 992 of the 1,086 quarterly reports it changes in**: a note's line is no longer added to the lines of the balance sheet.
+- **Depreciation and amortisation is larger in 310 of 326**, and smaller in 16, all Ford's: its second line is "Other amortization" and negative.
+- **Pretax income in the yearly reports**: 50 of the 128 gains are read from a note, 48 of them the domestic pretax tag in a tax note, which is a part of the figure. The check raises them as off their statement.
+
+### Every company with a 10-K
+
+477 SEC numbers and 19,096 reports, the plain load and the check, without the agent.
+
+| | Before | After |
+|---|---|---|
+| Cases for the agent | 2,280 | 2,169 |
+| Companies with no case | 10 | 12 |
+| Gates that can be worked out, of 6,201 | 3,364 | 3,643 |
+| Companies with every gate | 42 | 53 |
+| Problems asked: absent | 3,608 | 2,920 |
+| Problems asked: no trailing twelve months | 560 | 403 |
+| Problems asked: comes and goes | 1,789 | 1,799 |
+| Problems asked: off statement | 5,274 | 5,597 |
+| Problems asked: does not add up; far off; impossible | 64; 30; 46 | 62; 30; 46 |
+
+Two groups of rows were measured by themselves, because the plan could not measure them beforehand:
+
+| Rows | With them | Without them | What was done |
+|---|---|---|---|
+| The four wider income lines as interest income | 2,169 cases, 3,643 gates | 2,134 cases, 3,607 gates | Kept, on the author's word. 35 more cases buy 36 more gates |
+| Two tags that state a debt total | 2,310 cases, 3,160 gates | 2,169 cases, 3,643 gates | Taken out. A report states a debt total in a note in 2,336 of the 2,396 quarterly reports that have one, and it took the place of the total worked out from the balance sheet's lines: the same amount in 1,361, larger in 605, smaller in 367. It filled a gap in 36 reports of 5 companies |
+
+### The agent on the new plain state (`claude-haiku-5-5-mapping2`)
+
+Claude Haiku 5.5 at medium effort, prompt version 6, beside the last run on the old file.
+
+| | `claude-haiku-5-5-v5` (2026-12-18) | `claude-haiku-5-5-mapping2` |
+|---|---|---|
+| Cases worked; answered with rows code kept | 19; 19 | 20; 20 |
+| Rows kept | 28: 9 `read_all`, 7 `read_as`, 8 "right as loaded", 4 "not printed" | 29: 9 `read_all`, 3 `read_as`, 12 "right as loaded", 5 "not printed" |
+| Rows that name a part; amounts read from a page | 6; 0 | 6; 1 |
+| Requests; the most in one case | 98; 10 | 99; 13 |
+| Cost, USD | 0.10 | 0.10 |
+| Time | 6.4 minutes | 6.2 minutes |
+| Gates that can be worked out, of 91 | 90 | 90 |
+| Against the key: right, wrong, absent, said "not printed" wrongly | 32, 2, 2, 0 | 34, 2, 0, 0 |
+
+- **AT&T's cost of revenue of 2024 and 2025 is right**, 49,221 and 50,820 million, where every earlier run left it absent. No case was ever raised for it: the case was gross profit, which the agent mended directly. The file now reads AT&T's cost for some years, the check raises the figure as one that comes and goes, and the agent wrote it by part for the other years.
+- **The agent has less to mend and more to confirm.** Six of the 20 cases are interest income, where the run before had two: the doubts the wider income lines raise. It answered them "right as loaded" or "not printed".
+- **The first amount read from a page was kept.** AT&T's yearly report for 2016 tags no interest income. The agent quoted "118" from line 89 of exhibit 13: "Results for 2016 included net gains on the sale of non-strategic assets and investments of $184 and interest and dividend income of $118." Read in the saved page on 2026-12-19: the quote stands. It is a wider line, which the meaning of version 6 allows.
+- **Caterpillar's cash of 2018 and 2019** was mended to the balance sheet's "Cash and short-term investments" line.
+- **The two wrong answers are the same as in every state**: Caterpillar's short-term debt and total debt of 2025, 5,514 and 36,210 million where the page prints 12,634 and 43,330. No check raises them.
+- **The one gate that cannot be worked out** is Apple's debt service: Apple prints no interest expense from fiscal 2024.
+
+The ledger stands at USD 4.65 of 60. The nine earlier runs are left as they are: their saved answers are stale by their checksum, which holds the mapping, and their numbers in this record stand under the file they were made with.
+
+### What nothing raises
+
+Three things pass every check, and are named in ADR 0071 for a plan of their own:
+
+| What | Example |
+|---|---|
+| A sum with a part missing in every year | Caterpillar's short-term debt |
+| A net-interest line with its sign typed reversed | Some of the 627 quarterly reports where the statement's line comes out as an income |
+| An amount read from a note, where another report of the same company shows the tag on its statement | The blind spot of "off statement" |
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
