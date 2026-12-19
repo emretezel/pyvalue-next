@@ -634,3 +634,151 @@ def test_a_page_amount_for_a_period_the_report_does_not_show_is_not_read(
     loaded = load(filings, poc_mapping, amounts=[of_another_year])
 
     assert Figure.COST_OF_REVENUE not in loaded.rows
+
+
+# --- A way of the mapping is read from its statement first (ADR 0071) ---------------------------
+
+_DAY: date = date(2025, 12, 31)
+_YEAR: tuple[date, date] = (date(2025, 1, 1), _DAY)
+_BORROWINGS: str = "us-gaap:ShortTermBorrowings"
+_CURRENT_PART: str = "us-gaap:LongTermDebtCurrent"
+_ALL_IN_ONE: str = "us-gaap:DepreciationDepletionAndAmortization"
+
+# Short-term debt as the shipped file reads it: lines a company may print
+# apart, of which one is enough.
+_DEBT_LINES: PlainMapping = {
+    Figure.SHORT_TERM_DEBT: (
+        Reading((Term(_BORROWINGS, 1), Term(_CURRENT_PART, 1), Term(_COMMERCIAL_PAPER, 1)), 1),
+    )
+}
+
+
+def test_a_sum_adds_only_its_lines_on_the_statement(poc_report: PocReport) -> None:
+    """ADR 0071's example: a note states again, as commercial paper, the borrowings of a line."""
+    report = poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {(None, _DAY): {_BORROWINGS: 50, _CURRENT_PART: 20}},
+        notes={(None, _DAY): {_COMMERCIAL_PAPER: 50}},
+    )
+
+    amount = tagged_amount(report, Figure.SHORT_TERM_DEBT, None, _DAY, _DEBT_LINES, ())
+
+    assert amount == 70 * _M
+
+
+def test_a_sum_with_no_line_on_the_statement_adds_what_the_notes_state(
+    poc_report: PocReport,
+) -> None:
+    """A balance sheet that prints none of the lines: the notes are read, as before."""
+    report = poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {(None, _DAY): {_CASH: 10}},
+        notes={(None, _DAY): {_CURRENT_PART: 20, _COMMERCIAL_PAPER: 5}},
+    )
+
+    amount = tagged_amount(report, Figure.SHORT_TERM_DEBT, None, _DAY, _DEBT_LINES, ())
+
+    assert amount == 25 * _M
+
+
+def test_a_sum_that_needs_all_its_tags_still_takes_one_from_a_note(
+    poc_report: PocReport, poc_mapping: PlainMapping
+) -> None:
+    """Depreciation on the statement alone is not enough for the way that needs both."""
+    report = poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {_YEAR: {_DEPRECIATION: 60}},
+        notes={_YEAR: {_AMORTIZATION: 40}},
+    )
+
+    amount = tagged_amount(report, Figure.DEPRECIATION_AMORTIZATION, *_YEAR, poc_mapping, ())
+
+    assert amount == 100 * _M
+
+
+def test_one_tag_is_read_from_a_note_as_before(
+    poc_report: PocReport, poc_mapping: PlainMapping
+) -> None:
+    """Many companies state their interest expense only in a note."""
+    report = poc_report(
+        "10-K", date(2026, 2, 1), {_YEAR: {_REVENUE: 400}}, notes={_YEAR: {_INTEREST: 8}}
+    )
+
+    amount = tagged_amount(report, Figure.INTEREST_EXPENSE, *_YEAR, poc_mapping, ())
+
+    assert amount == 8 * _M
+
+
+def test_an_earlier_way_in_a_note_is_not_passed_over_for_a_later_one_on_the_statement(
+    poc_report: PocReport,
+) -> None:
+    """The rule works inside one way: a note's total still comes before a statement's part."""
+    mapping: PlainMapping = {
+        Figure.DEPRECIATION_AMORTIZATION: (
+            Reading((Term(_ALL_IN_ONE, 1),)),
+            Reading((Term(_DEPRECIATION, 1),)),
+        )
+    }
+    report = poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {_YEAR: {_DEPRECIATION: 60}},
+        notes={_YEAR: {_ALL_IN_ONE: 100}},
+    )
+
+    amount = tagged_amount(report, Figure.DEPRECIATION_AMORTIZATION, *_YEAR, mapping, ())
+
+    assert amount == 100 * _M
+
+
+def test_a_row_of_the_agent_is_read_as_written(poc_report: PocReport) -> None:
+    """The agent named a line of the statement and a line of a note: both are added."""
+    report = poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {(None, _DAY): {_BORROWINGS: 50}},
+        notes={(None, _DAY): {_COMMERCIAL_PAPER: 30}},
+    )
+    row = AgentRow(
+        Figure.SHORT_TERM_DEBT,
+        RowKind.READ_AS,
+        (Term(_BORROWINGS, 1), Term(_COMMERCIAL_PAPER, 1)),
+    )
+
+    by_the_mapping = tagged_amount(report, Figure.SHORT_TERM_DEBT, None, _DAY, _DEBT_LINES, ())
+    by_the_row = tagged_amount(report, Figure.SHORT_TERM_DEBT, None, _DAY, _DEBT_LINES, (row,))
+
+    assert by_the_mapping == 50 * _M
+    assert by_the_row == 80 * _M
+
+
+# Where a line of the sum stands in a made-up report, and its amount.
+_PLACES = st.sampled_from(("statement", "note", "nowhere"))
+_LINE = st.tuples(_PLACES, st.integers(min_value=1, max_value=10**6))
+
+
+@settings(max_examples=80, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(lines=st.tuples(_LINE, _LINE, _LINE))
+def test_a_sum_is_its_statement_lines_or_where_there_are_none_its_note_lines(
+    poc_report: PocReport, lines: tuple[tuple[str, int], ...]
+) -> None:
+    """However three lines are split between the balance sheet and a note."""
+    tags = (_BORROWINGS, _CURRENT_PART, _COMMERCIAL_PAPER)
+    placed = list(zip(tags, lines, strict=True))
+    on_statement = {tag: amount for tag, (place, amount) in placed if place == "statement"}
+    in_note = {tag: amount for tag, (place, amount) in placed if place == "note"}
+    # Cash keeps the balance sheet's day shown when no debt line stands on it.
+    report = poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {(None, _DAY): {_CASH: 10, **on_statement}},
+        notes={(None, _DAY): in_note},
+    )
+
+    amount = tagged_amount(report, Figure.SHORT_TERM_DEBT, None, _DAY, _DEBT_LINES, ())
+
+    counted = on_statement or in_note
+    assert amount == (sum(counted.values()) * _M if counted else None)

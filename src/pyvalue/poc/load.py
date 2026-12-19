@@ -1,11 +1,14 @@
-"""The plain load: one company's figures, one row per quarter (ADR 0068).
+"""The plain load: one company's figures, one row per quarter (ADR 0068, ADR 0071).
 
-Three steps, with no rule of judgement in any of them:
+Three steps, with one rule of judgement in the first and none in the others:
 
 1. **Each report states amounts.** For every period its statements show, a
    figure is read by the first way of the plain mapping that the report has
-   the tags for (``mapping``). A row of the agent stands in the mapping's
-   place for its figure and its periods (``overrides``).
+   the tags for (``mapping``). A way is read from the lines of the figure's
+   own statement first, and from anywhere in the report where the statement
+   does not show enough of its tags (ADR 0071). A row of the agent stands in
+   the mapping's place for its figure and its periods (``overrides``), and
+   is read as written.
 2. **The reports are put together into rows.** A flow is stored by quarter,
    never for the year to date: a quarter a report prints is taken as printed,
    otherwise it is the difference of two years to date; the newest report
@@ -20,9 +23,19 @@ Where a report's tags give a figure no amount for a period, an amount the
 agent read from the report's page stands in its place (``page_amounts``,
 ADR 0070): tags first, the page only where there is none.
 
+**The one rule, on an example.** A balance sheet prints "Short-term
+borrowings 50" and "Current part of long-term debt 20", and a note states
+"Commercial paper 50", the same money as the first line. The sum of
+short-term debt takes whichever of its tags a report states. Read from
+anywhere it gives 120; read from the balance sheet first it gives 70. A
+report whose balance sheet prints none of the lines is read from its notes,
+as before. The rule works inside one way and never between the orders of the
+mapping, so it changes an amount only for a sum of which one tag is enough.
+
 What the statements load does beyond this is left out on purpose: no sign is
-turned, no line is preferred because of where it stands, no company has rows
-of its own. What that leaves wrong is what the agent is tried on.
+turned, no way is passed over for a later one because of where its line
+stands, no company has rows of its own. What that leaves wrong is for the
+check to raise and the agent to mend.
 
 An amount that cannot be true is not hidden. Where a figure cannot be
 negative, the period arithmetic leaves a negative year to date unused and
@@ -44,6 +57,7 @@ from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.page_amounts import FACTORS, PageAmount, PrintedNumber
 from pyvalue.sources.xbrl import Fact
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, NEVER_NEGATIVE, Figure
+from pyvalue.statements.load.report_view import STATEMENT_OF
 from pyvalue.statements.load.years import Year, YearlyPeriods, fiscal_years
 from pyvalue.statements.periods import Row, Stated, balance_rows, flow_rows
 from pyvalue.statements.rules import work_out
@@ -268,20 +282,6 @@ def _row_for(figure: Figure, last_day: date, rows: Sequence[AgentRow]) -> AgentR
     return chosen
 
 
-def _readings(
-    figure: Figure, last_day: date, mapping: PlainMapping, rows: Sequence[AgentRow]
-) -> tuple[Reading, ...]:
-    """Return the ways a figure is read for a period that ends on a day.
-
-    A row of the agent for the figure and the day stands in the mapping's
-    place. A row that says "not printed" leaves no way.
-    """
-    chosen = _row_for(figure, last_day, rows)
-    if chosen is None:
-        return mapping.get(figure, ())
-    return () if chosen.kind is RowKind.NOT_PRINTED else (chosen.reading,)
-
-
 def _stated(report: Report, term: Term, first_day: date | None, last_day: date) -> Fact | None:
     """Return a report's amount for one tag of a reading and one period; None where it has none.
 
@@ -294,9 +294,23 @@ def _stated(report: Report, term: Term, first_day: date | None, last_day: date) 
 
 
 def _read(
-    report: Report, readings: Sequence[Reading], first_day: date | None, last_day: date
+    report: Report,
+    readings: Sequence[Reading],
+    first_day: date | None,
+    last_day: date,
+    lines: frozenset[str] | None = None,
 ) -> tuple[int, tuple[Fact, ...], FoundAs] | None:
     """Read a figure for one period of one report: the first way the report has the tags for.
+
+    Args:
+        report: The report.
+        readings: The ways the figure is read, the first to try first.
+        first_day: The first day of the period; None for a day.
+        last_day: The last day of the period, or the day.
+        lines: The lines the figure's own statement shows in this report,
+            where the ways are the plain mapping's: a way is then read from
+            those lines first (ADR 0071). None for a row of the agent, which
+            is read as written.
 
     Returns:
         The amount, the facts it rests on and how it was found; None where
@@ -308,11 +322,45 @@ def _read(
             for term in reading.terms
             if (fact := _stated(report, term, first_day, last_day)) is not None
         ]
+        if lines is not None:
+            # A note often states again, under another tag, money a line of
+            # the statement already holds: commercial paper inside short-term
+            # borrowings. So the statement's lines make the amount where they
+            # are enough for the way, and the notes only where they are not.
+            shown = [(weight, fact) for weight, fact in found if fact.tag in lines]
+            if shown and len(shown) >= reading.at_least:
+                found = shown
         if found and len(found) >= reading.at_least:
             value = sum(weight * fact.value for weight, fact in found)
             found_as = FoundAs.STATED if len(reading.terms) == 1 else FoundAs.SUM_OF_PARTS
             return value, tuple(fact for _, fact in found), found_as
     return None
+
+
+def _read_figure(
+    report: Report,
+    figure: Figure,
+    first_day: date | None,
+    last_day: date,
+    mapping: PlainMapping,
+    rows: Sequence[AgentRow],
+) -> tuple[int, tuple[Fact, ...], FoundAs] | None:
+    """Read a figure for one period of one report, by the agent's row for it or by the mapping.
+
+    A row of the agent for the figure and the day stands in the mapping's
+    place, and is read as written: the agent named the tags it means. A row
+    that says "not printed" leaves no way. The mapping's ways are read from
+    the lines of the figure's own statement first (ADR 0071). A report in
+    which that statement was not told apart shows no line of it, so every
+    way is read from anywhere there.
+    """
+    chosen = _row_for(figure, last_day, rows)
+    if chosen is None:
+        lines = report.view.lines.get(STATEMENT_OF[figure], frozenset())
+        return _read(report, mapping.get(figure, ()), first_day, last_day, lines)
+    if chosen.kind is RowKind.NOT_PRINTED:
+        return None
+    return _read(report, (chosen.reading,), first_day, last_day)
 
 
 def tagged_amount(
@@ -328,7 +376,7 @@ def tagged_amount(
     Read as the load reads it, with the agent's rows. A number from a page
     is taken only where this is None (ADR 0070).
     """
-    found = _read(report, _readings(figure, last_day, mapping, rows), first_day, last_day)
+    found = _read_figure(report, figure, first_day, last_day, mapping, rows)
     return None if found is None else found[0]
 
 
@@ -370,9 +418,7 @@ def load(
                 [(None, day) for day in days] if figure in BALANCE_SHEET_FIGURES else [*flows]
             )
             for first_day, last_day in periods:
-                found = _read(
-                    report, _readings(figure, last_day, mapping, rows), first_day, last_day
-                )
+                found = _read_figure(report, figure, first_day, last_day, mapping, rows)
                 quoted = from_pages.get((filing, figure, first_day, last_day))
                 if found is not None:
                     value, facts, found_as = found
