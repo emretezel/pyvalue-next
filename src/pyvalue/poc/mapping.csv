@@ -88,6 +88,7 @@ cash,2,us-gaap:Cash,1
 cash,3,us-gaap:CashAndDueFromBanks,1
 cash,4,us-gaap:CashAndCashEquivalentsAtCarryingValueIncludingDiscontinuedOperations,1
 cash,5,us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents,1
+cash,6,us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations,1
 short_term_investments,1,us-gaap:ShortTermInvestments,1
 short_term_investments,2,us-gaap:MarketableSecuritiesCurrent,1
 short_term_investments,3,us-gaap:AvailableForSaleSecuritiesDebtSecuritiesCurrent,1
@@ -135,8 +136,6 @@ long_term_debt,4,us-gaap:LongTermLoansPayable,1
 long_term_debt,4,us-gaap:LongTermNotesAndLoans,1
 long_term_debt,4,us-gaap:LongTermLoansFromBank,1
 long_term_debt,5,us-gaap:LongTermDebt,1
-total_debt,1,us-gaap:DebtLongtermAndShorttermCombinedAmount,1
-total_debt,2,us-gaap:DebtAndCapitalLeaseObligations,1
 equity,1,us-gaap:StockholdersEquity,1
 equity,2,us-gaap:PartnersCapital,1
 equity,3,us-gaap:MembersEquity,1

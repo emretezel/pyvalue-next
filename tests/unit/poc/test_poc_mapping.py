@@ -130,14 +130,17 @@ def test_the_shipped_mapping_holds_the_rows_the_reviewed_one_reads_only_on_a_sta
         return [term.tag for reading in mapping[figure] for term in reading.terms]
 
     assert tags(Figure.LONG_TERM_DEBT)[-1] == "us-gaap:LongTermDebt"
-    assert tags(Figure.CASH)[-1] == (
+    assert tags(Figure.CASH)[-2:] == [
+        "us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
         "us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
-    )
-    assert tags(Figure.TOTAL_DEBT) == [
-        "us-gaap:DebtLongtermAndShorttermCombinedAmount",
-        "us-gaap:DebtAndCapitalLeaseObligations",
+        "IncludingDisposalGroupAndDiscontinuedOperations",
     ]
     assert len(mapping[Figure.NET_INTEREST_EXPENSE]) == 3
+
+
+def test_the_shipped_mapping_states_no_debt_total() -> None:
+    """A note's total would take the place of the one the balance sheet's lines give (ADR 0071)."""
+    assert Figure.TOTAL_DEBT not in packaged_plain_mapping()
 
 
 def test_the_shipped_mapping_reads_a_wider_income_line_only_after_the_interest_lines() -> None:

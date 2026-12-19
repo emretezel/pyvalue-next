@@ -21,13 +21,20 @@ statements load (ADR 0056): the standard US rows of the figures the trial
 loads. Since 2026-12-19 it leaves out as little as it can (ADR 0071): a tag
 that states a figure at most companies is in the file also where it is wrong
 at some, and what is wrong is for the check to raise and the agent to mend.
-So the file holds the tags the reviewed mapping reads only on a statement
-(`LongTermDebt`, the restricted-cash total, the net-interest lines, the debt
-totals), and wider income lines as interest income, which ADR 0056 keeps
-out. Where a tag stands is not said here: the load reads every way from the
-lines of the figure's own statement first (``load``).
+So the file holds tags the reviewed mapping reads only on a statement
+(`LongTermDebt`, the restricted-cash total, the net-interest lines), and
+wider income lines as interest income, which ADR 0056 keeps out. Where a
+tag stands is not said here: the load reads every way from the lines of the
+figure's own statement first (``load``).
 
 Still not in the file:
+
+- the two tags that state a debt total. A report states one in its debt
+  note far more often than on its balance sheet, and a stated figure comes
+  before a worked-out one, so the note's total took the place of the total
+  the balance sheet's own lines give: in 2,336 of the 2,396 quarterly
+  reports that state one. Tried on 2026-12-19 and taken out again
+  (ADR 0071);
 
 - a company's own tags, and a line a report gives only by a breakdown: a
   row holds for every company, and cannot name a part of one. A row of the

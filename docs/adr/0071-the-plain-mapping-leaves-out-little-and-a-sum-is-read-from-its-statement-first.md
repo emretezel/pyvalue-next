@@ -1,6 +1,6 @@
 # ADR 0071: The plain mapping leaves out as little as it can, a sum is read from its statement first, and the checks raise what is wrong
 
-- Status: Accepted. Decided by the author on 2026-12-19, in the plan of that day.
+- Status: Accepted. Decided by the author on 2026-12-19, in the plan of that day, and built the same day. Two points changed when the built code was measured, listed under "Changed while it was built".
 - Date: 2026-12-19
 - Changes ADR 0068 in two points of its table of phases. Phase 2, "a plain file … seeded from the rows the author reviewed, without their special columns": the file now has four columns, and holds the rows that were left out for want of a statement condition. Phase 3, "no rule for a sign or a line": the load has one rule for a line.
 - Sets aside, for the proof of concept only, one point of ADR 0056: interest income "never a wider line that holds dividends, gains or other income".
@@ -37,7 +37,7 @@ A first plan gave the file a column that said "this row counts only on its state
 | 5 | **The file leaves out as little as it can.** A tag that states a figure at most companies goes in, also where it is wrong at some | The author |
 | 6 | **Accuracy is the work of the checks after the load, and of the agent.** A wrong amount a row brings is to be raised by a deterministic check, and the agent is asked | The author |
 | 7 | **Interest income is read from a wider line where a company prints no interest line of its own**: investment income, interest and other income | The author |
-| 8 | **39 rows are added**, 106 become 145. None is removed | The approved plan |
+| 8 | **38 rows are added**, 106 become 144. None is removed. The plan had 39: see "Changed while it was built" | The approved plan |
 
 ### The rule, on a small example
 
@@ -86,21 +86,32 @@ All tags are `us-gaap:`.
 | Interest income | 4 | Last orders, the narrowest first: `InvestmentIncomeInterestAndDividend`, `InvestmentIncomeNet`, `InvestmentIncomeNonoperating`, `InterestAndOtherIncome` |
 | Depreciation and amortisation | 2 | A new order before `Depreciation` alone: `Depreciation` and `AdjustmentForAmortization`, both needed |
 | Capital expenditure | 1 | Last order: `PaymentsForConstructionInProcess` |
-| Cash | 2 | Last orders: `CashAndCashEquivalentsAtCarryingValueIncludingDiscontinuedOperations`, then `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents` |
+| Cash | 3 | Last orders: `CashAndCashEquivalentsAtCarryingValueIncludingDiscontinuedOperations`, then `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents`, then `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations` |
 | Equity | 2 | Last orders: `PartnersCapital`, `MembersEquity` |
 | Total equity | 1 | Last order: `PartnersCapitalIncludingPortionAttributableToNoncontrollingInterest` |
 | Short-term debt | 8 | Into the existing sum: `ConvertibleDebtCurrent`, `OtherLongTermDebtCurrent`, `SecuredDebtCurrent`, `NotesAndLoansPayableCurrent`, `UnsecuredDebtCurrent`, `LoansPayableCurrent`, `SeniorNotesCurrent`, `NotesPayableToBankCurrent` |
 | Long-term debt | 4 | Into the existing sum: `LongTermLoansPayable`, `LongTermNotesAndLoans`, `LongTermLoansFromBank`. A new last order: `LongTermDebt` |
-| Total debt | 2 | A figure the file did not read: `DebtLongtermAndShorttermCombinedAmount`, then `DebtAndCapitalLeaseObligations` |
 
 **Still not in the file:**
 
 | Not in the file | Why |
 |---|---|
+| The two tags that state a debt total, `DebtLongtermAndShorttermCombinedAmount` and `DebtAndCapitalLeaseObligations` | Tried and taken out: a note's total took the place of the total the balance sheet's own lines give. See "Changed while it was built" |
 | A company's own tags, and lines given only by a breakdown | A row holds for every company, and has no way to name a part of one. The agent's rows do this (ADR 0070) |
 | Figures no gate of the screen reads: dividends, buybacks, leases, goodwill | The trial loads what the screen reads (ADR 0068) |
 
 A second capital-expenditure line printed beside the first is not a tag left out. Both tags are in the file, as alternatives, and that stays: the second line is "Capital expenditures" at one company and "Purchases of restaurant businesses" at another.
+
+## Changed while it was built
+
+The plan held 39 rows. Six of them could not be measured beforehand, and the plan said that the built code measures them and that a row which fails is taken out and reported.
+
+| Change | What was measured |
+|---|---|
+| **The two total-debt rows were taken out** | A report states a debt total in its debt note far more often than on its balance sheet: in 2,336 of the 2,396 quarterly reports that state one. A stated figure comes before a worked-out one, so the note's total took the place of the total worked out from the balance sheet's own lines. It was the same amount in 1,361 of those reports, larger in 605 and smaller in 367, and it filled a real gap in 36 reports of 5 companies. On all 477 companies the two rows cut the gates that can be worked out from 3,634 to 3,160, below the 3,364 of the old file, and added 139 cases, each a doubt about an amount read from a note. That is against decision 1: the statement comes first |
+| **A second restricted-cash total was added**, `…IncludingDisposalGroupAndDiscontinuedOperations` | It was left out of the plan as gaining nothing. That was an error of the measurement: its name and the first restricted-cash tag's were cut to the same text in a table. It is the cash line of the balance sheet in 41 quarterly reports of 3 companies |
+
+The four interest-income rows were measured the same way and stay, on the author's word: 37 more cases and 27 more gates that can be worked out.
 
 ## Why
 
@@ -195,6 +206,7 @@ Of the 14 key answers still not right, an existing check raises 13. The one it d
 
 ## Not decided here
 
+- **A debt total stated in a note.** Reading it after the total worked out from the balance sheet, and not before, needs the second pass to run between the two; the file alone cannot say it.
 - **The checks for what nothing raises**: a sum with a part missing in every year, a net-interest sign typed reversed, and the blind spot of `off_statement`. A plan of its own, each check measured on all companies before it is proposed.
 - **A second capital-expenditure line printed beside the first**: 401 quarterly reports of 30 companies. Whether both are capital expenditure is a company's reading.
 - **The statements load's mapping**: whether it takes the tags found here.
