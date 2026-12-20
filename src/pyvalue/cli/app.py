@@ -27,10 +27,12 @@ from pyvalue.poc import (
     score_companies,
 )
 from pyvalue.poc.agent import (
+    DEFAULT_EFFORT,
     DEFAULT_LIMIT,
     DEFAULT_MAX_TOKENS,
+    DEFAULT_MODEL,
+    EFFORTS,
     LEDGER_FILE,
-    OPUS,
     PRICES,
     ClaudeModel,
     Ledger,
@@ -308,10 +310,10 @@ def _poc_fix(arguments: argparse.Namespace) -> int:
     effort: str = arguments.effort
     max_tokens: int = arguments.max_tokens
     name: str = arguments.model
-    run: str = arguments.run_name or (name if effort == "medium" else f"{name}-{effort}")
     chosen = [company for company in COMPANIES if company.name in (arguments.company or [])]
     ledger = Ledger(DEFAULT_POC_DIR / LEDGER_FILE, arguments.limit_usd)
     model = ClaudeModel(name, effort, max_tokens)
+    run: str = arguments.run_name or model.run_name
     bars = SuccessiveBars(sys.stderr)
     try:
         outcome = fix_companies(
@@ -552,14 +554,14 @@ def build_parser() -> argparse.ArgumentParser:
     poc_fix.add_argument(
         "--model",
         choices=sorted(PRICES),
-        default=OPUS,
-        help=f"the model to ask (default: {OPUS})",
+        default=DEFAULT_MODEL,
+        help=f"the model to ask (default: {DEFAULT_MODEL})",
     )
     poc_fix.add_argument(
         "--effort",
-        choices=["low", "medium", "high", "xhigh", "max"],
-        default="medium",
-        help="how much the model spends on a reply (default: medium)",
+        choices=EFFORTS,
+        default=DEFAULT_EFFORT,
+        help=f"how much the model spends on a reply (default: {DEFAULT_EFFORT})",
     )
     poc_fix.add_argument(
         "--max-tokens",
@@ -577,7 +579,10 @@ def build_parser() -> argparse.ArgumentParser:
         dest="run_name",
         default=None,
         metavar="NAME",
-        help="the run's name, and its folder (default: the model, with the effort when not medium)",
+        help=(
+            "the run's name, and its folder (default: the model with the effort, and with the "
+            "cap of a reply where that is not the default)"
+        ),
     )
     poc_fix.add_argument(
         "--limit-usd",

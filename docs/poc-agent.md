@@ -508,7 +508,7 @@ An estimate from seven companies, three of them chosen as hard. Several runs sid
 
 ### What the runs say for the setting
 
-Not decided here: see "For the author".
+The author decided the same day: high effort with the cap of 16,000 tokens (ADR 0075). They are what `pyvalue poc fix` runs with where a run does not say.
 
 | Setting | For | Against |
 |---|---|---|
@@ -668,7 +668,7 @@ Since 2026-12-20, what the runs on effort and the cap of a reply add (see "Effor
 
 | # | What changed |
 |---|---|
-| 2 | **The setting to agree, on Claude Haiku 5.5.** The effort does not change how the cases the check raises end: 90 of 91 gates at every level. It changes how much the model puts right beyond them: of 18 amounts read in the pages that no check raises, a run has 4 or 5 right at low effort, 5 to 8 at medium, 11 to 18 at high and 18 at xhigh, for 8, 11, 20 and 47 cents a run. No reply reached 16,000 tokens at any level, and a lower cap saves nothing. The runs speak for high effort with the cap of 16,000. xhigh with a cap of 32,000 had every amount right in two runs for more than twice the money and the time, and reaches the limit of 16 requests a case |
+| 2 | **Decided by the author on 2026-12-20 (ADR 0075): Claude Haiku 5.5 at high effort with a reply of at most 16,000 tokens**, for now; it may change with the run on every company. What the runs showed: the effort does not change how the cases the check raises end: 90 of 91 gates at every level. It changes how much the model puts right beyond them: of 18 amounts read in the pages that no check raises, a run has 4 or 5 right at low effort, 5 to 8 at medium, 11 to 18 at high and 18 at xhigh, for 8, 11, 20 and 47 cents a run. No reply reached 16,000 tokens at any level, and a lower cap saves nothing. The runs speak for high effort with the cap of 16,000. xhigh with a cap of 32,000 had every amount right in two runs for more than twice the money and the time, and reaches the limit of 16 requests a case |
 | 7 | AT&T's cost of revenue of 2024 and 2025 came out wrong only at medium effort, in three runs of five. The same line is left out of 2016 to 2018 in every run at low and medium, where the plain load reads those years and no check asks |
 | 8, new | **The answer key no longer tells two settings apart**: ten of eleven runs have all 36 right. The 18 amounts were read in the pages and could join it. To decide: whether they do |
 | 9, new | **A debt total made from the long-term part alone is kept as an answer.** Caterpillar's newest debt total is 32,166 where the page prints 45,201, in seven of twelve runs: the check asked for a total of the newest period, and one is there. To decide: whether a check looks at the parts a total is worked out from |

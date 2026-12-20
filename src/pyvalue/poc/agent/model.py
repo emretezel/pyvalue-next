@@ -66,10 +66,32 @@ OPUS: str = "claude-opus-5-5"
 SONNET: str = "claude-sonnet-5-5"
 HAIKU: str = "claude-haiku-5-5"
 
+# How much a model spends on a reply, as the API takes it, by the word a run
+# says it with.
+_EFFORTS: Mapping[str, OutputConfigParam] = {
+    "low": {"effort": "low"},
+    "medium": {"effort": "medium"},
+    "high": {"effort": "high"},
+    "xhigh": {"effort": "xhigh"},
+    "max": {"effort": "max"},
+}
+
+# The efforts a run may ask for, from the least to the most.
+EFFORTS: tuple[str, ...] = tuple(_EFFORTS)
+
+# What a run asks with where it does not say (ADR 0075): the author's choice
+# of 2026-12-20, after the seven companies were run at four efforts. What the
+# check raises is settled alike at every effort; at high effort Claude
+# Haiku 5.5 also puts right most of what no check raises, for about twice
+# the cost of medium. It may change with the run on every company.
+DEFAULT_MODEL: str = HAIKU
+DEFAULT_EFFORT: str = "high"
+
 # The most a reply may be where a run does not say, thinking included. A
 # reply holds a few tool calls or one answer; the room is for the model's
-# thinking. At medium effort no reply of Claude Haiku 5.5 came near it; at
-# maximum effort nine cases of 21 had a reply cut at it (ADR 0074).
+# thinking. The model never sees it, so a lower cap saves nothing. At high
+# effort the largest reply of 529 requests was 8,487 tokens; at maximum
+# effort nine cases of 21 had a reply cut at it (ADR 0074, ADR 0075).
 DEFAULT_MAX_TOKENS: int = 16_000
 
 # The largest reply the trial's models give. No run may ask for more.
@@ -304,7 +326,7 @@ class ClaudeModel:
     """
 
     def __init__(
-        self, name: str, effort: str = "medium", max_tokens: int = DEFAULT_MAX_TOKENS
+        self, name: str, effort: str = DEFAULT_EFFORT, max_tokens: int = DEFAULT_MAX_TOKENS
     ) -> None:
         """Prepare a model.
 
@@ -324,22 +346,15 @@ class ClaudeModel:
             raise PocError(
                 f"no price is known for the model {name}; the trial runs on {', '.join(PRICES)}"
             )
-        efforts: Mapping[str, OutputConfigParam] = {
-            "low": {"effort": "low"},
-            "medium": {"effort": "medium"},
-            "high": {"effort": "high"},
-            "xhigh": {"effort": "xhigh"},
-            "max": {"effort": "max"},
-        }
-        if effort not in efforts:
-            raise PocError(f"'{effort}' is not an effort; it is one of {', '.join(efforts)}")
+        if effort not in _EFFORTS:
+            raise PocError(f"'{effort}' is not an effort; it is one of {', '.join(EFFORTS)}")
         if not 1 <= max_tokens <= _MOST_TOKENS:
             raise PocError(
                 f"a reply cannot be capped at {max_tokens:,} tokens; the cap is between 1 and "
                 f"{_MOST_TOKENS:,}"
             )
         self._name = name
-        self._effort = efforts[effort]
+        self._effort = _EFFORTS[effort]
         self._max_tokens = max_tokens
         # The library looks for credentials when the first request is made,
         # not here: a missing sign-in is told then (``send``).
@@ -362,6 +377,21 @@ class ClaudeModel:
         if self._max_tokens == DEFAULT_MAX_TOKENS:
             return effort
         return f"{effort},max_tokens={self._max_tokens}"
+
+    @property
+    def run_name(self) -> str:
+        """The name of a run on this model, where the run is given none (ADR 0075).
+
+        The model with the effort, and with the cap of a reply where it is
+        not the default: `claude-haiku-5-5-high`. The effort is always
+        named, whichever is the default: a run of the same name goes on in
+        its folder and applies the rows kept there, so a run under the
+        defaults must not take the name of an earlier run under other ones.
+        """
+        name = f"{self._name}-{self._effort['effort']}"
+        if self._max_tokens == DEFAULT_MAX_TOKENS:
+            return name
+        return f"{name}-{self._max_tokens}"
 
     def open(self, system: str, tools: Sequence[ToolSpec]) -> Conversation:
         """Open a conversation with a system prompt and a set of tools."""

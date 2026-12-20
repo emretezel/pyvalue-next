@@ -116,8 +116,9 @@ def _stub_fix(
 
     def model(name: str, effort: str, max_tokens: int) -> object:
         seen.update(model=name, effort=effort, max_tokens=max_tokens)
-        # The model says its own settings; the command hands them on.
-        return SimpleNamespace(settings="the model's settings")
+        # The model says its own settings and the name of a run on it; the
+        # command hands them on.
+        return SimpleNamespace(settings="the model's settings", run_name=f"{name}-{effort}")
 
     def fix(*places: object, **arguments: object) -> FixOutcome:
         seen.update(arguments, places=places)
@@ -130,24 +131,24 @@ def _stub_fix(
     return seen
 
 
-def test_the_fix_command_runs_on_the_reference_model_and_prints_its_counts_once(
+def test_the_fix_command_runs_on_the_agreed_setting_and_prints_its_counts_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Without an option: Claude Opus 5.5 at medium effort, a reply of at most 16,000 tokens,
-    the trial's limit, every company."""
+    """Without an option: Claude Haiku 5.5 at high effort, a reply of at most 16,000 tokens
+    (ADR 0075), the trial's limit, every company, and the run named as the model names it."""
     monkeypatch.chdir(tmp_path)
     seen = _stub_fix(monkeypatch)
 
     status = main(["poc", "fix"])
 
     lines = capsys.readouterr().out.splitlines()
-    run_dir = DEFAULT_POC_DIR / "runs" / "claude-opus-5-5"
+    run_dir = DEFAULT_POC_DIR / "runs" / "claude-haiku-5-5-high"
     assert status == 0
     assert (seen["model"], seen["effort"], seen["max_tokens"], seen["run"]) == (
-        "claude-opus-5-5",
-        "medium",
+        "claude-haiku-5-5",
+        "high",
         16_000,
-        "claude-opus-5-5",
+        "claude-haiku-5-5-high",
     )
     assert seen["settings"] == "the model's settings"
     assert seen["companies"] == COMPANIES
@@ -155,8 +156,8 @@ def test_the_fix_command_runs_on_the_reference_model_and_prints_its_counts_once(
     assert isinstance(ledger, tuple) and isinstance(ledger[3], Ledger)
     assert (ledger[3].path, ledger[3].limit) == (DEFAULT_POC_DIR / "ledger.csv", Decimal(60))
     assert lines == [
-        "Run: claude-opus-5-5, on claude-opus-5-5 at effort medium, a reply of at most 16,000 "
-        "tokens",
+        "Run: claude-haiku-5-5-high, on claude-haiku-5-5 at effort high, a reply of at most "
+        "16,000 tokens",
         "Cases without any row: 0",
         "Cases worked: 0, of them 0 asked of the model",
         "Cases kept: 0",
@@ -179,7 +180,7 @@ def test_the_fix_command_runs_on_the_reference_model_and_prints_its_counts_once(
 def test_the_fix_command_takes_a_model_an_effort_a_cap_a_limit_and_companies(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A run on another model, or at another effort, has a folder of its own by its name."""
+    """A run on another model, or at another effort, has the folder the model names for it."""
     monkeypatch.chdir(tmp_path)
     seen = _stub_fix(monkeypatch)
 
@@ -188,7 +189,7 @@ def test_the_fix_command_takes_a_model_an_effort_a_cap_a_limit_and_companies(
             "poc",
             "fix",
             "--model",
-            "claude-haiku-5-5",
+            "claude-opus-5-5",
             "--effort",
             "low",
             "--max-tokens",
@@ -203,10 +204,10 @@ def test_the_fix_command_takes_a_model_an_effort_a_cap_a_limit_and_companies(
     )
 
     assert (seen["model"], seen["effort"], seen["max_tokens"], seen["run"]) == (
-        "claude-haiku-5-5",
+        "claude-opus-5-5",
         "low",
         64_000,
-        "claude-haiku-5-5-low",
+        "claude-opus-5-5-low",
     )
     assert seen["companies"] == [COMPANIES[0], COMPANIES[1]]
     ledger = seen["places"]

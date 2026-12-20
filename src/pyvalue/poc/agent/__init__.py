@@ -15,14 +15,23 @@ Author: Emre Tezel
 
 from pyvalue.poc.agent.fixer import Verdict
 from pyvalue.poc.agent.ledger import DEFAULT_LIMIT, LEDGER_FILE, Ledger
-from pyvalue.poc.agent.model import DEFAULT_MAX_TOKENS, OPUS, PRICES, ClaudeModel
+from pyvalue.poc.agent.model import (
+    DEFAULT_EFFORT,
+    DEFAULT_MAX_TOKENS,
+    DEFAULT_MODEL,
+    EFFORTS,
+    PRICES,
+    ClaudeModel,
+)
 from pyvalue.poc.agent.run import FixOutcome, fix_companies
 
 __all__ = [
+    "DEFAULT_EFFORT",
     "DEFAULT_LIMIT",
     "DEFAULT_MAX_TOKENS",
+    "DEFAULT_MODEL",
+    "EFFORTS",
     "LEDGER_FILE",
-    "OPUS",
     "PRICES",
     "ClaudeModel",
     "FixOutcome",
