@@ -1,6 +1,6 @@
 # The QARP screen in plain words
 
-- Status: written on 2026-12-17 for the proof of concept of ADR 0068. It says what each gate asks, how it is worked out and which figures it reads. The metrics themselves are not built yet; the limits are those of the legacy screen, kept as a reference.
+- Status: written on 2026-12-17 for the proof of concept of ADR 0068. It says what each gate asks, how it is worked out and which figures it reads. The metrics themselves are not built yet; the limits are those of the legacy screen, kept as a reference. Gate 9 got a last reading and a rule for zero on 2026-12-20 (ADR 0076).
 - It names no source and no tag. The figures are the names of `docs/metric-inputs.md`, where each has one meaning.
 - The ranking of the companies that pass is left out: it comes after the gates.
 - `src/pyvalue/poc/screen.py` holds the same gates as a table that code reads, and a test holds the two together.
@@ -19,6 +19,7 @@ QARP means quality at a reasonable price. A company passes when it has earned hi
 | After-tax operating profit | Operating profit less the tax on it: operating profit times (1 less income tax divided by pretax income) |
 | Invested capital | The money put into the business by lenders and owners, less the cash lying idle: debt plus equity less cash |
 | Net debt | Debt less cash and short-term investments |
+| Non-operating line | What a company books between its operating line and its pretax income, as the one net line it prints: interest together with gains and losses on investments, currency effects and the like. Positive where it adds to profit |
 | Owner earnings | What the business earns for its owners after keeping itself going: after-tax operating profit, plus depreciation and amortisation, less the spending that only maintains its plant, less the working capital it has to add |
 | Working capital | What is tied up in day-to-day business: current assets without cash, less current liabilities without short-term debt |
 | Enterprise value | What the whole business costs: the market value of its shares, plus debt, less cash |
@@ -35,7 +36,7 @@ QARP means quality at a reasonable price. A company passes when it has earned hi
 | 6 | `cash_conversion` | Do the profits arrive as cash? | Operating cash flow divided by net income | At least 0.90 | Operating cash flow, net income | Trailing twelve months |
 | 7 | `cash_conversion_ten_years` | Have they done so over a full cycle? | The middle value of the same ratio over ten years, loss years left out | At least 0.90 | Operating cash flow, net income | 10 fiscal years |
 | 8 | `leverage` | Is the debt small against what the business earns? | Net debt divided by operating profit plus depreciation and amortisation | At most 2.5 | Debt, cash, operating profit, depreciation and amortisation | Trailing twelve months |
-| 9 | `debt_service` | Can it pay its interest with room to spare? | Operating profit divided by interest expense. A company whose gate 8 is at most 1.5 passes without it | At least 6 | Operating profit, interest expense | Trailing twelve months |
+| 9 | `debt_service` | Can it pay its interest with room to spare? | Operating profit divided by interest expense. A company whose gate 8 is at most 1.5 passes without it. Where the interest read is zero or below, the company has no debt service: it passes, and nothing is divided | At least 6 | Operating profit, interest expense; where a company prints no interest line, the non-operating line | Trailing twelve months |
 | 10 | `no_loss_year` | Does it avoid losses? | Net income of each year | No year below zero | Net income | 10 fiscal years |
 | 11 | `share_count_growth` | Does it keep its share count down? | Yearly growth of the shares outstanding over five years | At most 1% a year | Shares outstanding | 5 years |
 | 12 | `reasonable_price` | Is the price reasonable for what the business earns? | Three yields on enterprise value: the middle value of five years' owner earnings, operating profit, and operating cash flow less capital expenditure | One of: 5%, 6.67%, 5% | Operating profit, income tax, pretax income, depreciation and amortisation, capital expenditure, operating cash flow, current assets, current liabilities, cash, debt; and the price | 8 fiscal years and the trailing twelve months |
@@ -47,6 +48,7 @@ QARP means quality at a reasonable price. A company passes when it has earned hi
 - **A flow is stored by quarter**, never for the year to date (ADR 0050, ADR 0068). A fiscal year is the sum of its four quarters, and the trailing twelve months the sum of the newest four.
 - **A balance-sheet figure is the state on one day**: a year's last day, or the newest quarter's.
 - **Where a figure can be read two ways, either serves a gate**: operating profit is the printed operating line or the worked-out one; equity is the group's or, for a company without minority shareholders, the parent's; interest expense is the printed expense or, where a company prints only one net line, that line.
+- **Interest has a last reading** (ADR 0076). A company may print no interest line at all, as Apple has since fiscal 2024. Gate 9 then reads the non-operating line with the reverse sign: a line of −10 is read as interest of 10, and a line of +10 as interest of −10, which is below zero, so the gate passes. The line holds more than interest: a one-off gain can hide real interest, and a one-off loss can fail a sound company. So it is read last, and only where the company prints neither of the other two.
 - **A figure worked out from others** counts like a printed one: gross profit as revenue less cost of revenue, debt as short-term plus long-term debt.
 - **An absent figure is not zero.** A company that prints no cost of sales has no gross margin, and gates 3 and 4 cannot be worked out for it. What the screen does then is decided when the metrics are built.
 

@@ -17,8 +17,9 @@ from dataclasses import dataclass
 from pyvalue.poc.checks import Problem
 from pyvalue.poc.filings import Company
 from pyvalue.poc.load import Loaded
-from pyvalue.poc.screen import GATES, Gate
+from pyvalue.poc.screen import GATES, Gate, Need
 from pyvalue.statements.figures import Figure
+from pyvalue.statements.load.years import Year
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,13 +98,29 @@ class GateState:
     Attributes:
         gate: The gate.
         ready: Whether every input is there for every period the gate reads,
-            and none of them has a problem the agent is asked about.
+            and none of them has a problem the agent is asked about. An
+            input is there on a figure of its last resort too (ADR 0076).
         why: Where it is not ready, the first reason; empty where it is.
     """
 
     gate: Gate
     ready: bool
     why: str
+
+
+def _falls_back(need: Need, gate: Gate, loaded: Loaded, years: Sequence[Year]) -> bool:
+    """Say whether a gate reads an input from its last resort (ADR 0076).
+
+    It does where none of the figures the input means has an amount, for a
+    fiscal year the gate reads or for the newest period.
+    """
+    if not need.last_resort:
+        return False
+    if gate.trailing and all(loaded.trailing(figure) is None for figure in need.any_of):
+        return True
+    return any(
+        all(loaded.in_year(figure, year) is None for figure in need.any_of) for year in years
+    )
 
 
 def _not_ready(gate: Gate, loaded: Loaded, problems: Sequence[Problem]) -> str:
@@ -115,11 +132,15 @@ def _not_ready(gate: Gate, loaded: Loaded, problems: Sequence[Problem]) -> str:
     doubted = {problem.figure: problem for problem in problems if problem.asked}
     for need in gate.needs:
         for year in years:
-            if all(loaded.in_year(figure, year) is None for figure in need.any_of):
+            if all(loaded.in_year(figure, year) is None for figure in need.served_by):
                 return f"no {need.name} for the fiscal year to {year.last_day}"
-        if gate.trailing and all(loaded.trailing(figure) is None for figure in need.any_of):
+        if gate.trailing and all(loaded.trailing(figure) is None for figure in need.served_by):
             return f"no {need.name} for the newest period"
-        for figure in need.any_of:
+        # A question about a figure the input means is open whatever serves:
+        # the check asks for a printed line first. A doubt about the last
+        # resort counts only where the gate reads it.
+        read = need.served_by if _falls_back(need, gate, loaded, years) else need.any_of
+        for figure in read:
             if figure in doubted:
                 problem = doubted[figure]
                 return (

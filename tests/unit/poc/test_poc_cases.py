@@ -11,6 +11,7 @@ from pyvalue.poc.checks import Problem, ProblemKind, check
 from pyvalue.poc.filings import Company, CompanyFilings, Report
 from pyvalue.poc.load import load
 from pyvalue.poc.mapping import PlainMapping
+from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.statements.figures import Figure
 
 type PocYear = Callable[..., list[Report]]
@@ -22,6 +23,17 @@ _REVENUE: str = "us-gaap:Revenues"
 _GROSS: str = "us-gaap:GrossProfit"
 _CASH_FLOW: str = "us-gaap:NetCashProvidedByUsedInOperatingActivities"
 _NET: str = "us-gaap:ProfitLoss"
+_OPERATING: str = "us-gaap:OperatingIncomeLoss"
+_INTEREST: str = "us-gaap:InterestExpense"
+_NONOPERATING: str = "us-gaap:NonoperatingIncomeExpense"
+
+# Alpha's operating profit of a year to date by quarter, and the one net line
+# it prints below it: a net expense of 4 for the year.
+_PROFIT: tuple[int, int, int, int] = (20, 40, 60, 80)
+_BELOW: tuple[int, int, int, int] = (-1, -2, -3, -4)
+
+# The agent's answer that Alpha prints no interest line.
+_NO_INTEREST_LINE: AgentRow = AgentRow(Figure.INTEREST_EXPENSE, RowKind.NOT_PRINTED)
 
 
 def _problem(
@@ -139,3 +151,88 @@ def test_a_gate_whose_input_is_doubted_cannot_be_worked_out(
     # A problem that is not asked, in an older quarter, is not held against a gate.
     old = _problem(Figure.GROSS_PROFIT, ProblemKind.IMPOSSIBLE, 2025, asked=False)
     assert {state.gate.key: state for state in scorecard(loaded, [old])}["gross_margin"].ready
+
+
+# --- the debt-service gate and its last resort (ADR 0076) ----------------------
+
+
+def test_debt_service_is_worked_out_on_the_non_operating_line_once_the_agent_has_answered(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Apple from fiscal 2024: no interest line, and "Other income/(expense), net"."""
+    filings = poc_filings(poc_year(2025, {_OPERATING: _PROFIT, _NONOPERATING: _BELOW}))
+
+    # A printed line comes first: until the agent has looked, the question is open.
+    loaded = load(filings, poc_mapping)
+    open_question = {
+        state.gate.key: state for state in scorecard(loaded, check(filings, loaded, poc_mapping))
+    }["debt_service"]
+    assert not open_question.ready
+    assert open_question.why == (
+        "interest_expense is no_trailing_twelve_months for the period to 2025-12-31"
+    )
+
+    # The agent answers that none is printed, and the last resort serves.
+    rows = [_NO_INTEREST_LINE]
+    loaded = load(filings, poc_mapping, rows)
+    answered = {
+        state.gate.key: state
+        for state in scorecard(loaded, check(filings, loaded, poc_mapping, rows))
+    }["debt_service"]
+    assert answered.ready
+    assert answered.why == ""
+
+
+def test_debt_service_cannot_be_worked_out_without_any_of_its_three_readings(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """No interest line and no non-operating line: there is nothing to fall back on."""
+    filings = poc_filings(poc_year(2025, {_OPERATING: _PROFIT}))
+    rows = [_NO_INTEREST_LINE]
+    loaded = load(filings, poc_mapping, rows)
+
+    states = {
+        state.gate.key: state
+        for state in scorecard(loaded, check(filings, loaded, poc_mapping, rows))
+    }
+
+    assert not states["debt_service"].ready
+    assert states["debt_service"].why == "no interest expense for the newest period"
+
+
+def test_a_doubt_about_the_last_resort_counts_only_where_the_gate_reads_it(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """At a company that prints interest expense the gate does not read the wider line."""
+    doubt = _problem(Figure.NONOPERATING_INCOME, ProblemKind.OFF_STATEMENT, 2025)
+
+    without = poc_filings(poc_year(2025, {_OPERATING: _PROFIT, _NONOPERATING: _BELOW}))
+    falls_back = {
+        state.gate.key: state for state in scorecard(load(without, poc_mapping), [doubt])
+    }["debt_service"]
+    assert not falls_back.ready
+    assert falls_back.why == "nonoperating_income is off_statement for the period to 2025-12-31"
+
+    printed = poc_filings(
+        poc_year(2025, {_OPERATING: _PROFIT, _INTEREST: (2, 4, 6, 8), _NONOPERATING: _BELOW})
+    )
+    assert {state.gate.key: state for state in scorecard(load(printed, poc_mapping), [doubt])}[
+        "debt_service"
+    ].ready
+
+
+def test_a_doubt_about_the_printed_interest_line_holds_the_gate_whatever_else_is_there(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """The last resort does not stand in for a printed line that is in doubt."""
+    filings = poc_filings(
+        poc_year(2025, {_OPERATING: _PROFIT, _INTEREST: (2, 4, 6, 8), _NONOPERATING: _BELOW})
+    )
+    doubt = _problem(Figure.INTEREST_EXPENSE, ProblemKind.OFF_STATEMENT, 2025)
+
+    state = {state.gate.key: state for state in scorecard(load(filings, poc_mapping), [doubt])}[
+        "debt_service"
+    ]
+
+    assert not state.ready
+    assert state.why == "interest_expense is off_statement for the period to 2025-12-31"

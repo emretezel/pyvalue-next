@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "7"
+PROMPT_VERSION: str = "8"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071).
@@ -57,6 +57,15 @@ MEANINGS: Mapping[Figure, str] = {
         "Interest expense less interest income, where the company prints only the net figure "
         "on its income statement. Positive when expense is larger. Never the cash paid for "
         "interest."
+    ),
+    # The 44th figure (ADR 0076). The screen reads it only for a company that
+    # prints no interest line, so the meaning says that it is never one.
+    Figure.NONOPERATING_INCOME: (
+        "Everything the company books between its operating line and its pretax income, as "
+        "the one net line it prints: interest, gains and losses on investments, currency "
+        "effects and the like. Positive when it adds to profit. It is not an interest line: "
+        "where a company prints interest expense or a net interest line, that line is the "
+        "interest figure and this one stays beside it."
     ),
     Figure.PRETAX_INCOME: "Profit before income tax.",
     Figure.INCOME_TAX: "Income tax charged to the period. Negative for a credit.",

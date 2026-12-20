@@ -110,6 +110,31 @@ def test_interest_is_read_for_the_trailing_twelve_months_only() -> None:
     assert read_trailing(interest)
 
 
+def test_interest_has_the_non_operating_line_as_its_last_resort() -> None:
+    """ADR 0076: a company that prints no interest line is read from its non-operating line."""
+    by_name = {need.name: need for need in needs()}
+    interest = by_name["interest expense"]
+
+    assert interest.any_of == (Figure.INTEREST_EXPENSE, Figure.NET_INTEREST_EXPENSE)
+    assert interest.last_resort == (Figure.NONOPERATING_INCOME,)
+    assert interest.served_by == (
+        Figure.INTEREST_EXPENSE,
+        Figure.NET_INTEREST_EXPENSE,
+        Figure.NONOPERATING_INCOME,
+    )
+    # No other input has one: an input without it is served by what it means, and no more.
+    assert [name for name, need in by_name.items() if need.last_resort] == ["interest expense"]
+    assert by_name["revenue"].served_by == by_name["revenue"].any_of
+
+
+def test_the_document_says_what_the_debt_service_gate_falls_back_on() -> None:
+    """Gate 9's row names the line read last, and the rule that keeps a division out."""
+    row = _document_rows()["debt_service"]
+
+    assert "zero or below" in row[3].lower()
+    assert "non-operating" in row[5].lower()
+
+
 def test_a_balance_is_told_from_a_flow() -> None:
     """Cash is the state on a day; revenue is the flow of a period."""
     by_name = {need.name: need for need in needs()}

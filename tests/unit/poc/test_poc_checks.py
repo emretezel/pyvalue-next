@@ -36,6 +36,7 @@ _COST: str = "us-gaap:CostOfRevenue"
 _GROSS: str = "us-gaap:GrossProfit"
 _OPERATING: str = "us-gaap:OperatingIncomeLoss"
 _INTEREST: str = "us-gaap:InterestExpense"
+_NONOPERATING: str = "us-gaap:NonoperatingIncomeExpense"
 _PRETAX: str = "us-gaap:PretaxIncome"
 _TAX: str = "us-gaap:IncomeTaxExpenseBenefit"
 _NET: str = "us-gaap:ProfitLoss"
@@ -768,3 +769,42 @@ def test_problems_come_each_once_in_a_fixed_order(years: Years, problems: Check)
         (Figure.CASH, ProblemKind.DOES_NOT_ADD_UP, date(2025, 12, 31)),
     ]
     assert len({problem.key for problem in found}) == len(found)
+
+
+# --- the non-operating line, the last resort of interest (ADR 0076) -----------------
+
+
+def test_the_check_still_asks_for_an_interest_line_where_the_non_operating_line_is_there(
+    poc_year: PocYear, problems: Check
+) -> None:
+    """A printed interest line comes first: the wider line does not answer the question."""
+    flows = {tag: amounts for tag, amounts in _FLOWS.items() if tag != _INTEREST}
+    reports = poc_year(2025, {**flows, _NONOPERATING: (-2, -4, -6, -8)}, balance=_BALANCE)
+
+    assert problems(reports) == (
+        Problem(
+            Figure.INTEREST_EXPENSE,
+            ProblemKind.NO_TRAILING,
+            None,
+            date(2025, 12, 31),
+            None,
+            "no interest expense for the trailing twelve months",
+            True,
+        ),
+    )
+    # The agent's answer that none is printed settles it, as before.
+    assert problems(reports, [AgentRow(Figure.INTEREST_EXPENSE, RowKind.NOT_PRINTED)]) == ()
+
+
+def test_the_non_operating_line_is_read_by_a_gate_so_it_does_not_come_and_go(
+    poc_year: PocYear, problems: Check
+) -> None:
+    """Whether the last resort is there shows in its gate, not as a doubt of its own."""
+    reports: list[Report] = []
+    for year in (2022, 2023, 2024, 2025):
+        flows = dict(_FLOWS)
+        if year < 2025:
+            flows[_NONOPERATING] = (-2, -4, -6, -8)
+        reports.extend(poc_year(year, flows, balance=_BALANCE))
+
+    assert problems(reports) == ()

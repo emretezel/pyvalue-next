@@ -339,6 +339,7 @@ _POC_COST: str = "us-gaap:CostOfRevenue"
 _POC_GROSS: str = "us-gaap:GrossProfit"
 _POC_OPERATING: str = "us-gaap:OperatingIncomeLoss"
 _POC_INTEREST: str = "us-gaap:InterestExpense"
+_POC_NONOPERATING: str = "us-gaap:NonoperatingIncomeExpense"
 _POC_PRETAX: str = "us-gaap:PretaxIncome"
 _POC_TAX: str = "us-gaap:IncomeTaxExpenseBenefit"
 _POC_NET: str = "us-gaap:ProfitLoss"
@@ -386,6 +387,7 @@ def poc_mapping() -> PlainMapping:
         Figure.GROSS_PROFIT: one(_POC_GROSS),
         Figure.OPERATING_INCOME: one(_POC_OPERATING),
         Figure.INTEREST_EXPENSE: one(_POC_INTEREST),
+        Figure.NONOPERATING_INCOME: one(_POC_NONOPERATING),
         Figure.PRETAX_INCOME: one(_POC_PRETAX),
         Figure.INCOME_TAX: one(_POC_TAX),
         Figure.NET_INCOME: one(_POC_NET),

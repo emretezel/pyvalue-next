@@ -521,6 +521,74 @@ The author decided the same day: high effort with the cap of 16,000 tokens (ADR 
 - **Most of them show as a break in the figure's own years, which nothing looks at.** In the runs that have them wrong, AT&T's cost of revenue goes from 46,513 in 2018 to 84,141 in 2019, where the agent's rows begin, and Caterpillar's short-term debt from 5,723 to 11,376. Caterpillar's short-term debt has an amount in every period but the newest, and no gate reads it, so no check asks. Whether a check looks at these is findings 7 and 9 of "For the author", and with a check for them the lower levels would be asked what the higher ones find by themselves.
 - **The key is too small to choose a setting by.** The 18 amounts above were read in the pages and could join it.
 
+## The run at the agreed setting read against the pages, and the debt-service gate: 2026-12-20
+
+The author asked which figures of the run `sweep-high-16k` are wrong, and why its one gate cannot be worked out.
+
+### The 22 figures the agent decided
+
+Each was read in the pages the companies filed, for the ten newest fiscal years and the newest period, with the figures worked out from them: AT&T's gross profit and the debt totals. A year was read in the newest report that prints it.
+
+| | |
+|---|---|
+| Amounts that differ from the page | One: Broadridge's gross profit of fiscal 2017 |
+| The run | 1,033.0 million, the "Gross profit" line of the quarterly note in the report for fiscal 2018 |
+| The page | 1,034.7 million: the report for fiscal 2019 (`0001383312-19-000042`, `br-20190630xform10xk.htm`, lines 851 and 853) states the year again with revenues of 4,142.6 and cost of revenues of 3,107.9, where the cost was 3,109.6 |
+| Off by | 1.7 million, 0.2% |
+| Why | The 2019 report prints no gross profit for 2017, so the older line stays, while the run's revenue and cost of revenue of that year are the restated ones. It is the difference of fiscal 2018 on record above (1,160.3 against 1,162.5), one year earlier |
+
+- **The author counts no difference within 5% as wrong**, so the run has no wrong amount among what the agent decided.
+- **Every "not printed" and "right as loaded" of this run holds against the page**: the answers nobody had read (`docs/poc-high-effort-to-look-into.md`, numbers 5 and 6).
+- **Not read**: the amounts the agent was never asked about, and single quarters other than through the twelve-month sums.
+
+Answers that match the page and rest on a judgement:
+
+| Company and figure | What the run has | What the page shows |
+|---|---|---|
+| AT&T, interest income of 2017 | "Not printed" | No level, only "growth in interest and dividend income of $261" over the 118 of 2016 |
+| AT&T, interest income of 2016 | 118, read from a page | A sentence of the discussion, not a line of a statement |
+| Broadridge, gross profit of fiscal 2019 and 2021 | 1,230.2 and 1,423.0, as the quarterly note prints them | Revenue less cost of revenues gives 1,230.3 and 1,422.9 |
+| Short-term debt in a year whose balance sheet has no such line | No amount for Adobe 2016 and 2017 and Broadridge 2018; zero for Nvidia fiscal 2020 | The same situation answered two ways. The debt total is right in all four |
+
+### Apple's debt service
+
+| What was looked at | What it showed |
+|---|---|
+| Every file of the 12 reports Apple filed since February 2024: the pages, the exhibits and the tagged data | No amount and no tag for interest expense, interest income or interest paid. The last report that prints them is the yearly one for fiscal 2023 |
+| The 450 tags Apple has used since 2024 | No tag and no combination of tags gives the interest. What is left is the line "Other income/(expense), net", which holds interest income, interest expense and other items as one amount |
+| The agent's case | It searched the pages of five of these reports and answered "not printed". That is right, and no tool is missing |
+
+The author decided that the gate falls back on that line, kept as a figure of its own, the 44th, `nonoperating_income`; that the gate passes without a division where the interest it reads is zero or below; and that only the trial's mapping gets a row for it (ADR 0076).
+
+| | Before | After |
+|---|---|---|
+| Gates that can be worked out with the rows of `sweep-high-16k`, of 91 | 90 | 91 |
+| Gates that can be worked out without the agent, of 91 | 72 | 72 |
+| Problems the agent is asked about, in either state | | None new, none gone |
+| Amounts of every other figure | | Unchanged |
+
+Worked out in memory with the run's rows; the run's files on disk are as the run wrote them, with 90. Without the agent Apple's gate stays open, because the question whether an interest line is printed is then not answered.
+
+The new figure for the newest twelve months, in millions of US dollars:
+
+| Company | Non-operating line | Does the gate read it |
+|---|---|---|
+| Nvidia | 31,735 | No: interest expense is printed |
+| Adobe | 10 | No |
+| Microsoft | 14,395 | No |
+| Apple | 1,174 | Yes. It is above zero, so the interest read is below zero and the gate passes |
+| AT&T | −5,398 | No |
+| Caterpillar | None: no report of it states the line | No |
+| Broadridge | None in the newest period | No |
+
+Nvidia's amount shows why the line is read last: it is far more than any interest.
+
+What nothing does yet:
+
+- **Nothing asks for the non-operating line where it is absent.** A company that prints no interest line and no such total, or prints the total under a tag of its own, keeps its gate open without a case for the agent.
+- **The scorecard does not apply the gate's other rule**, that a company whose leverage is at most 1.5 passes without the test. Apple's is about 0.14.
+- **How many companies print no interest line** was not measured beyond the seven.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -672,6 +740,13 @@ Since 2026-12-20, what the runs on effort and the cap of a reply add (see "Effor
 | 7 | AT&T's cost of revenue of 2024 and 2025 came out wrong only at medium effort, in three runs of five. The same line is left out of 2016 to 2018 in every run at low and medium, where the plain load reads those years and no check asks |
 | 8, new | **The answer key no longer tells two settings apart**: ten of eleven runs have all 36 right. The 18 amounts were read in the pages and could join it. To decide: whether they do |
 | 9, new | **A debt total made from the long-term part alone is kept as an answer.** Caterpillar's newest debt total is 32,166 where the page prints 45,201, in seven of twelve runs: the check asked for a total of the newest period, and one is there. To decide: whether a check looks at the parts a total is worked out from |
+
+Since 2026-12-20, what the reading of `sweep-high-16k` against the pages and ADR 0076 add (see "The run at the agreed setting read against the pages" above):
+
+| # | What changed |
+|---|---|
+| 5 | For the run `sweep-high-16k` every "not printed" and "right as loaded" was read against the page, and holds. One amount differs, by 0.2%. The other runs were not read |
+| 10, new | **A gate that could not be worked out because a company prints no interest line can be now** (ADR 0076): 91 of 91 with that run's rows. To decide: whether the check asks for the non-operating line where it is absent, and whether the scorecard applies the leverage rule of the same gate |
 
 ## Where everything is
 

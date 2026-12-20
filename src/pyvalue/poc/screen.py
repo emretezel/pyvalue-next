@@ -30,10 +30,21 @@ class Need:
         any_of: The figures that serve as this input, any one of them:
             operating profit is the printed operating line or the worked-out
             one. Most inputs have one.
+        last_resort: The figures that serve only where the company prints
+            none of ``any_of`` (ADR 0076). They are a wider line than the
+            input means, so the check goes on asking for one of ``any_of``,
+            and a gate reads a last resort only once that question is
+            settled. Most inputs have none.
     """
 
     name: str
     any_of: tuple[Figure, ...]
+    last_resort: tuple[Figure, ...] = ()
+
+    @property
+    def served_by(self) -> tuple[Figure, ...]:
+        """Every figure that can serve as the input: ``any_of``, then the last resort."""
+        return self.any_of + self.last_resort
 
     @property
     def is_balance(self) -> bool:
@@ -77,7 +88,14 @@ _GROSS_PROFIT = Need("gross profit", (Figure.GROSS_PROFIT,))
 _OPERATING_CASH_FLOW = Need("operating cash flow", (Figure.OPERATING_CASH_FLOW,))
 _NET_INCOME = Need("net income", (Figure.NET_INCOME, Figure.NET_INCOME_TO_PARENT))
 _DEPRECIATION = Need("depreciation and amortisation", (Figure.DEPRECIATION_AMORTIZATION,))
-_INTEREST = Need("interest expense", (Figure.INTEREST_EXPENSE, Figure.NET_INTEREST_EXPENSE))
+# Where a company prints no interest line at all, the debt-service gate reads
+# the one net line it prints between its operating line and pretax income,
+# with the reverse sign: a wider line, read last (ADR 0076).
+_INTEREST = Need(
+    "interest expense",
+    (Figure.INTEREST_EXPENSE, Figure.NET_INTEREST_EXPENSE),
+    last_resort=(Figure.NONOPERATING_INCOME,),
+)
 _CAPITAL_EXPENDITURE = Need("capital expenditure", (Figure.CAPITAL_EXPENDITURE,))
 _CURRENT_ASSETS = Need("current assets", (Figure.CURRENT_ASSETS,))
 _CURRENT_LIABILITIES = Need("current liabilities", (Figure.CURRENT_LIABILITIES,))

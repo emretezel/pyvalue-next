@@ -27,6 +27,10 @@ wider income lines as interest income, which ADR 0056 keeps out. Where a
 tag stands is not said here: the load reads every way from the lines of the
 figure's own statement first (``load``).
 
+Since 2026-12-20 it has a row for the 44th figure, the non-operating line,
+which the debt-service gate reads where a company prints no interest line
+(ADR 0076). The reviewed mapping of the statements load has none.
+
 Still not in the file:
 
 - the two tags that state a debt total. A report states one in its debt

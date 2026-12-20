@@ -451,7 +451,9 @@ def _comes_and_goes(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
     follows its inputs, and is not judged by itself.
     """
     found: list[Problem] = []
-    read_by_a_gate = {figure for need in needs() for figure in need.any_of}
+    # A last resort is read by a gate too (ADR 0076): whether it is there
+    # shows in the gate, where a company prints nothing better.
+    read_by_a_gate = {figure for need in needs() for figure in need.served_by}
     years = loaded.closed[-TEN_YEARS:]
     for figure in sorted(set(loaded.rows) - read_by_a_gate):
         amounts = [loaded.in_year(figure, year) for year in years]

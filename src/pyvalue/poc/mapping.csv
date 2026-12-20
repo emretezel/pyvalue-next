@@ -47,6 +47,7 @@ interest_income,7,us-gaap:InterestAndOtherIncome,1
 net_interest_expense,1,-us-gaap:InterestIncomeExpenseNet,1
 net_interest_expense,2,-us-gaap:InterestIncomeExpenseNonoperatingNet,1
 net_interest_expense,3,-us-gaap:InterestRevenueExpenseNet,1
+nonoperating_income,1,us-gaap:NonoperatingIncomeExpense,1
 pretax_income,1,us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,1
 pretax_income,2,us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments,1
 pretax_income,3,us-gaap:IncomeLossIncludingPortionAttributableToNoncontrollingInterest,1

@@ -5,6 +5,7 @@
 - No run has the default name `claude-haiku-5-5-high` yet. A plain `pyvalue poc fix` makes one, for about USD 0.20.
 - Every amount is in millions of US dollars. An amount marked "the page" was read on 2026-12-20 in the saved page of the report named in `docs/poc-agent.md`.
 - The earlier record of this kind, for the run of 2026-12-18 at medium effort, is [`docs/poc-figures-to-look-into.md`](poc-figures-to-look-into.md).
+- **Looked into on 2026-12-20, for `sweep-high-16k`:** numbers 5 and 6 were read against the pages, and every answer holds; one amount differs by 0.2%. Apple's debt-service gate, the one that could not be worked out, has a last reading since ADR 0076. The result is in [`docs/poc-agent.md`](poc-agent.md), "The run at the agreed setting read against the pages, and the debt-service gate". The other three runs were not read.
 
 ## In short
 
