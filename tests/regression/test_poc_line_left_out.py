@@ -11,8 +11,16 @@ check raised it in any run of the trial: the two answers of the key that
 stayed wrong.
 
 The load is not changed. The check now says that the amount leaves out a
-line, where the balance sheet's own sum adds that line beside the one that
-was read, and the agent's row by business makes the figure whole.
+line, where the balance sheet's own sum holds only with that line's parts
+added, and the agent's row by business makes the figure whole.
+
+The check first raised every such line that a sum of the report names beside
+a line that was read. Measured on every company with a 10-K, that was a
+false alarm far more often than not: a combined report of a parent and its
+subsidiaries has one list of sums for every company in it, and a line stated
+by legal entity is a subsidiary's own. Exelon's report states "Members'
+equity" for Pepco Holdings only, and Exelon's total equity holds without it.
+The check now does the sum's arithmetic before it raises a line (ADR 0073).
 
 Author: Emre Tezel
 """
@@ -107,4 +115,50 @@ def test_a_short_term_debt_without_the_line_stated_by_business_is_raised_and_men
     assert not any(
         problem.kind is ProblemKind.LINE_LEFT_OUT
         for problem in check(filings, mended, mapping, [row])
+    )
+
+
+_STOCKHOLDERS: str = "us-gaap:StockholdersEquity"
+_MEMBERS: str = "us-gaap:MembersEquity"
+_MINORITY: str = "us-gaap:MinorityInterest"
+_TOTAL_EQUITY: str = (
+    "us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+)
+_SUBSIDIARY: str = "dei:LegalEntityAxis=alph:SubsidiaryHoldingsLlcMember"
+
+
+@pytest.mark.regression
+def test_a_subsidiarys_line_in_a_combined_report_is_not_raised(
+    poc_report: PocReport, poc_filings: PocFilings
+) -> None:
+    """Total equity of 34,795 is 34,393 and 402: it holds without the subsidiary's 10,585."""
+    mapping = packaged_plain_mapping()
+    filings = poc_filings(
+        [
+            poc_report(
+                "10-K",
+                date(2026, 2, 1),
+                {
+                    _YEAR: {_REVENUE: 400},
+                    (None, _DAY): {
+                        _STOCKHOLDERS: 34393,
+                        _MINORITY: 402,
+                        _TOTAL_EQUITY: 34795,
+                    },
+                },
+                # One list of sums serves the parent and the subsidiary.
+                parts={(None, _DAY): {_MEMBERS: {_SUBSIDIARY: 10585}}},
+                sums={_TOTAL_EQUITY: (_STOCKHOLDERS, _MINORITY, _MEMBERS)},
+            )
+        ]
+    )
+
+    loaded = load(filings, mapping)
+
+    (year,) = loaded.closed
+    equity = loaded.in_year(Figure.EQUITY, year)
+    assert equity is not None and equity.value == 34393 * _M
+    # It was raised as a line left out of equity.
+    assert not any(
+        problem.kind is ProblemKind.LINE_LEFT_OUT for problem in check(filings, loaded, mapping)
     )

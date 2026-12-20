@@ -33,11 +33,14 @@ figures that were there, plausible and wrong:
   looks like one the report does not have: Caterpillar's short-term debt
   was its short-term borrowings alone, without the long-term debt due
   within a year, which its balance sheet prints by business (ADR 0072). It
-  is raised only where one sum of the report adds the line and a line that
-  was read to the same total: two lines of one sum are never one inside the
-  other, so the line stands beside what was read and is not a breakdown of
-  it. A row that reads the line ends the doubt, and so does "right as
-  loaded"; a row that reads other tags and leaves the line out does not.
+  is raised only where the report's own arithmetic says so (ADR 0073): a
+  sum of the figure's statement adds the line and a line that was read,
+  does not hold without the line, and holds with the line's parts added.
+  That the sum names the line is not enough: in a combined report of a
+  parent and its subsidiaries the list of sums names a subsidiary's lines
+  too, and the parent's total holds without them. A row that reads the line
+  ends the doubt, and so does "right as loaded"; a row that reads other tags
+  and leaves the line out does not.
 
 A row of the agent settles a problem without an amount changing, where the
 row says so: "not printed" settles an absent figure, and "right as loaded"
@@ -55,12 +58,12 @@ an answer key.
 Author: Emre Tezel
 """
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 
-from pyvalue.poc.filings import CompanyFilings
+from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.load import Amount, Loaded
 from pyvalue.poc.mapping import PlainMapping, tag_key
 from pyvalue.poc.overrides import AgentRow, RowKind
@@ -73,9 +76,10 @@ from pyvalue.statements.checks import (
     is_absurd,
     is_impossible,
     profit_sum,
+    sum_tolerance,
 )
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, Figure
-from pyvalue.statements.load.report_view import STATEMENT_OF
+from pyvalue.statements.load.report_view import STATEMENT_OF, rounding
 from pyvalue.statements.load.years import Year
 
 # A year is far off when it is this many times larger or smaller than both
@@ -554,6 +558,80 @@ def _off_statement(
     return found
 
 
+def _sum_lacks(
+    report: Report,
+    figure: Figure,
+    tag: str,
+    read: Collection[str],
+    first_day: date | None,
+    last_day: date,
+) -> bool:
+    """Say whether a report's own sum holds only with a line it states by a breakdown (ADR 0073).
+
+    The sums are those of the figure's own statement that add the line and a
+    line that was read, with the same sign. Such a sum says what the line's
+    amount for the company has to be: the total less its other lines. The
+    line is left out where that is not nothing, and is what the line's parts
+    add up to on one breakdown.
+
+    A sum whose total, or another line, has no amount for the whole company
+    cannot be worked out, and says nothing. A sum that holds without the
+    line says that the parts are no line of this company: a subsidiary's own
+    line in a combined report, or parts of zero. Every amount is rounded, so
+    a sum holds within the rounding of its amounts, as the statements load
+    judges it (ADR 0058).
+
+    Args:
+        report: The report.
+        figure: The figure, whose statement the sums are of.
+        tag: The line, as the report writes it: stated for parts of the
+            company and not for the company.
+        read: The tags the figure's amount was read from in this report.
+        first_day: The first day of the period; None for a day.
+        last_day: The last day of the period, or the day.
+    """
+    view = report.view
+    currency = view.currency or ""
+    # The line's parts, each breakdown by itself: a line split by business
+    # and again by region is the same money twice. A part stated for two
+    # breakdowns at once is a part of a part, and is not counted.
+    key = tag_key(tag)
+    by_breakdown: dict[str, list[Fact]] = {}
+    for (each, _, first, last), part in report.parts.items():
+        if each != key or (first, last) != (first_day, last_day):
+            continue
+        if part.breakdown is not None and "|" not in part.breakdown:
+            by_breakdown.setdefault(part.breakdown.partition("=")[0], []).append(part)
+    for section in view.sections.get(STATEMENT_OF[figure], ()):
+        totals: dict[str, dict[str, int]] = {}
+        for each_sum in section.sums:
+            totals.setdefault(each_sum.total, {})[each_sum.part] = 1 if each_sum.weight > 0 else -1
+        for total, signs in totals.items():
+            sign = signs.get(tag)
+            if sign is None or not any(signs.get(other) == sign for other in read):
+                continue
+            stated = view.by_tag.get((total, first_day, last_day, currency))
+            others = [
+                (weight, view.by_tag.get((line, first_day, last_day, currency)))
+                for line, weight in signs.items()
+                if line != tag
+            ]
+            known = [(weight, fact) for weight, fact in others if fact is not None]
+            if stated is None or len(known) != len(others):
+                continue
+            lacks = sign * (stated.value - sum(weight * fact.value for weight, fact in known))
+            coarsest = max([rounding(stated), *(rounding(fact) for _, fact in known)])
+            if abs(lacks) <= sum_tolerance(coarsest, len(known)):
+                continue
+            for parts in by_breakdown.values():
+                tolerance = sum_tolerance(
+                    max([coarsest, *(rounding(part) for part in parts)]), len(known) + len(parts)
+                )
+                if abs(lacks - sum(part.value for part in parts)) <= tolerance:
+                    return True
+    return False
+
+
 def _line_left_out(
     filings: CompanyFilings, loaded: Loaded, mapping: PlainMapping, rows: Sequence[AgentRow]
 ) -> list[Problem]:
@@ -567,13 +645,12 @@ def _line_left_out(
     - the amount was not read from it, in that report and for that period;
     - the report gives it an amount for a part of the company and none for
       the company as a whole;
-    - it is a line of the figure's own statement in that report;
-    - one sum of the report adds it and a line that was read to the same
-      total, with the same sign.
+    - a sum of the figure's own statement that adds it and a line that was
+      read holds only with its parts added (``_sum_lacks``, ADR 0073).
 
     The last is what tells a line of its own from a breakdown of a line that
-    was read. A report that states no such sum raises nothing: code cannot
-    tell there.
+    was read, and from a line of another company in the same report. A
+    report that states no such sum raises nothing: code cannot tell there.
 
     A row "right as loaded" settles the doubt. A row that reads the figure
     from other tags does not: its amount is judged like the plain
@@ -595,13 +672,13 @@ def _line_left_out(
         tags: dict[str, None] = {}
         for (rank, first_day, last_day), facts in read.items():
             report = filings.reports[rank]
-            lines = report.view.lines.get(STATEMENT_OF[figure], frozenset())
+            counted = {fact.tag for fact in facts}
             # A line read for its parts, by a row of the agent, is not left out.
-            for key in sorted(listed - {tag_key(fact.tag) for fact in facts}):
+            for key in sorted(listed - {tag_key(tag) for tag in counted}):
                 tag = report.only_by_part.get((key, first_day, last_day))
-                if tag is None or tag not in lines:
-                    continue
-                if any(report.view.side_by_side(tag, fact.tag) for fact in facts):
+                if tag is not None and _sum_lacks(
+                    report, figure, tag, counted, first_day, last_day
+                ):
                     tags[tag] = None
         return list(tags)
 
@@ -613,6 +690,7 @@ def _line_left_out(
         tags = left_out(figure, listed.get(figure, frozenset()), amount)
         if not tags or _says(rows, figure, last_day, RowKind.AS_LOADED):
             continue
+        statement = _STATEMENT_WORDS[STATEMENT_OF[figure]]
         found.append(
             Problem(
                 figure,
@@ -620,9 +698,8 @@ def _line_left_out(
                 first_day,
                 last_day,
                 amount.value,
-                f"leaves out {', '.join(tags)}, which the "
-                f"{_STATEMENT_WORDS[STATEMENT_OF[figure]]} adds beside what was read and states "
-                "only for parts of the company",
+                f"leaves out {', '.join(tags)}, stated only for parts of the company: the "
+                f"{statement}'s own sum holds with it and not without",
                 True,
             )
         )

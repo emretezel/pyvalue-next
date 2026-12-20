@@ -504,21 +504,24 @@ def test_a_line_the_statement_shows_in_another_report_raises_no_doubt(
     assert problems(reports) == ()
 
 
-# --- a line left out (ADR 0072) -----------------------------------------------------------------
+# --- a line left out (ADR 0072, ADR 0073) -------------------------------------------------------
 
 _PAPER: str = "us-gaap:CommercialPaper"
+_PAYABLE: str = "us-gaap:AccountsPayableCurrent"
 _MACHINES: str = "srt:ConsolidationItemsAxis=alph:MachinesMember"
 _FINANCE: str = "srt:ConsolidationItemsAxis=alph:FinanceMember"
 _DAY: date = date(2025, 12, 31)
 _YEAR: tuple[date, date] = (date(2025, 1, 1), _DAY)
 
+# What a report states only by a breakdown: for a period, or a day, and a tag,
+# the amount of each part of the company.
+type Parts = Mapping[tuple[date | None, date], Mapping[str, Mapping[str, int]]]
+
 # The made-up balance sheet of ADR 0072. Short-term debt is either of two
 # lines, or both (``poc_mapping``). The first is stated for the company, 50.
 # The second is stated by business only, 10 and 90, and the balance sheet's
 # own sum adds the two lines to the current liabilities of 150.
-_BY_BUSINESS: Mapping[tuple[date | None, date], Mapping[str, Mapping[str, int]]] = {
-    (None, _DAY): {_PAPER: {_MACHINES: 10, _FINANCE: 90}}
-}
+_BY_BUSINESS: Parts = {(None, _DAY): {_PAPER: {_MACHINES: 10, _FINANCE: 90}}}
 _OWN_SUM: Mapping[str, Sequence[str]] = {_CURRENT_LIABILITIES: (_SHORT_DEBT, _PAPER)}
 
 # Builds Alpha's yearly report of 2025, healthy but for what a test says.
@@ -532,7 +535,7 @@ def yearly(poc_report: PocReport) -> Yearly:
     def build(
         *,
         balance: Mapping[str, int] | None = None,
-        parts: Mapping[tuple[date | None, date], Mapping[str, Mapping[str, int]]] | None = None,
+        parts: Parts | None = None,
         sums: Mapping[str, Sequence[str]] | None = None,
     ) -> Report:
         on_the_day = {tag: amounts[3] for tag, amounts in _BALANCE.items()}
@@ -550,10 +553,14 @@ def yearly(poc_report: PocReport) -> Yearly:
     return build
 
 
-def test_a_line_stated_only_by_a_breakdown_beside_a_line_that_was_read_is_left_out(
+def test_a_line_stated_only_by_a_breakdown_that_the_statements_sum_lacks_is_left_out(
     yearly: Yearly, problems: Check
 ) -> None:
-    """Short-term debt is stored as 50 where the report prints 150: Caterpillar's, in small."""
+    """Short-term debt is stored as 50 where the report prints 150: Caterpillar's, in small.
+
+    The current liabilities of 150 less the 50 that was read leave 100, and
+    the line's parts are 10 and 90.
+    """
     found = problems([yearly(parts=_BY_BUSINESS, sums=_OWN_SUM)])
 
     assert _kinds(found) == [(Figure.SHORT_TERM_DEBT, ProblemKind.LINE_LEFT_OUT, _DAY)]
@@ -561,8 +568,8 @@ def test_a_line_stated_only_by_a_breakdown_beside_a_line_that_was_read_is_left_o
     assert found[0].amount == 50 * _M
     assert found[0].asked
     assert found[0].detail == (
-        f"leaves out {_PAPER}, which the balance sheet adds beside what was read and states "
-        "only for parts of the company"
+        f"leaves out {_PAPER}, stated only for parts of the company: the balance sheet's own "
+        "sum holds with it and not without"
     )
 
 
@@ -572,6 +579,65 @@ def test_without_a_sum_of_the_report_nothing_tells_the_line_stands_beside_what_w
     """The parts could be a breakdown of the line that was read: code cannot tell."""
     assert problems([yearly()]) == ()
     assert problems([yearly(parts=_BY_BUSINESS)]) == ()
+
+
+def test_a_line_the_total_holds_without_is_not_left_out(yearly: Yearly, problems: Check) -> None:
+    """A subsidiary's line in a combined report: the sum names it, the parent's total lacks nothing.
+
+    The current liabilities are the 50 that was read. The 80 is stated for a
+    subsidiary only, and is no line of this company (ADR 0073).
+    """
+    subsidiary: Parts = {(None, _DAY): {_PAPER: {"dei:LegalEntityAxis=alph:SubLlcMember": 80}}}
+    nothing: Parts = {(None, _DAY): {_PAPER: {_MACHINES: 0, _FINANCE: 0}}}
+    whole = {_CURRENT_LIABILITIES: 50}
+
+    assert problems([yearly(balance=whole, parts=subsidiary, sums=_OWN_SUM)]) == ()
+    # Parts of zero: the total holds with them and without them.
+    assert problems([yearly(balance=whole, parts=nothing, sums=_OWN_SUM)]) == ()
+
+
+def test_a_sum_with_another_line_that_has_no_amount_cannot_be_judged(
+    yearly: Yearly, problems: Check
+) -> None:
+    """What the total lacks cannot be worked out, so nothing is raised."""
+    sums = {_CURRENT_LIABILITIES: (_SHORT_DEBT, _PAPER, _PAYABLE)}
+
+    assert problems([yearly(parts=_BY_BUSINESS, sums=sums)]) == ()
+    # With the accounts payable stated, the sum is judged: 250 less 100 and 50.
+    stated = {_PAYABLE: 100, _CURRENT_LIABILITIES: 250}
+    assert _kinds(problems([yearly(balance=stated, parts=_BY_BUSINESS, sums=sums)])) == [
+        (Figure.SHORT_TERM_DEBT, ProblemKind.LINE_LEFT_OUT, _DAY)
+    ]
+
+
+def test_parts_that_do_not_make_up_what_the_total_lacks_are_not_left_out(
+    yearly: Yearly, problems: Check
+) -> None:
+    """The total lacks 100 and the parts are 70: the report's numbers do not say it is this line."""
+    short: Parts = {(None, _DAY): {_PAPER: {_MACHINES: 10, _FINANCE: 60}}}
+
+    assert problems([yearly(parts=short, sums=_OWN_SUM)]) == ()
+
+
+def test_a_line_split_in_two_ways_is_added_up_each_way_by_itself(
+    yearly: Yearly, problems: Check
+) -> None:
+    """By business 10 and 90, and one region of 40: the two ways are the same money, not 140."""
+    two_ways: Parts = {
+        (None, _DAY): {
+            _PAPER: {
+                _MACHINES: 10,
+                _FINANCE: 90,
+                "srt:StatementGeographicalAxis=country:US": 40,
+                # A part of a part, stated for two breakdowns at once, is not counted.
+                f"{_FINANCE}|srt:StatementGeographicalAxis=country:US": 30,
+            }
+        }
+    }
+
+    assert _kinds(problems([yearly(parts=two_ways, sums=_OWN_SUM)])) == [
+        (Figure.SHORT_TERM_DEBT, ProblemKind.LINE_LEFT_OUT, _DAY)
+    ]
 
 
 def test_a_line_with_an_amount_for_the_whole_company_is_read_and_not_left_out(
@@ -588,7 +654,7 @@ def test_a_line_under_a_total_that_was_read_is_not_left_out(
 ) -> None:
     """The report's sums put the line under what was read: its parts are inside the 50."""
     sums = {
-        _CURRENT_LIABILITIES: (_SHORT_DEBT, "us-gaap:AccountsPayableCurrent"),
+        _CURRENT_LIABILITIES: (_SHORT_DEBT, _PAYABLE),
         _SHORT_DEBT: (_PAPER, "us-gaap:LongTermDebtCurrent"),
     }
 
@@ -601,16 +667,21 @@ def test_a_line_of_a_way_that_was_not_read_is_left_out_of_a_flow(
     """Depreciation alone is read where amortisation is stated by business only.
 
     The line is named by the way that needs both lines, which the reports do
-    not satisfy. The year's amount rests on four reports, and the problem is
+    not satisfy. The cash-flow statement's sum is net income, depreciation
+    and amortisation: 18 for a quarter, of which 14 and 3 are stated for the
+    company. The year's amount rests on four reports, and the problem is
     told once, for the fiscal year.
     """
-    flows = {tag: amounts for tag, amounts in _FLOWS.items() if tag != _AMORTIZATION}
+    flows = {
+        **{tag: amounts for tag, amounts in _FLOWS.items() if tag != _AMORTIZATION},
+        _CASH_FLOW: (18, 36, 54, 72),
+    }
     reports = poc_year(
         2025,
         flows,
         balance=_BALANCE,
         parts={(_AMORTIZATION, _MACHINES): (1, 2, 3, 4)},
-        sums={_CASH_FLOW: (_DEPRECIATION, _AMORTIZATION)},
+        sums={_CASH_FLOW: (_NET, _DEPRECIATION, _AMORTIZATION)},
     )
 
     found = problems(reports)
@@ -622,38 +693,31 @@ def test_a_line_of_a_way_that_was_not_read_is_left_out_of_a_flow(
     assert found[0].amount == 12 * _M
 
 
-def test_a_line_that_stands_on_another_statement_is_not_left_out(
+def test_a_sum_of_another_statement_says_nothing_about_the_figure(
     poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
 ) -> None:
-    """A line counts only where the figure's own statement shows it, as the load reads it."""
+    """The sum has to be one of the figure's own statement, as the load reads its lines."""
     other = "us-gaap:AdjustmentForAmortization"
     mapping = {
         **poc_mapping,
         Figure.DEPRECIATION_AMORTIZATION: (Reading((Term(_DEPRECIATION, 1), Term(other, 1)), 1),),
     }
+    # The income statement's sum: an operating income of 80 is the depreciation
+    # of 12 and the other line, 30 and 38 by business. Depreciation and
+    # amortisation is a figure of the cash-flow statement.
+    report = poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {
+            _YEAR: {tag: amounts[3] for tag, amounts in _FLOWS.items()},
+            (None, _DAY): {tag: amounts[3] for tag, amounts in _BALANCE.items()},
+        },
+        parts={_YEAR: {other: {_MACHINES: 30, _FINANCE: 38}}},
+        sums={_OPERATING: (_DEPRECIATION, other)},
+    )
+    filings = poc_filings([report])
 
-    def found(on_cash_flow: Sequence[str]) -> tuple[Problem, ...]:
-        # The income statement's sum adds depreciation and the other line.
-        report = poc_report(
-            "10-K",
-            date(2026, 2, 1),
-            {
-                _YEAR: {tag: amounts[3] for tag, amounts in _FLOWS.items()},
-                (None, _DAY): {tag: amounts[3] for tag, amounts in _BALANCE.items()},
-            },
-            parts={_YEAR: {other: {_MACHINES: 1, _FINANCE: 3}}},
-            sums={_OPERATING: (_DEPRECIATION, other)},
-            on_cash_flow=on_cash_flow,
-        )
-        filings = poc_filings([report])
-        return check(filings, load(filings, mapping), mapping)
-
-    # Shown by the income statement only: depreciation and amortisation is a
-    # figure of the cash-flow statement.
-    assert found(()) == ()
-    assert _kinds(found((other,))) == [
-        (Figure.DEPRECIATION_AMORTIZATION, ProblemKind.LINE_LEFT_OUT, _DAY),
-    ]
+    assert check(filings, load(filings, mapping), mapping) == ()
 
 
 def test_a_row_that_reads_the_line_for_its_parts_ends_the_doubt(
