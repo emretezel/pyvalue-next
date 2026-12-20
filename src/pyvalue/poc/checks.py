@@ -14,9 +14,9 @@ Four kinds of problem say that a figure is wrong or cannot be read:
 - ``impossible``: an amount that cannot be true, such as a negative cost.
 - ``does_not_add_up``: the figures of a period contradict each other.
 
-Three kinds are doubts: the figure is there and may be right, and a reader
-has to look. They were added when the first run on the trial's companies
-showed figures that were there, plausible and wrong:
+Four kinds are doubts: the figure is there and may be right, and a reader
+has to look. They were added when runs on the trial's companies showed
+figures that were there, plausible and wrong:
 
 - ``far_off``: a year far from both its neighbours, which are close to each
   other: a unit typed wrong, or one year read from another line.
@@ -27,6 +27,17 @@ showed figures that were there, plausible and wrong:
 - ``off_statement``: the amount rests on a line the figure's own statement
   does not show. Microsoft's depreciation and amortisation came from two
   amounts of a note, where the cash-flow statement prints its own line.
+- ``line_left_out``: the amount leaves out a line that a report states only
+  by a breakdown, for each business or product and not for the company. The
+  plain load reads amounts for the whole company, so to it such a line
+  looks like one the report does not have: Caterpillar's short-term debt
+  was its short-term borrowings alone, without the long-term debt due
+  within a year, which its balance sheet prints by business (ADR 0072). It
+  is raised only where one sum of the report adds the line and a line that
+  was read to the same total: two lines of one sum are never one inside the
+  other, so the line stands beside what was read and is not a breakdown of
+  it. A row that reads the line ends the doubt, and so does "right as
+  loaded"; a row that reads other tags and leaves the line out does not.
 
 A row of the agent settles a problem without an amount changing, where the
 row says so: "not printed" settles an absent figure, and "right as loaded"
@@ -44,16 +55,18 @@ an answer key.
 Author: Emre Tezel
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 
 from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.load import Amount, Loaded
+from pyvalue.poc.mapping import PlainMapping, tag_key
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.screen import TEN_YEARS, Need, needs, read_trailing, years_read
 from pyvalue.sources.sec import StatementKind
+from pyvalue.sources.xbrl import Fact
 from pyvalue.statements.checks import (
     ProfitSum,
     gross_profit_mismatch,
@@ -121,6 +134,7 @@ class ProblemKind(StrEnum):
     FAR_OFF = "far_off"
     COMES_AND_GOES = "comes_and_goes"
     OFF_STATEMENT = "off_statement"
+    LINE_LEFT_OUT = "line_left_out"
 
 
 @dataclass(frozen=True, slots=True)
@@ -461,6 +475,31 @@ def _comes_and_goes(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
     return found
 
 
+def _stated_amounts(loaded: Loaded) -> Iterator[tuple[Figure, date | None, date, Amount]]:
+    """Give the amounts the screen reads that tags state, each with its figure and its period.
+
+    Every figure's amount for each of the ten newest fiscal years and for
+    the newest period. An amount a rule worked out is not given: it follows
+    its inputs, and is judged through them.
+    """
+    for figure in sorted(loaded.rows):
+        is_balance = figure in BALANCE_SHEET_FIGURES
+        days: set[date] = set()
+        for year in loaded.closed[-TEN_YEARS:]:
+            assert year.last_day is not None
+            amount = loaded.in_year(figure, year)
+            if amount is not None and not amount.worked_out:
+                yield figure, None if is_balance else year.first_day, year.last_day, amount
+                days.add(year.last_day)
+        newest = loaded.trailing(figure)
+        if newest is not None and not newest.worked_out:
+            last_day = newest.rows[-1].last_day
+            # The newest period is the last fiscal year where the newest
+            # report is the yearly one: it is then judged once.
+            if last_day not in days:
+                yield figure, None, last_day, newest
+
+
 def _off_statement(
     filings: CompanyFilings, loaded: Loaded, rows: Sequence[AgentRow]
 ) -> list[Problem]:
@@ -510,27 +549,91 @@ def _off_statement(
             )
         )
 
-    for figure in sorted(loaded.rows):
-        is_balance = figure in BALANCE_SHEET_FIGURES
-        days: set[date] = set()
-        for year in loaded.closed[-TEN_YEARS:]:
-            assert year.last_day is not None
-            amount = loaded.in_year(figure, year)
-            if amount is not None and not amount.worked_out:
-                doubt(figure, None if is_balance else year.first_day, year.last_day, amount)
-                days.add(year.last_day)
-        newest = loaded.trailing(figure)
-        if newest is not None and not newest.worked_out:
-            last_day = newest.rows[-1].last_day
-            # The newest period is the last fiscal year where the newest
-            # report is the yearly one: it is then judged once.
-            if last_day not in days:
-                doubt(figure, None, last_day, newest)
+    for figure, first_day, last_day, amount in _stated_amounts(loaded):
+        doubt(figure, first_day, last_day, amount)
+    return found
+
+
+def _line_left_out(
+    filings: CompanyFilings, loaded: Loaded, mapping: PlainMapping, rows: Sequence[AgentRow]
+) -> list[Problem]:
+    """The amounts that leave out a line a report states only by a breakdown (ADR 0072).
+
+    Judged for the ten newest fiscal years and the newest period, on the
+    figures a tag states, in each report an amount rests on. A line is left
+    out where all of this holds for its tag:
+
+    - the plain mapping names the tag for the figure, in any of its ways;
+    - the amount was not read from it, in that report and for that period;
+    - the report gives it an amount for a part of the company and none for
+      the company as a whole;
+    - it is a line of the figure's own statement in that report;
+    - one sum of the report adds it and a line that was read to the same
+      total, with the same sign.
+
+    The last is what tells a line of its own from a breakdown of a line that
+    was read. A report that states no such sum raises nothing: code cannot
+    tell there.
+
+    A row "right as loaded" settles the doubt. A row that reads the figure
+    from other tags does not: its amount is judged like the plain
+    mapping's, and by the plain mapping's list of the figure's tags.
+    """
+    found: list[Problem] = []
+
+    def left_out(figure: Figure, listed: frozenset[str], amount: Amount) -> list[str]:
+        # What the amount was read from, by report and by the period each
+        # fact is stated for: a quarter made by subtraction rests on two
+        # years to date, often of two reports.
+        read: dict[tuple[int, date | None, date], list[Fact]] = {}
+        for row in amount.rows:
+            for source in (loaded.sources[fact] for fact in row.facts):
+                # A number the agent read from a page is no tagged line.
+                if source.fact is not None:
+                    place = (source.report, source.fact.start, source.fact.end)
+                    read.setdefault(place, []).append(source.fact)
+        tags: dict[str, None] = {}
+        for (rank, first_day, last_day), facts in read.items():
+            report = filings.reports[rank]
+            lines = report.view.lines.get(STATEMENT_OF[figure], frozenset())
+            # A line read for its parts, by a row of the agent, is not left out.
+            for key in sorted(listed - {tag_key(fact.tag) for fact in facts}):
+                tag = report.only_by_part.get((key, first_day, last_day))
+                if tag is None or tag not in lines:
+                    continue
+                if any(report.view.side_by_side(tag, fact.tag) for fact in facts):
+                    tags[tag] = None
+        return list(tags)
+
+    listed = {
+        figure: frozenset(tag_key(term.tag) for reading in readings for term in reading.terms)
+        for figure, readings in mapping.items()
+    }
+    for figure, first_day, last_day, amount in _stated_amounts(loaded):
+        tags = left_out(figure, listed.get(figure, frozenset()), amount)
+        if not tags or _says(rows, figure, last_day, RowKind.AS_LOADED):
+            continue
+        found.append(
+            Problem(
+                figure,
+                ProblemKind.LINE_LEFT_OUT,
+                first_day,
+                last_day,
+                amount.value,
+                f"leaves out {', '.join(tags)}, which the "
+                f"{_STATEMENT_WORDS[STATEMENT_OF[figure]]} adds beside what was read and states "
+                "only for parts of the company",
+                True,
+            )
+        )
     return found
 
 
 def check(
-    filings: CompanyFilings, loaded: Loaded, rows: Sequence[AgentRow] = ()
+    filings: CompanyFilings,
+    loaded: Loaded,
+    mapping: PlainMapping,
+    rows: Sequence[AgentRow] = (),
 ) -> tuple[Problem, ...]:
     """Find what is wrong with a company's figures.
 
@@ -538,6 +641,8 @@ def check(
         filings: The company's reports, which say which lines each statement
             shows.
         loaded: The figures, as the plain load made them with ``rows``.
+        mapping: The plain mapping the figures were made with, which says
+            which tags a figure is read from.
         rows: The agent's rows for the company. A row "not printed" settles
             that a figure is absent, and a row "right as loaded" settles a
             doubt: neither is then a problem.
@@ -552,6 +657,7 @@ def check(
         *_far_off(loaded, rows),
         *_comes_and_goes(loaded, rows),
         *_off_statement(filings, loaded, rows),
+        *_line_left_out(filings, loaded, mapping, rows),
     ]
     once = {problem.key: problem for problem in found}
     return tuple(sorted(once.values(), key=lambda problem: problem.place))

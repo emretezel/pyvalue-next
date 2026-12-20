@@ -21,7 +21,7 @@ from pyvalue.poc.checks import (
 )
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.load import load
-from pyvalue.poc.mapping import PlainMapping, Term
+from pyvalue.poc.mapping import PlainMapping, Reading, Term
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.statements.figures import Figure
 
@@ -120,7 +120,7 @@ def problems(poc_filings: PocFilings, poc_mapping: PlainMapping) -> Check:
 
     def run(reports: Sequence[Report], rows: Sequence[AgentRow] = ()) -> tuple[Problem, ...]:
         filings = poc_filings(reports)
-        return check(filings, load(filings, poc_mapping, rows), rows)
+        return check(filings, load(filings, poc_mapping, rows), poc_mapping, rows)
 
     return run
 
@@ -502,6 +502,189 @@ def test_a_line_the_statement_shows_in_another_report_raises_no_doubt(
     ]
 
     assert problems(reports) == ()
+
+
+# --- a line left out (ADR 0072) -----------------------------------------------------------------
+
+_PAPER: str = "us-gaap:CommercialPaper"
+_MACHINES: str = "srt:ConsolidationItemsAxis=alph:MachinesMember"
+_FINANCE: str = "srt:ConsolidationItemsAxis=alph:FinanceMember"
+_DAY: date = date(2025, 12, 31)
+_YEAR: tuple[date, date] = (date(2025, 1, 1), _DAY)
+
+# The made-up balance sheet of ADR 0072. Short-term debt is either of two
+# lines, or both (``poc_mapping``). The first is stated for the company, 50.
+# The second is stated by business only, 10 and 90, and the balance sheet's
+# own sum adds the two lines to the current liabilities of 150.
+_BY_BUSINESS: Mapping[tuple[date | None, date], Mapping[str, Mapping[str, int]]] = {
+    (None, _DAY): {_PAPER: {_MACHINES: 10, _FINANCE: 90}}
+}
+_OWN_SUM: Mapping[str, Sequence[str]] = {_CURRENT_LIABILITIES: (_SHORT_DEBT, _PAPER)}
+
+# Builds Alpha's yearly report of 2025, healthy but for what a test says.
+type Yearly = Callable[..., Report]
+
+
+@pytest.fixture
+def yearly(poc_report: PocReport) -> Yearly:
+    """Return a function that builds the healthy yearly report of 2025, with changes."""
+
+    def build(
+        *,
+        balance: Mapping[str, int] | None = None,
+        parts: Mapping[tuple[date | None, date], Mapping[str, Mapping[str, int]]] | None = None,
+        sums: Mapping[str, Sequence[str]] | None = None,
+    ) -> Report:
+        on_the_day = {tag: amounts[3] for tag, amounts in _BALANCE.items()}
+        return poc_report(
+            "10-K",
+            date(2026, 2, 1),
+            {
+                _YEAR: {tag: amounts[3] for tag, amounts in _FLOWS.items()},
+                (None, _DAY): {**on_the_day, **(balance or {})},
+            },
+            parts=parts,
+            sums=sums,
+        )
+
+    return build
+
+
+def test_a_line_stated_only_by_a_breakdown_beside_a_line_that_was_read_is_left_out(
+    yearly: Yearly, problems: Check
+) -> None:
+    """Short-term debt is stored as 50 where the report prints 150: Caterpillar's, in small."""
+    found = problems([yearly(parts=_BY_BUSINESS, sums=_OWN_SUM)])
+
+    assert _kinds(found) == [(Figure.SHORT_TERM_DEBT, ProblemKind.LINE_LEFT_OUT, _DAY)]
+    assert found[0].first_day is None
+    assert found[0].amount == 50 * _M
+    assert found[0].asked
+    assert found[0].detail == (
+        f"leaves out {_PAPER}, which the balance sheet adds beside what was read and states "
+        "only for parts of the company"
+    )
+
+
+def test_without_a_sum_of_the_report_nothing_tells_the_line_stands_beside_what_was_read(
+    yearly: Yearly, problems: Check
+) -> None:
+    """The parts could be a breakdown of the line that was read: code cannot tell."""
+    assert problems([yearly()]) == ()
+    assert problems([yearly(parts=_BY_BUSINESS)]) == ()
+
+
+def test_a_line_with_an_amount_for_the_whole_company_is_read_and_not_left_out(
+    yearly: Yearly, problems: Check
+) -> None:
+    """A line stated for the company and again by business is counted once, as stated."""
+    report = yearly(balance={_PAPER: 100}, parts=_BY_BUSINESS, sums=_OWN_SUM)
+
+    assert problems([report]) == ()
+
+
+def test_a_line_under_a_total_that_was_read_is_not_left_out(
+    yearly: Yearly, problems: Check
+) -> None:
+    """The report's sums put the line under what was read: its parts are inside the 50."""
+    sums = {
+        _CURRENT_LIABILITIES: (_SHORT_DEBT, "us-gaap:AccountsPayableCurrent"),
+        _SHORT_DEBT: (_PAPER, "us-gaap:LongTermDebtCurrent"),
+    }
+
+    assert problems([yearly(parts=_BY_BUSINESS, sums=sums)]) == ()
+
+
+def test_a_line_of_a_way_that_was_not_read_is_left_out_of_a_flow(
+    poc_year: PocYear, problems: Check
+) -> None:
+    """Depreciation alone is read where amortisation is stated by business only.
+
+    The line is named by the way that needs both lines, which the reports do
+    not satisfy. The year's amount rests on four reports, and the problem is
+    told once, for the fiscal year.
+    """
+    flows = {tag: amounts for tag, amounts in _FLOWS.items() if tag != _AMORTIZATION}
+    reports = poc_year(
+        2025,
+        flows,
+        balance=_BALANCE,
+        parts={(_AMORTIZATION, _MACHINES): (1, 2, 3, 4)},
+        sums={_CASH_FLOW: (_DEPRECIATION, _AMORTIZATION)},
+    )
+
+    found = problems(reports)
+
+    assert _kinds(found) == [
+        (Figure.DEPRECIATION_AMORTIZATION, ProblemKind.LINE_LEFT_OUT, _DAY),
+    ]
+    assert found[0].first_day == date(2025, 1, 1)
+    assert found[0].amount == 12 * _M
+
+
+def test_a_line_that_stands_on_another_statement_is_not_left_out(
+    poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A line counts only where the figure's own statement shows it, as the load reads it."""
+    other = "us-gaap:AdjustmentForAmortization"
+    mapping = {
+        **poc_mapping,
+        Figure.DEPRECIATION_AMORTIZATION: (Reading((Term(_DEPRECIATION, 1), Term(other, 1)), 1),),
+    }
+
+    def found(on_cash_flow: Sequence[str]) -> tuple[Problem, ...]:
+        # The income statement's sum adds depreciation and the other line.
+        report = poc_report(
+            "10-K",
+            date(2026, 2, 1),
+            {
+                _YEAR: {tag: amounts[3] for tag, amounts in _FLOWS.items()},
+                (None, _DAY): {tag: amounts[3] for tag, amounts in _BALANCE.items()},
+            },
+            parts={_YEAR: {other: {_MACHINES: 1, _FINANCE: 3}}},
+            sums={_OPERATING: (_DEPRECIATION, other)},
+            on_cash_flow=on_cash_flow,
+        )
+        filings = poc_filings([report])
+        return check(filings, load(filings, mapping), mapping)
+
+    # Shown by the income statement only: depreciation and amortisation is a
+    # figure of the cash-flow statement.
+    assert found(()) == ()
+    assert _kinds(found((other,))) == [
+        (Figure.DEPRECIATION_AMORTIZATION, ProblemKind.LINE_LEFT_OUT, _DAY),
+    ]
+
+
+def test_a_row_that_reads_the_line_for_its_parts_ends_the_doubt(
+    yearly: Yearly, problems: Check
+) -> None:
+    """The agent names the line for each business, and the figure is whole."""
+    whole = AgentRow(
+        Figure.SHORT_TERM_DEBT,
+        RowKind.READ_ALL,
+        (Term(_SHORT_DEBT, 1), Term(_PAPER, 1, _MACHINES), Term(_PAPER, 1, _FINANCE)),
+    )
+
+    assert problems([yearly(parts=_BY_BUSINESS, sums=_OWN_SUM)], [whole]) == ()
+
+
+def test_right_as_loaded_settles_a_line_left_out(yearly: Yearly, problems: Check) -> None:
+    """The agent looked: the line is not part of this company's figure."""
+    looked = AgentRow(Figure.SHORT_TERM_DEBT, RowKind.AS_LOADED)
+
+    assert problems([yearly(parts=_BY_BUSINESS, sums=_OWN_SUM)], [looked]) == ()
+
+
+def test_a_row_that_leaves_the_line_out_does_not_end_the_doubt(
+    yearly: Yearly, problems: Check
+) -> None:
+    """Unlike a doubt about a note: such a row is itself the sum with a part missing."""
+    partial = AgentRow(Figure.SHORT_TERM_DEBT, RowKind.READ_AS, (Term(_SHORT_DEBT, 1),))
+
+    found = problems([yearly(parts=_BY_BUSINESS, sums=_OWN_SUM)], [partial])
+
+    assert _kinds(found) == [(Figure.SHORT_TERM_DEBT, ProblemKind.LINE_LEFT_OUT, _DAY)]
 
 
 # --- the list -----------------------------------------------------------------------------------

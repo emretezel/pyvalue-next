@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "6"
+PROMPT_VERSION: str = "7"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071).
@@ -182,8 +182,8 @@ only when all of this holds:
 1. Every tag has an amount in some report: for the company as a whole or, where you name a \
 part, for that part.
 2. The problems of the case are gone. not_printed settles a figure that is absent; as_loaded \
-settles a doubt (off_statement, comes_and_goes, far_off); neither settles an amount that is \
-impossible or does not add up.
+settles a doubt (off_statement, comes_and_goes, far_off, line_left_out); neither settles an \
+amount that is impossible or does not add up.
 3. No problem is new anywhere in the company.
 4. No amount of a fiscal year or of the newest period is lost, of any figure, unless a row of \
 your answer says not_printed for that figure and period. If taking a figure away also takes \
@@ -213,6 +213,14 @@ of revenue, total debt from short-term and long-term debt, EBIT from pretax inco
 interest figures.
 - A doubt is not a defect. A figure read from a note may be right: many companies state \
 interest expense only there. Look, and answer as_loaded where it is.
+- line_left_out is the doubt that a figure is a sum with a line missing. The statement's own \
+sum adds a line beside the lines the figure was read from, the plain list reads that line for \
+this figure, and the report states it only by a breakdown, for each business or product, so \
+code could not count it. Look at the statement in the page. Where the line belongs to the \
+figure, answer with a read_all row that names the lines the figure is read from and that line \
+for each of its parts, and compare the sum with what the page prints for the company. A row \
+that reads the figure and leaves the line out is refused. Answer as_loaded only where the line \
+is not part of this company's figure.
 
 The figures and what each means
 {_MEANINGS_TEXT}

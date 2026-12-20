@@ -437,7 +437,9 @@ def poc_report() -> PocReport:
     company's own tag stands on the cash-flow statement where ``on_cash_flow``
     names it. What ``parts`` states is a line of a statement that the report
     gives only by a breakdown: for each period and tag, the amount of each
-    part of the company (ADR 0070).
+    part of the company (ADR 0070). What ``sums`` states is the report's own
+    sums: for each total, the lines its statement adds up to it. A sum stands
+    in the statement that shows its total.
     """
 
     def build(
@@ -449,6 +451,7 @@ def poc_report() -> PocReport:
         labels: Mapping[str, str] | None = None,
         on_cash_flow: Collection[str] = (),
         parts: PartColumns | None = None,
+        sums: Mapping[str, Sequence[str]] | None = None,
     ) -> Report:
         shown = _facts(columns)
         split = [
@@ -468,7 +471,12 @@ def poc_report() -> PocReport:
                     definition=f"000000{number} - Statement - {kind.value.upper()}",
                     lines=frozenset(tags[kind]),
                     tree=(),
-                    sums=(),
+                    sums=tuple(
+                        Sum(total, part, 1)
+                        for total, added in (sums or {}).items()
+                        if total in tags[kind]
+                        for part in added
+                    ),
                 ),
             )
             for number, kind in enumerate(StatementKind, start=2)
@@ -538,7 +546,8 @@ def poc_year(poc_report: PocReport) -> PocYear:
     Each report prints its year to date, as a cash-flow statement does: the
     quarters have to be made by subtraction. A report is filed a month after
     its period ends. ``parts`` gives, for a tag and a part of the company,
-    the four amounts of a line the reports state only by a breakdown.
+    the four amounts of a line the reports state only by a breakdown, and
+    ``sums`` the reports' own sums, as ``poc_report`` takes them.
     """
 
     def build(
@@ -548,6 +557,7 @@ def poc_year(poc_report: PocReport) -> PocYear:
         balance: Mapping[str, Sequence[int]] | None = None,
         notes: Mapping[str, Sequence[int]] | None = None,
         parts: Mapping[tuple[str, str], Sequence[int]] | None = None,
+        sums: Mapping[str, Sequence[str]] | None = None,
     ) -> list[Report]:
         reports: list[Report] = []
         for index, (first, last) in enumerate(_quarters(year)):
@@ -564,7 +574,9 @@ def poc_year(poc_report: PocReport) -> PocYear:
             split: dict[tuple[date | None, date], dict[str, dict[str, int]]] = {}
             for (tag, breakdown), amounts in (parts or {}).items():
                 split.setdefault((first, last), {}).setdefault(tag, {})[breakdown] = amounts[index]
-            reports.append(poc_report(form, filed_on, columns, notes=in_notes, parts=split))
+            reports.append(
+                poc_report(form, filed_on, columns, notes=in_notes, parts=split, sums=sums)
+            )
         return reports
 
     return build

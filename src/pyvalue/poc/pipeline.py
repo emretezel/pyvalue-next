@@ -106,7 +106,7 @@ def checked(
         amounts: The amounts the agent read from the pages of its reports.
     """
     loaded = load(filings, mapping, rows, amounts)
-    problems = check(filings, loaded, rows)
+    problems = check(filings, loaded, mapping, rows)
     return Checked(filings, loaded, problems, scorecard(loaded, problems))
 
 

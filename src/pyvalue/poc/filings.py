@@ -62,6 +62,10 @@ type Facts = Mapping[tuple[str, date | None, date], Fact]
 # A report's amounts for a part of the company, by tag, breakdown and period.
 type Parts = Mapping[tuple[str, str, date | None, date], Fact]
 
+# The lines a report gives an amount only for parts of the company, by tag and
+# period, each with the tag as the report writes it.
+type OnlyByPart = Mapping[tuple[str, date | None, date], str]
+
 
 @dataclass(frozen=True, slots=True)
 class Report:
@@ -84,6 +88,11 @@ class Report:
             ``mapping.breakdown_key``) and the period. A row of the agent
             may read a line from them that the report gives only by a
             breakdown (ADR 0070); the plain mapping never does.
+        only_by_part: The lines it gives an amount for a part of the company
+            and none for the company as a whole, by what a tag is matched by
+            (``mapping.tag_key``) and the period, each with the tag as this
+            report writes it. The plain load cannot read such a line, and
+            the check says where a figure leaves one out (ADR 0072).
     """
 
     printed: PrintedReport
@@ -91,6 +100,7 @@ class Report:
     facts: Facts
     path: Path | None = None
     parts: Parts = field(default_factory=dict)
+    only_by_part: OnlyByPart = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,7 +143,13 @@ def as_read(printed: PrintedReport, company: str, path: Path | None = None) -> R
             parts.setdefault(
                 (tag_key(fact.tag), breakdown_key(fact.breakdown), fact.start, fact.end), fact
             )
-    return Report(printed, view, facts, path, parts)
+    # A line of which the report states parts and no amount for the company:
+    # to the plain load it looks like a line the report does not have.
+    only_by_part: dict[tuple[str, date | None, date], str] = {}
+    for (tag, _, first_day, last_day), fact in parts.items():
+        if (tag, first_day, last_day) not in facts:
+            only_by_part.setdefault((tag, first_day, last_day), fact.tag)
+    return Report(printed, view, facts, path, parts, only_by_part)
 
 
 def read_filings(

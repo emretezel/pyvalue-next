@@ -104,7 +104,9 @@ def test_a_gate_can_be_worked_out_when_every_input_is_there_and_undoubted(
     )
     loaded = load(filings, poc_mapping)
 
-    states = {state.gate.key: state for state in scorecard(loaded, check(filings, loaded))}
+    states = {
+        state.gate.key: state for state in scorecard(loaded, check(filings, loaded, poc_mapping))
+    }
 
     # The trailing gates need only the newest twelve months.
     assert states["gross_margin"].ready
