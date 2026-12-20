@@ -26,7 +26,8 @@ from pyvalue.sources.sec import (
     Security,
 )
 
-# The SEC's numbers of the seven companies of the proof of concept (ADR 0068).
+# The SEC's numbers of the seven companies the proof of concept began with
+# (ADR 0068). It has 30 more since ADR 0077.
 _TRIAL: frozenset[str] = frozenset(
     {
         "0001045810",  # Nvidia
@@ -188,7 +189,11 @@ def test_the_command_tells_the_download_the_trials_companies(
     assert main(["sources", "download"]) == 0
 
     assert seen["pages_for"] == frozenset(each.number for each in COMPANIES)
-    assert seen["pages_for"] == _TRIAL
+    told = seen["pages_for"]
+    assert isinstance(told, frozenset)
+    # The seven it began with, and the 30 it was widened to (ADR 0077).
+    assert told > _TRIAL
+    assert len(told) == 37
     # Without the flag the run is for every company found.
     assert seen["only"] is None
 
@@ -201,9 +206,10 @@ def test_with_the_flag_the_run_is_for_the_trials_companies_alone(
 
     assert main(["sources", "download", "--poc-only"]) == 0
 
-    assert seen["only"] == _TRIAL
+    trial = frozenset(each.number for each in COMPANIES)
+    assert seen["only"] == trial
     # Their pages are kept with the flag as without it.
-    assert seen["pages_for"] == _TRIAL
+    assert seen["pages_for"] == trial
     assert seen["limit"] is None
 
 

@@ -1,6 +1,7 @@
-"""The trial's companies, and their saved reports as the trial reads them (ADR 0068).
+"""The trial's companies, and their saved reports as the trial reads them (ADR 0068, ADR 0077).
 
-The seven companies are named here with the SEC's number each files under.
+The companies are named here with the SEC's number each files under: the
+seven the trial was built and tuned on, and the 30 it was widened to.
 Their reports are found on disk under that number and read once: the load,
 the check and every tool of the agent then work on what is in memory, so a
 row can be tried in a fraction of a second.
@@ -38,8 +39,9 @@ class Company:
 
 # The seven companies the author chose on 2026-12-17: Nvidia and Adobe by
 # name, Microsoft and Apple as companies the author knows, and three hard
-# cases (ADR 0068).
-COMPANIES: tuple[Company, ...] = (
+# cases (ADR 0068). The plain mapping, the checks and the prompt were tuned
+# on them, and the answer key is about them alone.
+FIRST_SEVEN: tuple[Company, ...] = (
     Company("Nvidia", "0001045810"),
     Company("Adobe", "0000796343"),
     Company("Microsoft", "0000789019"),
@@ -48,6 +50,50 @@ COMPANIES: tuple[Company, ...] = (
     Company("Caterpillar", "0000018230"),
     Company("Broadridge", "0001383312"),
 )
+
+# The 30 companies the trial was widened to on 2026-12-20 (ADR 0077): a
+# fresh sample nothing was tuned on. They were drawn, not picked: from the
+# 405 US companies of the universe that file a 10-K under one SEC number, the
+# seven left out, in the order of the SEC's numbers, the company at each
+# position `k * 405 // 30`. So they stand here in the order of their numbers,
+# from companies registered long ago to ones registered lately.
+NEXT_THIRTY: tuple[Company, ...] = (
+    Company("Abbott", "0000001800"),
+    Company("Boeing", "0000012927"),
+    Company("Omnicom", "0000029989"),
+    Company("HEICO", "0000046619"),
+    Company("Lowe's", "0000060667"),
+    Company("Northern Trust", "0000073124"),
+    Company("Chevron", "0000093410"),
+    Company("West Pharmaceutical", "0000105770"),
+    Company("Church & Dwight", "0000313927"),
+    Company("Williams-Sonoma", "0000719955"),
+    Company("Altria", "0000764180"),
+    Company("Fastenal", "0000815556"),
+    Company("PTC", "0000857005"),
+    Company("Incyte", "0000879169"),
+    Company("Costco", "0000909832"),
+    Company("Darden", "0000940944"),
+    Company("Rockwell Automation", "0001024478"),
+    Company("F5", "0001048695"),
+    Company("Lennox", "0001069202"),
+    Company("Edwards Lifesciences", "0001099800"),
+    Company("Zimmer Biomet", "0001136869"),
+    Company("Ares", "0001176948"),
+    Company("Duke Energy", "0001326160"),
+    Company("Blackstone", "0001393818"),
+    Company("Warner Bros. Discovery", "0001437107"),
+    Company("Carlyle", "0001527166"),
+    Company("Burlington", "0001579298"),
+    Company("Toast", "0001650164"),
+    Company("Reddit", "0001713445"),
+    Company("Rocket Lab", "0001819994"),
+)
+
+# Every company of the trial, the seven first: what a check or a run of the
+# agent works where it is not told a company, and whose every report the
+# download saves with its pages (ADR 0069, ADR 0077).
+COMPANIES: tuple[Company, ...] = FIRST_SEVEN + NEXT_THIRTY
 
 # The forms read: a US company's yearly and quarterly report, each with its
 # amended form. A company that files another yearly form is not in the trial.

@@ -149,7 +149,7 @@ def _universe_load(arguments: argparse.Namespace) -> int:
 def _sources_download(arguments: argparse.Namespace) -> int:
     """Download the reports of the universe's companies and say what was done."""
     database = Database(arguments.db)
-    # The trial's companies (ADR 0068), by the SEC's number of each.
+    # The trial's companies (ADR 0068, ADR 0077), by the SEC's number of each.
     trial = frozenset(each.number for each in COMPANIES)
     # Two bars, one after the other: how many filings there are is known only
     # when the lists are in (ADR 0045).
@@ -446,7 +446,7 @@ def build_parser() -> argparse.ArgumentParser:
             "Find each company of the universe at the SEC, list its yearly and quarterly "
             "reports filed since 2016, and save the tagged data of each one as a zip under "
             f"{DEFAULT_SOURCES_DIR}. For a report without tagged statements the company's "
-            "pages are saved too, and for every report of the proof of concept's seven "
+            "pages are saved too, and for every report of the proof of concept's "
             "companies. Nothing is written to the database. How each security "
             f"was found, and what is saved for each filing, is written to {DEFAULT_REPORTS_DIR}. "
             "Running it again fetches only what is missing."
@@ -467,9 +467,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--poc-only",
         action="store_true",
         help=(
-            "download the filings of the proof of concept's seven companies only; what the "
-            "other companies filed since the last run waits for a run without this flag; the "
-            "lists are still brought up to date in full"
+            "download the filings of the proof of concept's companies only; what the other "
+            "companies filed since the last run waits for a run without this flag; the lists "
+            "are still brought up to date in full"
         ),
     )
     sources_download.set_defaults(run=_sources_download)
@@ -504,9 +504,9 @@ def build_parser() -> argparse.ArgumentParser:
         "check",
         help="load the trial's companies with the plain load and check what the screen reads",
         description=(
-            f"Read the saved yearly and quarterly reports of the trial's companies ({names}) "
-            f"under {DEFAULT_SOURCES_DIR}, make their figures with the plain load, one row "
-            "per quarter, and check them against what the screen's gates read. Nothing is "
+            f"Read the saved yearly and quarterly reports of the trial's {len(COMPANIES)} "
+            f"companies under {DEFAULT_SOURCES_DIR}, make their figures with the plain load, one "
+            "row per quarter, and check them against what the screen's gates read. Nothing is "
             "downloaded, no model is asked and no database is opened. The rows the agent wrote "
             f"and code kept are read from {DEFAULT_POC_DIR} and applied. The figures, the "
             f"problems and the state of each gate are written to {DEFAULT_POC_DIR}. Running "
@@ -519,9 +519,10 @@ def build_parser() -> argparse.ArgumentParser:
         "score",
         help="hold the plain load, or a run of the agent, against the answer key",
         description=(
-            "Load the trial's companies, with the rows of a run where one is named, and hold "
-            "their figures against the answer key: figures read in the pages the companies "
-            "filed. Each row of the key is marked right, wrong, or absent, which is no amount "
+            "Load the companies the answer key is about, with the rows of a run where one is "
+            "named, and hold their figures against the key: figures read in the pages the "
+            "companies filed. Each row of the key is marked right, wrong, or absent, which is "
+            "no amount "
             f"where the report prints one. The marks are written to score.csv, under "
             f"{DEFAULT_POC_DIR} for the plain load and under the run's folder for a run. "
             "Nothing is downloaded and no model is asked."

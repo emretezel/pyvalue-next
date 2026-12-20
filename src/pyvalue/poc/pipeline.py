@@ -158,7 +158,7 @@ def check_companies(
     Args:
         sources_dir: The folder of everything downloaded.
         out_dir: Where the trial's files are written.
-        companies: The companies; the trial's seven when not given.
+        companies: The companies; every company of the trial when not given.
         mapping: The plain mapping; the shipped one when not given.
         rows: The agent's rows; those of the file under ``out_dir`` when
             not given, and none where there is no file yet.
@@ -228,11 +228,16 @@ def score_companies(
 ) -> ScoreOutcome:
     """Hold the trial's companies, with the agent's rows of a folder, against the answer key.
 
+    Only a company the key has a row for is read: the key is about the seven
+    companies the trial was built on, and the reports of the others would be
+    read for nothing (ADR 0077).
+
     Args:
         sources_dir: The folder of everything downloaded.
         out_dir: The folder whose rows are applied, and where the score is
             written: the trial's own for the plain load, or a run's.
-        companies: The companies; the trial's seven when not given.
+        companies: The companies; every company of the trial when not given.
+            Of them, those the key has a row for are read.
         mapping: The plain mapping; the shipped one when not given.
         key: The answer key; the shipped one when not given.
         progress: Told after each saved filing how far the reading is.
@@ -246,14 +251,20 @@ def score_companies(
     known = packaged_answer_key() if key is None else tuple(key)
     stored = read_rows(out_dir / ROWS_FILE)
     quoted = read_amounts(out_dir / AMOUNTS_FILE)
+    # Reading a company takes seconds and the key names few of them, so a
+    # company without an answer is not read at all.
+    in_key = {row.number for row in known}
+    held = [company for company in companies if company.number in in_key]
     scored: list[Scored] = []
-    for filings in read_companies(sources_dir, companies, progress):
+    for filings in read_companies(sources_dir, held, progress):
         number = filings.company.number
         applied = rows_of(stored, number)
         state = checked(filings, plain, applied, amounts_of(quoted, number))
         of_company = tuple(row for row in known if row.number == number)
         scored.extend(score(state.loaded, of_company, applied))
-    numbers = {company.number for company in companies}
+    # The rows counted are those of the companies that were held against the
+    # key: the state that was scored was made with these and no others.
+    numbers = {company.number for company in held}
     return ScoreOutcome(
         tuple(scored),
         write_score(out_dir, scored),

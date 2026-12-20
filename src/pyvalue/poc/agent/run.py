@@ -163,7 +163,7 @@ def fix_companies(
         today: The day written on the rows code keeps.
         settings: The run's settings that change an answer, such as the
             effort, for the saved answers' names.
-        companies: The companies; the trial's seven when not given.
+        companies: The companies; every company of the trial when not given.
         mapping: The plain mapping; the shipped one when not given.
         reports_progress: Told after each saved filing how far the reading is.
         cases_progress: Told after each case how far the work is, against

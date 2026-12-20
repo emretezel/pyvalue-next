@@ -13,8 +13,17 @@ from pathlib import Path
 
 import pytest
 
+from pyvalue.poc.answer_key import KeyRow, Period
 from pyvalue.poc.errors import PocError
-from pyvalue.poc.filings import Company, CompanyFilings, Report, read_filings
+from pyvalue.poc.filings import (
+    COMPANIES,
+    FIRST_SEVEN,
+    NEXT_THIRTY,
+    Company,
+    CompanyFilings,
+    Report,
+    read_filings,
+)
 from pyvalue.poc.load import load
 from pyvalue.poc.mapping import PlainMapping
 from pyvalue.poc.output import rests_on, write_check
@@ -36,6 +45,41 @@ type PocFilings = Callable[[Sequence[Report]], CompanyFilings]
 
 _ALPHA = Company("Alpha", "0000001001")
 _REVENUE: str = "us-gaap:Revenues"
+
+# One known answer about Alpha, for a score that has to read the company.
+_ALPHA_KEY = KeyRow(
+    _ALPHA.name,
+    _ALPHA.number,
+    Figure.REVENUE,
+    Period.FISCAL_YEAR,
+    None,
+    date(2025, 12, 31),
+    1_000_000_000,
+    "",
+    "",
+    "",
+)
+
+
+def test_the_trial_is_the_seven_it_was_built_on_and_thirty_more() -> None:
+    """ADR 0077: the seven first and unchanged, each company named once, each number ten digits."""
+    assert [company.name for company in FIRST_SEVEN] == [
+        "Nvidia",
+        "Adobe",
+        "Microsoft",
+        "Apple",
+        "AT&T",
+        "Caterpillar",
+        "Broadridge",
+    ]
+    assert len(NEXT_THIRTY) == 30
+    assert COMPANIES == FIRST_SEVEN + NEXT_THIRTY
+    assert len({company.name for company in COMPANIES}) == len(COMPANIES)
+    assert len({company.number for company in COMPANIES}) == len(COMPANIES)
+    assert all(len(each.number) == 10 and each.number.isdigit() for each in COMPANIES)
+    # The 30 were drawn in the order of the SEC's numbers, and stand so.
+    drawn = [company.number for company in NEXT_THIRTY]
+    assert drawn == sorted(drawn)
 
 
 def _saved(tmp_path: Path, save_sample: SaveSample) -> Path:
@@ -203,7 +247,7 @@ def test_the_agents_page_amounts_reach_the_load_and_the_files(
     # The file of the trial's folder is read where no amounts are given.
     write_amounts(out / AMOUNTS_FILE, [stored, replace(stored, number="0000009999")])
     from_file = check_companies(sources, out, companies=[_ALPHA])
-    scored = score_companies(sources, out, companies=[_ALPHA], key=[])
+    scored = score_companies(sources, out, companies=[_ALPHA], key=[_ALPHA_KEY])
 
     assert Figure.INTEREST_EXPENSE not in without.companies[0].loaded.rows
     for outcome in (given, from_file):
@@ -218,3 +262,33 @@ def test_the_agents_page_amounts_reach_the_load_and_the_files(
         "interest_expense,2025-01-01,2025-12-31,25000000,USD,stated,page:alph-20251231.htm#8,"
         in (figures)
     )
+
+
+def test_a_score_reads_only_the_companies_the_key_has_an_answer_for(
+    tmp_path: Path, save_sample: SaveSample
+) -> None:
+    """ADR 0077: the key is about a few companies, and the others are not read for it."""
+    sources = _saved(tmp_path, save_sample)
+    out = tmp_path / "poc"
+    # Nothing is saved for Beta: reading it would stop the run.
+    beta = Company("Beta", "0000002002")
+    row = StoredRow(
+        beta.name,
+        beta.number,
+        AgentRow(Figure.REVENUE, RowKind.NOT_PRINTED),
+        "0000002002-revenue",
+        "author",
+        date(2026, 12, 20),
+        "",
+        "",
+        "a test",
+    )
+    write_rows(out / ROWS_FILE, [row])
+
+    scored = score_companies(sources, out, companies=[_ALPHA, beta], key=[_ALPHA_KEY])
+    nothing = score_companies(sources, out, companies=[_ALPHA, beta], key=[])
+
+    assert [each.row.number for each in scored.scored] == [_ALPHA.number]
+    # A row of a company that was not held against the key is not counted.
+    assert scored.agent_rows == 0
+    assert nothing.scored == ()

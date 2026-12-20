@@ -19,7 +19,7 @@ from pyvalue.poc.answer_key import (
     score,
 )
 from pyvalue.poc.errors import PocError
-from pyvalue.poc.filings import COMPANIES, Company, CompanyFilings, Report
+from pyvalue.poc.filings import FIRST_SEVEN, Company, CompanyFilings, Report
 from pyvalue.poc.load import load
 from pyvalue.poc.mapping import PlainMapping
 from pyvalue.poc.output import SCORE_FILE
@@ -64,9 +64,13 @@ def _row(
 def test_the_shipped_key_is_about_the_trials_companies_and_names_where_each_answer_was_read() -> (
     None
 ):
-    """Read in the pages the companies filed, with Nvidia and Adobe in each kind of period."""
+    """Read in the pages the companies filed, with Nvidia and Adobe in each kind of period.
+
+    It is about the seven companies the trial was built on, and none of the
+    30 it was widened to (ADR 0077).
+    """
     key = packaged_answer_key()
-    numbers = {company.number for company in COMPANIES}
+    numbers = {company.number for company in FIRST_SEVEN}
 
     assert len(key) == 36
     assert {row.number for row in key} == numbers
