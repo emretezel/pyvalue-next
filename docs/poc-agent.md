@@ -286,6 +286,92 @@ Three things pass every check, and are named in ADR 0071 for a plan of their own
 | A net-interest line with its sign typed reversed | Some of the 627 quarterly reports where the statement's line comes out as an income |
 | An amount read from a note, where another report of the same company shows the tag on its statement | The blind spot of "off statement" |
 
+## A check for a line the load left out: 2026-12-20
+
+ADR 0072. Where a figure is a sum of lines and a report states one of them only by a breakdown, the plain load adds the other lines, and the figure is there, plausible and too small. The author decided on 2026-12-20 that breakdowns stay with the agent, and that a check raises such a figure.
+
+| What changed | |
+|---|---|
+| The check | A fourth doubt, `line_left_out`: the amount leaves out a line the plain mapping names for the figure, which the report states only for parts of the company. It is raised only where one sum of the report adds that line and a line that was read to the same total. A row that reads the line ends it, and so does "right as loaded"; a row that reads other tags and leaves the line out does not |
+| The load and the mapping | Not changed |
+| The prompt | Version 7: the new doubt, and what to do about it |
+
+### The seven companies without the agent, with the check
+
+| | Before | After |
+|---|---|---|
+| Problems asked | 160 | 167 |
+| Of them `line_left_out` | | 7 |
+| Cases for the agent | 22 | 23 |
+| Gates that can be worked out, of 91 | 72 | 72 |
+| Against the key: right, wrong, absent | 22, 6, 8 | 22, 6, 8 |
+
+- **The seven problems are Caterpillar's short-term debt of fiscal 2019 to 2025**, one new case. Nothing is raised at the other six companies.
+- **The gates do not move.** No gate reads short-term debt itself. A gate that reads the debt total, which is worked out from it, is counted as it was: the scorecard looks at the figures a gate names, not at what they are worked out from.
+
+### The agent with the check (`claude-haiku-5-5-left-out`)
+
+Claude Haiku 5.5 at medium effort, prompt version 7, beside the run before.
+
+| | `claude-haiku-5-5-mapping2` (2026-12-19) | `claude-haiku-5-5-left-out` |
+|---|---|---|
+| Cases worked; answered with rows code kept | 20; 20 | 21; 21 |
+| Rows kept | 29: 9 `read_all`, 3 `read_as`, 12 "right as loaded", 5 "not printed" | 31: 11 `read_all`, 3 `read_as`, 12 "right as loaded", 5 "not printed" |
+| Rows that name a part; amounts read from a page | 6; 1 | 8; 0 |
+| Requests; the most in one case | 99; 13 | 109; 15 |
+| Cost, USD | 0.10 | 0.11 |
+| Time | 6.2 minutes | 6.3 minutes |
+| Gates that can be worked out, of 91 | 90 | 90 |
+| Against the key: right, wrong, absent, said "not printed" wrongly | 34, 2, 0, 0 | 33, 3, 0, 0 |
+
+- **Caterpillar's short-term debt and debt total of 2025 are right**, 12,634 and 43,330 million, through a case of their own for the first time. The agent wrote three `read_all` rows: the short-term borrowings with the debt due within one year for each business, from 2019 to 2023 and from 2024, because the machinery business's member changes its name, and for 2015 to 2018 with the company's own tags, which the check does not see.
+- **AT&T's cost of revenue of 2024 and 2025 and its gross profit of 2025 are wrong**, where the run before had them right: 22,249 and 25,396 million, the cost of equipment alone, where the page prints 49,221 and 50,820, and so a gross profit of 100,252 where it is 74,828. The agent's rows read `CostOfGoodsAndServicesSold` for its parts and leave "Other cost of revenues" out. Its reason: the years the plain load reads, 2016 to 2018, are that line alone, and the later years should be the same line. The case was `comes_and_goes`, not the new doubt.
+- **Asked again, the answer was the same.** A second run of AT&T's cases only, `claude-haiku-5-5-left-out-att`, for USD 0.03: the same reading of cost of revenue. So it is one answer with the other cost line under version 6 and two without it under version 7. The two versions differ only in the sentences about the new doubt. Whether those moved the answer, or the model's answer moves by itself on this case, three answers do not say.
+- **Nothing raises it.** "Other cost of revenues" has an amount for the whole company, and the plain mapping does not name its tag, so `line_left_out` does not look at it. Acceptance kept the rows: the case's problems were gone and none was new.
+- **The one gate that cannot be worked out** is Apple's debt service, as before.
+
+The ledger stands at USD 4.79 of 60.
+
+### Every company with a 10-K, with the check
+
+477 SEC numbers and 19,096 reports, the plain load and the check, without the agent. Every other count is that of 2026-12-19, to the number.
+
+| | Before | After |
+|---|---|---|
+| Cases for the agent | 2,169 | 2,205 |
+| Companies with no case | 12 | 12 |
+| Gates that can be worked out, of 6,201 | 3,643 | 3,614 |
+| Companies with every gate | 53 | 53 |
+| Problems asked: `line_left_out` | | 145, in 28 companies |
+
+By figure: short-term debt 45 problems in 13 companies, equity 27 in 5, long-term debt 18 in 6, capital expenditure 14 in 4, pretax income 11 in 2, revenue 9 in 2, depreciation and amortisation 8 in 4, interest income 7 in 3, cash 3 in 1, cost of revenue 2 in 2, operating cash flow 1 in 1.
+
+**The guard is not enough outside the seven companies.** The 145 problems rest on 221 lines left out, each in one report for one period. Each was judged by the report's own arithmetic, as Caterpillar's was by hand: does the total hold only with the line's parts added?
+
+| What the arithmetic says | Lines | Problems | Companies |
+|---|---|---|---|
+| The total holds only with the line added: a line left out | 14 | 10 | 3: Caterpillar, Northern Trust, Hilton |
+| The total holds without the line: a false alarm | 58 | 44 | 13 |
+| It holds neither way | 14 | 6 | 3 |
+| It cannot be judged: another line of the total has no amount for the company | 135 | 91 | 19 |
+
+A problem that rests on lines of two kinds is counted in both.
+
+- **Most are a subsidiary's own lines.** 139 of the 221 lines, 104 problems of 13 companies, are stated by legal entity (`dei:LegalEntityAxis`). They are in combined reports of a parent and its subsidiaries, most of them utilities: American Electric Power, Entergy, Duke Energy, Exelon, Dominion. One list of sums serves every company of such a report. Exelon's yearly report filed in 2023 states `MembersEquity` at the end of 2021 only for Pepco Holdings LLC, 10,585 million. Total equity of 34,795 is the stockholders' equity of 34,393 plus the minority interest of 402, without it. The line stands beside `StockholdersEquity` in the list of sums, and is no line of Exelon's balance sheet.
+- **Some lines have parts of zero.** Starbucks' short-term borrowings are stated by kind of borrowing only, each 0.
+- **Two companies besides Caterpillar are confirmed.** Northern Trust's cash-flow statement for nine months of 2017 reads a depreciation of 73 million, and states the amortisation of intangibles by class only, 230 and 7; its sum holds only with them, so depreciation and amortisation is 310 where 73 is loaded. Hilton's of the first quarter of 2022 adds an amortisation of 8 million, of contract acquisition costs, beside a depreciation and amortisation of 44; whether it belongs to the figure is a reading.
+- **Why the reason given for the guard falls short.** "Two lines of one sum are never one inside the other" is true. But a line beside the one that was read can still be no line of this company, or be nothing.
+
+**What a tighter guard would leave.** Not decided: see "For the author".
+
+| Guard | Problems | Companies | Of them confirmed by the arithmetic |
+|---|---|---|---|
+| As built | 145 | 28 | 10 |
+| Without the lines stated by legal entity | 41 | 15 | 10 |
+| Only where the total holds with the line's parts added, and not without | 10 | 3 | 10 |
+
+On the seven companies the three give the same seven problems.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -422,6 +508,13 @@ Since 2026-12-18, what the runs with the pages add to this table (see "The agent
 | 5 | Still open. With the pages, four of Haiku's five "not printed" answers were given after a search of the page; nothing makes the model look |
 | 6 | Still open. The run with rows by part reads both lines together, because the model chose so |
 
+Since 2026-12-20, what the check for a line left out adds (see "A check for a line the load left out" above):
+
+| # | What changed |
+|---|---|
+| 4 | One kind of it is raised now (ADR 0072): a sum that leaves out a line stated only by a breakdown. Caterpillar's short-term debt and debt total are right in the run of that day. **To decide: the guard.** On every company with a 10-K the check raises 145 problems in 28 companies, and the report's own arithmetic confirms 10 of them in 3 companies; most of the others are a subsidiary's own lines in a combined report. A tighter guard is one of the two in the table above, or both |
+| 7, new | **A row of the agent that leaves a line out is kept.** AT&T's cost of revenue is the cost of equipment alone in both runs under prompt version 7, where the run under version 6 had it right. No check raises it, because the line left out has an amount for the whole company and the plain mapping does not name its tag. To decide: whether a check looks at such a line too, and whether the plain mapping names the tag |
+
 ## Where everything is
 
 | What | Where |
@@ -432,3 +525,5 @@ Since 2026-12-18, what the runs with the pages add to this table (see "The agent
 | Every request with its cost | `data/poc/ledger.csv` |
 | The runs of 2026-12-17 | `claude-opus-5-5`, `claude-opus-5-5-low`, `claude-sonnet-5-5`, `claude-haiku-5-5` |
 | The runs of 2026-12-18, all on Claude Haiku 5.5 | `claude-haiku-5-5-max` (maximum effort, before the pages), `claude-haiku-5-5-pages`, `claude-haiku-5-5-parts`, `claude-haiku-5-5-amounts`, `claude-haiku-5-5-v5` |
+| The run of 2026-12-19, on Claude Haiku 5.5 | `claude-haiku-5-5-mapping2` |
+| The runs of 2026-12-20, on Claude Haiku 5.5 | `claude-haiku-5-5-left-out`, and `claude-haiku-5-5-left-out-att`, AT&T's cases only |

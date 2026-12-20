@@ -1,6 +1,6 @@
 # ADR 0072: A check raises a line the plain load left out because the report gives it only by a breakdown
 
-- Status: Accepted. Decided by the author on 2026-12-20, in the plan of that day.
+- Status: Accepted. Decided by the author on 2026-12-20, in the plan of that day, and built the same day. The measurement on every company with a 10-K found that the guard of decision 3 is not enough outside the seven companies: see "Measured after it was built". A tighter guard is not decided.
 - Date: 2026-12-20
 - Adds one kind of problem to the check of ADR 0068. It is the first of the three checks ADR 0071 left for a plan of their own, "a sum with a part missing in every year", in one precise form.
 - Everything else of ADR 0068, ADR 0070 and ADR 0071 stands: the plain load never reads a breakdown, a row of the agent may, one case per company and figure, and code keeps an answer only when its check holds. The plain mapping, the statements load and the database are not changed.
@@ -93,7 +93,34 @@ The case where the parts are inside the line is in the same report: the short-te
 
 **The seven companies**, tried in memory on 2026-12-20 before anything was built: 7 problems, all Caterpillar's short-term debt for fiscal 2019 to 2025, with and without the rows of the run `claude-haiku-5-5-mapping2`. Nothing at the other six companies.
 
-What the built code gives on the seven companies and on every company with a 10-K is in [`docs/poc-agent.md`](../poc-agent.md).
+## Measured after it was built
+
+Nothing of the decision changed while it was built. The numbers are in [`docs/poc-agent.md`](../poc-agent.md), under 2026-12-20.
+
+**The seven companies.** The plain check writes the 7 problems for Caterpillar's short-term debt and none for another company: one new case. In the run `claude-haiku-5-5-left-out`, Claude Haiku 5.5 with prompt version 7, the agent answered the case with rows that name the line for each business, and Caterpillar's short-term debt and debt total of 2025 are right for the first time through a case of their own, 12,634 and 43,330 million.
+
+**Every company with a 10-K**, 477 SEC numbers and 19,096 reports, without the agent: 145 problems in 28 companies, 36 new cases among 2,205, and 29 gates fewer that can be worked out, 3,614 of 6,201. The problems rest on 221 lines left out, each in one report for one period. Each was judged by the report's own arithmetic, as Caterpillar's was by hand:
+
+| What the arithmetic says | Lines | Problems | Companies |
+|---|---|---|---|
+| The total holds only with the line added: a line left out | 14 | 10 | 3: Caterpillar, Northern Trust, Hilton |
+| The total holds without the line: a false alarm | 58 | 44 | 13 |
+| It holds neither way | 14 | 6 | 3 |
+| It cannot be judged: another line of the total has no amount for the company | 135 | 91 | 19 |
+
+**The guard of decision 3 is not enough.** Two lines of one sum are never one inside the other: that is true. But 139 of the 221 lines are stated by legal entity, in combined reports of a parent and its subsidiaries, where one list of sums serves every company of the report. Such a line stands beside the one that was read and is no line of the parent's statement: Exelon's `MembersEquity` is Pepco Holdings', and Exelon's total equity holds without it. Other lines have parts of zero.
+
+On the seven companies this changes nothing: the seven problems are the ones the arithmetic confirms. Before the check is used on more companies it needs a tighter guard. Two were counted, and neither is decided:
+
+| Guard | Problems | Companies | Of them confirmed by the arithmetic |
+|---|---|---|---|
+| As built | 145 | 28 | 10 |
+| Without the lines stated by legal entity | 41 | 15 | 10 |
+| Only where the total holds with the line's parts added, and not without | 10 | 3 | 10 |
+
+**A false alarm is not harmless.** A row of the agent that adds the line ends the doubt, and code keeps it. Where the line is a subsidiary's, that row makes the figure too large.
+
+**Found in the same run, and not about this check.** AT&T's cost of revenue of 2024 and 2025 is the cost of equipment alone in the run, where the run before had it right. The agent's row leaves "Other cost of revenues" out, also when it was asked a second time. That line has an amount for the whole company and the plain mapping does not name its tag, so this check does not look at it.
 
 ## Consequences
 
@@ -116,6 +143,7 @@ What the built code gives on the seven companies and on every company with a 10-
 ## Not decided here
 
 - **Whether a row of the agent names all the parts of a line.** Acceptance checks that each part is in the company's reports, not that the parts are all of them. No run has kept a wrong row for that reason since `read_all`.
-- **A tighter guard**, should the measurement on every company show false alarms.
+- **A tighter guard.** The measurement on every company shows false alarms, and what two guards would leave: see "Measured after it was built".
+- **A line with an amount for the whole company that a row of the agent leaves out**, as in AT&T's cost of revenue. Nothing raises it.
 - **The other two checks ADR 0071 leaves open**: a net-interest sign typed reversed, and the blind spot of `off_statement`.
 - **The statements load**: whether it takes this check.

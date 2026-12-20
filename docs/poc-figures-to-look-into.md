@@ -18,6 +18,8 @@ Against the answer key of 36 figures the run has 32 right. These are the other f
 
 **Since 2026-12-19** (ADR 0071): figures 4 and 5 are right in the run `claude-haiku-5-5-mapping2`, 49,221 and 50,820. The plain mapping now reads AT&T's cost of revenue for some years, the check raises the figure as one that comes and goes, and the agent wrote it by part for the others. Figures 1 to 3 are as they were: 2 and 3 are still wrong, and still no check raises them ([`docs/poc-agent.md`](poc-agent.md)).
 
+**Since 2026-12-20** (ADR 0072): a check raises figure 2, as a sum that leaves out a line stated only by a breakdown, and figures 2 and 3 are right in the run `claude-haiku-5-5-left-out`, 12,634 and 43,330. Figures 4 and 5 are wrong in that run: 22,249 and 25,396, the cost of equipment alone. The agent's rows left "Other cost of revenues" out, also when asked a second time, and no check raises that ([`docs/poc-agent.md`](poc-agent.md)).
+
 What they have in common: **none of the four was put to the agent as its own case.** Figures 2 and 3 are there and plausible, so no check raises them. Figures 4 and 5 are an input of gross profit, and the case was raised for gross profit, which the agent mended directly.
 
 ## 1. Apple, interest expense from fiscal 2024
