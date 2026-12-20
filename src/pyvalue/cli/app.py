@@ -8,7 +8,7 @@ Author: Emre Tezel
 
 import argparse
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -28,6 +28,7 @@ from pyvalue.poc import (
 )
 from pyvalue.poc.agent import (
     DEFAULT_LIMIT,
+    DEFAULT_MAX_TOKENS,
     LEDGER_FILE,
     OPUS,
     PRICES,
@@ -305,11 +306,12 @@ def _poc_score(arguments: argparse.Namespace) -> int:
 def _poc_fix(arguments: argparse.Namespace) -> int:
     """Work the trial's cases with a model, and say what came of it."""
     effort: str = arguments.effort
+    max_tokens: int = arguments.max_tokens
     name: str = arguments.model
     run: str = arguments.run_name or (name if effort == "medium" else f"{name}-{effort}")
     chosen = [company for company in COMPANIES if company.name in (arguments.company or [])]
     ledger = Ledger(DEFAULT_POC_DIR / LEDGER_FILE, arguments.limit_usd)
-    model = ClaudeModel(name, effort)
+    model = ClaudeModel(name, effort, max_tokens)
     bars = SuccessiveBars(sys.stderr)
     try:
         outcome = fix_companies(
@@ -319,7 +321,7 @@ def _poc_fix(arguments: argparse.Namespace) -> int:
             ledger,
             run=run,
             today=date.today(),
-            settings=f"effort={effort}",
+            settings=model.settings,
             companies=chosen or COMPANIES,
             reports_progress=bars.bar("Reports"),
             cases_progress=bars.bar("Cases  "),
@@ -329,7 +331,7 @@ def _poc_fix(arguments: argparse.Namespace) -> int:
 
     ready_before, gates = outcome.gates_before
     ready_after, _ = outcome.gates_after
-    print(f"Run: {run}, on {name} at effort {effort}")
+    print(f"Run: {run}, on {name} at effort {effort}, a reply of at most {max_tokens:,} tokens")
     print(f"Cases without any row: {outcome.cases_before:,}")
     print(f"Cases worked: {len(outcome.worked):,}, of them {outcome.asked:,} asked of the model")
     for verdict in Verdict:
@@ -368,26 +370,24 @@ def _dollars(text: str) -> Decimal:
     return amount
 
 
-def _process_count(text: str) -> int:
-    """Read the number of processes that read the reports, which must be at least one."""
-    try:
-        count = int(text)
-    except ValueError:
-        count = 0
-    if count < 1:
-        raise argparse.ArgumentTypeError(f"'{text}' is not a number of processes (1 or more)")
-    return count
+def _count_of(what: str) -> Callable[[str], int]:
+    """Return the reader of a whole number of something, which must be at least one.
 
+    Args:
+        what: What is counted, in the plural, for the words of a refusal:
+            `processes`, `companies`, `tokens`.
+    """
 
-def _company_count(text: str) -> int:
-    """Read the number of companies of a trial run, which must be at least one."""
-    try:
-        count = int(text)
-    except ValueError:
-        count = 0
-    if count < 1:
-        raise argparse.ArgumentTypeError(f"'{text}' is not a number of companies (1 or more)")
-    return count
+    def read(text: str) -> int:
+        try:
+            count = int(text)
+        except ValueError:
+            count = 0
+        if count < 1:
+            raise argparse.ArgumentTypeError(f"'{text}' is not a number of {what} (1 or more)")
+        return count
+
+    return read
 
 
 def _add_database_option(command: argparse.ArgumentParser) -> None:
@@ -453,7 +453,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_database_option(sources_download)
     sources_download.add_argument(
         "--limit",
-        type=_company_count,
+        type=_count_of("companies"),
         default=None,
         metavar="N",
         help=(
@@ -488,7 +488,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_database_option(statements_load)
     statements_load.add_argument(
         "--processes",
-        type=_process_count,
+        type=_count_of("processes"),
         default=None,
         metavar="N",
         help="read the reports in N processes (default: one per core)",
@@ -560,6 +560,16 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["low", "medium", "high", "xhigh", "max"],
         default="medium",
         help="how much the model spends on a reply (default: medium)",
+    )
+    poc_fix.add_argument(
+        "--max-tokens",
+        type=_count_of("tokens"),
+        default=DEFAULT_MAX_TOKENS,
+        metavar="N",
+        help=(
+            "the most tokens a reply may be, thinking included; a reply that reaches it is cut "
+            f"off and its case is not settled (default: {DEFAULT_MAX_TOKENS})"
+        ),
     )
     poc_fix.add_argument(
         "--run",

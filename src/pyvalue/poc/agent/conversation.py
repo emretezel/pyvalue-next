@@ -79,6 +79,17 @@ class Usage:
     cache_read: int = 0
     cache_write: int = 0
 
+    @property
+    def prompt(self) -> int:
+        """How long the prompt of one request was, in tokens.
+
+        Everything the model read: at the full price, from the cache, and
+        what was written to the cache. A model priced by the length of its
+        prompt counts all three (ADR 0074). It says nothing for the tokens of
+        several requests added up.
+        """
+        return self.input + self.cache_read + self.cache_write
+
     def __add__(self, other: Usage) -> Usage:
         """Add the tokens of two requests."""
         return Usage(

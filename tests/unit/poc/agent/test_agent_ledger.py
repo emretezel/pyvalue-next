@@ -11,7 +11,7 @@ import pytest
 
 from pyvalue.poc.agent.conversation import Usage
 from pyvalue.poc.agent.ledger import DEFAULT_LIMIT, LEDGER_FILE, Ledger
-from pyvalue.poc.agent.model import HAIKU, OPUS, PRICES, SONNET, cost
+from pyvalue.poc.agent.model import HAIKU, LONG_PROMPT_PRICES, OPUS, PRICES, SONNET, cost
 from pyvalue.poc.errors import PocError
 
 _USAGE = Usage(input=1_000, output=100, cache_read=4_000, cache_write=500)
@@ -29,6 +29,39 @@ def test_a_request_costs_its_tokens_at_the_models_prices() -> None:
     assert cost(SONNET, _USAGE) == Decimal("0.00465")
     # The cheapest model's smallest request is still not nothing.
     assert cost(HAIKU, Usage(input=1)) == Decimal("0.0000001")
+
+
+def test_a_long_prompt_of_haiku_costs_five_times_as_much_for_every_token() -> None:
+    """The length of the prompt chooses the list, and the tokens written follow it (ADR 0074)."""
+    # 90,000 read from the cache at 0.01 and 1,000 written at 0.50, over a million.
+    assert cost(HAIKU, Usage(output=1_000, cache_read=90_000)) == Decimal("0.0014")
+    # 110,000 read from the cache at 0.05 and 1,000 written at 2.50.
+    assert cost(HAIKU, Usage(output=1_000, cache_read=110_000)) == Decimal("0.008")
+    # Read at the full price, from the cache and written to it count alike.
+    long = Usage(input=40_000, output=1_000, cache_read=40_000, cache_write=40_000)
+    assert long.prompt == 120_000
+    # 40,000 x 0.50 + 1,000 x 2.50 + 40,000 x 0.625 + 40,000 x 0.05, over a million.
+    assert cost(HAIKU, long) == Decimal("0.0495")
+
+
+def test_a_prompt_of_exactly_100000_tokens_is_not_a_long_one() -> None:
+    """Anthropic's words: up to 100,000 tokens, and over 100,000."""
+    at = Usage(cache_read=100_000)
+    over = Usage(input=1, cache_read=100_000)
+
+    assert cost(HAIKU, at) == Decimal("0.001")
+    assert cost(HAIKU, over) == Decimal("0.0050005")
+    # The tokens written are no part of the prompt.
+    assert cost(HAIKU, Usage(output=64_000, cache_read=100_000)) == Decimal("0.033")
+
+
+def test_only_haiku_has_a_second_list_of_prices() -> None:
+    """Opus and Sonnet cost the same however long the prompt."""
+    assert set(LONG_PROMPT_PRICES) == {HAIKU}
+    long = Usage(input=1_000_000)
+
+    assert cost(OPUS, long) == Decimal(4)
+    assert cost(SONNET, long) == Decimal(2)
 
 
 def test_the_three_models_of_the_trial_have_prices_and_no_other() -> None:

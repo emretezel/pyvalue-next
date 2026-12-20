@@ -1,7 +1,9 @@
 """Tests for the agent's ``model``: a conversation on the Claude API, with the library stubbed.
 
 No test makes a request: a stand-in takes the place of Anthropic's client,
-keeps what it is asked, and answers with a reply a test wrote.
+keeps what it is asked, and answers with a reply a test wrote. A reply is
+streamed (ADR 0074), so the stand-in gives a stream that is entered, read
+whole and left, as the library's is.
 
 Author: Emre Tezel
 """
@@ -12,7 +14,7 @@ import anthropic
 import pytest
 
 from pyvalue.poc.agent.conversation import ToolCall, ToolResult, ToolSpec, Usage
-from pyvalue.poc.agent.model import HAIKU, OPUS, ClaudeModel
+from pyvalue.poc.agent.model import DEFAULT_MAX_TOKENS, HAIKU, OPUS, ClaudeModel
 from pyvalue.poc.errors import PocError
 
 _TOOL = ToolSpec(
@@ -23,23 +25,52 @@ _TOOL = ToolSpec(
 )
 
 
+class _WhileRead:
+    """A failure that comes while a reply arrives, not when the request is made."""
+
+    def __init__(self, failure: Exception) -> None:
+        self.failure = failure
+
+
+class _Stream:
+    """A stand-in for the library's stream of one reply."""
+
+    def __init__(self, reply: object) -> None:
+        self._reply = reply
+        self.left = False
+
+    def __enter__(self) -> _Stream:
+        # The library makes the request here: a refused sign-in is told now.
+        if isinstance(self._reply, Exception):
+            raise self._reply
+        return self
+
+    def __exit__(self, *failure: object) -> None:
+        self.left = True
+
+    def get_final_message(self) -> object:
+        if isinstance(self._reply, _WhileRead):
+            raise self._reply.failure
+        return self._reply
+
+
 class _Client:
     """A stand-in for Anthropic's client: it keeps each request and says what it was told to."""
 
     def __init__(self, replies: list[object]) -> None:
         self.requests: list[dict[str, object]] = []
+        self.streams: list[_Stream] = []
         self._replies = replies
-        self.messages = SimpleNamespace(create=self._create)
+        self.messages = SimpleNamespace(stream=self._stream)
 
-    def _create(self, **request: object) -> object:
+    def _stream(self, **request: object) -> _Stream:
         # The messages are one list that grows: keep what it held at this request.
         messages = request["messages"]
         assert isinstance(messages, list)
         self.requests.append({**request, "messages": list(messages)})
-        reply = self._replies.pop(0)
-        if isinstance(reply, Exception):
-            raise reply
-        return reply
+        stream = _Stream(self._replies.pop(0))
+        self.streams.append(stream)
+        return stream
 
 
 def _response(*blocks: object, stop: str = "tool_use") -> SimpleNamespace:
@@ -89,6 +120,7 @@ def test_a_request_carries_the_prompt_the_tools_and_the_settings(
     assert request["messages"] == [{"role": "user", "content": "the case"}]
     assert request["cache_control"] == {"type": "ephemeral"}
     assert request["output_config"] == {"effort": "low"}
+    assert request["max_tokens"] == DEFAULT_MAX_TOKENS == 16_000
     # Thinking is left to the model, and no other model answers in its place.
     assert "thinking" not in request
     assert "fallbacks" not in request
@@ -165,7 +197,39 @@ def test_a_request_that_cannot_reach_the_api_is_one_line_a_person_can_act_on(
         model.open("the prompt", [_TOOL]).send("the case")
 
 
-def test_a_request_is_given_three_minutes_and_not_the_librarys_ten(
+def test_a_reply_is_streamed_and_taken_whole_and_the_stream_is_left(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Also when it fails while it arrives: a silence of three minutes is told in one line."""
+    silent = anthropic.APITimeoutError.__new__(anthropic.APITimeoutError)
+    model, client = _model(
+        monkeypatch, _response(SimpleNamespace(type="text", text="Done.")), _WhileRead(silent)
+    )
+    conversation = model.open("the prompt", [_TOOL])
+
+    assert conversation.send("the case").text == "Done."
+    with pytest.raises(PocError, match="could not be reached, or did not answer in time"):
+        conversation.send([ToolResult("toolu_1", "kept")])
+
+    assert [stream.left for stream in client.streams] == [True, True]
+
+
+def test_the_cap_of_a_reply_is_the_runs_and_is_named_in_the_settings_only_when_not_the_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The answers saved before the cap was a setting keep their names (ADR 0074)."""
+    client = _Client([_response(SimpleNamespace(type="text", text="Looking."))])
+    monkeypatch.setattr(anthropic, "Anthropic", lambda timeout: client)
+
+    ClaudeModel(HAIKU, "high", 64_000).open("the prompt", [_TOOL]).send("the case")
+
+    assert client.requests[0]["max_tokens"] == 64_000
+    assert ClaudeModel(HAIKU, "high", 64_000).settings == "effort=high,max_tokens=64000"
+    assert ClaudeModel(HAIKU).settings == "effort=medium"
+    assert ClaudeModel(HAIKU, "low", DEFAULT_MAX_TOKENS).settings == "effort=low"
+
+
+def test_a_request_may_be_silent_for_three_minutes_and_not_the_librarys_ten(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """One that hung held a run for half an hour on 2026-12-17."""
@@ -194,6 +258,18 @@ def test_a_machine_that_is_not_signed_in_is_told_how_to_sign_in(
         model.open("the prompt", [_TOOL]).send("the case")
     with pytest.raises(TypeError, match="unexpected keyword argument"):
         faulty.open("the prompt", [_TOOL]).send("the case")
+
+
+@pytest.mark.parametrize("cap", [0, -1, 128_001])
+def test_a_cap_below_one_token_or_above_the_largest_reply_is_refused(
+    monkeypatch: pytest.MonkeyPatch, cap: int
+) -> None:
+    """Before anything is asked; the largest reply a model gives is itself a cap."""
+    monkeypatch.setattr(anthropic, "Anthropic", lambda timeout: _Client([]))
+
+    with pytest.raises(PocError, match="the cap is between 1 and 128,000"):
+        ClaudeModel(HAIKU, "medium", cap)
+    assert ClaudeModel(HAIKU, "medium", 128_000).name == HAIKU
 
 
 def test_a_model_without_a_price_or_an_effort_that_is_no_word_is_refused(

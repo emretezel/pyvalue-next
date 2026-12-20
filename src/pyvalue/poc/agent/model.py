@@ -14,17 +14,25 @@ How a request is made:
   every case, so every request after the first reads them at a fraction of
   the price. The conversation so far is cached as it grows.
 - **Thinking is left to the model**, and how much effort it spends is a
-  setting of the run.
+  setting of the run. So is the most tokens a reply may be, thinking
+  included (ADR 0074). The model never sees that cap: a reply that reaches it
+  is cut, and its case is not settled.
+- **A reply is streamed**, and taken whole when it has ended (ADR 0074). A
+  reply above about 16,000 tokens does not arrive within one wait, and one
+  way of asking serves every cap. Nothing is read while it arrives, so the
+  API still holds each tool's arguments to the tool's form.
 - **No other model answers in this one's place.** The API can pass a request
   a model declines to another model. The trial compares models, so a reply
   from another one would spoil the measure: a declined request ends the case
   as not settled, and is counted.
 - The library tries a failed request again by itself; what still fails is
-  told in one line. A request has three minutes, far more than a reply takes,
-  so that one that hangs does not hold a run.
+  told in one line. A request may be silent for three minutes, so that one
+  that hangs does not hold a run, however long a reply that keeps arriving
+  takes.
 
-The prices are those of the day the trial was planned, 2026-12-17. They are
-used for the ledger only.
+The prices are those of the day the trial was planned, 2026-12-17, with the
+second list of Claude Haiku 5.5, for a long prompt, added on 2026-12-20
+(ADR 0074). They are used for the ledger only.
 
 Author: Emre Tezel
 """
@@ -58,15 +66,23 @@ OPUS: str = "claude-opus-5-5"
 SONNET: str = "claude-sonnet-5-5"
 HAIKU: str = "claude-haiku-5-5"
 
-# The most a reply may be. A reply holds a few tool calls or one answer; the
-# room is for the model's thinking.
-_MAX_TOKENS: int = 16_000
+# The most a reply may be where a run does not say, thinking included. A
+# reply holds a few tool calls or one answer; the room is for the model's
+# thinking. At medium effort no reply of Claude Haiku 5.5 came near it; at
+# maximum effort nine cases of 21 had a reply cut at it (ADR 0074).
+DEFAULT_MAX_TOKENS: int = 16_000
 
-# How long a request may take, in seconds. A reply of a case takes a few
-# seconds, a long one half a minute. The library's own limit is ten minutes
-# and it tries a request three times, so one that hangs held a run for half
-# an hour on 2026-12-17. With this limit it is given up after ten minutes at
-# the most, and the run says so; what was answered is not asked again.
+# The largest reply the trial's models give. No run may ask for more.
+_MOST_TOKENS: int = 128_000
+
+# How long a request may be silent, in seconds. A reply is streamed, so this
+# is the longest wait for its next part and not for the whole of it: a reply
+# of 60,000 tokens takes four to five minutes at the 210 to 250 tokens a
+# second measured on 2026-12-20, and keeps arriving. The library's own limit
+# is ten minutes and it tries a request three times, so one that hung held a
+# run for half an hour on 2026-12-17. With this limit it is given up after
+# three minutes of silence, and the run says so; what was answered is not
+# asked again.
 _TIMEOUT_SECONDS: float = 180.0
 
 _MILLION: Decimal = Decimal(1_000_000)
@@ -89,17 +105,52 @@ class Price:
     cache_read: Decimal
 
 
+@dataclass(frozen=True, slots=True)
+class LongPromptPrice:
+    """A model's second list of prices, for a request whose prompt is long (ADR 0074).
+
+    Attributes:
+        over: The number of tokens a prompt has to be longer than.
+        price: The prices of such a request, for every one of its tokens,
+            those written included.
+    """
+
+    over: int
+    price: Price
+
+
 # Anthropic's prices of 2026-12-17. Claude Haiku 5.5's are for a prompt of up
-# to 100,000 tokens, which a case stays far below.
+# to 100,000 tokens.
 PRICES: Mapping[str, Price] = {
     OPUS: Price(Decimal("4"), Decimal("20"), Decimal("5"), Decimal("0.20")),
     SONNET: Price(Decimal("2"), Decimal("10"), Decimal("2.50"), Decimal("0.10")),
     HAIKU: Price(Decimal("0.10"), Decimal("0.50"), Decimal("0.125"), Decimal("0.01")),
 }
 
+# Claude Haiku 5.5 costs five times as much where the prompt is longer,
+# Anthropic's prices as read on 2026-12-20. A case was thought to stay far
+# below 100,000 tokens. Since the agent reads pages (ADR 0070) it does not:
+# seven requests of the runs to 2026-12-20 were over it, and the ledger wrote
+# them at the prices above (``tests/regression/test_poc_cost_long_prompt.py``).
+LONG_PROMPT_PRICES: Mapping[str, LongPromptPrice] = {
+    HAIKU: LongPromptPrice(
+        100_000,
+        Price(Decimal("0.50"), Decimal("2.50"), Decimal("0.625"), Decimal("0.05")),
+    ),
+}
+
 
 def cost(model: str, usage: Usage) -> Decimal:
     """Return what a request cost, in US dollars.
+
+    A request is priced by one list as a whole: where the model has a second
+    list and the prompt is longer than that list says, every token of the
+    request costs the second list's price (ADR 0074).
+
+    Args:
+        model: The model's name.
+        usage: The tokens of one request, never of several added up: the
+            length of each request's own prompt chooses its prices.
 
     Raises:
         PocError: If the model has no price here. A run on a model whose
@@ -110,6 +161,9 @@ def cost(model: str, usage: Usage) -> Decimal:
         raise PocError(
             f"no price is known for the model {model}; the trial runs on {', '.join(PRICES)}"
         )
+    long = LONG_PROMPT_PRICES.get(model)
+    if long is not None and usage.prompt > long.over:
+        price = long.price
     return (
         usage.input * price.input
         + usage.output * price.output
@@ -134,12 +188,14 @@ class _ClaudeConversation:
         client: anthropic.Anthropic,
         model: str,
         effort: OutputConfigParam,
+        max_tokens: int,
         system: str,
         tools: Sequence[ToolSpec],
     ) -> None:
         self._client = client
         self._model = model
         self._effort = effort
+        self._max_tokens = max_tokens
         self._system: list[TextBlockParam] = [
             {"type": "text", "text": system, "cache_control": _CACHED}
         ]
@@ -171,16 +227,21 @@ class _ClaudeConversation:
             # Every result of one turn goes back in one message.
             self._messages.append({"role": "user", "content": results})
         try:
-            response = self._client.messages.create(
+            # Streamed, and taken whole at its end (ADR 0074). No tool is
+            # told to send its arguments on early: nothing here reads a
+            # reply before it has ended, and the API would stop holding the
+            # arguments to the tool's form.
+            with self._client.messages.stream(
                 model=self._model,
-                max_tokens=_MAX_TOKENS,
+                max_tokens=self._max_tokens,
                 system=self._system,
                 tools=self._tools,
                 messages=self._messages,
                 # The conversation so far is cached as it grows.
                 cache_control=_CACHED,
                 output_config=self._effort,
-            )
+            ) as stream:
+                response = stream.get_final_message()
         except TypeError as failure:
             # The library says a missing sign-in this way, when the first
             # request is made. Any other error of this kind is a fault here,
@@ -242,17 +303,22 @@ class ClaudeModel:
         name: The model's name at the API.
     """
 
-    def __init__(self, name: str, effort: str = "medium") -> None:
+    def __init__(
+        self, name: str, effort: str = "medium", max_tokens: int = DEFAULT_MAX_TOKENS
+    ) -> None:
         """Prepare a model.
 
         Args:
             name: The model's name at the API, one the trial has a price for.
             effort: How much the model spends on a reply: `low`, `medium`,
                 `high`, `xhigh` or `max`.
+            max_tokens: The most tokens a reply may be, thinking included. A
+                reply that reaches it is cut off.
 
         Raises:
-            PocError: If the model has no price here, or the effort is no
-                such word.
+            PocError: If the model has no price here, the effort is no such
+                word, or the cap is below one token or above the largest
+                reply a model gives.
         """
         if name not in PRICES:
             raise PocError(
@@ -267,8 +333,14 @@ class ClaudeModel:
         }
         if effort not in efforts:
             raise PocError(f"'{effort}' is not an effort; it is one of {', '.join(efforts)}")
+        if not 1 <= max_tokens <= _MOST_TOKENS:
+            raise PocError(
+                f"a reply cannot be capped at {max_tokens:,} tokens; the cap is between 1 and "
+                f"{_MOST_TOKENS:,}"
+            )
         self._name = name
         self._effort = efforts[effort]
+        self._max_tokens = max_tokens
         # The library looks for credentials when the first request is made,
         # not here: a missing sign-in is told then (``send``).
         self._client = anthropic.Anthropic(timeout=_TIMEOUT_SECONDS)
@@ -278,6 +350,21 @@ class ClaudeModel:
         """The model's name."""
         return self._name
 
+    @property
+    def settings(self) -> str:
+        """The settings that change an answer, as a saved answer's name holds them.
+
+        The effort, and the cap of a reply where it is not the default: the
+        answers saved before the cap was a setting were all given under the
+        default, and keep their names (ADR 0074).
+        """
+        effort = f"effort={self._effort['effort']}"
+        if self._max_tokens == DEFAULT_MAX_TOKENS:
+            return effort
+        return f"{effort},max_tokens={self._max_tokens}"
+
     def open(self, system: str, tools: Sequence[ToolSpec]) -> Conversation:
         """Open a conversation with a system prompt and a set of tools."""
-        return _ClaudeConversation(self._client, self._name, self._effort, system, tools)
+        return _ClaudeConversation(
+            self._client, self._name, self._effort, self._max_tokens, system, tools
+        )

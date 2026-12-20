@@ -5,6 +5,7 @@ Author: Emre Tezel
 
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -113,9 +114,10 @@ def _stub_fix(
     """Put an outcome in place of the run, and nothing in place of the model."""
     seen: dict[str, object] = {}
 
-    def model(name: str, effort: str) -> object:
-        seen.update(model=name, effort=effort)
-        return object()
+    def model(name: str, effort: str, max_tokens: int) -> object:
+        seen.update(model=name, effort=effort, max_tokens=max_tokens)
+        # The model says its own settings; the command hands them on.
+        return SimpleNamespace(settings="the model's settings")
 
     def fix(*places: object, **arguments: object) -> FixOutcome:
         seen.update(arguments, places=places)
@@ -131,7 +133,8 @@ def _stub_fix(
 def test_the_fix_command_runs_on_the_reference_model_and_prints_its_counts_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Without an option: Claude Opus 5.5 at medium effort, the trial's limit, every company."""
+    """Without an option: Claude Opus 5.5 at medium effort, a reply of at most 16,000 tokens,
+    the trial's limit, every company."""
     monkeypatch.chdir(tmp_path)
     seen = _stub_fix(monkeypatch)
 
@@ -140,18 +143,20 @@ def test_the_fix_command_runs_on_the_reference_model_and_prints_its_counts_once(
     lines = capsys.readouterr().out.splitlines()
     run_dir = DEFAULT_POC_DIR / "runs" / "claude-opus-5-5"
     assert status == 0
-    assert (seen["model"], seen["effort"], seen["run"]) == (
+    assert (seen["model"], seen["effort"], seen["max_tokens"], seen["run"]) == (
         "claude-opus-5-5",
         "medium",
+        16_000,
         "claude-opus-5-5",
     )
-    assert seen["settings"] == "effort=medium"
+    assert seen["settings"] == "the model's settings"
     assert seen["companies"] == COMPANIES
     ledger = seen["places"]
     assert isinstance(ledger, tuple) and isinstance(ledger[3], Ledger)
     assert (ledger[3].path, ledger[3].limit) == (DEFAULT_POC_DIR / "ledger.csv", Decimal(60))
     assert lines == [
-        "Run: claude-opus-5-5, on claude-opus-5-5 at effort medium",
+        "Run: claude-opus-5-5, on claude-opus-5-5 at effort medium, a reply of at most 16,000 "
+        "tokens",
         "Cases without any row: 0",
         "Cases worked: 0, of them 0 asked of the model",
         "Cases kept: 0",
@@ -171,7 +176,7 @@ def test_the_fix_command_runs_on_the_reference_model_and_prints_its_counts_once(
     ]
 
 
-def test_the_fix_command_takes_a_model_an_effort_a_limit_and_companies(
+def test_the_fix_command_takes_a_model_an_effort_a_cap_a_limit_and_companies(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A run on another model, or at another effort, has a folder of its own by its name."""
@@ -186,6 +191,8 @@ def test_the_fix_command_takes_a_model_an_effort_a_limit_and_companies(
             "claude-haiku-5-5",
             "--effort",
             "low",
+            "--max-tokens",
+            "64000",
             "--limit-usd",
             "2.50",
             "--company",
@@ -195,9 +202,10 @@ def test_the_fix_command_takes_a_model_an_effort_a_limit_and_companies(
         ]
     )
 
-    assert (seen["model"], seen["effort"], seen["run"]) == (
+    assert (seen["model"], seen["effort"], seen["max_tokens"], seen["run"]) == (
         "claude-haiku-5-5",
         "low",
+        64_000,
         "claude-haiku-5-5-low",
     )
     assert seen["companies"] == [COMPANIES[0], COMPANIES[1]]
@@ -232,6 +240,18 @@ def test_a_limit_that_is_no_amount_above_zero_is_refused(
 
     assert stopped.value.code == 2
     assert f"'{amount}' is not an amount of dollars above zero" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("cap", ["0", "-16000", "many", "1.5"])
+def test_a_cap_that_is_no_whole_number_of_tokens_is_refused(
+    cap: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """argparse says what is wrong and ends with status 2."""
+    with pytest.raises(SystemExit) as stopped:
+        main(["poc", "fix", "--max-tokens", cap])
+
+    assert stopped.value.code == 2
+    assert f"'{cap}' is not a number of tokens (1 or more)" in capsys.readouterr().err
 
 
 # --- pyvalue poc score -------------------------------------------------------------------------
