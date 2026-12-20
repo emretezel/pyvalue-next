@@ -372,6 +372,155 @@ A problem that rests on lines of two kinds is counted in both.
 
 On the seven companies the three give the same seven problems.
 
+## Effort and the cap of a reply: the runs of 2026-12-20
+
+ADR 0074. The author asked which effort and which cap of a reply the agent should go on with on Claude Haiku 5.5, the model the trial works with. Until then the effort was a flag and the cap one number in the code, 16,000 tokens.
+
+| What changed | |
+|---|---|
+| The cap of a reply | A setting of a run, `--max-tokens`; 16,000 where a run does not say |
+| The request | Streamed, and the reply taken whole at its end, so that a large cap works |
+| The ledger | A request of Claude Haiku 5.5 whose prompt is over 100,000 tokens is priced by that model's second list, five times the first |
+| The load, the check, the mapping and the prompt | Not changed: prompt version 7, the check with the guard of ADR 0073 |
+
+### How it was measured
+
+- **The model never sees the cap.** A lower cap does not make it think less: it cuts the reply, and the case is not settled. So each effort level was run under a cap of 64,000 tokens, which no reply came near, and what a lower cap would have cut is read from the sizes of the replies.
+- **Twelve runs of the seven companies**: three at low effort, three at medium, three at high and two at xhigh, the runs of a level side by side, and one more at high with the cap of 16,000. Each starts from the plain load, 23 cases and 72 of 91 gates, and works every case once.
+- **Maximum effort was not run.** It was to be run only if xhigh had more of the answer key right than high, and both have all of it.
+- **The earlier costs are too low.** Seven requests of three earlier runs had a prompt over 100,000 tokens and were written at a fifth of their cost: USD 0.06 for `claude-haiku-5-5-max`, 0.01 for `claude-haiku-5-5-parts`, 0.02 for `claude-haiku-5-5-left-out`, which cost 0.14 and not 0.11 (ADR 0074). The costs below are right.
+
+### What each level gave
+
+Three numbers in a cell are the three runs, in the order a, b, c.
+
+| | Low | Medium | High | xhigh |
+|---|---|---|---|---|
+| Runs | 3 | 3 | 3 | 2 |
+| Cases worked | 21, 21, 21 | 21, 22, 21 | 22, 21, 21 | 21, 21 |
+| Answered with rows code kept | 21, 21, 20 | 21, 21, 21 | 22, 21, 21 | 21, 20 |
+| Answered "cannot tell" | 0, 0, 1 | 0, 1, 0 | 0, 0, 0 | 0, 0 |
+| No answer within the 16 requests of a case | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 1 |
+| Gates that can be worked out, of 91 | 90, 90, 90 | 90, 90, 90 | 90, 90, 90 | 90, 90 |
+| Against the key: right, of 36 | 36, 36, 36 | 33, 36, 36 | 36, 36, 36 | 36, 36 |
+| Amounts read in the pages where the runs differ: right, of 18 | 5, 4, 4 | 8, 5, 5 | 17, 11, 17 | 18, 18 |
+| Requests | 91, 87, 91 | 99, 104, 102 | 138, 125, 130 | 169, 175 |
+| Requests a case; the most in one case | 4.3; 12 | 4.8; 13 | 6.1; 14 | 8.2; 16 |
+| Tokens written a case | 2,400 | 3,100 | 6,100 | 14,500 |
+| The largest reply, tokens | 2,391 | 3,315 | 8,487 | 12,771 |
+| Requests with a prompt over 100,000 tokens | 0, 0, 0 | 0, 3, 0 | 2, 5, 2 | 9, 8 |
+| Cost of a run, USD | 0.08, 0.08, 0.08 | 0.10, 0.14, 0.10 | 0.19, 0.23, 0.19 | 0.48, 0.47 |
+| Cost of a case, USD | 0.004 | 0.005 | 0.010 | 0.023 |
+| Time of a run, minutes | 4.8, 4.8, 4.9 | 5.9, 6.2, 5.8 | 10.8, 11.0, 10.3 | 21.7, 23.2 |
+
+- **What the check raises is settled alike at every level.** In every run all cases but at most one are answered with rows code keeps, and 90 of 91 gates can be worked out in all eleven runs. The gate left is Apple's debt service, as before.
+- **The answer key no longer tells the levels apart.** Ten of eleven runs have all 36 answers right. The one that does not is at medium effort: AT&T's cost of revenue of 2024 and 2025 and its gross profit of 2025, read as the cost of equipment alone. It is the slip of the two runs of this morning, which were at medium effort too: three of five runs at medium under prompt version 7, and none of eight at the other levels.
+- **What separates the levels are amounts no check raises.** Every amount of the ten newest fiscal years and the newest period was compared across the eleven runs: 1,986 amounts, of which the runs do not all agree on 37. The amounts in dispute were read in the pages the companies filed (next section). A run at low effort has 4 or 5 of 18 right, at medium 5 to 8, at high 11 to 17, and both runs at xhigh have all 18.
+- **The cost rises faster with each level.** Medium is a third above low, high nearly twice medium, xhigh more than twice high. A run of the seven companies costs 8 cents at low effort and 47 at xhigh, and takes 5 minutes and 22.
+- **The long prompt costs more as the effort rises.** At medium a tenth of a run's cost is requests with a prompt over 100,000 tokens, at high a fifth, at xhigh a third. Most of them are one case, AT&T's interest income, which reads many pages.
+- **The limit of 16 requests a case is reached at xhigh**, in one case of each run, and one of the two got no answer. At high the most a case took is 14.
+
+### The amounts the key does not hold
+
+Read on 2026-12-20 in the pages the companies filed, in millions of US dollars. None but AT&T's of 2024 and 2025 is in the answer key. The last four columns say in how many runs of a level the amounts are right.
+
+| Amounts | The page | What the other runs give | Low | Medium | High | xhigh |
+|---|---|---|---|---|---|---|
+| AT&T, cost of revenue of 2016, 2017 and 2018, and the gross profit worked out from it: six amounts | 77,190, 77,810 and 79,419: "Equipment", "Broadcast, programming and operations" and "Other cost of revenues" together | 38,608, 39,868 and 46,513: the first two lines alone | 0 of 3 | 0 of 3 | 3 of 3 | 2 of 2 |
+| AT&T, cost of revenue of 2024 and 2025 and gross profit of 2025: three amounts, in the key | 49,221 and 50,820; 74,828 | 22,249 and 25,396, the cost of equipment alone | 3 of 3 | 2 of 3 | 3 of 3 | 2 of 2 |
+| Caterpillar, short-term debt of 2016, 2017 and 2018, and the debt total: six amounts | 13,965, 11,031 and 11,553: "Short-term borrowings" with "Long-term debt due within one year" | 7,303, 4,837 and 5,723: the short-term borrowings alone | 0 of 3 | 1 of 3 | 2 of 3 | 2 of 2 |
+| Caterpillar, debt total of the newest quarter, September 2026 | 45,201: 4,855, 8,180 and 32,166 | 32,166, the debt due after one year alone | 0 of 3 | 1 of 3 | 1 of 3 | 2 of 2 |
+| Caterpillar, long-term debt of the newest quarter | 32,166 | No amount | 3 of 3 | 2 of 3 | 2 of 3 | 2 of 2 |
+| Broadridge, gross profit of fiscal 2018 | 1,162.5: revenues of 4,329.9 less cost of revenues of 3,167.4, as the report for fiscal 2019 states the year again | 1,160.3, as the report for fiscal 2018 first stated it | 1 of 3 | 3 of 3 | 3 of 3 | 2 of 2 |
+
+Where each was read:
+
+| Company | Report | Page and lines |
+|---|---|---|
+| AT&T | Yearly report for 2018, `0001193125-19-045608` | `d705958dex13.htm`, lines 1144 to 1149 |
+| Caterpillar | Yearly report for 2017, `0000018230-18-000042` | `cat_10-kx12312017.htm`, lines 1247, 1255 and 1257 |
+| Caterpillar | Yearly report for 2018, `0000018230-19-000034` | `cat_10-kx12312018.htm`, lines 1211, 1219 and 1221 |
+| Caterpillar | Quarterly report for September 2026, `0000018230-26-000057` | `cat-20260930.htm`, lines 1958, 1965 and 1967 |
+| Broadridge | Yearly report for fiscal 2019, `0001383312-19-000042` | `br-20190630xform10xk.htm`, lines 513 and 514 |
+
+Why no check raises them, and how a run gets them right:
+
+- **AT&T, 2016 to 2018.** The plain load reads two of the three cost lines. The third has an amount for the whole company and the plain mapping does not name its tag, so `line_left_out` does not look at it. The check asks about the cost of revenue from 2019, where it comes and goes. A run has the earlier years right when the model, working that case, also writes a row for them: every run at high and xhigh did, and no run at low or medium.
+- **Caterpillar, 2016 to 2018.** The debt due within one year is under the company's own tags in those years. `line_left_out` looks at lines of the plain mapping that a report states by a breakdown, and raises 2019 to 2025. A run has the earlier years right when the model's rows reach back to them.
+- **Caterpillar, the newest quarter.** The quarterly reports of 2026 state the short-term borrowings by business only. A row that names the tag for the whole company does not count there, short-term debt has no amount, and the debt total is worked out from the long-term part alone, which the rule allows where one part is there. The check asked for a debt total of the newest period, the total is there, and the answer is kept. The runs that have it right wrote a row of their own for 2026.
+- **Broadridge.** A row that reads revenue less cost from the older report. The difference is 2 million of 1,162.
+
+Two more differences were looked at and are not counted. AT&T's interest income of 2016: five runs, one at medium, the three at high and one at xhigh, read 118 million from a sentence of the report's discussion, "interest and dividend income of $118", as a page amount, and the other six have no amount for the year. The sentence is no line of a statement, so neither is counted as wrong. Broadridge's short-term debt of fiscal 2018: one run reads a tag that states zero, and ten have no amount.
+
+### The cap
+
+Cases with a reply at or above a cap, which that cap would have cut off, of all cases of the level's runs.
+
+| Cap, tokens | Low, 63 cases | Medium, 64 | High, 64 | xhigh, 42 |
+|---|---|---|---|---|
+| 4,000 | 0 | 0 | 6 | 18 |
+| 8,000 | 0 | 0 | 1 | 4 |
+| 16,000 | 0 | 0 | 0 | 0 |
+| 32,000 | 0 | 0 | 0 | 0 |
+| The largest reply | 2,391 | 3,315 | 8,487 | 12,771 |
+
+- **No reply reached 16,000 tokens at any of the four levels**, in 1,311 requests. Nor did any of the 742 requests of the earlier runs at medium effort, whose largest was 7,022.
+- **A lower cap saves nothing.** It does not shorten a reply that stays below it. It would have cut one case at high effort at 8,000, and four at xhigh.
+- **At high effort the largest reply is half of 16,000; at xhigh it is four fifths.** So 16,000 fits low, medium and high, and xhigh wants 32,000.
+- **A reply cut at 16,000 costs at most 0.8 cents**, four cents where the prompt is long. That is what the cap guards against.
+- **The stream held.** No request ended for silence; the longest reply took about a minute.
+
+### The run under the cap of 16,000
+
+One more run at high effort, `sweep-high-16k`, under the cap it would have in use.
+
+| | `sweep-high-16k` |
+|---|---|
+| Cases worked; answered with rows code kept | 22; 22 |
+| Gates that can be worked out, of 91 | 90 |
+| Against the key: right, of 36 | 36 |
+| Amounts read in the pages where the runs differ: right, of 18 | 18 |
+| Requests; the most in one case | 136; 15 |
+| The largest reply, tokens | 6,209 |
+| Replies cut off | None |
+| Requests with a prompt over 100,000 tokens | 5 |
+| Cost, USD | 0.24 |
+| Time, minutes | 11.2 |
+
+- **It went as the sizes of the replies said**: no reply came near the cap, and no case was cut off.
+- **Four runs at high effort have 17, 11, 17 and 18 of the 18 amounts right.**
+- **One case took 15 of the 16 requests a case may take.**
+
+The twelve runs cost USD 2.37 in 1,447 requests. The ledger stands at USD 7.16 of 60.
+
+### What all companies would cost
+
+About 2,200 cases on the 477 companies with a 10-K, at the cost and the time of a case above, one case after another.
+
+| Effort | Cost, USD | Time, hours |
+|---|---|---|
+| Low | about 9 | about 8 |
+| Medium | about 11 | about 9 |
+| High | about 21 | about 18 |
+| xhigh | about 50 | about 38 |
+
+An estimate from seven companies, three of them chosen as hard. Several runs side by side shorten the time, as here.
+
+### What the runs say for the setting
+
+Not decided here: see "For the author".
+
+| Setting | For | Against |
+|---|---|---|
+| Low effort, cap 16,000 | The cheapest and the fastest; what the check raises is settled as well as at any level | 4 or 5 of the 18 amounts right: it fixes what it is asked and little else |
+| Medium effort, cap 16,000: the setting so far | A third dearer than low | 5 to 8 of the 18 right, and the only level at which AT&T's cost of revenue of 2024 and 2025 came out wrong |
+| High effort, cap 16,000 | 11 to 18 of the 18 right in four runs; every run has AT&T's cost of revenue right in every year; no reply near the cap | Nearly twice the cost and the time of medium. Caterpillar's debt of 2016 to 2018 is still wrong in one run of four, and its newest debt total in two. One case took 15 of the 16 requests |
+| xhigh effort, cap 32,000 | All 18 right in both runs | More than twice the cost and the time of high; reaches the limit of 16 requests; a third of its cost is the long prompt; at this level Anthropic's guidance is to compare with Claude Sonnet 5.5; two runs only |
+
+- **More effort does not answer the cases better; it looks further than the case.** The amounts that separate the levels are years and periods no problem named. That is help of an unreliable kind: at high effort one run of four missed Caterpillar's earlier years, which the other three found.
+- **Most of them show as a break in the figure's own years, which nothing looks at.** In the runs that have them wrong, AT&T's cost of revenue goes from 46,513 in 2018 to 84,141 in 2019, where the agent's rows begin, and Caterpillar's short-term debt from 5,723 to 11,376. Caterpillar's short-term debt has an amount in every period but the newest, and no gate reads it, so no check asks. Whether a check looks at these is findings 7 and 9 of "For the author", and with a check for them the lower levels would be asked what the higher ones find by themselves.
+- **The key is too small to choose a setting by.** The 18 amounts above were read in the pages and could join it.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -515,6 +664,15 @@ Since 2026-12-20, what the check for a line left out adds (see "A check for a li
 | 4 | One kind of it is raised now (ADR 0072): a sum that leaves out a line stated only by a breakdown. Caterpillar's short-term debt and debt total are right in the run of that day. **To decide: the guard.** On every company with a 10-K the check raises 145 problems in 28 companies, and the report's own arithmetic confirms 10 of them in 3 companies; most of the others are a subsidiary's own lines in a combined report. A tighter guard is one of the two in the table above, or both |
 | 7, new | **A row of the agent that leaves a line out is kept.** AT&T's cost of revenue is the cost of equipment alone in both runs under prompt version 7, where the run under version 6 had it right. No check raises it, because the line left out has an amount for the whole company and the plain mapping does not name its tag. To decide: whether a check looks at such a line too, and whether the plain mapping names the tag |
 
+Since 2026-12-20, what the runs on effort and the cap of a reply add (see "Effort and the cap of a reply" above):
+
+| # | What changed |
+|---|---|
+| 2 | **The setting to agree, on Claude Haiku 5.5.** The effort does not change how the cases the check raises end: 90 of 91 gates at every level. It changes how much the model puts right beyond them: of 18 amounts read in the pages that no check raises, a run has 4 or 5 right at low effort, 5 to 8 at medium, 11 to 18 at high and 18 at xhigh, for 8, 11, 20 and 47 cents a run. No reply reached 16,000 tokens at any level, and a lower cap saves nothing. The runs speak for high effort with the cap of 16,000. xhigh with a cap of 32,000 had every amount right in two runs for more than twice the money and the time, and reaches the limit of 16 requests a case |
+| 7 | AT&T's cost of revenue of 2024 and 2025 came out wrong only at medium effort, in three runs of five. The same line is left out of 2016 to 2018 in every run at low and medium, where the plain load reads those years and no check asks |
+| 8, new | **The answer key no longer tells two settings apart**: ten of eleven runs have all 36 right. The 18 amounts were read in the pages and could join it. To decide: whether they do |
+| 9, new | **A debt total made from the long-term part alone is kept as an answer.** Caterpillar's newest debt total is 32,166 where the page prints 45,201, in seven of twelve runs: the check asked for a total of the newest period, and one is there. To decide: whether a check looks at the parts a total is worked out from |
+
 ## Where everything is
 
 | What | Where |
@@ -527,3 +685,4 @@ Since 2026-12-20, what the check for a line left out adds (see "A check for a li
 | The runs of 2026-12-18, all on Claude Haiku 5.5 | `claude-haiku-5-5-max` (maximum effort, before the pages), `claude-haiku-5-5-pages`, `claude-haiku-5-5-parts`, `claude-haiku-5-5-amounts`, `claude-haiku-5-5-v5` |
 | The run of 2026-12-19, on Claude Haiku 5.5 | `claude-haiku-5-5-mapping2` |
 | The runs of 2026-12-20, on Claude Haiku 5.5 | `claude-haiku-5-5-left-out`, and `claude-haiku-5-5-left-out-att`, AT&T's cases only |
+| The runs of 2026-12-20 on effort and the cap of a reply, on Claude Haiku 5.5 | `sweep-low-a` to `-c`, `sweep-medium-a` to `-c`, `sweep-high-a` to `-c`, `sweep-xhigh-a` and `-b`, all under a cap of 64,000 tokens, and `sweep-high-16k`, high effort under the cap of 16,000 |
