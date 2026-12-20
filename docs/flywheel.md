@@ -1,0 +1,63 @@
+# The flywheel
+
+- Status: **A working guide, saved at the author's request on 2026-12-20.** It is not a decision record: a step that is not built yet gets its own plan and record.
+- How one turn of the work goes, from the saved reports to a change that makes the next turn better.
+
+## The loop
+
+```mermaid
+flowchart TD
+    load[Load] --> check[Check]
+    check --> agent[Agent repairs what the check raised]
+    agent --> again[Check again]
+    again --> metrics[Metrics]
+    metrics --> screen[Screen]
+    metrics -. an absurd value is a case .-> agent
+    screen --> sample[Read a sample against the pages]
+    sample --> change[Change the mapping, a check or the prompt]
+    change --> load
+```
+
+## The four rules of a turn
+
+**1. An outside measure every turn.** The checks see only what they ask about: a figure that is there, plausible and wrong is not raised. So each turn a sample of figures is read against the pages the companies filed, and two numbers are kept:
+
+| Number | What it says |
+|---|---|
+| Gates that can be worked out | How much the screen can read |
+| Sampled figures within 5% of the page | How much of it is right |
+
+**2. The screen says where to sample.** The errors that matter are the ones that flip a gate.
+
+| Read against the pages | Why |
+|---|---|
+| Every company on the shortlist | A wrong figure may have let it in |
+| Every company that fails by one gate | A wrong figure may have kept it out |
+| A random handful of the rest | To find what neither of the two shows |
+
+**3. A fixed rule for where a fix goes.**
+
+| What was found | Where the fix goes |
+|---|---|
+| Wrong at many companies | A mapping row or a load rule |
+| Wrong at one company | The agent's row |
+| Wrong, and nothing raised it | A new check first, then one of the two above |
+| Raised, and the agent answered wrongly | The prompt or a tool |
+
+Every wrong figure the sample finds also ends as a check or a regression test: the single fix does not carry to the next company, the check does.
+
+**4. A diff every turn.** The figures before a change are compared with the figures after it. Each amount that moved is explained by the change, or it is a regression. Saved answers of the agent are not asked again, so only the cases that changed cost money.
+
+## Metrics feed the checks
+
+A metric with an absurd value, such as a margin over 100% or a return that is ten times last year's, is a problem like any other: it becomes a case for the agent.
+
+## When to stop, and when to widen
+
+A source is good enough when a turn no longer changes the shortlist. Then the loop is widened, each time with a fresh sample that nothing was tuned on:
+
+7 companies → about 30 → every US company → the next source.
+
+## What is built today
+
+Load, check, agent and check again, on the proof of concept's seven companies (`docs/poc-agent.md`). The metrics, the screen, the sampling by the screen and the diff of a turn are not built.
