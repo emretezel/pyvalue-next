@@ -11,15 +11,19 @@ Author: Emre Tezel
 import re
 import sqlite3
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
+from pyvalue.db import migrate, packaged_migrations
+from pyvalue.db.connection import connect
 from pyvalue.statements.figures import (
     ABOVE_ZERO,
     BALANCE_SHEET_FIGURES,
     NEVER_NEGATIVE,
     SHARE_COUNTS,
     STATEMENT_FIGURES,
+    Figure,
 )
 
 _M: int = 1_000_000
@@ -339,3 +343,96 @@ def test_the_figures_of_the_code_are_the_figures_of_the_schema(
     assert negative == {each.value for each in NEVER_NEGATIVE}
     assert positive == {each.value for each in ABOVE_ZERO}
     assert counts == {each.value for each in SHARE_COUNTS}
+
+
+# --- migration 0004: one more figure (ADR 0076) -------------------------------
+
+# The row the schema of migration 0003 refuses and that of migration 0004
+# takes: Home Depot's non-operating line of a year, a net expense.
+_NONOPERATING: str = (
+    f"1, 'nonoperating_income', '2025-02-03', '2026-02-01', {-5 * _M}, 'USD', 'stated'"
+)
+
+
+def test_the_new_figure_is_a_flow_that_may_be_negative() -> None:
+    """ADR 0076: the non-operating line adds to profit or takes away, period by period."""
+    assert Figure.NONOPERATING_INCOME in STATEMENT_FIGURES
+    assert Figure.NONOPERATING_INCOME not in BALANCE_SHEET_FIGURES
+    assert Figure.NONOPERATING_INCOME not in NEVER_NEGATIVE
+
+
+def test_migration_0004_keeps_every_row_and_takes_the_new_figure(database_path: Path) -> None:
+    """The table is built again for one more name, and nothing in it is lost."""
+    migrations = packaged_migrations()
+    migrate(database_path, migrations[:3])
+    connection = connect(database_path)
+    try:
+        for statement in _SEED:
+            connection.execute(statement)
+        figures = connection.execute(
+            "SELECT company_id, figure, first_day, last_day, amount, currency, found_as "
+            "FROM statement_figure ORDER BY company_id, figure, last_day"
+        ).fetchall()
+        traces = connection.execute(
+            "SELECT company_id, figure, last_day, fact_id FROM figure_source ORDER BY fact_id"
+        ).fetchall()
+        # The schema before the migration does not know the figure.
+        with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
+            connection.execute(_figure(_NONOPERATING))
+    finally:
+        connection.close()
+
+    report = migrate(database_path, migrations[:4])
+
+    assert [each.label for each in report.applied] == [
+        "0004_statement_figure_takes_nonoperating_income"
+    ]
+    connection = connect(database_path)
+    try:
+        assert (
+            connection.execute(
+                "SELECT company_id, figure, first_day, last_day, amount, currency, found_as "
+                "FROM statement_figure ORDER BY company_id, figure, last_day"
+            ).fetchall()
+            == figures
+        )
+        assert (
+            connection.execute(
+                "SELECT company_id, figure, last_day, fact_id FROM figure_source ORDER BY fact_id"
+            ).fetchall()
+            == traces
+        )
+        assert len(figures) == 12
+        assert len(traces) == 2
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+        # The rebuilt table is strict, takes the new name, and still refuses another.
+        assert connection.execute(
+            "SELECT strict FROM pragma_table_list WHERE name = 'statement_figure'"
+        ).fetchall() == [(1,)]
+        connection.execute(_figure(_NONOPERATING))
+        with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
+            connection.execute(
+                _figure("1, 'made_up', '2025-02-03', '2026-02-01', 1, 'USD', 'stated'")
+            )
+        # A trace still holds its figure's row in place: the reference survived the rebuild.
+        with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY constraint failed"):
+            connection.execute("DELETE FROM statement_figure WHERE figure = 'cost_of_revenue'")
+    finally:
+        connection.close()
+
+
+def test_the_income_statement_view_shows_the_new_figure(seeded: sqlite3.Connection) -> None:
+    """The view lays the non-operating line out beside the other figures of its period."""
+    seeded.execute(_figure(_NONOPERATING))
+
+    line = seeded.execute(
+        "SELECT nonoperating_income, interest_income, net_income FROM income_statement "
+        "WHERE company_id = 1 AND first_day = '2025-02-03' AND last_day = '2026-02-01'"
+    ).fetchall()
+    year = seeded.execute(
+        "SELECT amount, rows FROM fiscal_year_figure "
+        "WHERE company_id = 1 AND figure = 'nonoperating_income'"
+    ).fetchall()
+
+    assert line == [(-5 * _M, 200 * _M, None)]
+    assert year == [(-5 * _M, 1)]

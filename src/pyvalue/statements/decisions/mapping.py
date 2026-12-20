@@ -10,7 +10,7 @@ makes that tag a part of it (ADR 0057). Its columns:
 
 - tag: the tag with its vocabulary, `us-gaap:Revenues`. A company's own tag
   with any prefix: it is matched by its name and the company.
-- figure: one of the 43 figures (``pyvalue.statements.figures``).
+- figure: one of the 44 figures (``pyvalue.statements.figures``).
 - kind: `states`, the tag states the figure; `part`, it is a part of it;
   `beside`, it is added to the figure a tag states where one sum of the
   report adds both lines (ADR 0062).

@@ -1,6 +1,6 @@
 # Glossary
 
-- Status: **Agreed with the author on 2026-12-18.**
+- Status: **Agreed with the author on 2026-12-18.** The word **gate** was added on 2026-12-20, when the author asked what a gate is and the glossary did not say (ADR 0076).
 - The words for a company's statements, from what the company files to what a metric reads. Each word has one meaning.
 - New text uses the words this way. What was written before and keeps its wording is listed under [Older wording](#older-wording).
 
@@ -24,8 +24,9 @@ The company gave "Net sales" the tag `us-gaap:Revenues`. It gave "Interest paid"
 | **label** | The words the company prints for a line | "Net sales", "Interest paid" |
 | **tag** | The name a company attaches to a line so that a program can recognise it | `us-gaap:Revenues` |
 | **fact** | One number as one report states it, for one line and one period | "Net sales for 2026 is 110" |
-| **figure** | One of pyvalue's own 43 definitions, the same for every source | `revenue`, `interest_expense` |
+| **figure** | One of pyvalue's own 44 definitions, the same for every source | `revenue`, `interest_expense` |
 | **amount** | What a figure is for one company and one period | `revenue` of 110 for 2026 |
+| **gate** | One pass-or-fail test of the screen, worked out from figures. A company has to pass every gate | "Is operating profit at least 6 times `interest_expense`?" |
 | **output** | What a run of pyvalue writes for a person to read | `findings.csv` |
 
 A report has lines, labels, tags and facts. Only pyvalue has figures.
@@ -121,7 +122,7 @@ The table `reported_fact` holds one row per fact.
 
 In full, **normalised figure**. One of pyvalue's own definitions of what a company's statements say, each with one meaning, the same for every source and every company: `revenue`, `interest_expense`. A figure names no tag and no source. The figures are what the metrics read.
 
-There are 43 (ADR 0048). Their meanings are in [`metric-inputs.md`](metric-inputs.md), and their names in `pyvalue.statements.figures`. Forty are amounts of money, stored in `statement_figure`. Three are share counts, stored in `share_count` (ADR 0052).
+There are 44 (ADR 0048, ADR 0076). Their meanings are in [`metric-inputs.md`](metric-inputs.md), and their names in `pyvalue.statements.figures`. Forty-one are amounts of money, stored in `statement_figure`. Three are share counts, stored in `share_count` (ADR 0052).
 
 ### Amount
 
@@ -135,6 +136,18 @@ An amount rests on facts. The table `figure_source` says which, and the column `
 |---|---|
 | Tagged | By a rule. A row of the mapping file names the tag and the figure, and holds for every report (ADR 0049) |
 | Untagged | One at a time. A person or an agent names the fact by its label and by where it is printed, the page and the line number, and says which figure it is. In the trial of ADR 0070 this is a page amount |
+
+## What reads the figures
+
+### Gate
+
+One pass-or-fail test of the QARP screen, worked out from figures: "is operating profit at least 6 times `interest_expense`?". The screen has 14 gates, and a company has to pass every one. [`qarp-screen.md`](qarp-screen.md) says what each gate asks, how it is worked out and which figures it reads over which periods.
+
+| What holds for a gate | |
+|---|---|
+| It reads figures, never a report | The amounts of some figures, for some fiscal years or for the trailing twelve months |
+| It can be worked out or not | It cannot where a figure it reads has no amount for a period it reads. That is not the same as failing |
+| It passes or fails | Only once it can be worked out |
 
 ## What a run writes
 

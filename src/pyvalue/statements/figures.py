@@ -1,11 +1,12 @@
 """The figures pyvalue keeps of a company's financial statements, under pyvalue's names.
 
 A source gives a company's statements in its own words: a regulator's tags,
-or the lines a report prints. This module is the common ground: the 43
-figures of ADR 0048, each with one meaning, the same for every source. Forty
-are figures of the three statements, stored in ``statement_figure``; three
-are share counts, stored in ``share_count`` (ADR 0052). The lists here are
-the lists of the schema's constraints, and a test holds the two together.
+or the lines a report prints. This module is the common ground: the 44
+figures of ADR 0048 and ADR 0076, each with one meaning, the same for every
+source. Forty-one are figures of the three statements, stored in
+``statement_figure``; three are share counts, stored in ``share_count``
+(ADR 0052). The lists here are the lists of the schema's constraints, and a
+test holds the two together.
 
 The amounts are whole units of the currency the company reports in, and
 nothing is converted. Which reported fact is which figure is the mapping
@@ -28,7 +29,7 @@ class Statement(StrEnum):
 
 
 class Figure(StrEnum):
-    """One of the 43 figures of ADR 0048. The value is its name in the database.
+    """One of the 44 figures of ADR 0048 and ADR 0076. The value is its name in the database.
 
     The meaning of each is written in ``docs/metric-inputs.md``.
     """
@@ -42,6 +43,10 @@ class Figure(StrEnum):
     INTEREST_EXPENSE = "interest_expense"
     INTEREST_INCOME = "interest_income"
     NET_INTEREST_EXPENSE = "net_interest_expense"
+    # The one net line between the operating line and pretax income, positive
+    # where it adds to profit (ADR 0076). The debt-service gate reads it where
+    # a company prints no interest line at all.
+    NONOPERATING_INCOME = "nonoperating_income"
     PRETAX_INCOME = "pretax_income"
     INCOME_TAX = "income_tax"
     NET_INCOME = "net_income"
@@ -83,7 +88,7 @@ class Figure(StrEnum):
     DILUTED_SHARES_AVERAGE = "diluted_shares_average"
 
 
-# The figures of each statement, in the order of ADR 0048.
+# The figures of each statement, in the order of ADR 0048; ADR 0076 added one.
 FIGURES: Mapping[Statement, tuple[Figure, ...]] = MappingProxyType(
     {
         Statement.INCOME: (
@@ -95,6 +100,7 @@ FIGURES: Mapping[Statement, tuple[Figure, ...]] = MappingProxyType(
             Figure.INTEREST_EXPENSE,
             Figure.INTEREST_INCOME,
             Figure.NET_INTEREST_EXPENSE,
+            Figure.NONOPERATING_INCOME,
             Figure.PRETAX_INCOME,
             Figure.INCOME_TAX,
             Figure.NET_INCOME,
@@ -135,7 +141,7 @@ FIGURES: Mapping[Statement, tuple[Figure, ...]] = MappingProxyType(
     }
 )
 
-# The 40 figures of the three statements: the names `statement_figure` takes.
+# The 41 figures of the three statements: the names `statement_figure` takes.
 STATEMENT_FIGURES: frozenset[Figure] = frozenset(
     figure for figures in FIGURES.values() for figure in figures
 )
