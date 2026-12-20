@@ -491,3 +491,96 @@ The reader of ADR 0070 was tried on the saved pages the same day. No request was
 | PDFs whose text is noise | 19: every PDF Adobe filed from 2022-03-30 on. They are made by another program than the earlier ones, and their fonts carry no map from a drawn shape to a character. The reader refuses them and says so; the same reports are saved as web pages |
 
 Reading a PDF of the second kind would need the page to be read as an image. That is not built, and nothing is lost by it for these companies: no statement is in a PDF only.
+
+## The SEC: the pages of the 30 companies added to the trial
+
+The state on 2026-12-20, after the reports of the 30 US companies the trial was widened to (ADR 0077) were fetched again with their pages, as the seven's were on 2026-12-18 (ADR 0069). No other company's saved report was fetched again or changed, and nothing was read into the database.
+
+### In short
+
+| What | Count |
+|---|---|
+| Reports of the 30 fetched again | 1,247: 310 of form 10-K, 3 of form 10-K/A, 933 of form 10-Q, one 10-Q/A. All have tagged statements |
+| A report saved for the first time | 1: Costco's 10-Q filed on 2026-12-16, for the quarter to 2026-11-22. It was `not_downloaded` before |
+| Pages saved for the 1,248 | 9,873: 9,829 web pages and 44 PDFs |
+| The SEC's page of a filing's documents | 1,248, one in each zip |
+| Size of the pages | 4.70 GB as served |
+| Size of the 1,247 zips | 896 MB, where they were 401 MB |
+| Files in the 1,248 zips | 20,873: a description, a listing and a page of documents each, 7,256 tagged files, 9,873 pages |
+| Reports without tagged statements | 27, kept as they were: their pages were saved on 2026-12-07 (ADR 0046) |
+| Failed, or not downloaded | 0 of the 37 companies |
+
+| Company | Reports | Pages | Of them PDFs | Pages as served | Zips before | Zips now |
+|---|---|---|---|---|---|---|
+| Abbott | 44 | 301 | 0 | 103 MB | 9.9 MB | 17.4 MB |
+| Boeing | 44 | 392 | 0 | 129 MB | 16.6 MB | 26.4 MB |
+| Omnicom | 44 | 231 | 0 | 76 MB | 8.4 MB | 13.9 MB |
+| HEICO | 44 | 273 | 0 | 85 MB | 11.6 MB | 17.6 MB |
+| Lowe's | 44 | 371 | 0 | 84 MB | 8.7 MB | 14.8 MB |
+| Northern Trust | 44 | 275 | 0 | 286 MB | 28.4 MB | 44.6 MB |
+| Chevron | 45 | 375 | 0 | 142 MB | 13.8 MB | 22.9 MB |
+| West Pharmaceutical | 44 | 280 | 0 | 91 MB | 11.8 MB | 18.2 MB |
+| Church & Dwight | 44 | 285 | 0 | 149 MB | 9.3 MB | 16.8 MB |
+| Williams-Sonoma | 44 | 290 | 0 | 53 MB | 6.0 MB | 11.0 MB |
+| Altria | 44 | 424 | 0 | 147 MB | 18.1 MB | 29.1 MB |
+| Fastenal | 44 | 188 | 0 | 61 MB | 5.8 MB | 10.3 MB |
+| PTC | 44 | 247 | 0 | 156 MB | 11.7 MB | 19.6 MB |
+| Incyte | 44 | 298 | 0 | 125 MB | 11.0 MB | 21.9 MB |
+| Costco | 43, and the new one | 191, and 5 | 0 | 56 MB | 7.0 MB | 11.2 MB |
+| Darden | 44 | 325 | 0 | 90 MB | 10.9 MB | 17.3 MB |
+| Rockwell Automation | 44 | 315 | 0 | 96 MB | 11.2 MB | 17.5 MB |
+| F5 | 44 | 213 | 0 | 68 MB | 8.9 MB | 14.2 MB |
+| Lennox | 44 | 254 | 0 | 98 MB | 12.9 MB | 19.5 MB |
+| Edwards Lifesciences | 44 | 249 | 0 | 99 MB | 14.1 MB | 20.9 MB |
+| Zimmer Biomet | 44 | 312 | 4 | 202 MB | 12.3 MB | 22.6 MB |
+| Ares | 44 | 260 | 0 | 332 MB | 23.0 MB | 40.9 MB |
+| Duke Energy | 45 | 1,661 | 0 | 516 MB | 42.8 MB | 70.2 MB |
+| Blackstone | 44 | 425 | 27 | 379 MB | 16.6 MB | 73.8 MB |
+| Warner Bros. Discovery | 43 | 383 | 0 | 193 MB | 21.0 MB | 33.8 MB |
+| Carlyle | 45 | 412 | 13 | 610 MB | 28.0 MB | 230.5 MB |
+| Burlington | 44 | 303 | 0 | 149 MB | 9.1 MB | 16.9 MB |
+| Toast | 21 | 135 | 0 | 42 MB | 4.6 MB | 8.4 MB |
+| Reddit | 11 | 60 | 0 | 20 MB | 2.0 MB | 3.9 MB |
+| Rocket Lab | 26 | 140 | 0 | 62 MB | 5.8 MB | 10.0 MB |
+| **All** | **1,247** | **9,868** | **44** | **4.70 GB** | **401 MB** | **896 MB** |
+
+A report has between 3 and 53 pages; Duke Energy's are the most, because it files one report for itself and its subsidiaries, each subsidiary with its own certifications. By what the SEC's page of documents says they are: the report itself as a web page, 1,248; the report a second time as a PDF, 44; exhibit 13, 7; certifications (exhibits 31 and 32), 5,738; contracts (exhibit 10), 1,334; other exhibits, 1,502. Carlyle's zips grew most: 13 of its reports are filed a second time as a PDF of up to 63 MB.
+
+### The runs
+
+| Run | What happened |
+|---|---|
+| Before | The plain state of the 30 was written to a scratch folder (`figures.csv`, `years.csv`, `problems.csv`, `scorecard.csv`). The 1,247 zips of the 30 that held no page were moved out of `data/sources/` to a folder beside it (385 MB) |
+| First run, 21:05 to 23:41 | `--poc-only`. 1,228 saved, Costco's new report among them. 20 failed: the SEC answered one of their files with a gateway error three times in a row (HTTP 502 for five, HTTP 504 for fifteen) |
+| Second run, 23:42 to 23:44 | `--poc-only`. The 20 were saved; none failed |
+
+The 1,248 took about 19,600 requests to `www.sec.gov`: 1,248 listings, 7,256 tagged files, 1,248 pages of documents and 9,873 pages. The pace was a little under eight reports a minute.
+
+None of the seven filed a report since 2026-12-18, so the answer key needs no row read again. 18 reports that other companies filed between 2026-12-08 and 2026-12-18 are listed in `filings.csv` as `not_downloaded`; a run without `--poc-only` fetches them.
+
+### Checks made on the saved files
+
+| Check | Result |
+|---|---|
+| All 1,247 are back, each `saved` in `filings.csv` | Yes |
+| Every tagged file against the copy set aside: name, kind, size, checksum, order | The same for all 1,247 |
+| Every file in the zips has the size and the checksum its description states | All 19,612 of the 1,247 |
+| The filer, filing, form and day of each description against the copy set aside | The same for all 1,247 |
+| An image among the pages | None: 9,824 names end `.htm`, 44 `.pdf` |
+| Each description is of layout 2 and says the statements are tagged | All 1,247 |
+| The size of each page against the size the SEC's listing states | The 44 PDFs are equal. Each of the 9,829 web pages is 115 bytes longer than listed: the SEC's script tag, now of 115 bytes (119 on 2026-12-18) |
+| The plain state of the 30 against the state before | `problems.csv` and `scorecard.csv` byte for byte the same: 122 cases, 240 of 390 gates. `figures.csv` and `years.csv` differ in Costco only: the new report adds 26 quarterly rows and moves Costco's newest period from 2026-08-30 to 2026-11-22, and 28 rows it states again with the same amount now name it as their report |
+| A saved report of another company fetched again or written | None |
+| The database | Not written |
+
+When the checks held, the 1,247 copies set aside were deleted.
+
+### The PDFs as text
+
+| Company | PDFs | Read |
+|---|---|---|
+| Zimmer Biomet | 4, quarterly reports of 2016 and 2017 | All four, 2,000 to 2,500 lines each |
+| Blackstone | 27, every report from 2020 to 2026 | All 27, 4,600 to 34,000 lines each |
+| Carlyle | 13, every report from 2023 to 2026 | 11. One, the quarterly report to 2025-09-30, is refused as noise, like Adobe's since 2022. One, the quarterly report to 2023-09-30 (63 MB), gives no line at all: its pages carry no text, only drawn shapes |
+
+Every one of the 44 reports is also filed as a web page, so no statement is in a PDF only. A PDF that gives no line is not refused; the page tools look in a report's web page where it has one, and read a PDF only when it is named.
