@@ -744,6 +744,8 @@ Two runs at the defaults, USD 0.44: `ebit-line` on Chevron and Ares, and `ebit-l
 
 **Why Chevron was not settled.** Chevron tags interest income for one part of the company in every year, but not the same part: as a reconciling item from 2016 to 2023, and for the segment "All Other" from 2022. The agent's history tool shows a tag's parts for the four newest fiscal years only (`PART_YEARS` in `poc/agent/views.py`). It saw both parts, the older one with 261 and 491 for 2022 and 2023 and nothing before, and searched the pages for the years it could not see. Tried in memory, a row of each part for its own years gives every amount above to the unit, EBIT of 20,703 for 2025, and 13 of 13 gates with no problem left.
 
+**With the parts shown for ten years.** The history tool now shows a tag's parts for the ten years the screen reads (`PART_YEARS`, finding 19). The run `parts-ten-years` (Chevron and the seven, USD 0.30) settled every case: Chevron's interest income is read by the reconciling-items part for 2016 to 2021 and by the segment "All Other" since, in 15 requests, and every amount is the page's to the unit, 58 to 257 by year and 278 for the twelve months. Chevron's EBIT is 20,703 for 2025, and it has 13 of 13 gates. The seven keep 36 of 36 answers and 91 of 91 gates. The twelve months' EBIT, 39,938, is near twice the year's: Chevron's 10-Q prints pretax income of 13,625 for the third quarter of 2026, 5,414 a year before.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -936,6 +938,7 @@ Since 2026-12-21, what the check for the line EBIT lacks adds (see "The line EBI
 |---|---|
 | 14 | **Decided and built: the check asks for the line EBIT lacks.** Ares' interest income for the newest period is right, and its operating profit is there. Chevron's case is raised and not settled, twice: see 19 |
 | 19, new | **The history tool shows a tag's parts for four years only.** A company that tags a line for one part in its newer years and for another in its older ones, as Chevron its interest income, is answered for none of them: the agent looks for the older years in the pages until its requests run out. To decide: whether the tool shows the ten years the screen reads |
+| 19 | **Decided and built: a tag's history shows its parts for the ten years the screen reads.** Chevron's interest income is right in every year, and Chevron has 13 of 13 gates; the seven are unchanged |
 
 ## Where everything is
 
@@ -953,4 +956,4 @@ Since 2026-12-21, what the check for the line EBIT lacks adds (see "The line EBI
 | The run of 2026-12-20 and 2026-12-21 on the 37 companies, at the defaults | `wider-37` |
 | The sample of the 30 companies read in the pages | `docs/readings/poc-sample-30.csv` |
 | The runs of 2026-12-21 under the meaning of cost of revenue of ADR 0078 | `cost-meaning-a` (the seven and ten of the 30), `cost-meaning-b`, `cost-meaning-c` (Darden and Duke Energy) |
-| The runs of 2026-12-21 under the check for the line EBIT lacks (ADR 0081) | `ebit-line` (Chevron and Ares), `ebit-line-b` (Chevron) |
+| The runs of 2026-12-21 under the check for the line EBIT lacks (ADR 0081) | `ebit-line` (Chevron and Ares), `ebit-line-b` (Chevron) , and with the parts shown for ten years `parts-ten-years` (Chevron and the seven) |
