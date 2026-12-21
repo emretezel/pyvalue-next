@@ -191,9 +191,10 @@ def test_the_command_tells_the_download_the_trials_companies(
     assert seen["pages_for"] == frozenset(each.number for each in COMPANIES)
     told = seen["pages_for"]
     assert isinstance(told, frozenset)
-    # The seven it began with, and the 30 it was widened to (ADR 0077).
+    # The seven it began with, and 26 of the 30 it was widened to (ADR 0077,
+    # ADR 0082).
     assert told > _TRIAL
-    assert len(told) == 37
+    assert len(told) == 33
     # Without the flag the run is for every company found.
     assert seen["only"] is None
 

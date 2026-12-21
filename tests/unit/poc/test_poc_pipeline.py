@@ -17,8 +17,8 @@ from pyvalue.poc.answer_key import KeyRow, Period
 from pyvalue.poc.errors import PocError
 from pyvalue.poc.filings import (
     COMPANIES,
+    DRAWN,
     FIRST_SEVEN,
-    NEXT_THIRTY,
     Company,
     CompanyFilings,
     Report,
@@ -61,8 +61,11 @@ _ALPHA_KEY = KeyRow(
 )
 
 
-def test_the_trial_is_the_seven_it_was_built_on_and_thirty_more() -> None:
-    """ADR 0077: the seven first and unchanged, each company named once, each number ten digits."""
+def test_the_trial_is_the_seven_it_was_built_on_and_those_drawn() -> None:
+    """ADR 0077, ADR 0082: the seven first and unchanged, then 26 of the 30 drawn.
+
+    Each company is named once and each number has ten digits.
+    """
     assert [company.name for company in FIRST_SEVEN] == [
         "Nvidia",
         "Adobe",
@@ -72,13 +75,13 @@ def test_the_trial_is_the_seven_it_was_built_on_and_thirty_more() -> None:
         "Caterpillar",
         "Broadridge",
     ]
-    assert len(NEXT_THIRTY) == 30
-    assert COMPANIES == FIRST_SEVEN + NEXT_THIRTY
+    assert len(DRAWN) == 26
+    assert COMPANIES == FIRST_SEVEN + DRAWN
     assert len({company.name for company in COMPANIES}) == len(COMPANIES)
     assert len({company.number for company in COMPANIES}) == len(COMPANIES)
     assert all(len(each.number) == 10 and each.number.isdigit() for each in COMPANIES)
-    # The 30 were drawn in the order of the SEC's numbers, and stand so.
-    drawn = [company.number for company in NEXT_THIRTY]
+    # They were drawn in the order of the SEC's numbers, and stand so.
+    drawn = [company.number for company in DRAWN]
     assert drawn == sorted(drawn)
 
 

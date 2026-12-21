@@ -746,6 +746,18 @@ Two runs at the defaults, USD 0.44: `ebit-line` on Chevron and Ares, and `ebit-l
 
 **With the parts shown for ten years.** The history tool now shows a tag's parts for the ten years the screen reads (`PART_YEARS`, finding 19). The run `parts-ten-years` (Chevron and the seven, USD 0.30) settled every case: Chevron's interest income is read by the reconciling-items part for 2016 to 2021 and by the segment "All Other" since, in 15 requests, and every amount is the page's to the unit, 58 to 257 by year and 278 for the twelve months. Chevron's EBIT is 20,703 for 2025, and it has 13 of 13 gates. The seven keep 36 of 36 answers and 91 of 91 gates. The twelve months' EBIT, 39,938, is near twice the year's: Chevron's 10-Q prints pretax income of 13,625 for the third quarter of 2026, 5,414 a year before.
 
+## Four companies leave the trial: 2026-12-21
+
+The 15 gates still open in companies that are neither young nor badly read were 14 of Northern Trust, Blackstone, Carlyle and Ares, which print no gross profit and no current assets, and West Pharmaceutical's debt service. Northern Trust's EBIT was −71.5 million for 2025 beside a pretax income of about 2.3 billion: for a bank, interest is the business. ADR 0082 takes custody banks, investment banks, brokers and asset managers out of the universe, 35 companies with five lenders the December list missed, and the four leave the trial with them, on the author's word: "yes approve and exclude from 37 sample as well". Nothing was drawn in their place. Their saved files and the runs that read them stay.
+
+The trial's 33 companies, each with the rows of the newest run that worked it (`parts-ten-years` for the seven and Chevron, `cost-meaning-c` for Darden and Duke, `cost-meaning-a` for Costco, Williams-Sonoma, Altria and Rocket Lab, `wider-37` for the others, with its page amounts), checked again with the code of ADR 0081:
+
+| | Gates that can be worked out |
+|---|---|
+| The 33 | 399 of 429 |
+| Without Toast, Reddit and Rocket Lab, which have fewer closed years than the gates read | 389 of 390 |
+| The one still open | West Pharmaceutical's debt service: its interest expense is net of capitalized interest, so a fourth quarter is negative and the twelve months have no amount |
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -939,6 +951,12 @@ Since 2026-12-21, what the check for the line EBIT lacks adds (see "The line EBI
 | 14 | **Decided and built: the check asks for the line EBIT lacks.** Ares' interest income for the newest period is right, and its operating profit is there. Chevron's case is raised and not settled, twice: see 19 |
 | 19, new | **The history tool shows a tag's parts for four years only.** A company that tags a line for one part in its newer years and for another in its older ones, as Chevron its interest income, is answered for none of them: the agent looks for the older years in the pages until its requests run out. To decide: whether the tool shows the ten years the screen reads |
 | 19 | **Decided and built: a tag's history shows its parts for the ten years the screen reads.** Chevron's interest income is right in every year, and Chevron has 13 of 13 gates; the seven are unchanged |
+
+Since 2026-12-21, what the author decided on financial companies (ADR 0082):
+
+| # | What changed |
+|---|---|
+| 13 | **Decided: custody banks, investment banks, brokers and asset managers leave the universe**, and Northern Trust, Ares, Blackstone and Carlyle leave the trial, which goes on with 33 companies. A screen of their own may come later. Of the 30 companies that are not young, 389 of 390 gates can be worked out; the one open is West Pharmaceutical's debt service |
 
 ## Where everything is
 
