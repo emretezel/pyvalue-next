@@ -107,7 +107,7 @@ def checked(
     """
     loaded = load(filings, mapping, rows, amounts)
     problems = check(filings, loaded, mapping, rows)
-    return Checked(filings, loaded, problems, scorecard(loaded, problems))
+    return Checked(filings, loaded, problems, scorecard(loaded, problems, rows))
 
 
 def read_companies(

@@ -26,6 +26,9 @@ _NET: str = "us-gaap:ProfitLoss"
 _OPERATING: str = "us-gaap:OperatingIncomeLoss"
 _INTEREST: str = "us-gaap:InterestExpense"
 _NONOPERATING: str = "us-gaap:NonoperatingIncomeExpense"
+_DEPRECIATION: str = "us-gaap:Depreciation"
+_AMORTIZATION: str = "us-gaap:AmortizationOfIntangibleAssets"
+_CASH: str = "us-gaap:CashAndCashEquivalentsAtCarryingValue"
 
 # Alpha's operating profit of a year to date by quarter, and the one net line
 # it prints below it: a net expense of 4 for the year.
@@ -236,3 +239,68 @@ def test_a_doubt_about_the_printed_interest_line_holds_the_gate_whatever_else_is
 
     assert not state.ready
     assert state.why == "interest_expense is off_statement for the period to 2025-12-31"
+
+
+# --- debt answered not printed (ADR 0079) ----------------------------------------
+
+
+def _without_debt(poc_year: PocYear, poc_filings: PocFilings) -> CompanyFilings:
+    """Alpha with an operating profit, depreciation and amortisation, cash and no debt line."""
+    return poc_filings(
+        poc_year(
+            2025,
+            {_OPERATING: _PROFIT, _DEPRECIATION: (3, 6, 9, 12), _AMORTIZATION: (1, 2, 3, 4)},
+            balance={_CASH: (50, 55, 60, 65)},
+        )
+    )
+
+
+def _leverage(filings: CompanyFilings, mapping: PlainMapping, rows: Sequence[AgentRow]) -> str:
+    """The leverage gate's reason it cannot be worked out, or nothing where it can."""
+    loaded = load(filings, mapping, rows)
+    states = scorecard(loaded, check(filings, loaded, mapping, rows), rows)
+    state = {state.gate.key: state for state in states}["leverage"]
+    assert state.ready == (state.why == "")
+    return state.why
+
+
+def test_debt_the_agent_answered_is_not_printed_is_zero_for_the_gates(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Williams-Sonoma, Incyte, F5: no borrowings, so no debt line, and gates left open."""
+    filings = _without_debt(poc_year, poc_filings)
+
+    # Until the agent has looked, an absent debt may be a line the load did not find.
+    assert _leverage(filings, poc_mapping, []) == "no debt for the newest period"
+    # Its answer that none is printed makes the debt zero.
+    answered = [AgentRow(Figure.TOTAL_DEBT, RowKind.NOT_PRINTED)]
+    assert _leverage(filings, poc_mapping, answered) == ""
+    # The load is unchanged: the figure still has no amount.
+    assert Figure.TOTAL_DEBT not in load(filings, poc_mapping, answered).rows
+
+
+def test_debt_is_zero_only_for_the_periods_the_answer_holds_for(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Williams-Sonoma's answer holds to January 2017; the newest balance sheet is not in it."""
+    filings = _without_debt(poc_year, poc_filings)
+    earlier = [AgentRow(Figure.TOTAL_DEBT, RowKind.NOT_PRINTED, (), None, date(2024, 12, 31))]
+
+    assert _leverage(filings, poc_mapping, earlier) == "no debt for the newest period"
+
+
+def test_another_input_answered_not_printed_stays_absent(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A company that prints no gross profit has no gross margin: not printed is not zero."""
+    filings = poc_filings(poc_year(2025, {_REVENUE: (100, 200, 300, 400)}))
+    rows = [AgentRow(Figure.GROSS_PROFIT, RowKind.NOT_PRINTED)]
+    loaded = load(filings, poc_mapping, rows)
+
+    states = {
+        state.gate.key: state
+        for state in scorecard(loaded, check(filings, loaded, poc_mapping, rows), rows)
+    }
+
+    assert not states["gross_margin"].ready
+    assert states["gross_margin"].why == "no gross profit for the newest period"

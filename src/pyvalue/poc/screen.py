@@ -35,11 +35,17 @@ class Need:
             input means, so the check goes on asking for one of ``any_of``,
             and a gate reads a last resort only once that question is
             settled. Most inputs have none.
+        zero_where_not_printed: Whether the input is zero for a period where
+            the agent has answered that the company prints no such line
+            (ADR 0079). Only debt: a company without borrowings prints no
+            debt line, and has none. For any other input "not printed" means
+            the measure does not apply, and the input stays absent.
     """
 
     name: str
     any_of: tuple[Figure, ...]
     last_resort: tuple[Figure, ...] = ()
+    zero_where_not_printed: bool = False
 
     @property
     def served_by(self) -> tuple[Figure, ...]:
@@ -80,7 +86,9 @@ class Gate:
 _OPERATING_PROFIT = Need("operating profit", (Figure.OPERATING_INCOME, Figure.EBIT))
 _INCOME_TAX = Need("income tax", (Figure.INCOME_TAX,))
 _PRETAX_INCOME = Need("pretax income", (Figure.PRETAX_INCOME,))
-_DEBT = Need("debt", (Figure.TOTAL_DEBT,))
+# A company that prints no debt line has none: debt answered "not printed" is
+# zero for the screen (ADR 0079).
+_DEBT = Need("debt", (Figure.TOTAL_DEBT,), zero_where_not_printed=True)
 _EQUITY = Need("equity", (Figure.TOTAL_EQUITY, Figure.EQUITY))
 _CASH = Need("cash", (Figure.CASH,))
 _REVENUE = Need("revenue", (Figure.REVENUE,))

@@ -13,10 +13,12 @@ Author: Emre Tezel
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 
 from pyvalue.poc.checks import Problem
 from pyvalue.poc.filings import Company
 from pyvalue.poc.load import Loaded
+from pyvalue.poc.overrides import AgentRow, RowKind, says
 from pyvalue.poc.screen import GATES, Gate, Need
 from pyvalue.statements.figures import Figure
 from pyvalue.statements.load.years import Year
@@ -99,7 +101,9 @@ class GateState:
         gate: The gate.
         ready: Whether every input is there for every period the gate reads,
             and none of them has a problem the agent is asked about. An
-            input is there on a figure of its last resort too (ADR 0076).
+            input is there on a figure of its last resort too (ADR 0076),
+            and debt the agent has answered is not printed is there as zero
+            (ADR 0079).
         why: Where it is not ready, the first reason; empty where it is.
     """
 
@@ -123,7 +127,23 @@ def _falls_back(need: Need, gate: Gate, loaded: Loaded, years: Sequence[Year]) -
     )
 
 
-def _not_ready(gate: Gate, loaded: Loaded, problems: Sequence[Problem]) -> str:
+def _zero(need: Need, day: date | None, rows: Sequence[AgentRow]) -> bool:
+    """Say whether an input with no amount is zero for a period, on the agent's answer.
+
+    It is where the input is debt and the agent has answered that the
+    company prints no debt total for the period that ends on the day: a
+    company without borrowings has none (ADR 0079).
+    """
+    return (
+        need.zero_where_not_printed
+        and day is not None
+        and says(rows, need.any_of[0], day, RowKind.NOT_PRINTED)
+    )
+
+
+def _not_ready(
+    gate: Gate, loaded: Loaded, problems: Sequence[Problem], rows: Sequence[AgentRow]
+) -> str:
     """Say why a gate cannot be worked out, or nothing where it can."""
     closed = loaded.closed
     if len(closed) < gate.fiscal_years:
@@ -132,9 +152,16 @@ def _not_ready(gate: Gate, loaded: Loaded, problems: Sequence[Problem]) -> str:
     doubted = {problem.figure: problem for problem in problems if problem.asked}
     for need in gate.needs:
         for year in years:
-            if all(loaded.in_year(figure, year) is None for figure in need.served_by):
+            if all(loaded.in_year(figure, year) is None for figure in need.served_by) and not (
+                _zero(need, year.last_day, rows)
+            ):
                 return f"no {need.name} for the fiscal year to {year.last_day}"
-        if gate.trailing and all(loaded.trailing(figure) is None for figure in need.served_by):
+        newest = loaded.balance_day if need.is_balance else loaded.as_of
+        if (
+            gate.trailing
+            and all(loaded.trailing(figure) is None for figure in need.served_by)
+            and not _zero(need, newest, rows)
+        ):
             return f"no {need.name} for the newest period"
         # A question about a figure the input means is open whatever serves:
         # the check asks for a printed line first. A doubt about the last
@@ -149,11 +176,20 @@ def _not_ready(gate: Gate, loaded: Loaded, problems: Sequence[Problem]) -> str:
     return ""
 
 
-def scorecard(loaded: Loaded, problems: Sequence[Problem]) -> tuple[GateState, ...]:
-    """Say, for each gate the trial checks, whether it can be worked out for a company."""
+def scorecard(
+    loaded: Loaded, problems: Sequence[Problem], rows: Sequence[AgentRow] = ()
+) -> tuple[GateState, ...]:
+    """Say, for each gate the trial checks, whether it can be worked out for a company.
+
+    Args:
+        loaded: The company's figures.
+        problems: What the check found.
+        rows: The agent's rows for the company: a debt answered not printed
+            is zero (ADR 0079).
+    """
     states: list[GateState] = []
     for gate in GATES:
         if gate.checked:
-            why = _not_ready(gate, loaded, problems)
+            why = _not_ready(gate, loaded, problems, rows)
             states.append(GateState(gate, not why, why))
     return tuple(states)

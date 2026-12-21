@@ -66,7 +66,7 @@ from enum import StrEnum
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.load import Amount, Loaded
 from pyvalue.poc.mapping import PlainMapping, tag_key
-from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.overrides import AgentRow, RowKind, says
 from pyvalue.poc.screen import TEN_YEARS, Need, needs, read_trailing, years_read
 from pyvalue.sources.sec import StatementKind
 from pyvalue.sources.xbrl import Fact
@@ -207,11 +207,6 @@ def _names(need: Need) -> str:
     return " nor ".join(figure.value for figure in need.any_of)
 
 
-def _says(rows: Sequence[AgentRow], figure: Figure, last_day: date, *kinds: RowKind) -> bool:
-    """Say whether a row of the agent, of one of some kinds, holds for a figure and a day."""
-    return any(row.figure is figure and row.kind in kinds and row.covers(last_day) for row in rows)
-
-
 def _waived(need: Need, last_day: date, rows: Sequence[AgentRow]) -> bool:
     """Say whether the agent has answered that the company prints no such line.
 
@@ -219,7 +214,7 @@ def _waived(need: Need, last_day: date, rows: Sequence[AgentRow]) -> bool:
     its case is about. It is not a problem any more: it is a decision, kept
     in the file and listed for reading.
     """
-    return _says(rows, need.any_of[0], last_day, RowKind.NOT_PRINTED)
+    return says(rows, need.any_of[0], last_day, RowKind.NOT_PRINTED)
 
 
 def _first(loaded: Loaded, need: Need, year: Year) -> Amount | None:
@@ -426,7 +421,7 @@ def _far_off(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
                 continue
             year = closed[index]
             assert year.last_day is not None
-            if _says(rows, figure, year.last_day, RowKind.AS_LOADED):
+            if says(rows, figure, year.last_day, RowKind.AS_LOADED):
                 continue
             if is_far_off(before.value, value.value, after.value):
                 found.append(
@@ -464,7 +459,7 @@ def _comes_and_goes(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
             assert year.last_day is not None
             if amount is not None:
                 continue
-            if _says(rows, figure, year.last_day, RowKind.NOT_PRINTED, RowKind.AS_LOADED):
+            if says(rows, figure, year.last_day, RowKind.NOT_PRINTED, RowKind.AS_LOADED):
                 continue
             found.append(
                 Problem(
@@ -690,7 +685,7 @@ def _line_left_out(
     }
     for figure, first_day, last_day, amount in _stated_amounts(loaded):
         tags = left_out(figure, listed.get(figure, frozenset()), amount)
-        if not tags or _says(rows, figure, last_day, RowKind.AS_LOADED):
+        if not tags or says(rows, figure, last_day, RowKind.AS_LOADED):
             continue
         statement = _STATEMENT_WORDS[STATEMENT_OF[figure]]
         found.append(

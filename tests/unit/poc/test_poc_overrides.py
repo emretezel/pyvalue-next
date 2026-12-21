@@ -17,6 +17,7 @@ from pyvalue.poc.overrides import (
     StoredRow,
     read_rows,
     rows_of,
+    says,
     tags_read,
     tags_text,
     write_rows,
@@ -44,6 +45,20 @@ def test_a_row_holds_for_the_periods_that_end_inside_its_days() -> None:
     assert row.covers(date(2022, 1, 1))
     assert row.covers(date(2024, 12, 31))
     assert not row.covers(date(2025, 3, 31))
+
+
+def test_says_finds_a_row_of_a_kind_for_a_figure_and_a_day() -> None:
+    """What the check asks of a settled doubt, and the scorecard of a debt not printed."""
+    rows = [
+        AgentRow(Figure.TOTAL_DEBT, RowKind.NOT_PRINTED, (), None, date(2017, 1, 29)),
+        AgentRow(Figure.CASH, RowKind.AS_LOADED),
+    ]
+
+    assert says(rows, Figure.TOTAL_DEBT, date(2016, 1, 31), RowKind.NOT_PRINTED)
+    assert not says(rows, Figure.TOTAL_DEBT, date(2018, 1, 28), RowKind.NOT_PRINTED)
+    assert not says(rows, Figure.TOTAL_DEBT, date(2016, 1, 31), RowKind.AS_LOADED)
+    assert says(rows, Figure.CASH, date(2025, 12, 31), RowKind.NOT_PRINTED, RowKind.AS_LOADED)
+    assert not says(rows, Figure.LONG_TERM_DEBT, date(2016, 1, 31), RowKind.NOT_PRINTED)
 
 
 def test_a_row_that_reads_a_figure_is_the_sum_of_the_tags_a_report_states() -> None:

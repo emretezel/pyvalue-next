@@ -307,3 +307,12 @@ def write_rows(path: Path, stored: Iterable[StoredRow]) -> None:
 def rows_of(stored: Iterable[StoredRow], number: str) -> tuple[AgentRow, ...]:
     """Return the rows of one company, by the SEC's number, in the order of the file."""
     return tuple(each.row for each in stored if each.number == number)
+
+
+def says(rows: Sequence[AgentRow], figure: Figure, last_day: date, *kinds: RowKind) -> bool:
+    """Say whether a row of the agent, of one of some kinds, holds for a figure and a day.
+
+    The check asks it of a doubt the agent has settled, and the scorecard of
+    a debt the agent has answered is not printed (ADR 0079).
+    """
+    return any(row.figure is figure and row.kind in kinds and row.covers(last_day) for row in rows)

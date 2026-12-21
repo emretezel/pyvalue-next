@@ -135,6 +135,23 @@ def test_the_document_says_what_the_debt_service_gate_falls_back_on() -> None:
     assert "non-operating" in row[5].lower()
 
 
+def test_only_debt_is_zero_where_the_agent_answered_it_is_not_printed() -> None:
+    """ADR 0079: a company without borrowings has none; elsewhere not printed is absent."""
+    by_name = {need.name: need for need in needs()}
+
+    assert by_name["debt"].zero_where_not_printed
+    assert [name for name, need in by_name.items() if need.zero_where_not_printed] == ["debt"]
+
+
+def test_the_document_says_that_debt_answered_not_printed_is_zero() -> None:
+    """The rule stands beside the one that an absent figure is not zero."""
+    text = _DOCUMENT.read_text(encoding="utf-8")
+
+    assert "An absent figure is not zero." in text
+    assert "debt answered" in text.lower()
+    assert "ADR 0079" in text
+
+
 def test_a_balance_is_told_from_a_flow() -> None:
     """Cash is the state on a day; revenue is the flow of a period."""
     by_name = {need.name: need for need in needs()}
