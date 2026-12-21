@@ -686,6 +686,26 @@ def test_every_figure_the_trial_loads_or_a_gate_reads_has_its_meaning() -> None:
     assert all(f"- {figure.value}: " in SYSTEM for figure in MEANINGS)
 
 
+def test_cost_of_revenue_is_the_lines_wholly_a_cost_of_what_is_sold() -> None:
+    """ADR 0078: a company that lists its costs one by one has a cost of revenue, labor in it.
+
+    Darden prints food and beverage, restaurant labor and restaurant expenses
+    one by one. Under the earlier meaning ("absent where it prints no cost of
+    sales") the agent read Darden's tag for cost of goods sold, which leaves
+    labor out, and its gross profit was 146% too high.
+    """
+    meaning = MEANINGS[Figure.COST_OF_REVENUE]
+
+    assert "the labor that makes or serves it" in meaning
+    assert "the sum of the lines that are wholly such a cost" in meaning
+    assert "a line that mixes them with other costs" in meaning
+    assert "Absent where the business has no such cost, as a bank or an asset manager" in meaning
+    assert "A company's tags do not define it" in meaning
+    assert f"- cost_of_revenue: {meaning}" in SYSTEM
+    assert "Absent where it prints no cost of sales" not in SYSTEM
+    assert PROMPT_VERSION == "9"
+
+
 def test_the_system_prompt_says_how_a_row_reads_a_part_of_the_company() -> None:
     """ADR 0070: a tag with its part, every part of the line, and all of them or none."""
     assert "a tag may be named for a part of the company" in SYSTEM

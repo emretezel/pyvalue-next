@@ -50,7 +50,7 @@ QARP means quality at a reasonable price. A company passes when it has earned hi
 - **Where a figure can be read two ways, either serves a gate**: operating profit is the printed operating line or the worked-out one; equity is the group's or, for a company without minority shareholders, the parent's; interest expense is the printed expense or, where a company prints only one net line, that line.
 - **Interest has a last reading** (ADR 0076). A company may print no interest line at all, as Apple has since fiscal 2024. Gate 9 then reads the non-operating line with the reverse sign: a line of −10 is read as interest of 10, and a line of +10 as interest of −10, which is below zero, so the gate passes. The line holds more than interest: a one-off gain can hide real interest, and a one-off loss can fail a sound company. So it is read last, and only where the company prints neither of the other two.
 - **A figure worked out from others** counts like a printed one: gross profit as revenue less cost of revenue, debt as short-term plus long-term debt.
-- **An absent figure is not zero.** A company that prints no cost of sales has no gross margin, and gates 3 and 4 cannot be worked out for it. What the screen does then is decided when the metrics are built.
+- **An absent figure is not zero.** A business with no cost of goods or services, such as a bank or an asset manager, has no gross margin, and gates 3 and 4 cannot be worked out for it. What the screen does then is decided when the metrics are built. A company that prints its costs one by one, with no cost of sales, has a gross margin: its cost is the lines that are wholly a cost of what it sells (ADR 0078).
 
 ## Left open for the metrics
 

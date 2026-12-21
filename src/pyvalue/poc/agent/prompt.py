@@ -21,16 +21,28 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "8"
+PROMPT_VERSION: str = "9"
 
 # The figures the trial loads, each with its one meaning, in the words of
-# ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071).
+# ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071)
+# and cost of revenue (ADR 0078).
 MEANINGS: Mapping[Figure, str] = {
     Figure.REVENUE: "Sales to customers, after returns and sales taxes.",
+    # An economic meaning since ADR 0078: a company that lists its costs one
+    # by one has a cost of revenue too. Only lines wholly such a cost count,
+    # so that no line is split by judgement, and no restaurant is named, so
+    # that Darden, which prompted it, is a fair test of a general rule.
     Figure.COST_OF_REVENUE: (
-        "The cost of the goods and services sold, as the company prints it. Absent where it "
-        "prints no cost of sales. A line that is only a part of it, such as the cost of "
-        "equipment, is not it."
+        "The cost of making or buying what is sold and delivering it: materials and goods, the "
+        "labor that makes or serves it, and the running costs of the sites where it is made or "
+        "sold. Where the income statement prints a cost of sales, as one line or a total, it is "
+        "that line with every part of it. Where the statement lists such costs one by one with "
+        "no total, it is the sum of the lines that are wholly such a cost; a line that mixes "
+        "them with other costs, or that holds the whole company's staff, is left out. Never "
+        "selling, marketing, general and administrative costs, research, or depreciation and "
+        "amortization printed on a line of its own. Absent where the business has no such cost, "
+        "as a bank or an asset manager. A company's tags do not define it: read the lines the "
+        "statement prints."
     ),
     Figure.GROSS_PROFIT: (
         "Revenue less cost of revenue. Printed, or worked out by code from those two."
