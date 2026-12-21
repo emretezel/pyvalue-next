@@ -687,6 +687,50 @@ Both say the company had no such debt; the key's marking counts each as wrong. T
 
 **Unsure and agreeing.** 33 amounts the readers marked unsure agree with the run: Northern Trust's revenue read as the discussion's "Total Revenue"; Duke's cost of revenue as fuel and purchased power plus natural gas; Ares' and Carlyle's interest, debt and interest income as the company's own lines without its consolidated funds; Blackstone's depreciation as the amortisation of intangibles alone, the one add-back its cash-flow statement prints, and its long-term debt as all its loans payable; Incyte's debt as none, its finance leases left out; and two "not printed" of Rocket Lab's 2020.
 
+## The meaning of cost of revenue: 2026-12-21
+
+The sample found Darden's gross profit about 150% too high in `wider-37`. Darden prints no cost of sales, only food and beverage, restaurant labor and restaurant expenses one by one, and the agent took the two lines Darden tags as cost of goods sold and left labor out. ADR 0078 gives cost of revenue an economic meaning: where a statement lists such costs one by one, it is the sum of the lines that are wholly a cost of what is sold, labor included; a mixed line is left out; it is absent only where the business has no such cost. The prompt is at version 9. Nothing else changed.
+
+Three runs at the defaults (Claude Haiku 5.5, high effort): `cost-meaning-a` on the seven and the ten of the 30 that had a cost-of-revenue or gross-profit case in `wider-37`, and `cost-meaning-b` and `cost-meaning-c` on Darden and Duke Energy alone. USD 1.15 in all; the first start of `cost-meaning-a` stopped after 30 cases when the API did not answer, and the second went on from there. The ledger stands at USD 9.73 of 60.
+
+**Darden: right in every year, in all three runs.** Each run kept a row of sales less the two parts of cost of goods sold and `CostDirectLabor`. Against the statements of earnings, read in the newest 10-K that prints each year:
+
+| Period | The page | `wider-37` | Each of the three runs |
+|---|---|---|---|
+| Fiscal 2017 | 1,569.4 | 3,834.7 | 1,569.4 |
+| Fiscal 2020 | 1,408.4 | 4,091.0 | 1,408.4 |
+| Fiscal 2021 | 1,493.5 | 3,779.8 | 1,493.5 |
+| Fiscal 2026 | 2,862.5 | 7,044.9 | 2,862.5 |
+| Twelve months to 2026-08-30 | 2,895.1 | 7,118.4 | 2,895.1 |
+| All eleven periods, fiscal 2017 to 2026 and the twelve months | | 0 right | 11 right |
+
+Darden's gross margin for the twelve months is 21.7% where it was 53.3%: gate 3 asks for 35%.
+
+**Duke Energy: the right lines in every run, not every year.** Each run takes fuel and purchased power and the cost of natural gas, and none counts "Operation, maintenance and other"; the reason of `cost-meaning-a` leaves it out as not a cost of sales, in the meaning's words. The years differ:
+
+| Run | 2016 | 2017 to 2020 | 2021 to the newest period |
+|---|---|---|---|
+| The page (fuel and purchased power plus cost of natural gas) | 6,890 | 6,982, 7,528, 7,453, 6,511 | 9,041 for 2025 |
+| `wider-37` | 6,625 (−3.8%) | right | right |
+| `cost-meaning-a` | 6,625 | 7% to 9% low: the row starts in 2021, and the plain load reads fuel alone | right |
+| `cost-meaning-b` | 6,625 | 7% to 9% low | the cost case used its 16 requests and was not settled; a row of gross profit from 2021 is right, and cost of revenue has no amount |
+| `cost-meaning-c` | right | right | right |
+
+Before 2021 Duke tags the cost of natural gas only as a part of the line whose whole-company amount is fuel alone, so the plain load reads fuel and nothing raises those years. No gate changes: Duke's margin is far above 35% either way.
+
+**The seven: 36 of 36 answers, 91 of 91 gates.** AT&T's interest income used its 16 requests and was not settled; it changes nothing.
+
+**The other eight**, in `cost-meaning-a`:
+
+| Company | What changed | Against the page |
+|---|---|---|
+| Costco, Williams-Sonoma | Nothing: each prints a cost of sales | Right, as in the sample |
+| Northern Trust, Ares, Blackstone | Gross profit "not printed", as before | Right |
+| Altria | Gross profit as before, the printed 14,542 for 2025. Cost of revenue is the printed "Cost of sales", 5,597, where it held the excise taxes too; to keep the printed gross profit the agent took the excise taxes off revenue, which is 20,139 where "Net revenues" prints 23,279 | Gross profit right. Revenue follows the meaning's "after sales taxes"; it is a change no one asked for |
+| Carlyle | Cost of revenue "right as loaded" where it was "not printed": 31.3 and 64.4 for 2016 and 2017, the costs of a consolidated land developer that a note prints | Wrong by the meaning, which leaves an asset manager none; gross profit stays "not printed", so no gate changes |
+| Ares | 5 gates where it had 7: its interest-expense rows begin in 2023, where those of `wider-37` also read 2018 and 2019, so those two years have no interest expense and no operating profit | Not a figure the meaning touches: two runs answer the same case differently |
+| Rocket Lab | Three cases "cannot tell", as before | |
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -851,6 +895,14 @@ Since 2026-12-21, what the trial on 30 more companies adds (see "The trial on 30
 | # | What changed |
 |---|---|
 | 7 | **A second company**: Darden's gross profit leaves restaurant labor out, as AT&T's cost of revenue left a line out. The check raised Darden's figure, and the agent's row followed the company's tags. To decide: a check of a cost row against the statement's cost lines, or words of the prompt |
+
+Since 2026-12-21, what the meaning of cost of revenue adds (see "The meaning of cost of revenue" above, ADR 0078):
+
+| # | What changed |
+|---|---|
+| 7 | **Darden is right**: its gross profit matches the page in all eleven periods, in three runs of three, with the words of the meaning alone. No check of a cost row was built. AT&T's cost of revenue was right in the run of the seven |
+| 17, new | **A row that leaves older years to the plain load.** Duke's cost of revenue is right from 2021 in every run, and before 2021 only in one of three: the whole-company amount of its tag is fuel alone, and the cost of gas is given only as a part, which nothing raises. To decide: whether the check compares a row's figure with the plain load's in the years the row leaves out, or the prompt asks a row to reach back to the first year the screen reads |
+| 18, new | **Revenue of a company that prints excise taxes below its revenue.** Altria prints "Net revenues" of 23,279 with excise taxes of 3,140 below it; under the new meaning the agent took the taxes off revenue. To decide: whether an excise tax is a sales tax for the meaning of revenue |
 | 8 | 365 more amounts were read in the pages (`docs/readings/poc-sample-30.csv`), 353 of them within 5% of the run. To decide: whether they join the key, which then reaches 37 companies |
 | 11, new | **No debt keeps the leverage gate open.** A company with no borrowings has its debt answered "not printed", rightly, and the scorecard takes that as missing: 18 gates of five companies. To decide: whether a figure answered "not printed" counts as zero where the gate reads it, for debt at least |
 | 12, new | **A company's first years.** Rocket Lab's fiscal 2020 is its SPAC's five months, read from a 10-K filed under Rocket Lab's number; Toast and Reddit are asked for a balance a year before their first balance sheet. Ten cases cannot be settled. To decide: whether the load leaves a predecessor's report out, and whether the check asks for a balance on a day no balance sheet shows |
@@ -874,3 +926,4 @@ Since 2026-12-21, what the trial on 30 more companies adds (see "The trial on 30
 | The runs of 2026-12-20 on effort and the cap of a reply, on Claude Haiku 5.5 | `sweep-low-a` to `-c`, `sweep-medium-a` to `-c`, `sweep-high-a` to `-c`, `sweep-xhigh-a` and `-b`, all under a cap of 64,000 tokens, and `sweep-high-16k`, high effort under the cap of 16,000 |
 | The run of 2026-12-20 and 2026-12-21 on the 37 companies, at the defaults | `wider-37` |
 | The sample of the 30 companies read in the pages | `docs/readings/poc-sample-30.csv` |
+| The runs of 2026-12-21 under the meaning of cost of revenue of ADR 0078 | `cost-meaning-a` (the seven and ten of the 30), `cost-meaning-b`, `cost-meaning-c` (Darden and Duke Energy) |
