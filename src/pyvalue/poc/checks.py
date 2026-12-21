@@ -9,6 +9,10 @@ Four kinds of problem say that a figure is wrong or cannot be read:
 - ``absent``: a gate reads the figure for a fiscal year, and it has no
   amount. No finding of the statements load says this, and it is the most
   common defect: of 497 companies with ten years, 246 have every input.
+  It is raised too for a line EBIT is worked out from, where a gate reads
+  operating profit and neither the operating line nor EBIT has an amount:
+  Chevron prints no operating line, and its interest income only in a
+  footnote, for one segment (ADR 0081).
 - ``no_trailing_twelve_months``: a gate reads the figure for the trailing
   twelve months, or on the newest balance sheet, and it cannot be formed.
 - ``impossible``: an amount that cannot be true, such as a negative cost.
@@ -58,10 +62,11 @@ an answer key.
 Author: Emre Tezel
 """
 
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
+from functools import partial
 
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.load import Amount, Loaded
@@ -81,6 +86,7 @@ from pyvalue.statements.checks import (
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, Figure
 from pyvalue.statements.load.report_view import STATEMENT_OF, rounding
 from pyvalue.statements.load.years import Year
+from pyvalue.statements.rules import EBIT_INPUTS
 
 # A year is far off when it is this many times larger or smaller than both
 # its neighbours...
@@ -270,6 +276,66 @@ def _absent(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
                 )
             )
     return found
+
+
+def _ebit_line_absent(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
+    """The lines EBIT lacks, where an input it reads for has no amount at all (ADR 0081).
+
+    Operating profit is the operating line a company prints or EBIT, which is
+    worked out, not read, so the check of what a gate reads never asks for a
+    line EBIT lacks. Where neither reading has an amount, each line of EBIT
+    with none is raised, whether or not the operating line is answered yet:
+    otherwise the answer "not printed" would make these problems new, and be
+    refused for it. A line the agent has answered is not printed is not.
+    """
+    found: list[Problem] = []
+    closed = loaded.closed
+    newest = loaded.as_of
+    for need in needs():
+        if Figure.EBIT not in need.any_of:
+            continue
+        # Each period the input is read for and has no amount, with the
+        # amount of a figure for that period.
+        periods: list[tuple[date | None, date, ProblemKind, Callable[[Figure], Amount | None]]] = []
+        for year in closed[len(closed) - min(years_read(need), len(closed)) :]:
+            assert year.last_day is not None
+            if _first(loaded, need, year) is None:
+                periods.append(
+                    (
+                        year.first_day,
+                        year.last_day,
+                        ProblemKind.ABSENT,
+                        partial(_in_year, loaded, year),
+                    )
+                )
+        if (
+            read_trailing(need)
+            and newest is not None
+            and all(loaded.trailing(figure) is None for figure in need.any_of)
+        ):
+            periods.append((None, newest, ProblemKind.NO_TRAILING, loaded.trailing))
+        for first_day, last_day, kind, amount_of in periods:
+            words = "fiscal year" if kind is ProblemKind.ABSENT else "trailing twelve months"
+            for line in EBIT_INPUTS:
+                if amount_of(line) is None and not says(rows, line, last_day, RowKind.NOT_PRINTED):
+                    found.append(
+                        Problem(
+                            line,
+                            kind,
+                            first_day,
+                            last_day,
+                            None,
+                            f"no {line.value.replace('_', ' ')} for the {words}: operating "
+                            "profit is EBIT where no operating line is printed, and EBIT needs it",
+                            True,
+                        )
+                    )
+    return found
+
+
+def _in_year(loaded: Loaded, year: Year, figure: Figure) -> Amount | None:
+    """A figure's amount for a fiscal year, with the year first, for ``partial``."""
+    return loaded.in_year(figure, year)
 
 
 def _is_read(loaded: Loaded, first_day: date | None, last_day: date) -> bool:
@@ -726,6 +792,7 @@ def check(
     """
     found = [
         *_absent(loaded, rows),
+        *_ebit_line_absent(loaded, rows),
         *_impossible(loaded),
         *_does_not_add_up(loaded),
         *_far_off(loaded, rows),

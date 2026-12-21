@@ -179,6 +179,7 @@ Of the statements only the download of the first source is built (see above). Th
 | Cost of revenue of a company that prints its costs one by one | In the trial, the sum of the lines that are wholly a cost of making or delivering what is sold, labor included; a mixed line is left out; absent only where the business has no such cost. The agent's meaning; the plain mapping and the statements load are unchanged | ADR 0078 |
 | Debt answered "not printed" | Zero for the screen: a company without borrowings prints no debt line. Only debt, only on the agent's answer; the load keeps it absent | ADR 0079 |
 | Interest of a company without debt | Zero for the screen where debt is answered "not printed" and no interest line or non-operating line serves; a printed interest line is read as printed | ADR 0080 |
+| A line EBIT lacks | Where a gate reads operating profit and neither the operating line nor EBIT has an amount, the trial's check raises the line of EBIT that has none, so the agent is asked for it | ADR 0081 |
 
 The figures that were read in companies' own reports while the statements came from EODHD are kept as test cases for the new sources: [`docs/readings/`](readings/README.md) and [`docs/statements.md`](statements.md).
 

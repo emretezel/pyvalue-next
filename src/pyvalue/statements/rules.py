@@ -71,9 +71,19 @@ def _gross_profit(period: Period) -> Row | None:
     return _worked(period, value, (Figure.REVENUE, Figure.COST_OF_REVENUE))
 
 
+# The lines EBIT is worked out from, in its first way. The check of the proof
+# of concept asks for the one a company lacks where it prints no operating line
+# (ADR 0081), so they are named here once.
+EBIT_INPUTS: tuple[Figure, ...] = (
+    Figure.PRETAX_INCOME,
+    Figure.INTEREST_EXPENSE,
+    Figure.INTEREST_INCOME,
+)
+
+
 def _ebit(period: Period) -> Row | None:
     """EBIT: pretax income plus interest expense less interest income, all three there."""
-    inputs = (Figure.PRETAX_INCOME, Figure.INTEREST_EXPENSE, Figure.INTEREST_INCOME)
+    inputs = EBIT_INPUTS
     if any(each not in period for each in inputs):
         return None
     value = (

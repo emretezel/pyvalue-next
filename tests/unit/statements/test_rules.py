@@ -18,7 +18,7 @@ from hypothesis import strategies as st
 from pyvalue.db import FoundAs
 from pyvalue.statements.figures import Figure
 from pyvalue.statements.periods import Row
-from pyvalue.statements.rules import work_out
+from pyvalue.statements.rules import EBIT_INPUTS, work_out
 
 _FIRST: date = date(2025, 1, 1)
 _LAST: date = date(2025, 12, 31)
@@ -47,6 +47,18 @@ def test_ebit_is_pretax_income_plus_interest_expense_less_interest_income() -> N
     assert worked[Figure.EBIT] == (
         Row(_FIRST, _LAST, 11_618, "USD", FoundAs.WORKED_OUT, (1, 2, 3)),
     )
+
+
+def test_ebit_inputs_are_the_three_lines_its_first_way_reads() -> None:
+    """Named once, for the rule and for the check that asks for a missing one (ADR 0081)."""
+    assert EBIT_INPUTS == (
+        Figure.PRETAX_INCOME,
+        Figure.INTEREST_EXPENSE,
+        Figure.INTEREST_INCOME,
+    )
+    for missing in EBIT_INPUTS:
+        period = {figure: _flow(10, 1) for figure in EBIT_INPUTS if figure is not missing}
+        assert Figure.EBIT not in work_out(period)
 
 
 def test_ebit_needs_all_three() -> None:

@@ -167,11 +167,73 @@ def test_an_input_that_can_be_read_two_ways_is_absent_only_without_both(
     # Without the operating line, EBIT needs interest income, which Alpha does not print.
     found = problems(years([2023, 2024, 2025], {2024: {_OPERATING: None}}))
 
-    (problem,) = found
-    assert (problem.figure, problem.kind) == (Figure.OPERATING_INCOME, ProblemKind.ABSENT)
-    assert problem.detail == (
+    interest_income, operating = found
+    assert (operating.figure, operating.kind) == (Figure.OPERATING_INCOME, ProblemKind.ABSENT)
+    assert operating.detail == (
         "no operating profit for the fiscal year: neither operating_income nor ebit"
     )
+    # The line EBIT lacks is asked too (ADR 0081).
+    assert (interest_income.figure, interest_income.kind, interest_income.last_day) == (
+        Figure.INTEREST_INCOME,
+        ProblemKind.ABSENT,
+        date(2024, 12, 31),
+    )
+
+
+# --- the line EBIT lacks (ADR 0081) --------------------------------------------------
+
+
+def _without_operating_line(years: Years) -> list[Report]:
+    """Chevron: pretax income and interest expense, no operating line, no interest income."""
+    return years([2023, 2024, 2025], {year: {_OPERATING: None} for year in (2023, 2024, 2025)})
+
+
+def test_the_line_ebit_lacks_is_asked_where_no_operating_line_is_printed(
+    years: Years, problems: Check
+) -> None:
+    """Chevron prints its interest income only in a footnote, for one segment."""
+    found = problems(_without_operating_line(years))
+
+    interest_income = [problem for problem in found if problem.figure is Figure.INTEREST_INCOME]
+    assert _kinds(interest_income) == [
+        (Figure.INTEREST_INCOME, ProblemKind.ABSENT, date(2023, 12, 31)),
+        (Figure.INTEREST_INCOME, ProblemKind.ABSENT, date(2024, 12, 31)),
+        (Figure.INTEREST_INCOME, ProblemKind.NO_TRAILING, date(2025, 12, 31)),
+        (Figure.INTEREST_INCOME, ProblemKind.ABSENT, date(2025, 12, 31)),
+    ]
+    assert all(problem.asked for problem in interest_income)
+    assert interest_income[0].detail == (
+        "no interest income for the fiscal year: operating profit is EBIT where no operating "
+        "line is printed, and EBIT needs it"
+    )
+    # The lines EBIT has are not asked.
+    assert {problem.figure for problem in found} == {
+        Figure.OPERATING_INCOME,
+        Figure.INTEREST_INCOME,
+    }
+
+
+def test_the_answer_that_the_operating_line_is_not_printed_makes_no_problem_new(
+    years: Years, problems: Check
+) -> None:
+    """The line EBIT lacks is asked before the answer, so the answer is not refused for it."""
+    reports = _without_operating_line(years)
+    before = {problem.key for problem in problems(reports)}
+
+    after = problems(reports, [AgentRow(Figure.OPERATING_INCOME, RowKind.NOT_PRINTED)])
+
+    assert {problem.key for problem in after} <= before
+    assert {problem.figure for problem in after} == {Figure.INTEREST_INCOME}
+
+
+def test_a_line_of_ebit_answered_not_printed_is_not_asked(years: Years, problems: Check) -> None:
+    """The agent looked, and the company prints no interest income: a person reads the answer."""
+    rows = [
+        AgentRow(Figure.OPERATING_INCOME, RowKind.NOT_PRINTED),
+        AgentRow(Figure.INTEREST_INCOME, RowKind.NOT_PRINTED),
+    ]
+
+    assert problems(_without_operating_line(years), rows) == ()
 
 
 def test_not_printed_settles_an_absent_input(years: Years, problems: Check) -> None:
