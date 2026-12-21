@@ -1,6 +1,6 @@
 # What the QARP screen reads
 
-- Status: **Decided by the author on 2026-12-07,** one choice at a time, after a draft of the same day, and recorded in ADR 0048, which replaces the list of 28 figures of ADR 0029. One figure was added on 2026-12-20 (ADR 0076, choice 11). What a metric has to deal with is collected in `docs/metric-design-notes.md`; how the figures are read from the SEC's filings is in `docs/sec-tags.md`.
+- Status: **Decided by the author on 2026-12-07,** one choice at a time, after a draft of the same day, and recorded in ADR 0048, which replaces the list of 28 figures of ADR 0029. One figure was added on 2026-12-20 (ADR 0076, choice 11) and one on 2026-12-21 (ADR 0085, choice 13). What a metric has to deal with is collected in `docs/metric-design-notes.md`; how the figures are read from the SEC's filings is in `docs/sec-tags.md`.
 - It names no tag and no source. The same list is read from every source.
 
 ## Why this list is written first
@@ -26,7 +26,7 @@ The legacy screen has 21 metrics: 16 in its 14 gates and 5 more in its ranking. 
 
 ## The figures
 
-44 figures: the 43 of ADR 0048, which replaced the 28 of ADR 0029, and one more since ADR 0076, `nonoperating_income`. Each has one meaning, the same for every source. The names are working names; the decision record fixes them.
+45 figures: the 43 of ADR 0048, which replaced the 28 of ADR 0029, `nonoperating_income` since ADR 0076, and `working_capital_added` since ADR 0085. Each has one meaning, the same for every source. The names are working names; the decision record fixes them.
 
 How to read the tables:
 
@@ -64,6 +64,7 @@ How to read the tables:
 | `share_repurchases` | Cash paid to buy back shares | Stated |
 | `share_issuance` | Cash received for new shares | Stated |
 | `stock_based_compensation` | Pay in shares, as added back in the cash-flow statement | Stated |
+| `working_capital_added` | The money the business tied up in its operating assets and liabilities in the period, as the cash-flow statement's changes in operating assets and liabilities give it: receivables, inventory, payables, accrued and deferred items. Positive where it tied more up, negative where it released some. Not the buying and selling of consolidated funds' investments, and not restricted cash. Owner earnings subtract it (ADR 0085) | The total where the statement prints one; otherwise the sum of its lines, an asset's increase added and a liability's taken away |
 
 ### Balance sheet
 
@@ -126,6 +127,7 @@ Each choice was put to the author with what the filings show, on 2026-12-07.
 | 10 | The list of figures: 43 in place of the 28 of ADR 0029. **As in the draft (17):** revenue, interest expense, interest income, pretax income, income tax, operating cash flow, depreciation and amortisation, dividends paid, share repurchases, share issuance, total assets, current assets, current liabilities, total liabilities, the parent shareholders' equity, minority interest, preferred stock. **From choices 1 to 9 (18):** short-term debt, long-term debt, the two lease figures, cash, short-term investments, long-term marketable securities, operating income, EBIT, the two net incomes, capital expenditure, purchases of intangibles, the three share counts, cost of revenue, gross profit. **Read by the rules only (3):** total liabilities and equity, the group's total equity, the line between liabilities and equity. **New from the measurements (2):** net interest expense (548 US and 21 international reports print interest only net) and total debt (100 US and 36 international reports print debt as one total; elsewhere it is worked out as short-term plus long-term debt). **Candidates taken (3):** stock-based compensation, goodwill, other intangible assets. **Candidates left until a metric asks:** inventory, receivables, payables. **Worked out in the second pass:** gross profit, EBIT, total liabilities, the parent's equity, total debt, and the second net income where a company states one. Pretax income gets no rule: net income plus tax is wrong for a company with a discontinued business. **Dropped from the 28:** net share sales, cash and short-term investments as a sum, the stated total of debt under its old name, lease obligations, non-current liabilities, the single share count | 2026-12-07 |
 | 11 | A 44th figure, the non-operating line. Apple has printed no interest expense since fiscal 2024, in no page and under no tag, so its debt-service gate could not be worked out. The gate now falls back on the one net line a company prints between its operating line and its pretax income, and passes without a division where the interest it reads is zero or below. The line is a figure of its own, because read as net interest expense it would have given that figure an amount that is not net interest at most companies. It holds more than interest: a one-off gain can hide real interest, and a one-off loss can fail a sound company. Recorded in ADR 0076 | 2026-12-20 |
 | 12 | Cost of revenue for a company that prints its costs one by one. Darden prints food and beverage, restaurant labor and restaurant expenses one by one and no cost of sales; the trial's agent read Darden's tag for cost of goods sold, which leaves labor out, and its gross profit came out 146% too high. Every company that sells goods or services has costs of making and delivering them, so such a company now has a cost of revenue: the sum of the lines that are wholly such a cost, labor included. A line that mixes them with other costs is left out. This replaces, for the trial, the sentence of choice 9 that nothing is constructed for a company that prints no cost of sales: the figure is absent only where the business has no such cost, as a bank or an asset manager. The statements load is unchanged. Recorded in ADR 0078 | 2026-12-21 |
+| 13 | A 45th figure, working capital added, read from the cash-flow statement. Owner earnings subtract the working capital a business has to add, and the balance sheet could not give it for a company without a split between current and non-current items (asset managers, home builders, Berkshire Hathaway), counted a takeover's receivables as working capital added, and leaned on a short-term debt no gate's list named. The cash-flow statement prints the change itself: 560 of 567 companies tag its lines, 58 a total. Decided by the author on 2026-12-21 (ADR 0085) |
 
 ## Not from the statements
 

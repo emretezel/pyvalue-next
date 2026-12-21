@@ -15,12 +15,12 @@ The pyvalue database is one SQLite file, `data/pyvalue.db` by default. Its schem
 | [`document`](document.md) | One downloaded file of one filing | ADR 0041 |
 | [`reported_fact`](reported_fact.md) | One fact: a number, exactly as a document states it | ADR 0041, ADR 0051 |
 | [`fiscal_year`](fiscal_year.md) | One fiscal year of a company | ADR 0052 |
-| [`statement_figure`](statement_figure.md) | One figure of a company for one period or day | ADR 0048, ADR 0052, ADR 0076 |
+| [`statement_figure`](statement_figure.md) | One figure of a company for one period or day | ADR 0048, ADR 0052, ADR 0076, ADR 0085 |
 | [`share_count`](share_count.md) | One share count, as a report states it | ADR 0052 |
 | [`figure_source`](figure_source.md) | That a figure rests on one reported fact | ADR 0041, ADR 0052 |
 | [`schema_migration`](schema_migration.md) | A migration that has been applied to this database | ADR 0007 |
 
-The universe's four tables are created by the first migration file, `0001_universe_and_statements.sql` (ADR 0042). The second, `0002_fund_and_holding_without_sponsor_columns.sql`, takes four columns off `fund` and `holding` (ADR 0044). The third, `0003_documents_facts_and_figures.sql`, creates the eight tables of the documents and the statements and their views, and drops the four statement tables of ADR 0029, which were never filled (ADR 0052, ADR 0055). The fourth, `0004_statement_figure_takes_nonoperating_income.sql`, builds `statement_figure` again with its rows so that it takes one more figure, and makes the four views again (ADR 0076). The tables `exchange` and `listing` and the four provider tables went with the EODHD code: where a security trades is designed again with prices.
+The universe's four tables are created by the first migration file, `0001_universe_and_statements.sql` (ADR 0042). The second, `0002_fund_and_holding_without_sponsor_columns.sql`, takes four columns off `fund` and `holding` (ADR 0044). The third, `0003_documents_facts_and_figures.sql`, creates the eight tables of the documents and the statements and their views, and drops the four statement tables of ADR 0029, which were never filled (ADR 0052, ADR 0055). The fourth, `0004_statement_figure_takes_nonoperating_income.sql`, builds `statement_figure` again with its rows so that it takes one more figure, and makes the four views again (ADR 0076). The fifth, `0005_statement_figure_takes_working_capital_added.sql`, does the same for the 45th figure (ADR 0085). The tables `exchange` and `listing` and the four provider tables went with the EODHD code: where a security trades is designed again with prices.
 
 The modules of `pyvalue.db` that own the tables are grouped the same way: `db/universe/`, `db/documents/` and `db/statements/` (ADR 0055).
 

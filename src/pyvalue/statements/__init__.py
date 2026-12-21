@@ -1,6 +1,6 @@
 """pyvalue's own view of a company's financial statements.
 
-The 44 figures pyvalue keeps, under its own names (``figures``); how a
+The 45 figures pyvalue keeps, under its own names (``figures``); how a
 figure's rows of a year are made from what each report states (``periods``);
 the figures worked out from others (``rules``); the checks that judge a
 figure by itself (``checks``); the mapping of tags to figures

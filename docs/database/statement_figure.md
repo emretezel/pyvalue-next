@@ -1,6 +1,6 @@
 # `statement_figure`
 
-One row per company, figure and period: one of the 41 figures of the three statements, with its amount, its currency and how it was found. Decided in ADR 0048 and ADR 0052; ADR 0076 added the 41st figure, `nonoperating_income`. Created by migration `0003_documents_facts_and_figures`, and built again with its rows by migration `0004_statement_figure_takes_nonoperating_income`, because SQLite cannot change the list of names in place.
+One row per company, figure and period: one of the 42 figures of the three statements, with its amount, its currency and how it was found. Decided in ADR 0048 and ADR 0052; ADR 0076 added the 41st figure, `nonoperating_income`, and ADR 0085 the 42nd, `working_capital_added`. Created by migration `0003_documents_facts_and_figures`, and built again with its rows by migrations `0004_statement_figure_takes_nonoperating_income` and `0005_statement_figure_takes_working_capital_added`, because SQLite cannot change the list of names in place.
 
 A flow figure's rows are in-period and never overlap: a fiscal year known only from its yearly report is one row of 12 months, a year with quarterly reports is up to four rows (ADR 0050). A balance-sheet figure is on its day. The statements load writes the rows, with their trace in `figure_source` (ADR 0055).
 
@@ -9,7 +9,7 @@ A flow figure's rows are in-period and never overlap: a fiscal year known only f
 | Column | Type | Key | Required | Constraint | Meaning |
 |---|---|---|---|---|---|
 | `company_id` | INTEGER | PK, FK → `company.company_id` | yes | The company must exist | The company |
-| `figure` | TEXT | PK | yes | One of the 41 statement figures of ADR 0048 and ADR 0076 | The figure |
+| `figure` | TEXT | PK | yes | One of the 42 statement figures of ADR 0048, ADR 0076 and ADR 0085 | The figure |
 | `first_day` | TEXT | | no | A date, before `last_day`. Empty exactly when the figure is a balance-sheet figure | The first day of the period |
 | `last_day` | TEXT | PK | yes | A date | The last day of the period, or the day of the balance |
 | `amount` | INTEGER | | yes | A whole number; not negative for the figures that cannot be, unless made by subtraction; above zero for total assets and for liabilities and equity | The amount in whole units of the currency |
@@ -43,7 +43,7 @@ The check lets one of these be negative when it is made by subtraction. Since AD
 
 - **That a figure's rows do not overlap** is not enforced by the schema; the load makes them so (ADR 0050).
 - **The code's list of figures** is `pyvalue.statements.figures`; a test holds it to this table's lists.
-- **`nonoperating_income` has no row from the statements load**: the load's mapping file has no row for it (ADR 0076). The trial of ADR 0068 reads it, and that trial opens no database.
+- **`nonoperating_income` and `working_capital_added` have no row from the statements load**: the load's mapping file has no row for them (ADR 0076, ADR 0085). The trial of ADR 0068 reads them, and that trial opens no database.
 
 ## Relationships
 
@@ -64,7 +64,7 @@ The check lets one of these be negative when it is made by subtraction. Since AD
 |---|---|
 | `fiscal_year_figure` | For every closed fiscal year and figure: a flow as the sum of the rows inside the year, given only where they cover the whole year in one currency; a balance on the year's last day. A metric reads a year's figure here, never adding rows itself (ADR 0052) |
 | `income_statement` | One line per company, period and currency, a column per income-statement figure, `nonoperating_income` among them since migration 0004. A figure whose row covers another period is on its own line |
-| `cash_flow_statement` | The same for the cash-flow figures |
+| `cash_flow_statement` | The same for the cash-flow figures, `working_capital_added` among them since migration 0005 |
 | `balance_sheet` | One line per company, day and currency, a column per balance-sheet figure |
 
 The three statement views keep the names of the tables of ADR 0029 they replace, so a person reading the database finds the statements where they were.

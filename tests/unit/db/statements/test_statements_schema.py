@@ -436,3 +436,100 @@ def test_the_income_statement_view_shows_the_new_figure(seeded: sqlite3.Connecti
 
     assert line == [(-5 * _M, 200 * _M, None)]
     assert year == [(-5 * _M, 1)]
+
+
+# --- migration 0005: working capital added (ADR 0085) ---------------------------
+
+# The row the schema of migration 0004 refuses and that of migration 0005
+# takes: Home Depot's working capital of a year, money it released.
+_WORKING_CAPITAL: str = (
+    f"1, 'working_capital_added', '2025-02-03', '2026-02-01', {-7 * _M}, 'USD', 'sum_of_parts'"
+)
+
+
+def test_working_capital_added_is_a_flow_that_may_be_negative() -> None:
+    """ADR 0085: a business ties working capital up in one year and releases it in another."""
+    assert Figure.WORKING_CAPITAL_ADDED in STATEMENT_FIGURES
+    assert Figure.WORKING_CAPITAL_ADDED not in BALANCE_SHEET_FIGURES
+    assert Figure.WORKING_CAPITAL_ADDED not in NEVER_NEGATIVE
+
+
+def test_migration_0005_keeps_every_row_and_takes_working_capital_added(
+    database_path: Path,
+) -> None:
+    """The table is built again for one more name, and nothing in it is lost."""
+    migrations = packaged_migrations()
+    migrate(database_path, migrations[:4])
+    connection = connect(database_path)
+    try:
+        for statement in _SEED:
+            connection.execute(statement)
+        connection.execute(_figure(_NONOPERATING))
+        figures = connection.execute(
+            "SELECT company_id, figure, first_day, last_day, amount, currency, found_as "
+            "FROM statement_figure ORDER BY company_id, figure, last_day"
+        ).fetchall()
+        traces = connection.execute(
+            "SELECT company_id, figure, last_day, fact_id FROM figure_source ORDER BY fact_id"
+        ).fetchall()
+        # The schema before the migration does not know the figure.
+        with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
+            connection.execute(_figure(_WORKING_CAPITAL))
+    finally:
+        connection.close()
+
+    report = migrate(database_path, migrations[:5])
+
+    assert [each.label for each in report.applied] == [
+        "0005_statement_figure_takes_working_capital_added"
+    ]
+    connection = connect(database_path)
+    try:
+        assert (
+            connection.execute(
+                "SELECT company_id, figure, first_day, last_day, amount, currency, found_as "
+                "FROM statement_figure ORDER BY company_id, figure, last_day"
+            ).fetchall()
+            == figures
+        )
+        assert (
+            connection.execute(
+                "SELECT company_id, figure, last_day, fact_id FROM figure_source ORDER BY fact_id"
+            ).fetchall()
+            == traces
+        )
+        assert len(figures) == 13
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+        # The rebuilt table is strict, takes the new name, and still refuses another.
+        assert connection.execute(
+            "SELECT strict FROM pragma_table_list WHERE name = 'statement_figure'"
+        ).fetchall() == [(1,)]
+        connection.execute(_figure(_WORKING_CAPITAL))
+        with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
+            connection.execute(
+                _figure("1, 'made_up', '2025-02-03', '2026-02-01', 1, 'USD', 'stated'")
+            )
+        # A trace still holds its figure's row in place: the reference survived the rebuild.
+        with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY constraint failed"):
+            connection.execute("DELETE FROM statement_figure WHERE figure = 'cost_of_revenue'")
+    finally:
+        connection.close()
+
+
+def test_the_cash_flow_statement_view_shows_working_capital_added(
+    seeded: sqlite3.Connection,
+) -> None:
+    """The view lays the figure out beside the other cash-flow figures of its period."""
+    seeded.execute(_figure(_WORKING_CAPITAL))
+
+    line = seeded.execute(
+        "SELECT working_capital_added FROM cash_flow_statement "
+        "WHERE company_id = 1 AND first_day = '2025-02-03' AND last_day = '2026-02-01'"
+    ).fetchall()
+    year = seeded.execute(
+        "SELECT amount, rows FROM fiscal_year_figure "
+        "WHERE company_id = 1 AND figure = 'working_capital_added'"
+    ).fetchall()
+
+    assert line == [(-7 * _M,)]
+    assert year == [(-7 * _M, 1)]

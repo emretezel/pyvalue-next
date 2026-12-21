@@ -1,9 +1,9 @@
 """The figures pyvalue keeps of a company's financial statements, under pyvalue's names.
 
 A source gives a company's statements in its own words: a regulator's tags,
-or the lines a report prints. This module is the common ground: the 44
-figures of ADR 0048 and ADR 0076, each with one meaning, the same for every
-source. Forty-one are figures of the three statements, stored in
+or the lines a report prints. This module is the common ground: the 45
+figures of ADR 0048, ADR 0076 and ADR 0085, each with one meaning, the same
+for every source. Forty-two are figures of the three statements, stored in
 ``statement_figure``; three are share counts, stored in ``share_count``
 (ADR 0052). The lists here are the lists of the schema's constraints, and a
 test holds the two together.
@@ -29,7 +29,7 @@ class Statement(StrEnum):
 
 
 class Figure(StrEnum):
-    """One of the 44 figures of ADR 0048 and ADR 0076. The value is its name in the database.
+    """One of the 45 figures of ADR 0048, ADR 0076 and ADR 0085, named as in the database.
 
     The meaning of each is written in ``docs/metric-inputs.md``.
     """
@@ -60,6 +60,10 @@ class Figure(StrEnum):
     SHARE_REPURCHASES = "share_repurchases"
     SHARE_ISSUANCE = "share_issuance"
     STOCK_BASED_COMPENSATION = "stock_based_compensation"
+    # The money a business tied up in its operating assets and liabilities in
+    # a period, as the cash-flow statement's changes in them give it: positive
+    # where it tied more up (ADR 0085). Owner earnings subtract it.
+    WORKING_CAPITAL_ADDED = "working_capital_added"
     # Balance sheet.
     TOTAL_ASSETS = "total_assets"
     CURRENT_ASSETS = "current_assets"
@@ -88,7 +92,8 @@ class Figure(StrEnum):
     DILUTED_SHARES_AVERAGE = "diluted_shares_average"
 
 
-# The figures of each statement, in the order of ADR 0048; ADR 0076 added one.
+# The figures of each statement, in the order of ADR 0048; ADR 0076 and ADR 0085
+# added one each.
 FIGURES: Mapping[Statement, tuple[Figure, ...]] = MappingProxyType(
     {
         Statement.INCOME: (
@@ -115,6 +120,7 @@ FIGURES: Mapping[Statement, tuple[Figure, ...]] = MappingProxyType(
             Figure.SHARE_REPURCHASES,
             Figure.SHARE_ISSUANCE,
             Figure.STOCK_BASED_COMPENSATION,
+            Figure.WORKING_CAPITAL_ADDED,
         ),
         Statement.BALANCE_SHEET: (
             Figure.TOTAL_ASSETS,
