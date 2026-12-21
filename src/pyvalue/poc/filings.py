@@ -1,8 +1,8 @@
 """The trial's companies, and their saved reports as the trial reads them (ADR 0068, ADR 0077).
 
 The companies are named here with the SEC's number each files under: the
-seven the trial was built and tuned on, and the 26 of the 30 it was widened
-to that are still in the universe (ADR 0082).
+seven the trial was built and tuned on, and the 29 of the 30 it was widened
+to that are still in the universe (ADR 0082, ADR 0084).
 Their reports are found on disk under that number and read once: the load,
 the check and every tool of the agent then work on what is in memory, so a
 row can be tried in a fraction of a second.
@@ -59,8 +59,9 @@ FIRST_SEVEN: tuple[Company, ...] = (
 # `k * 405 // 30`. So they stand here in the order of their numbers, from
 # companies registered long ago to ones registered lately. Four of the thirty
 # left the universe on 2026-12-21 with the custody banks and asset managers,
-# and left the trial with it (ADR 0082): Northern Trust, Ares, Blackstone and
-# Carlyle. Nothing was drawn in their place.
+# and left the trial with it (ADR 0082). Ares, Blackstone and Carlyle came
+# back the same day with the asset managers (ADR 0084); Northern Trust, a
+# custody bank, stays out, and nothing was drawn in its place.
 DRAWN: tuple[Company, ...] = (
     Company("Abbott", "0000001800"),
     Company("Boeing", "0000012927"),
@@ -82,8 +83,11 @@ DRAWN: tuple[Company, ...] = (
     Company("Lennox", "0001069202"),
     Company("Edwards Lifesciences", "0001099800"),
     Company("Zimmer Biomet", "0001136869"),
+    Company("Ares", "0001176948"),
     Company("Duke Energy", "0001326160"),
+    Company("Blackstone", "0001393818"),
     Company("Warner Bros. Discovery", "0001437107"),
+    Company("Carlyle", "0001527166"),
     Company("Burlington", "0001579298"),
     Company("Toast", "0001650164"),
     Company("Reddit", "0001713445"),

@@ -804,6 +804,31 @@ Most print their costs one by one, and the meaning of cost of revenue (ADR 0078)
 - **Companies with a financing arm**: Caterpillar, Deere, PACCAR, Textron, Ford and GM. They show as no debt or no operating profit, and what debt and interest mean for them is finding 6.
 - **Old businesses counted as young.** About 15 of the 43 with fewer than ten closed years are spin-offs or companies under a new SEC number: GE Vernova, GE HealthCare, Kenvue, Veralto, Carrier, Otis, Corteva, Dow, Constellation Energy, FedEx Freight, Qnity, Marvell, Texas Pacific Land, Ferguson and Atlassian.
 
+## Asset managers come back: 2026-12-21
+
+With gross margin read by ADR 0083, the four companies that left the trial were checked again, each with its newest answers per figure. Blackstone and Carlyle have 11 of 13 gates, Ares 10, and Northern Trust 11. Their operating profit for the last twelve months stands beside a pretax income of the same size, except Northern Trust's:
+
+| Company | EBIT | Pretax income |
+|---|---|---|
+| Northern Trust | 553 million | 3,196 million |
+| Blackstone | 8,216 | 8,151 |
+| Carlyle | 402 | 480 |
+| Ares | 1,323 | 1,147 |
+
+ADR 0084, on the author's "yes", brings back the 12 asset managers that carry no insurer. Ares, Blackstone and Carlyle rejoin the trial, which has 36 companies. Northern Trust, a bank whose operating profit leaves out the interest it lives on, stays out of both.
+
+With each company's newest rows (for the three: `wider-37`, then `cost-meaning-a`, then `ebit-line`, the newest per figure):
+
+| | Gates that can be worked out |
+|---|---|
+| The 36 | 431 of 468 |
+| The 33 that are not young | 421 of 429 |
+
+The eight still open:
+- West Pharmaceutical's debt service.
+- Gates 12 and 14 of Ares, Blackstone and Carlyle: none prints current assets, so owner earnings cannot be worked out.
+- Ares's leverage gate: its quarterly reports do not print depreciation and amortisation.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -1011,6 +1036,13 @@ Since 2026-12-21, what the plain load and check on every US company and ADR 0083
 | 13 | **Decided: a company that sells nothing at a cost stays, and gates 3 and 4 read its operating margin** where the agent has answered that it prints no gross profit, against the same limits (ADR 0083). Exchanges and financial data, payment processors and insurance brokers stay in the universe, as ADR 0082 has them |
 | 6 | **The financing arms are six companies**: Caterpillar, Deere, PACCAR, Textron, Ford and GM. Still open: what debt and interest mean for them |
 | 20, new | **Old businesses counted as young.** About 15 of the 43 US companies with fewer than ten closed fiscal years are spin-offs or re-registered companies, not young businesses. To decide: whether the screen reads them as young, or reads their history another way |
+
+Since 2026-12-21, what ADR 0084 adds (see "Asset managers come back" above):
+
+| # | What changed |
+|---|---|
+| 13 | **Decided: asset managers come back**, except those that carry a life insurer (Apollo, KKR, Ameriprise, M&G). Ares, Blackstone and Carlyle rejoin the trial (36 companies). Custody banks, investment banks and brokers stay out |
+| 21, new | **Working capital where no split is printed.** Asset managers, home builders (Lennar, NVR, PulteGroup), Berkshire Hathaway and Tradeweb print no current assets, so gates 12 and 14 cannot be worked out for them: 6 gates of the trial. To decide: how owner earnings treat a balance sheet without the split |
 
 ## Where everything is
 

@@ -62,7 +62,7 @@ _ALPHA_KEY = KeyRow(
 
 
 def test_the_trial_is_the_seven_it_was_built_on_and_those_drawn() -> None:
-    """ADR 0077, ADR 0082: the seven first and unchanged, then 26 of the 30 drawn.
+    """ADR 0077, ADR 0082, ADR 0084: the seven first and unchanged, then 29 of the 30 drawn.
 
     Each company is named once and each number has ten digits.
     """
@@ -75,7 +75,7 @@ def test_the_trial_is_the_seven_it_was_built_on_and_those_drawn() -> None:
         "Caterpillar",
         "Broadridge",
     ]
-    assert len(DRAWN) == 26
+    assert len(DRAWN) == 29
     assert COMPANIES == FIRST_SEVEN + DRAWN
     assert len({company.name for company in COMPANIES}) == len(COMPANIES)
     assert len({company.number for company in COMPANIES}) == len(COMPANIES)
