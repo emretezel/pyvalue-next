@@ -35,3 +35,9 @@ Most of these companies are outside the universe of ADR 0039, which is far small
 ## The 365 blind readings
 
 The readings of ADR 0033's first step are in `docs/statements.md`, under "The big patterns, sampled against the companies' reports" and "The rule candidates, read again". They are verdicts in words, one per company, year and figure, not figures in a file.
+
+## `poc-sample-30.csv`
+
+The sample of ADR 0077: 365 amounts of the proof of concept's 30 companies added on 2026-12-20, read on 2026-12-21 in the pages they filed, to measure the run `wider-37` of the agent. Each of the 30 was read by its own blind reader (a subagent of the session), given the figures' meanings and the saved pages, and not the run's amounts; code confirmed that every number quoted stands in the line named, and marked the run against the readings with the answer key's own marking. Where the reading and the run differed, Claude, the session's own agent, read the page again and corrected the reading where it was wrong: six readings of interest expense, at Lowe's and Darden, had counted the interest on finance leases, which no debt total of the trial holds. Each such row says so in its `note`. `docs/poc-agent.md` holds what the sample found.
+
+The columns are the answer key's (`src/pyvalue/poc/answer_key.csv`): `expected` is `amount` or `not_printed`, `amount` in whole US dollars, `filing` the report the amount was read in, `note` where and how. 305 rows are the figures the agent decided, each for the newest fiscal year, the newest period and the fiscal year five years before the newest where the company has one; 60 are two figures per company that nothing raised, for the newest fiscal year. Whether they join the answer key is the author's to decide.

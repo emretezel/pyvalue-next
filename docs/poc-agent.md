@@ -589,6 +589,104 @@ What nothing does yet:
 - **The scorecard does not apply the gate's other rule**, that a company whose leverage is at most 1.5 passes without the test. Apple's is about 0.14.
 - **How many companies print no interest line** was not measured beyond the seven.
 
+## The trial on 30 more companies: 2026-12-20 and 2026-12-21
+
+ADR 0077 widens the trial to 37 companies: the seven, and 30 US companies drawn evenly over the SEC's numbers, a sample nothing was tuned on. Nothing was changed for them: the plain mapping, the checks, the prompt (version 8) and the tools are those of the run `sweep-high-16k`. Their reports were saved again with their pages on 2026-12-20 ([`docs/sources.md`](sources.md)). The two numbers of a turn ([`docs/flywheel.md`](flywheel.md)):
+
+| For the 30 | Without the agent | With the agent |
+|---|---|---|
+| Gates that can be worked out, of 390 | 240 (62%) | 318 (82%) |
+| Sampled amounts within 5% of the page | | 353 of 365 (96.7%) |
+
+### The 30 without the agent
+
+| | The 30 | The seven |
+|---|---|---|
+| Reports read | 1,248 | 309 |
+| Rows of figures | 30,697 | 8,144 |
+| Problems asked about | 741 | 167 |
+| Cases for the agent | 122 | 23 |
+| Gates that can be worked out | 240 of 390 | 72 of 91 |
+
+The 741 problems of the 30: `off_statement` 389, `absent` 198, `comes_and_goes` 110, `no_trailing_twelve_months` 29, `does_not_add_up` 11, `line_left_out` 2, `far_off` 1, `impossible` 1; six more are in older quarters and not asked. Boeing has no case; Ares and Rocket Lab have ten each. The check reads the 37 companies in 140 seconds and 2.8 GB of memory.
+
+### The run `wider-37`
+
+Claude Haiku 5.5 at high effort with a reply of at most 16,000 tokens, the defaults of ADR 0075. The run was started on the seven alone, as the control, and then on all 37; the seven's cases were not asked again.
+
+| | The 30 | The seven |
+|---|---|---|
+| Cases asked of the model | 119; three more were closed by another case's row | 21 |
+| Kept | 109 | 21 |
+| Cannot tell | 10 | 0 |
+| Refused, or not settled | 0 | 0 |
+| Rows code kept | 132: 45 "not printed", 40 `read_as`, 28 "right as loaded", 19 `read_all`; 16 name a part of a breakdown | 35 |
+| Amounts read from a page | 7: Burlington's interest income of fiscal 2016 to 2022, which its statement nets into "Interest expense, net" and the discussion's reconciliation to Adjusted EBITDA prints | 0 |
+| Gates that can be worked out | 240 → 318 of 390 | 72 → 91 of 91 |
+| Cost | USD 1.19: a median case USD 0.007, the dearest USD 0.16 | USD 0.23 |
+| Time, one case after another | 64 minutes | 12 minutes |
+
+The answer key with the run's rows: 36 of 36 right. The ledger stands at USD 8.58 of 60. `outcomes.csv` of the run holds the 119 cases of the second start only; the seven's are in `answers/`.
+
+The ten cases not settled:
+
+| Company | Cases | Why |
+|---|---|---|
+| Rocket Lab | 5: revenue, cost of revenue, gross profit, pretax income, capital expenditure | The trial's fiscal year 2020 is the five months, 2020-07-28 to 2020-12-31, of the SPAC Rocket Lab merged with, Vector Acquisition, whose 10-K is filed under Rocket Lab's number. Rocket Lab's own twelve months of 2020 are tagged in its 10-K for 2021, but a row cannot choose between two periods that end on the same day, and a page amount is refused where the tags give the period an amount |
+| Toast and Reddit | 4: cash and equity, each a year before its first balance sheet | The amount is printed, in the statement of equity or under the cash-flow statement, and no balance sheet shows that day, so a page amount is refused |
+| West Pharmaceutical | 1: interest expense | The line is net of capitalized interest, so a fourth quarter is negative, and no row gives the twelve months an amount that is not |
+
+The 72 gates of the 30 that cannot be worked out after the run:
+
+| Why | Gates | Companies |
+|---|---|---|
+| Fewer closed fiscal years than the gate reads | 24 | Toast, Reddit, Rocket Lab, public for four to five years |
+| No debt: the agent answered "not printed", which is right for the page, and the scorecard takes a figure without an amount as missing, not as zero | 18 | Williams-Sonoma, Incyte and F5, five each; Toast 2; Reddit 1 |
+| No gross profit, or no current assets | 15 | Northern Trust, Ares, Blackstone, Carlyle: a custody bank and three asset managers, which print neither |
+| No operating profit | 11 | Chevron 8: it prints no operating line and no interest income line, so EBIT can be worked out neither way. Ares 3: see the sample below. Nothing raises either |
+| Others | 4 | Rocket Lab's 2020 (2), West Pharmaceutical's interest, F5's interest |
+
+### The sample read against the pages
+
+365 amounts: each of the 109 figures the agent decided, for the newest fiscal year, the newest period and the fiscal year five years before (305 amounts), and two figures per company that nothing raised, for the newest fiscal year (60). Each company was read by its own blind reader, a subagent of the session given the figures' meanings and the saved pages and not the run's amounts; about 3.8 million tokens in all, not on the ledger. Code confirmed every number quoted in the line named (no fault), and marked the run with the answer key's marking. Every difference was read again in the page. The readings are `docs/readings/poc-sample-30.csv`.
+
+| Mark | Amounts |
+|---|---|
+| Right | 351: 291 of those the agent decided, and all 60 that nothing raised |
+| Within 5% | 2: Lowe's interest expense, 1.6% and 0.2% low |
+| Wrong | 7 |
+| Absent where a page prints the amount | 3 |
+| Zero where the page prints none, or the reverse | 2 |
+
+Of the amounts the agent decided, 293 of 305 are within 5% (96.1%).
+
+What is wrong, sorted by rule 3 of the flywheel. Nothing was changed for it.
+
+| Company and figure | The run | The page | Rule 3 |
+|---|---|---|---|
+| Darden, gross profit, three amounts | 7,044.9 million for fiscal 2026: sales less food and beverage and restaurant expenses | Darden prints no cost of sales. Its restaurant costs are three lines: food and beverage 4,038.8, restaurant labor 4,182.4, restaurant expenses 2,127.2. The row leaves labor out, as the company's tags do, which make the other two the parts of cost of goods sold. With labor: 2,862.5 | Raised, and the agent answered wrongly: the prompt or a tool. The same kind as AT&T's cost of equipment (finding 7) |
+| Rockwell Automation, net interest expense, fiscal 2026 and 2021 | 118 and 93 million, the discussion's "Interest expense, net" | The income statement prints gross interest expense, 134 in 2026. The meaning gives net interest only where the statement prints the net line alone | Raised, and the agent answered wrongly: the prompt |
+| Duke Energy, net interest expense, 2025 and 2020 | 3,583 million for 2025: interest expense 3,634 less a note's interest income, 51 | The statement prints gross interest expense only | The same |
+
+The gates read interest expense first, so the four net-interest amounts change no gate.
+
+| Absent | The run | The page | Rule 3 |
+|---|---|---|---|
+| Ares, interest income, twelve months to 2026-09-30 | None. The agent's rows read the company's own line by a part for 2018 and 2019 and for 2023 to 2025, and stop there | 31.1 million: the income statement's "Interest and dividend income" | Nothing raised it: a new check first. It keeps three gates open (leverage, debt service, reasonable price): Ares prints no operating line, so its operating profit is EBIT, which needs interest income |
+| Ares, depreciation and amortisation, the same twelve months | "Not printed" from 2026 on | The quarterly reports' condensed cash-flow statement has no such line; a note has the nine months, 180.7 and 177.4 million | Raised, and answered by the letter of the meaning, "as added back in the cash-flow statement". Whether a note serves is the author's |
+| Edwards Lifesciences, non-operating line, 2020 | None | 19.1 million, in the segment note of the report for 2022 | Nothing raised it. No gate reads it at Edwards, which prints its interest lines |
+
+| Zero or none | The run | The page |
+|---|---|---|
+| Williams-Sonoma, long-term debt on 2021-01-31 | 0 | No line: the only debt was current, 299.4 million |
+| Incyte, debt total on 2020-12-31 | "Not printed" | Its one borrowing line prints a dash |
+
+Both say the company had no such debt; the key's marking counts each as wrong. They matter through the gate above, which takes a debt without an amount as missing.
+
+**Readings corrected.** The readers' interest expense of Lowe's and Darden, six amounts, counted the interest on finance leases, or read the net line that holds it. No debt total of the trial counts leases, so the interest charged on debt does not either; the meaning does not say so, and it is the rule this sample applied. Counted with lease interest, Lowe's fiscal 2020 would be 5.3% low, not 1.6%. Darden's newest quarterly report prints only "Interest, net", so its interest expense for the newest period is not printed, as the run has it.
+
+**Unsure and agreeing.** 33 amounts the readers marked unsure agree with the run: Northern Trust's revenue read as the discussion's "Total Revenue"; Duke's cost of revenue as fuel and purchased power plus natural gas; Ares' and Carlyle's interest, debt and interest income as the company's own lines without its consolidated funds; Blackstone's depreciation as the amortisation of intangibles alone, the one add-back its cash-flow statement prints, and its long-term debt as all its loans payable; Incyte's debt as none, its finance leases left out; and two "not printed" of Rocket Lab's 2020.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -748,6 +846,19 @@ Since 2026-12-20, what the reading of `sweep-high-16k` against the pages and ADR
 | 5 | For the run `sweep-high-16k` every "not printed" and "right as loaded" was read against the page, and holds. One amount differs, by 0.2%. The other runs were not read |
 | 10, new | **A gate that could not be worked out because a company prints no interest line can be now** (ADR 0076): 91 of 91 with that run's rows. To decide: whether the check asks for the non-operating line where it is absent, and whether the scorecard applies the leverage rule of the same gate |
 
+Since 2026-12-21, what the trial on 30 more companies adds (see "The trial on 30 more companies" above). Nothing was changed for it (ADR 0077):
+
+| # | What changed |
+|---|---|
+| 7 | **A second company**: Darden's gross profit leaves restaurant labor out, as AT&T's cost of revenue left a line out. The check raised Darden's figure, and the agent's row followed the company's tags. To decide: a check of a cost row against the statement's cost lines, or words of the prompt |
+| 8 | 365 more amounts were read in the pages (`docs/readings/poc-sample-30.csv`), 353 of them within 5% of the run. To decide: whether they join the key, which then reaches 37 companies |
+| 11, new | **No debt keeps the leverage gate open.** A company with no borrowings has its debt answered "not printed", rightly, and the scorecard takes that as missing: 18 gates of five companies. To decide: whether a figure answered "not printed" counts as zero where the gate reads it, for debt at least |
+| 12, new | **A company's first years.** Rocket Lab's fiscal 2020 is its SPAC's five months, read from a 10-K filed under Rocket Lab's number; Toast and Reddit are asked for a balance a year before their first balance sheet. Ten cases cannot be settled. To decide: whether the load leaves a predecessor's report out, and whether the check asks for a balance on a day no balance sheet shows |
+| 13, new | **Banks and asset managers print no gross profit and no current assets**: 15 gates of Northern Trust, Ares, Blackstone and Carlyle can never be worked out. ADR 0039 keeps custody banks and asset managers in the universe. To decide: whether the screen reads them another way, or leaves them out |
+| 14, new | **An operating profit missing with nothing raised.** Chevron (8 gates) prints no operating line and no interest income line, and Ares (3 gates) has no interest income for the newest period after its rows; no problem is raised, because EBIT is worked out and not read. To decide: whether the check raises a gate's input that is absent where its parts are |
+| 15, new | **Net interest where the statement prints gross interest.** Rockwell's and Duke's rows give a net interest figure the meaning rules out. No gate changes, because the gates read interest expense first. To decide: the prompt's words, or a check that the net line is on the statement |
+| 16, new | **Interest on finance leases.** The readers differed on whether interest expense holds it; the sample left it out, as every debt total does. To decide: the meaning of interest expense |
+
 ## Where everything is
 
 | What | Where |
@@ -761,3 +872,5 @@ Since 2026-12-20, what the reading of `sweep-high-16k` against the pages and ADR
 | The run of 2026-12-19, on Claude Haiku 5.5 | `claude-haiku-5-5-mapping2` |
 | The runs of 2026-12-20, on Claude Haiku 5.5 | `claude-haiku-5-5-left-out`, and `claude-haiku-5-5-left-out-att`, AT&T's cases only |
 | The runs of 2026-12-20 on effort and the cap of a reply, on Claude Haiku 5.5 | `sweep-low-a` to `-c`, `sweep-medium-a` to `-c`, `sweep-high-a` to `-c`, `sweep-xhigh-a` and `-b`, all under a cap of 64,000 tokens, and `sweep-high-16k`, high effort under the cap of 16,000 |
+| The run of 2026-12-20 and 2026-12-21 on the 37 companies, at the defaults | `wider-37` |
+| The sample of the 30 companies read in the pages | `docs/readings/poc-sample-30.csv` |

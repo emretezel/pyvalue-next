@@ -60,4 +60,4 @@ A source is good enough when a turn no longer changes the shortlist. Then the lo
 
 ## What is built today
 
-Load, check, agent and check again, on the proof of concept's seven companies (`docs/poc-agent.md`). Since 2026-12-20 the loop is at its second size: 30 more US companies, drawn and not picked, with a sample of their figures read against the pages (ADR 0077). The metrics, the screen, the sampling by the screen and the diff of a turn are not built.
+Load, check, agent and check again, on the proof of concept's seven companies (`docs/poc-agent.md`). Since 2026-12-20 the loop is at its second size: 30 more US companies, drawn and not picked, with a sample of their figures read against the pages (ADR 0077). Its first turn ended on 2026-12-21 with 318 of the 30 companies' 390 gates and 353 of 365 sampled amounts within 5%; the sample was drawn and marked by one-off scripts. The metrics, the screen, the sampling by the screen and the diff of a turn are not built.
