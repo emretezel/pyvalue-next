@@ -829,6 +829,53 @@ The eight still open:
 - Gates 12 and 14 of Ares, Blackstone and Carlyle: none prints current assets, so owner earnings cannot be worked out.
 - Ares's leverage gate: its quarterly reports do not print depreciation and amortisation.
 
+## Working capital added from the cash-flow statement: 2026-12-21 and 2026-12-22
+
+ADR 0085 gives owner earnings a 45th figure, working capital added: the change the cash-flow statement prints for the operating assets and liabilities, positive where the business tied money up. Gates 12 and 14 read it in place of current assets, current liabilities and the cash taken out of them. Migration 0005 lets `statement_figure` hold it, and only the trial's mapping reads it. The agent's prompt gives its meaning, with its sign (version 10).
+
+**The census.** A one-off script read every saved 10-K and 10-Q of the 407 US companies (the pool of ADR 0077 with the asset managers back) and took the `IncreaseDecrease…` lines that each report's own sum of operating cash flow adds:
+
+| | |
+|---|---|
+| Reports | 16,806 |
+| Reports with such lines | 16,481 (98%) |
+| Reports that tag the total, `IncreaseDecreaseInOperatingCapital` | 1,266 |
+| Lines | 101,682; 7,956 of them (7.8%) a company's own tag, which only the agent can read |
+| Standard tags | 154; a tag is summed with the same sign in more than 99% of the reports that use it |
+| Lines that sit under another such line | 1,449; 1,413 of them under the total, which the mapping reads first |
+
+**The rows.** The total first; otherwise 133 lines, every standard tag found less 20 that the meaning leaves out. Each line is signed the opposite of its weight in the report's own sum, and 62 of them are taken away. The 20 left out are non-cash items (deferred income taxes, equity funds used during construction), restricted cash and investments, investments and trading, lending and borrowing, and a broker's receivables and payables. The plan's rule was tags found at two companies or more. The sample below showed that a tag found at one company is as often a real line, so every standard tag found is read, as the author's rule of 2026-12-19 asks.
+
+**The sample against the pages.** The newest fiscal year of six companies, read in the yearly report's cash-flow statement:
+
+| Company | Page (millions) | The load | |
+|---|---|---|---|
+| Apple, fiscal 2026 | 14,858 | 14,858 | Right |
+| Blackstone, 2025 | 1,668.5 | 1,668.5 | Right. The funds' buying and selling of investments in the same section is tagged otherwise, and stays out |
+| Costco, fiscal 2026 | −2,320 | −2,320 | Right, once the deferred-tax tag was out. With it the load had −2,626: Costco prints deferred income taxes among its adjustments, under an `IncreaseDecrease` tag |
+| Carlyle, 2025 | −248.9 | −259.0 | 4.1% off: its lease line is its own tag |
+| Lennox, 2025 | 212.2 | 224.3 | 5.7% off: its line "Leases, net" is its own tag. Nothing raises it |
+| Ares, 2025 | −142.9 | None | Every line of its own is its own tag. The load first read a note's tag for equity securities, +258.1; the check raises it as read off the statement, and the tag is now left out |
+
+**The trial.** A run of the agent, `wc-added`, was seeded with the newest rows of Lennox and Ares and asked their two new cases. It cost USD 0.11, and the ledger stands at USD 10.58. Lennox's 2018 is read from the lines of its cash-flow statement, by a row the agent wrote. Ares's case was cut off at the 16,000 tokens of a reply, and is not settled. With each company's newest rows:
+
+| | Gates that can be worked out |
+|---|---|
+| The 36 | 435 of 468, where 431 could |
+| The 33 that are not young | 425 of 429, where 421 could |
+
+Gates 12 and 14 of Blackstone and Carlyle can be worked out, and the owner-earnings gate of Ares and two of its others are still open. West Pharmaceutical's debt service is open as before.
+
+**Every US company without the agent.**
+
+| | Before | After |
+|---|---|---|
+| Gates of the 402 | 3,227 of 5,226 | 3,217 |
+| Cases of the 402 | 1,671 | 1,670 |
+| Gates 12 and 14 of the 359 that are not young | 287 | 277: 9 won (current assets and cash no longer read), 19 lost |
+
+The 19 gates lost are each a question for the agent: working capital read from a note, absent, or without its trailing twelve months, at 29 companies in all.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -1044,6 +1091,14 @@ Since 2026-12-21, what ADR 0084 adds (see "Asset managers come back" above):
 | 13 | **Decided: asset managers come back**, except those that carry a life insurer (Apollo, KKR, Ameriprise, M&G). Ares, Blackstone and Carlyle rejoin the trial (36 companies). Custody banks, investment banks and brokers stay out |
 | 21, new | **Working capital where no split is printed.** Asset managers, home builders (Lennar, NVR, PulteGroup), Berkshire Hathaway and Tradeweb print no current assets, so gates 12 and 14 cannot be worked out for them: 6 gates of the trial. To decide: how owner earnings treat a balance sheet without the split |
 
+Since 2026-12-21, what ADR 0085 adds (see "Working capital added from the cash-flow statement" above):
+
+| # | What changed |
+|---|---|
+| 21 | **Decided and built: owner earnings read working capital added from the cash-flow statement** (ADR 0085). A balance sheet without the split no longer leaves gates 12 and 14 open, and no gate reads current assets, current liabilities or the short-term debt their definition named |
+| 22, new | **A line of the working-capital section that the reading leaves out is raised by nothing.** Lennox's "Leases, net" and Carlyle's lease line are each the company's own tag: 5.7% and 4.1% off. To decide: whether the check compares the figure with the lines the report's own sum of operating cash flow adds, as the census did |
+| 23, new | **Ares's working capital is not settled**: its own lines are all its own tags, and the agent's reply was cut off at 16,000 tokens |
+
 ## Where everything is
 
 | What | Where |
@@ -1062,3 +1117,5 @@ Since 2026-12-21, what ADR 0084 adds (see "Asset managers come back" above):
 | The runs of 2026-12-21 under the meaning of cost of revenue of ADR 0078 | `cost-meaning-a` (the seven and ten of the 30), `cost-meaning-b`, `cost-meaning-c` (Darden and Duke Energy) |
 | The runs of 2026-12-21 under the check for the line EBIT lacks (ADR 0081) | `ebit-line` (Chevron and Ares), `ebit-line-b` (Chevron) , and with the parts shown for ten years `parts-ten-years` (Chevron and the seven) |
 | The plain load and check on the 402 US companies, without the agent (2026-12-21) | `data/poc/all-us-plain/companies.csv`, `scorecard.csv`, `problems.csv`, made by a one-off script |
+| The same after ADR 0085, on the 407 (2026-12-22) | `data/poc/all-us-plain-adr-0085/` |
+| The run of 2026-12-22 on the new working-capital cases of Lennox and Ares | `wc-added` |
