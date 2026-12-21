@@ -731,6 +731,19 @@ Before 2021 Duke tags the cost of natural gas only as a part of the line whose w
 | Ares | 5 gates where it had 7: its interest-expense rows begin in 2023, where those of `wider-37` also read 2018 and 2019, so those two years have no interest expense and no operating profit | Not a figure the meaning touches: two runs answer the same case differently |
 | Rocket Lab | Three cases "cannot tell", as before | |
 
+## The line EBIT lacks: 2026-12-21
+
+Chevron had 8 of 13 gates open, every one that reads operating profit. It prints no operating line, so operating profit is EBIT, and EBIT lacked interest income: Chevron books it inside "Other income (loss)" and prints it only in its segment note, tagged `InvestmentIncomeInterest` for a part of the company. Since ADR 0081 the check raises the line EBIT lacks where neither the operating line nor EBIT has an amount. Without the agent it changes the problems of Chevron and Ares alone; every figure and every gate of the 37 is as before.
+
+Two runs at the defaults, USD 0.44: `ebit-line` on Chevron and Ares, and `ebit-line-b` on Chevron again.
+
+| Company | What the run gave | Against the page |
+|---|---|---|
+| Ares | Interest income for the twelve months to 2026-09-30 read by its own line for a part, 31.1 million; operating profit there; 8 gates where it had 7 (debt service) | 31.1, as the sample read it. Leverage and price now stop at depreciation for the twelve months, which its quarterly reports do not print |
+| Chevron | Interest income **not settled in both runs**: each used its 16 requests on the pages and answered nothing; 5 gates, as before | The 10-Ks print it every year: 58, 60, 137, 181, 52, 36, 261, 491, 296, 257 for 2016–2025, and the 10-Qs give 278 for the twelve months |
+
+**Why Chevron was not settled.** Chevron tags interest income for one part of the company in every year, but not the same part: as a reconciling item from 2016 to 2023, and for the segment "All Other" from 2022. The agent's history tool shows a tag's parts for the four newest fiscal years only (`PART_YEARS` in `poc/agent/views.py`). It saw both parts, the older one with 261 and 491 for 2022 and 2023 and nothing before, and searched the pages for the years it could not see. Tried in memory, a row of each part for its own years gives every amount above to the unit, EBIT of 20,703 for 2025, and 13 of 13 gates with no problem left.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -917,6 +930,13 @@ Since 2026-12-21, what the author decided on debt (ADR 0079):
 | 15, new | **Net interest where the statement prints gross interest.** Rockwell's and Duke's rows give a net interest figure the meaning rules out. No gate changes, because the gates read interest expense first. To decide: the prompt's words, or a check that the net line is on the statement |
 | 16, new | **Interest on finance leases.** The readers differed on whether interest expense holds it; the sample left it out, as every debt total does. To decide: the meaning of interest expense |
 
+Since 2026-12-21, what the check for the line EBIT lacks adds (see "The line EBIT lacks" above, ADR 0081):
+
+| # | What changed |
+|---|---|
+| 14 | **Decided and built: the check asks for the line EBIT lacks.** Ares' interest income for the newest period is right, and its operating profit is there. Chevron's case is raised and not settled, twice: see 19 |
+| 19, new | **The history tool shows a tag's parts for four years only.** A company that tags a line for one part in its newer years and for another in its older ones, as Chevron its interest income, is answered for none of them: the agent looks for the older years in the pages until its requests run out. To decide: whether the tool shows the ten years the screen reads |
+
 ## Where everything is
 
 | What | Where |
@@ -933,3 +953,4 @@ Since 2026-12-21, what the author decided on debt (ADR 0079):
 | The run of 2026-12-20 and 2026-12-21 on the 37 companies, at the defaults | `wider-37` |
 | The sample of the 30 companies read in the pages | `docs/readings/poc-sample-30.csv` |
 | The runs of 2026-12-21 under the meaning of cost of revenue of ADR 0078 | `cost-meaning-a` (the seven and ten of the 30), `cost-meaning-b`, `cost-meaning-c` (Darden and Duke Energy) |
+| The runs of 2026-12-21 under the check for the line EBIT lacks (ADR 0081) | `ebit-line` (Chevron and Ares), `ebit-line-b` (Chevron) |
