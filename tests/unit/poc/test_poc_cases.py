@@ -304,3 +304,45 @@ def test_another_input_answered_not_printed_stays_absent(
 
     assert not states["gross_margin"].ready
     assert states["gross_margin"].why == "no gross profit for the newest period"
+
+
+# --- interest where debt is answered not printed (ADR 0080) ----------------------
+
+
+def _debt_service(filings: CompanyFilings, mapping: PlainMapping, rows: Sequence[AgentRow]) -> str:
+    """The debt-service gate's reason it cannot be worked out, or nothing where it can."""
+    loaded = load(filings, mapping, rows)
+    states = scorecard(loaded, check(filings, loaded, mapping, rows), rows)
+    state = {state.gate.key: state for state in states}["debt_service"]
+    assert state.ready == (state.why == "")
+    return state.why
+
+
+def test_interest_is_zero_where_the_agent_answered_no_debt_is_printed(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """F5: no debt, no interest line, and a non-operating line the mapping does not read."""
+    filings = poc_filings(poc_year(2025, {_OPERATING: _PROFIT}))
+    no_interest_line = [_NO_INTEREST_LINE]
+
+    # Not printed, with nothing to fall back on: the gate stays open, as before.
+    assert _debt_service(filings, poc_mapping, no_interest_line) == (
+        "no interest expense for the newest period"
+    )
+    # With no debt printed either, the company pays no interest.
+    no_debt = [*no_interest_line, AgentRow(Figure.TOTAL_DEBT, RowKind.NOT_PRINTED)]
+    assert _debt_service(filings, poc_mapping, no_debt) == ""
+
+
+def test_a_company_without_debt_that_prints_an_interest_line_is_read_as_printed(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """The rule fills in only where nothing serves: the printed interest stays the interest."""
+    filings = poc_filings(poc_year(2025, {_OPERATING: _PROFIT, _INTEREST: (2, 4, 6, 8)}))
+    rows = [AgentRow(Figure.TOTAL_DEBT, RowKind.NOT_PRINTED)]
+    loaded = load(filings, poc_mapping, rows)
+
+    assert _debt_service(filings, poc_mapping, rows) == ""
+    interest = loaded.trailing(Figure.INTEREST_EXPENSE)
+    assert interest is not None
+    assert interest.value == 8_000_000

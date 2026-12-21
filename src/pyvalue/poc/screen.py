@@ -35,17 +35,18 @@ class Need:
             input means, so the check goes on asking for one of ``any_of``,
             and a gate reads a last resort only once that question is
             settled. Most inputs have none.
-        zero_where_not_printed: Whether the input is zero for a period where
-            the agent has answered that the company prints no such line
-            (ADR 0079). Only debt: a company without borrowings prints no
-            debt line, and has none. For any other input "not printed" means
-            the measure does not apply, and the input stays absent.
+        zero_where_not_printed: The figures whose answer "not printed" makes
+            the input zero for a period where nothing serves it: a company
+            without borrowings prints no debt line, and has no debt (ADR
+            0079) and no interest (ADR 0080). Only debt and interest name
+            one, the debt total. For any other input "not printed" means the
+            measure does not apply, and the input stays absent.
     """
 
     name: str
     any_of: tuple[Figure, ...]
     last_resort: tuple[Figure, ...] = ()
-    zero_where_not_printed: bool = False
+    zero_where_not_printed: tuple[Figure, ...] = ()
 
     @property
     def served_by(self) -> tuple[Figure, ...]:
@@ -88,7 +89,7 @@ _INCOME_TAX = Need("income tax", (Figure.INCOME_TAX,))
 _PRETAX_INCOME = Need("pretax income", (Figure.PRETAX_INCOME,))
 # A company that prints no debt line has none: debt answered "not printed" is
 # zero for the screen (ADR 0079).
-_DEBT = Need("debt", (Figure.TOTAL_DEBT,), zero_where_not_printed=True)
+_DEBT = Need("debt", (Figure.TOTAL_DEBT,), zero_where_not_printed=(Figure.TOTAL_DEBT,))
 _EQUITY = Need("equity", (Figure.TOTAL_EQUITY, Figure.EQUITY))
 _CASH = Need("cash", (Figure.CASH,))
 _REVENUE = Need("revenue", (Figure.REVENUE,))
@@ -98,11 +99,13 @@ _NET_INCOME = Need("net income", (Figure.NET_INCOME, Figure.NET_INCOME_TO_PARENT
 _DEPRECIATION = Need("depreciation and amortisation", (Figure.DEPRECIATION_AMORTIZATION,))
 # Where a company prints no interest line at all, the debt-service gate reads
 # the one net line it prints between its operating line and pretax income,
-# with the reverse sign: a wider line, read last (ADR 0076).
+# with the reverse sign: a wider line, read last (ADR 0076). Where none of
+# them serves and the company has no debt, it pays no interest (ADR 0080).
 _INTEREST = Need(
     "interest expense",
     (Figure.INTEREST_EXPENSE, Figure.NET_INTEREST_EXPENSE),
     last_resort=(Figure.NONOPERATING_INCOME,),
+    zero_where_not_printed=(Figure.TOTAL_DEBT,),
 )
 _CAPITAL_EXPENDITURE = Need("capital expenditure", (Figure.CAPITAL_EXPENDITURE,))
 _CURRENT_ASSETS = Need("current assets", (Figure.CURRENT_ASSETS,))

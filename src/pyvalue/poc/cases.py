@@ -102,8 +102,8 @@ class GateState:
         ready: Whether every input is there for every period the gate reads,
             and none of them has a problem the agent is asked about. An
             input is there on a figure of its last resort too (ADR 0076),
-            and debt the agent has answered is not printed is there as zero
-            (ADR 0079).
+            and debt and interest are there as zero where the agent has
+            answered that the company prints no debt (ADR 0079, ADR 0080).
         why: Where it is not ready, the first reason; empty where it is.
     """
 
@@ -130,14 +130,12 @@ def _falls_back(need: Need, gate: Gate, loaded: Loaded, years: Sequence[Year]) -
 def _zero(need: Need, day: date | None, rows: Sequence[AgentRow]) -> bool:
     """Say whether an input with no amount is zero for a period, on the agent's answer.
 
-    It is where the input is debt and the agent has answered that the
-    company prints no debt total for the period that ends on the day: a
-    company without borrowings has none (ADR 0079).
+    It is where the agent has answered that the company prints no debt total
+    for the period that ends on the day, and the input is debt (ADR 0079) or
+    interest (ADR 0080): a company without borrowings has neither.
     """
-    return (
-        need.zero_where_not_printed
-        and day is not None
-        and says(rows, need.any_of[0], day, RowKind.NOT_PRINTED)
+    return day is not None and any(
+        says(rows, figure, day, RowKind.NOT_PRINTED) for figure in need.zero_where_not_printed
     )
 
 
@@ -184,8 +182,8 @@ def scorecard(
     Args:
         loaded: The company's figures.
         problems: What the check found.
-        rows: The agent's rows for the company: a debt answered not printed
-            is zero (ADR 0079).
+        rows: The agent's rows for the company: where debt is answered not
+            printed, debt and interest are zero (ADR 0079, ADR 0080).
     """
     states: list[GateState] = []
     for gate in GATES:
