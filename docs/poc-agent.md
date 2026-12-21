@@ -758,6 +758,52 @@ The trial's 33 companies, each with the rows of the newest run that worked it (`
 | Without Toast, Reddit and Rocket Lab, which have fewer closed years than the gates read | 389 of 390 |
 | The one still open | West Pharmaceutical's debt service: its interest expense is net of capitalized interest, so a fourth quarter is negative and the twelve months have no amount |
 
+## Every US company without the agent, and the companies that sell nothing at a cost: 2026-12-21
+
+The flywheel's next size is every US company (`docs/flywheel.md`). Before any money is spent on the agent, the plain load and the check, with the code of ADR 0081 and no rows of the agent, were run on the 402 US companies of the universe that file a 10-K under one SEC number: the pool of ADR 0077, the trial's 33 included. A one-off script ran them four at a time, in 331 seconds, and none failed. Its files are under `data/poc/all-us-plain/` (`companies.csv`, `scorecard.csv`, `problems.csv`); no command writes them. The reports of companies outside the trial are those of the last full download.
+
+| | The 402 |
+|---|---|
+| Reports read | 16,620 |
+| Companies with fewer than ten closed fiscal years | 43 |
+| Gates that can be worked out | 3,227 of 5,226 |
+| Companies with every gate | 50 |
+| Cases for the agent | 1,671; 1,553 of them at the 369 companies outside the trial |
+| Problems asked | `off_statement` 4,858, `absent` 2,008, `comes_and_goes` 1,516, `no_trailing_twelve_months` 297, `does_not_add_up` 58, `impossible` 34, `far_off` 25, `line_left_out` 8 |
+
+At `wider-37`'s rates, the 1,553 cases would cost about USD 15 and take about 14 hours one case after another.
+
+**Every open gate is asked about.** No gate is open with nothing raised: since ADR 0081 a gate's missing input is always a question for the agent. So this run cannot show what stays open after the agent. The open gates of the 359 companies that are not young, by the first reason each gives:
+
+| Reason | Gates | Companies | Seen in the 30? |
+|---|---|---|---|
+| A figure read from a note, not its statement | 779 | 226 | Yes; the agent settled them |
+| No gross profit | 188 | 99 | Seldom: Darden and Duke (ADR 0078) |
+| No operating profit | 165 | 25 | Yes: Chevron (ADR 0081) |
+| No debt | 140 | 45 | Yes (ADR 0079) |
+| Other doubts: `no_trailing_twelve_months`, `absent`, `far_off`, `does_not_add_up`, `impossible`, `line_left_out` | 190 | | Yes |
+| Other missing inputs: depreciation, capital expenditure, interest, pretax income and others | 93 | | Yes |
+
+**The 99 companies without gross profit** are 28% of those that are not young:
+
+| Group | Companies | Examples |
+|---|---|---|
+| Utilities | 17 | Southern, Exelon, PG&E |
+| Telecom and media | 12 | Verizon, Comcast, Netflix, Disney |
+| Transport | 12 | Union Pacific, UPS, Delta |
+| Fee businesses | 14 | Visa, Mastercard, CME, ICE, Moody's, Marsh, Gallagher, Brown & Brown, PayPal, Fiserv, Corpay; and Paychex, TransUnion and Berkshire, which were counted here at first and are not fee businesses |
+| Oil and gas | 9 | ExxonMobil, EOG, Halliburton |
+| Hotels and restaurants | 7 | Marriott, McDonald's, Starbucks |
+| Health | 3 | HCA, Elevance, Humana |
+| Others | 25 | Oracle, Thermo Fisher, RTX, Deere |
+
+Most print their costs one by one, and the meaning of cost of revenue (ADR 0078) gives them a gross margin. A fee business sells nothing at a cost. Visa, Mastercard, Marsh and Brown & Brown have 11 of their 13 gates before the agent, and the two left are the gross-margin gates. The author first asked to leave such businesses out, like the financials of ADR 0082, and withdrew it before anything was changed: "we should not exclude them, they are geniuenly making profit, we should decide how to calculate for such companies". ADR 0083 decides it. Where the agent has answered that a company prints no gross profit, gates 3 and 4 read its operating margin, against the same 35% and 7 points. With the trial's newest rows the 33 keep 399 of 429 gates, and the 30 that are not young keep 389 of 390. With `wider-37`'s answers, the four financials that left gain seven of their eight gross-margin gates. Ares's gate 3 needs the newest period's operating profit, which only the later run `ebit-line` gave.
+
+**Two groups that are the author's, not the agent's:**
+
+- **Companies with a financing arm**: Caterpillar, Deere, PACCAR, Textron, Ford and GM. They show as no debt or no operating profit, and what debt and interest mean for them is finding 6.
+- **Old businesses counted as young.** About 15 of the 43 with fewer than ten closed years are spin-offs or companies under a new SEC number: GE Vernova, GE HealthCare, Kenvue, Veralto, Carrier, Otis, Corteva, Dow, Constellation Energy, FedEx Freight, Qnity, Marvell, Texas Pacific Land, Ferguson and Atlassian.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -958,6 +1004,14 @@ Since 2026-12-21, what the author decided on financial companies (ADR 0082):
 |---|---|
 | 13 | **Decided: custody banks, investment banks, brokers and asset managers leave the universe**, and Northern Trust, Ares, Blackstone and Carlyle leave the trial, which goes on with 33 companies. A screen of their own may come later. Of the 30 companies that are not young, 389 of 390 gates can be worked out; the one open is West Pharmaceutical's debt service |
 
+Since 2026-12-21, what the plain load and check on every US company and ADR 0083 add (see "Every US company without the agent" above):
+
+| # | What changed |
+|---|---|
+| 13 | **Decided: a company that sells nothing at a cost stays, and gates 3 and 4 read its operating margin** where the agent has answered that it prints no gross profit, against the same limits (ADR 0083). Exchanges and financial data, payment processors and insurance brokers stay in the universe, as ADR 0082 has them |
+| 6 | **The financing arms are six companies**: Caterpillar, Deere, PACCAR, Textron, Ford and GM. Still open: what debt and interest mean for them |
+| 20, new | **Old businesses counted as young.** About 15 of the 43 US companies with fewer than ten closed fiscal years are spin-offs or re-registered companies, not young businesses. To decide: whether the screen reads them as young, or reads their history another way |
+
 ## Where everything is
 
 | What | Where |
@@ -975,3 +1029,4 @@ Since 2026-12-21, what the author decided on financial companies (ADR 0082):
 | The sample of the 30 companies read in the pages | `docs/readings/poc-sample-30.csv` |
 | The runs of 2026-12-21 under the meaning of cost of revenue of ADR 0078 | `cost-meaning-a` (the seven and ten of the 30), `cost-meaning-b`, `cost-meaning-c` (Darden and Duke Energy) |
 | The runs of 2026-12-21 under the check for the line EBIT lacks (ADR 0081) | `ebit-line` (Chevron and Ares), `ebit-line-b` (Chevron) , and with the parts shown for ten years `parts-ten-years` (Chevron and the seven) |
+| The plain load and check on the 402 US companies, without the agent (2026-12-21) | `data/poc/all-us-plain/companies.csv`, `scorecard.csv`, `problems.csv`, made by a one-off script |
