@@ -104,6 +104,9 @@ class GateState:
             input is there on a figure of its last resort too (ADR 0076),
             and debt and interest are there as zero where the agent has
             answered that the company prints no debt (ADR 0079, ADR 0080).
+            Where it has answered that the company prints no gross profit,
+            the gross-margin gates read operating profit in its place (ADR
+            0083).
         why: Where it is not ready, the first reason; empty where it is.
     """
 
@@ -139,6 +142,40 @@ def _zero(need: Need, day: date | None, rows: Sequence[AgentRow]) -> bool:
     )
 
 
+def _in_place(
+    need: Need, gate: Gate, loaded: Loaded, years: Sequence[Year], rows: Sequence[AgentRow]
+) -> Need | None:
+    """Return the input a gate reads in place of another, where it does (ADR 0083).
+
+    A gate reads operating profit in place of gross profit where the agent
+    has answered that the company prints no gross profit, and gross profit
+    has no amount, for every period the gate reads. Where that holds for
+    some periods only, the gate reads gross profit as before: a gross margin
+    in some years and an operating margin in others would make a spread of
+    two measures.
+    """
+    stand_in = need.in_place_where_not_printed
+    if stand_in is None:
+        return None
+    # The periods the gate reads: its fiscal years, and the newest period
+    # where it reads the trailing twelve months, each with what the input
+    # has for it.
+    periods: list[tuple[date | None, bool]] = [
+        (year.last_day, all(loaded.in_year(figure, year) is None for figure in need.served_by))
+        for year in years
+    ]
+    if gate.trailing:
+        newest = loaded.balance_day if need.is_balance else loaded.as_of
+        periods.append((newest, all(loaded.trailing(figure) is None for figure in need.served_by)))
+    answered = bool(periods) and all(
+        day is not None
+        and missing
+        and any(says(rows, figure, day, RowKind.NOT_PRINTED) for figure in need.any_of)
+        for day, missing in periods
+    )
+    return stand_in if answered else None
+
+
 def _not_ready(
     gate: Gate, loaded: Loaded, problems: Sequence[Problem], rows: Sequence[AgentRow]
 ) -> str:
@@ -148,19 +185,24 @@ def _not_ready(
         return f"{len(closed)} closed fiscal years where {gate.fiscal_years} are read"
     years = closed[len(closed) - gate.fiscal_years :] if gate.fiscal_years else ()
     doubted = {problem.figure: problem for problem in problems if problem.asked}
-    for need in gate.needs:
+    for asked in gate.needs:
+        # Where another input serves in this one's place, the gate reads that
+        # input in every way below, and a reason names both.
+        stand_in = _in_place(asked, gate, loaded, years, rows)
+        need = asked if stand_in is None else stand_in
+        name = asked.name if stand_in is None else f"{stand_in.name} in place of {asked.name}"
         for year in years:
             if all(loaded.in_year(figure, year) is None for figure in need.served_by) and not (
                 _zero(need, year.last_day, rows)
             ):
-                return f"no {need.name} for the fiscal year to {year.last_day}"
+                return f"no {name} for the fiscal year to {year.last_day}"
         newest = loaded.balance_day if need.is_balance else loaded.as_of
         if (
             gate.trailing
             and all(loaded.trailing(figure) is None for figure in need.served_by)
             and not _zero(need, newest, rows)
         ):
-            return f"no {need.name} for the newest period"
+            return f"no {name} for the newest period"
         # A question about a figure the input means is open whatever serves:
         # the check asks for a printed line first. A doubt about the last
         # resort counts only where the gate reads it.
@@ -183,7 +225,9 @@ def scorecard(
         loaded: The company's figures.
         problems: What the check found.
         rows: The agent's rows for the company: where debt is answered not
-            printed, debt and interest are zero (ADR 0079, ADR 0080).
+            printed, debt and interest are zero (ADR 0079, ADR 0080); where
+            gross profit is, the gross-margin gates read operating profit in
+            its place (ADR 0083).
     """
     states: list[GateState] = []
     for gate in GATES:

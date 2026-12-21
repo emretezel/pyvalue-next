@@ -39,14 +39,21 @@ class Need:
             the input zero for a period where nothing serves it: a company
             without borrowings prints no debt line, and has no debt (ADR
             0079) and no interest (ADR 0080). Only debt and interest name
-            one, the debt total. For any other input "not printed" means the
-            measure does not apply, and the input stays absent.
+            one, the debt total.
+        in_place_where_not_printed: The input a gate reads in place of this
+            one where the agent has answered that the company prints this
+            one, and it has no amount, for every period the gate reads.
+            Only gross profit names one, operating profit: a company that
+            sells nothing at a cost is read by its operating margin, against
+            the gates' own limits (ADR 0083). For any other input "not
+            printed" leaves the input absent.
     """
 
     name: str
     any_of: tuple[Figure, ...]
     last_resort: tuple[Figure, ...] = ()
     zero_where_not_printed: tuple[Figure, ...] = ()
+    in_place_where_not_printed: Need | None = None
 
     @property
     def served_by(self) -> tuple[Figure, ...]:
@@ -93,7 +100,15 @@ _DEBT = Need("debt", (Figure.TOTAL_DEBT,), zero_where_not_printed=(Figure.TOTAL_
 _EQUITY = Need("equity", (Figure.TOTAL_EQUITY, Figure.EQUITY))
 _CASH = Need("cash", (Figure.CASH,))
 _REVENUE = Need("revenue", (Figure.REVENUE,))
-_GROSS_PROFIT = Need("gross profit", (Figure.GROSS_PROFIT,))
+# A company that sells nothing at a cost, such as a payment network or an
+# exchange, prints no gross profit, and the agent answers so. Its gross-margin
+# gates then read its operating margin, against the same limits: operating
+# margin is never above gross margin, so the gate is not made easier (ADR
+# 0083). The check asks for operating profit for every period gates 3 and 4
+# read, because other gates read it too; a test holds that.
+_GROSS_PROFIT = Need(
+    "gross profit", (Figure.GROSS_PROFIT,), in_place_where_not_printed=_OPERATING_PROFIT
+)
 _OPERATING_CASH_FLOW = Need("operating cash flow", (Figure.OPERATING_CASH_FLOW,))
 _NET_INCOME = Need("net income", (Figure.NET_INCOME, Figure.NET_INCOME_TO_PARENT))
 _DEPRECIATION = Need("depreciation and amortisation", (Figure.DEPRECIATION_AMORTIZATION,))

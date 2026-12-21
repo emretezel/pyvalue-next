@@ -292,7 +292,11 @@ def test_debt_is_zero_only_for_the_periods_the_answer_holds_for(
 def test_another_input_answered_not_printed_stays_absent(
     poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
 ) -> None:
-    """A company that prints no gross profit has no gross margin: not printed is not zero."""
+    """Gross profit answered not printed is not zero: its gates read operating profit instead.
+
+    This company has no operating profit either, so the gate stays open, and
+    its reason names what it read (ADR 0083).
+    """
     filings = poc_filings(poc_year(2025, {_REVENUE: (100, 200, 300, 400)}))
     rows = [AgentRow(Figure.GROSS_PROFIT, RowKind.NOT_PRINTED)]
     loaded = load(filings, poc_mapping, rows)
@@ -303,7 +307,10 @@ def test_another_input_answered_not_printed_stays_absent(
     }
 
     assert not states["gross_margin"].ready
-    assert states["gross_margin"].why == "no gross profit for the newest period"
+    assert states["gross_margin"].why == (
+        "no operating profit in place of gross profit for the newest period"
+    )
+    assert Figure.GROSS_PROFIT not in loaded.rows
 
 
 # --- interest where debt is answered not printed (ADR 0080) ----------------------
@@ -346,3 +353,89 @@ def test_a_company_without_debt_that_prints_an_interest_line_is_read_as_printed(
     interest = loaded.trailing(Figure.INTEREST_EXPENSE)
     assert interest is not None
     assert interest.value == 8_000_000
+
+
+# --- operating profit in place of a gross profit not printed (ADR 0083) ----------
+
+# The two gates that read gross profit, and nothing else of this section.
+_GROSS_MARGIN_GATES: tuple[str, str] = ("gross_margin", "gross_margin_steadiness")
+
+
+def _fee_business(poc_year: PocYear, poc_filings: PocFilings) -> CompanyFilings:
+    """Alpha as a payment network: ten years of revenue and operating profit, no cost of sales."""
+    return poc_filings(
+        [
+            report
+            for year in range(2016, 2026)
+            for report in poc_year(
+                year, {_REVENUE: (100, 200, 300, 400), _OPERATING: (60, 120, 180, 240)}
+            )
+        ]
+    )
+
+
+def _gross_margin_gates(
+    filings: CompanyFilings,
+    mapping: PlainMapping,
+    rows: Sequence[AgentRow],
+    problems: Sequence[Problem] = (),
+) -> dict[str, str]:
+    """Each gross-margin gate's reason it cannot be worked out, or nothing where it can.
+
+    ``problems`` are added to what the check finds.
+    """
+    loaded = load(filings, mapping, rows)
+    found = [*check(filings, loaded, mapping, rows), *problems]
+    states = {state.gate.key: state for state in scorecard(loaded, found, rows)}
+    for key in _GROSS_MARGIN_GATES:
+        assert states[key].ready == (states[key].why == "")
+    return {key: states[key].why for key in _GROSS_MARGIN_GATES}
+
+
+def test_a_company_that_sells_nothing_at_a_cost_is_read_by_its_operating_margin(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Visa, CME, Marsh: no cost of sales, so no gross profit, and both gates left open."""
+    filings = _fee_business(poc_year, poc_filings)
+
+    # Until the agent has looked, an absent gross profit may be a cost the load did not read.
+    assert _gross_margin_gates(filings, poc_mapping, []) == {
+        "gross_margin": "no gross profit for the newest period",
+        "gross_margin_steadiness": "no gross profit for the fiscal year to 2016-12-31",
+    }
+    # Its answer that none is printed lets both gates read operating profit.
+    answered = [AgentRow(Figure.GROSS_PROFIT, RowKind.NOT_PRINTED)]
+    assert _gross_margin_gates(filings, poc_mapping, answered) == {
+        "gross_margin": "",
+        "gross_margin_steadiness": "",
+    }
+    # The load is unchanged: gross profit still has no amount.
+    assert Figure.GROSS_PROFIT not in load(filings, poc_mapping, answered).rows
+
+
+def test_an_answer_for_some_years_only_keeps_the_steadiness_gate_on_gross_profit(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A spread is never taken over two measures: the answer has to hold for all ten years."""
+    filings = _fee_business(poc_year, poc_filings)
+    since_2021 = [AgentRow(Figure.GROSS_PROFIT, RowKind.NOT_PRINTED, (), date(2021, 1, 1))]
+
+    assert _gross_margin_gates(filings, poc_mapping, since_2021) == {
+        # Gate 3 reads the newest period alone, which the answer holds for.
+        "gross_margin": "",
+        "gross_margin_steadiness": "no gross profit for the fiscal year to 2016-12-31",
+    }
+
+
+def test_a_doubted_operating_profit_keeps_the_gross_margin_gates_open(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """What serves in place of gross profit is read in every way, its doubts included."""
+    filings = _fee_business(poc_year, poc_filings)
+    answered = [AgentRow(Figure.GROSS_PROFIT, RowKind.NOT_PRINTED)]
+    doubt = _problem(Figure.OPERATING_INCOME, ProblemKind.OFF_STATEMENT, 2025)
+
+    assert _gross_margin_gates(filings, poc_mapping, answered, [doubt]) == {
+        "gross_margin": "operating_income is off_statement for the period to 2025-12-31",
+        "gross_margin_steadiness": "operating_income is off_statement for the period to 2025-12-31",
+    }

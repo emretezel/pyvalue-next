@@ -136,7 +136,7 @@ def test_the_document_says_what_the_debt_service_gate_falls_back_on() -> None:
 
 
 def test_debt_and_interest_are_zero_where_the_agent_answered_no_debt_is_printed() -> None:
-    """ADR 0079, ADR 0080: no borrowings, no debt, no interest; elsewhere not printed is absent."""
+    """ADR 0079, ADR 0080: no borrowings, no debt, no interest; no other input is made zero."""
     by_name = {need.name: need for need in needs()}
 
     assert by_name["debt"].zero_where_not_printed == (Figure.TOTAL_DEBT,)
@@ -155,6 +155,49 @@ def test_the_document_says_that_debt_answered_not_printed_is_zero() -> None:
     assert "debt answered" in text.lower()
     assert "ADR 0079" in text
     assert "ADR 0080" in text
+
+
+def test_operating_profit_serves_in_place_of_a_gross_profit_answered_not_printed() -> None:
+    """ADR 0083: a company that sells nothing at a cost is read by its operating margin.
+
+    Gross profit is the one input that names another to serve in its place,
+    and that input is the screen's own operating profit.
+    """
+    by_name = {need.name: need for need in needs()}
+
+    assert by_name["gross profit"].in_place_where_not_printed is by_name["operating profit"]
+    assert [name for name, need in by_name.items() if need.in_place_where_not_printed] == [
+        "gross profit"
+    ]
+
+
+def test_the_check_asks_for_what_serves_in_place_for_every_period_its_gates_read() -> None:
+    """The check asks for an input by the gates that read it, not by the gates it serves.
+
+    Operating profit is asked for because other gates read it. Were they to
+    stop, the gross-margin gates would read an operating profit nobody
+    checked; this says so first.
+    """
+    for gate in GATES:
+        for need in gate.needs:
+            stand_in = need.in_place_where_not_printed
+            if gate.checked and stand_in is not None:
+                assert years_read(stand_in) >= gate.fiscal_years, gate.key
+                assert read_trailing(stand_in) or not gate.trailing, gate.key
+
+
+def test_the_document_says_what_the_gross_margin_gates_read_where_no_gross_profit_is_printed() -> (
+    None
+):
+    """Gates 3 and 4 name operating profit and keep their own limits (ADR 0083)."""
+    rows = _document_rows()
+
+    for key in ("gross_margin", "gross_margin_steadiness"):
+        assert "operating profit" in rows[key][5].lower(), key
+        assert "operating margin" in rows[key][4].lower(), key
+    assert "35%" in rows["gross_margin"][4]
+    assert "7 points" in rows["gross_margin_steadiness"][4]
+    assert "ADR 0083" in _DOCUMENT.read_text(encoding="utf-8")
 
 
 def test_a_balance_is_told_from_a_flow() -> None:
