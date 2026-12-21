@@ -3,7 +3,7 @@
 The fund is fixed by ADR 0039 and the exact filing is pinned here by its SEC
 filing number (ADR 0009). To load newer holdings, change the filing number
 and the date here: the fund moves to its newest filing once a quarter, by the
-steps in ``CLAUDE.md``. To use another fund company, add its funds here and
+steps in ``docs/operations.md``. To use another fund company, add its funds here and
 give the company an adapter.
 
 The module holds definitions and nothing else, and depends on no other

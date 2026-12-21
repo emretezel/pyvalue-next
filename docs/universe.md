@@ -156,7 +156,7 @@ It has a company and a security and no holding line.
 
 ## Age of the data
 
-The holdings are those of 2026-08-31. The fund files four times a year, about eight weeks after the end of February, May, August and November. Its filing of the holdings of 2026-11-30 is expected in late January 2027, and the universe moves to it then, by the steps in `CLAUDE.md`.
+The holdings are those of 2026-08-31. The fund files four times a year, about eight weeks after the end of February, May, August and November. Its filing of the holdings of 2026-11-30 is expected in late January 2027, and the universe moves to it then, by the steps in `docs/operations.md`.
 
 ## Reproducing the numbers
 
