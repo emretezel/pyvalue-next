@@ -1,6 +1,6 @@
 # ADR 0085: Working capital added is read from the cash-flow statement
 
-- Status: Accepted. The author chose it on 2026-12-21, and approved the plan the same day.
+- Status: Accepted. The author chose it on 2026-12-21, and approved the plan the same day. Built on 2026-12-22. Unlike decision 4's "two companies or more", the rows read every standard tag a census of the 407 US companies found, less twenty the figure's meaning leaves out. A sample read against the pages showed that a tag found at one company is as often a real line, and that a deferred-tax tag in Costco's adjustments made its figure wrong (`docs/poc-agent.md`).
 - Date: 2026-12-21
 - Changes how gates 12 and 14 of `docs/qarp-screen.md` read working capital: from the cash-flow statement, no longer from the balance sheet.
 - Adds a 45th figure to ADR 0048's, as ADR 0076 added the 44th.

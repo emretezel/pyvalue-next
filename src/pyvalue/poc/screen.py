@@ -123,8 +123,11 @@ _INTEREST = Need(
     zero_where_not_printed=(Figure.TOTAL_DEBT,),
 )
 _CAPITAL_EXPENDITURE = Need("capital expenditure", (Figure.CAPITAL_EXPENDITURE,))
-_CURRENT_ASSETS = Need("current assets", (Figure.CURRENT_ASSETS,))
-_CURRENT_LIABILITIES = Need("current liabilities", (Figure.CURRENT_LIABILITIES,))
+# The working capital a business had to add, as the cash-flow statement gives
+# its change (ADR 0085). It replaces current assets and current liabilities,
+# which a balance sheet without the split does not print, and which counted a
+# takeover's receivables as money the business had to add.
+_WORKING_CAPITAL = Need("working capital added", (Figure.WORKING_CAPITAL_ADDED,))
 
 # What the return on invested capital reads, in three gates.
 _RETURN_ON_CAPITAL: tuple[Need, ...] = (
@@ -143,9 +146,7 @@ _OWNER_EARNINGS: tuple[Need, ...] = (
     _PRETAX_INCOME,
     _DEPRECIATION,
     _CAPITAL_EXPENDITURE,
-    _CURRENT_ASSETS,
-    _CURRENT_LIABILITIES,
-    _CASH,
+    _WORKING_CAPITAL,
 )
 
 # The 14 gates, in the order of the document.
@@ -163,9 +164,10 @@ GATES: tuple[Gate, ...] = (
     # Read from the share counts, which the trial leaves out.
     Gate("share_count_growth", (), 5, False, checked=False),
     # The price is not designed (ADR 0042); the gate's figures from the
-    # statements are checked. Five years of owner earnings each need the
-    # working capital of three years before, so eight years are read.
-    Gate("reasonable_price", (*_OWNER_EARNINGS, _OPERATING_CASH_FLOW, _DEBT), 8, True),
+    # statements are checked. Five years of owner earnings each subtract the
+    # working capital added of three years, so eight years are read; cash is
+    # read for enterprise value.
+    Gate("reasonable_price", (*_OWNER_EARNINGS, _OPERATING_CASH_FLOW, _DEBT, _CASH), 8, True),
     # A change over five years needs both ends: six years.
     Gate("return_on_added_capital", _RETURN_ON_CAPITAL, 6, False),
     Gate("owner_earnings_growth", _OWNER_EARNINGS, TEN_YEARS, False),

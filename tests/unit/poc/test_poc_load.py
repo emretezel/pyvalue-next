@@ -16,7 +16,7 @@ from hypothesis import strategies as st
 from pyvalue.db import FoundAs
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.load import Negative, load, tagged_amount
-from pyvalue.poc.mapping import PlainMapping, Reading, Term
+from pyvalue.poc.mapping import PlainMapping, Reading, Term, packaged_plain_mapping
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
 from pyvalue.statements.figures import Figure
@@ -782,3 +782,48 @@ def test_a_sum_is_its_statement_lines_or_where_there_are_none_its_note_lines(
 
     counted = on_statement or in_note
     assert amount == (sum(counted.values()) * _M if counted else None)
+
+
+# --- working capital added from the cash-flow statement (ADR 0085) --------------
+
+
+def test_working_capital_added_adds_up_the_lines_by_their_sign_and_makes_quarters(
+    poc_year: PocYear, poc_filings: PocFilings
+) -> None:
+    """Receivables up 8 and payables up 3 in a year: 5 of working capital added.
+
+    Read with the shipped mapping. The cash-flow statement prints the year to
+    date, so the quarters are differences, and the year is their sum.
+    """
+    receivables, payables = (
+        "us-gaap:IncreaseDecreaseInAccountsReceivable",
+        "us-gaap:IncreaseDecreaseInAccountsPayable",
+    )
+    filings = poc_filings(poc_year(2025, {receivables: (2, 4, 6, 8), payables: (1, 2, 2, 3)}))
+    loaded = load(filings, packaged_plain_mapping())
+
+    (year,) = loaded.closed
+    amount = loaded.in_year(Figure.WORKING_CAPITAL_ADDED, year)
+    assert amount is not None
+    assert amount.value == 5 * _M
+    assert [row.value for row in amount.rows] == [1 * _M, 1 * _M, 2 * _M, 1 * _M]
+
+
+def test_working_capital_added_reads_a_stated_total_before_its_lines(
+    poc_year: PocYear, poc_filings: PocFilings
+) -> None:
+    """Where a report tags the total, its lines are not added a second time."""
+    filings = poc_filings(
+        poc_year(
+            2025,
+            {
+                "us-gaap:IncreaseDecreaseInOperatingCapital": (1, 2, 3, 4),
+                "us-gaap:IncreaseDecreaseInAccountsReceivable": (2, 4, 6, 8),
+            },
+        )
+    )
+    loaded = load(filings, packaged_plain_mapping())
+
+    amount = loaded.in_year(Figure.WORKING_CAPITAL_ADDED, loaded.closed[0])
+    assert amount is not None
+    assert amount.value == 4 * _M

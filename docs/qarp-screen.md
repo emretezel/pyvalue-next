@@ -1,6 +1,6 @@
 # The QARP screen in plain words
 
-- Status: written on 2026-12-17 for the proof of concept of ADR 0068. It says what each gate asks, how it is worked out and which figures it reads. The metrics themselves are not built yet; the limits are those of the legacy screen, kept as a reference. Gate 9 got a last reading and a rule for zero on 2026-12-20 (ADR 0076). Gates 3 and 4 read operating margin for a company that sells nothing at a cost since 2026-12-21 (ADR 0083).
+- Status: written on 2026-12-17 for the proof of concept of ADR 0068. It says what each gate asks, how it is worked out and which figures it reads. The metrics themselves are not built yet; the limits are those of the legacy screen, kept as a reference. Gate 9 got a last reading and a rule for zero on 2026-12-20 (ADR 0076). Gates 3 and 4 read operating margin for a company that sells nothing at a cost since 2026-12-21 (ADR 0083), and gates 12 and 14 read working capital added from the cash-flow statement since the same day (ADR 0085).
 - It names no source and no tag. The figures are the names of `docs/metric-inputs.md`, where each has one meaning.
 - The ranking of the companies that pass is left out: it comes after the gates.
 - `src/pyvalue/poc/screen.py` holds the same gates as a table that code reads, and a test holds the two together.
@@ -20,8 +20,8 @@ QARP means quality at a reasonable price. A company passes when it has earned hi
 | Invested capital | The money put into the business by lenders and owners, less the cash lying idle: debt plus equity less cash |
 | Net debt | Debt less cash and short-term investments |
 | Non-operating line | What a company books between its operating line and its pretax income, as the one net line it prints: interest together with gains and losses on investments, currency effects and the like. Positive where it adds to profit |
-| Owner earnings | What the business earns for its owners after keeping itself going: after-tax operating profit, plus depreciation and amortisation, less the spending that only maintains its plant, less the working capital it has to add |
-| Working capital | What is tied up in day-to-day business: current assets without cash, less current liabilities without short-term debt |
+| Owner earnings | What the business earns for its owners after keeping itself going: after-tax operating profit, plus depreciation and amortisation, less the spending that only maintains its plant, less the working capital it had to add |
+| Working capital added | The money a business tied up in its day-to-day operating assets and liabilities in a period, receivables, inventory and payables among them, as the cash-flow statement's changes in operating assets and liabilities give it. Positive where it tied more up, negative where it released some (ADR 0085) |
 | Enterprise value | What the whole business costs: the market value of its shares, plus debt, less cash |
 
 ## The gates
@@ -39,9 +39,9 @@ QARP means quality at a reasonable price. A company passes when it has earned hi
 | 9 | `debt_service` | Can it pay its interest with room to spare? | Operating profit divided by interest expense. A company whose gate 8 is at most 1.5 passes without it. Where the interest read is zero or below, the company has no debt service: it passes, and nothing is divided | At least 6 | Operating profit, interest expense; where a company prints no interest line, the non-operating line | Trailing twelve months |
 | 10 | `no_loss_year` | Does it avoid losses? | Net income of each year | No year below zero | Net income | 10 fiscal years |
 | 11 | `share_count_growth` | Does it keep its share count down? | Yearly growth of the shares outstanding over five years | At most 1% a year | Shares outstanding | 5 years |
-| 12 | `reasonable_price` | Is the price reasonable for what the business earns? | Three yields on enterprise value: the middle value of five years' owner earnings, operating profit, and operating cash flow less capital expenditure | One of: 5%, 6.67%, 5% | Operating profit, income tax, pretax income, depreciation and amortisation, capital expenditure, operating cash flow, current assets, current liabilities, cash, debt; and the price | 8 fiscal years and the trailing twelve months |
+| 12 | `reasonable_price` | Is the price reasonable for what the business earns? | Three yields on enterprise value: the middle value of five years' owner earnings, operating profit, and operating cash flow less capital expenditure | One of: 5%, 6.67%, 5% | Operating profit, income tax, pretax income, depreciation and amortisation, capital expenditure, working capital added, operating cash flow, debt, cash; and the price | 8 fiscal years and the trailing twelve months |
 | 13 | `return_on_added_capital` | Does the money put back into the business earn well too? | The rise in after-tax operating profit over five years divided by the rise in invested capital | At least 12% | As gate 1 | 6 fiscal years |
-| 14 | `owner_earnings_growth` | Do the owner earnings grow? | Yearly growth of owner earnings over ten years, between three-year averages at each end | At least 7% a year | Operating profit, income tax, pretax income, depreciation and amortisation, capital expenditure, current assets, current liabilities, cash | 10 fiscal years |
+| 14 | `owner_earnings_growth` | Do the owner earnings grow? | Yearly growth of owner earnings over ten years, between three-year averages at each end | At least 7% a year | Operating profit, income tax, pretax income, depreciation and amortisation, capital expenditure, working capital added | 10 fiscal years |
 
 ## How the figures are read
 

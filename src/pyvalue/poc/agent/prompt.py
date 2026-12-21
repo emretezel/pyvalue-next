@@ -21,11 +21,11 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "9"
+PROMPT_VERSION: str = "10"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071)
-# and cost of revenue (ADR 0078).
+# and cost of revenue (ADR 0078); working capital added since ADR 0085.
 MEANINGS: Mapping[Figure, str] = {
     Figure.REVENUE: "Sales to customers, after returns and sales taxes.",
     # An economic meaning since ADR 0078: a company that lists its costs one
@@ -93,6 +93,20 @@ MEANINGS: Mapping[Figure, str] = {
         "Cash paid for property, plant and equipment; the combined line where the company "
         "prints it together with intangible assets. Never the purchase of a business. A "
         "positive amount."
+    ),
+    # The 45th figure (ADR 0085). Its sign is the opposite of the one the
+    # cash-flow statement prints, so the meaning says so in plain words, and
+    # names what lies in that section without being the company's own
+    # working capital.
+    Figure.WORKING_CAPITAL_ADDED: (
+        "The money the business tied up in its operating assets and liabilities in the "
+        "period, as the cash-flow statement's changes in operating assets and liabilities give "
+        "it: receivables, inventory, payables, accrued and deferred items. Positive where it "
+        "tied more up, negative where it released some: an increase in receivables adds and "
+        "an increase in payables takes away, the opposite of the sign the cash-flow statement "
+        "prints. The printed total where there is one, otherwise every line of that section. "
+        "Not the buying and selling of consolidated funds' investments, not restricted cash, "
+        "and never a line of investing or financing."
     ),
     Figure.TOTAL_ASSETS: "Total assets.",
     Figure.CURRENT_ASSETS: "Assets due within a year.",

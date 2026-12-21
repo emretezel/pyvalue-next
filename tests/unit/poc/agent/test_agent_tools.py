@@ -703,7 +703,21 @@ def test_cost_of_revenue_is_the_lines_wholly_a_cost_of_what_is_sold() -> None:
     assert "A company's tags do not define it" in meaning
     assert f"- cost_of_revenue: {meaning}" in SYSTEM
     assert "Absent where it prints no cost of sales" not in SYSTEM
-    assert PROMPT_VERSION == "9"
+
+
+def test_working_capital_added_is_told_with_its_sign_and_what_stays_out() -> None:
+    """ADR 0085: the figure's sign is the opposite of the cash-flow statement's.
+
+    An asset manager's operating section also holds its consolidated funds'
+    buying and selling, which is not its own working capital.
+    """
+    meaning = MEANINGS[Figure.WORKING_CAPITAL_ADDED]
+
+    assert "changes in operating assets and liabilities" in meaning
+    assert "an increase in receivables adds and an increase in payables takes away" in meaning
+    assert "consolidated funds' investments" in meaning
+    assert f"- working_capital_added: {meaning}" in SYSTEM
+    assert PROMPT_VERSION == "10"
 
 
 def test_the_system_prompt_says_how_a_row_reads_a_part_of_the_company() -> None:

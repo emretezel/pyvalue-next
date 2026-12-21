@@ -347,6 +347,7 @@ _POC_CASH_FLOW: str = "us-gaap:NetCashProvidedByUsedInOperatingActivities"
 _POC_DEPRECIATION: str = "us-gaap:Depreciation"
 _POC_AMORTIZATION: str = "us-gaap:AmortizationOfIntangibleAssets"
 _POC_CAPEX: str = "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment"
+_POC_WORKING_CAPITAL: str = "us-gaap:IncreaseDecreaseInOperatingCapital"
 _POC_ASSETS: str = "us-gaap:Assets"
 _POC_CURRENT_ASSETS: str = "us-gaap:AssetsCurrent"
 _POC_CASH: str = "us-gaap:CashAndCashEquivalentsAtCarryingValue"
@@ -359,7 +360,7 @@ _POC_CURRENT_LIABILITIES: str = "us-gaap:LiabilitiesCurrent"
 
 # The tags of a made-up report that stand on its cash-flow statement.
 _ON_CASH_FLOW: frozenset[str] = frozenset(
-    {_POC_CASH_FLOW, _POC_DEPRECIATION, _POC_AMORTIZATION, _POC_CAPEX}
+    {_POC_CASH_FLOW, _POC_DEPRECIATION, _POC_AMORTIZATION, _POC_CAPEX, _POC_WORKING_CAPITAL}
 )
 
 # What a report prints: for each period, or day, the amount of each tag in millions.
@@ -398,6 +399,7 @@ def poc_mapping() -> PlainMapping:
             Reading((Term(_POC_DEPRECIATION, 1),)),
         ),
         Figure.CAPITAL_EXPENDITURE: one(_POC_CAPEX),
+        Figure.WORKING_CAPITAL_ADDED: one(_POC_WORKING_CAPITAL),
         Figure.TOTAL_ASSETS: one(_POC_ASSETS),
         Figure.CURRENT_ASSETS: one(_POC_CURRENT_ASSETS),
         Figure.CASH: one(_POC_CASH),

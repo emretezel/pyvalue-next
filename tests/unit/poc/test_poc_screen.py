@@ -200,6 +200,26 @@ def test_the_document_says_what_the_gross_margin_gates_read_where_no_gross_profi
     assert "ADR 0083" in _DOCUMENT.read_text(encoding="utf-8")
 
 
+def test_owner_earnings_read_working_capital_added_and_no_balance_sheet_split() -> None:
+    """ADR 0085: gates 12 and 14 read the cash-flow statement's change, not current items.
+
+    A balance sheet without a split between current and non-current items
+    leaves current assets absent; no gate reads them any more. Gate 12 still
+    reads cash, for enterprise value.
+    """
+    by_key = {gate.key: gate for gate in GATES}
+    read = {figure for need in needs() for figure in need.served_by}
+
+    for key in ("reasonable_price", "owner_earnings_growth"):
+        assert "working capital added" in [need.name for need in by_key[key].needs], key
+    assert "cash" in [need.name for need in by_key["reasonable_price"].needs]
+    assert "cash" not in [need.name for need in by_key["owner_earnings_growth"].needs]
+    assert Figure.WORKING_CAPITAL_ADDED in read
+    assert Figure.CURRENT_ASSETS not in read
+    assert Figure.CURRENT_LIABILITIES not in read
+    assert "ADR 0085" in _DOCUMENT.read_text(encoding="utf-8")
+
+
 def test_a_balance_is_told_from_a_flow() -> None:
     """Cash is the state on a day; revenue is the flow of a period."""
     by_name = {need.name: need for need in needs()}

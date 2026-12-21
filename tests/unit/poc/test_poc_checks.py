@@ -44,6 +44,7 @@ _CASH_FLOW: str = "us-gaap:NetCashProvidedByUsedInOperatingActivities"
 _DEPRECIATION: str = "us-gaap:Depreciation"
 _AMORTIZATION: str = "us-gaap:AmortizationOfIntangibleAssets"
 _CAPEX: str = "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment"
+_WORKING_CAPITAL: str = "us-gaap:IncreaseDecreaseInOperatingCapital"
 _ASSETS: str = "us-gaap:Assets"
 _CURRENT_ASSETS: str = "us-gaap:AssetsCurrent"
 _CASH: str = "us-gaap:CashAndCashEquivalentsAtCarryingValue"
@@ -68,6 +69,7 @@ _FLOWS: Mapping[str, tuple[int, int, int, int]] = {
     _DEPRECIATION: (3, 6, 9, 12),
     _AMORTIZATION: (1, 2, 3, 4),
     _CAPEX: (5, 10, 15, 20),
+    _WORKING_CAPITAL: (2, 4, 6, 8),
 }
 _BALANCE: Mapping[str, tuple[int, int, int, int]] = {
     _ASSETS: (1000,) * 4,

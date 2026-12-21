@@ -108,8 +108,12 @@ def test_the_shipped_mapping_reads_or_works_out_every_input_of_the_screen() -> N
         assert any(figure in mapping or figure in worked_out for figure in need.any_of), need.name
 
 
-def test_the_shipped_mapping_names_standard_tags_and_takes_only_net_interest_away() -> None:
-    """A company's own tag is the agent's; the net-interest lines are income less expense."""
+def test_the_shipped_mapping_names_standard_tags_and_takes_away_where_its_sign_says() -> None:
+    """A company's own tag is the agent's; only two figures take a line away.
+
+    The net-interest lines are income less expense. Working capital added
+    takes away a liability's increase and adds an asset's (ADR 0085).
+    """
     terms = [
         (figure, term)
         for figure, readings in packaged_plain_mapping().items()
@@ -118,8 +122,36 @@ def test_the_shipped_mapping_names_standard_tags_and_takes_only_net_interest_awa
     ]
 
     assert all(term.tag.startswith("us-gaap:") for _, term in terms)
-    assert {figure for figure, term in terms if term.weight < 0} == {Figure.NET_INTEREST_EXPENSE}
+    assert {figure for figure, term in terms if term.weight < 0} == {
+        Figure.NET_INTEREST_EXPENSE,
+        Figure.WORKING_CAPITAL_ADDED,
+    }
     assert all(term.weight < 0 for figure, term in terms if figure is Figure.NET_INTEREST_EXPENSE)
+
+
+def test_working_capital_added_reads_the_total_first_and_then_its_lines_by_their_sign() -> None:
+    """ADR 0085: receivables up 8 and payables up 3 are 5 of working capital added.
+
+    The total is read where a report tags it; otherwise the lines are added
+    up, an asset's increase added and a liability's taken away.
+    """
+    total, lines = packaged_plain_mapping()[Figure.WORKING_CAPITAL_ADDED]
+    weights = {term.tag: term.weight for term in lines.terms}
+
+    assert [term.tag for term in total.terms] == ["us-gaap:IncreaseDecreaseInOperatingCapital"]
+    assert total.terms[0].weight == 1
+    assert lines.at_least == 1
+    assert weights["us-gaap:IncreaseDecreaseInAccountsReceivable"] == 1
+    assert weights["us-gaap:IncreaseDecreaseInInventories"] == 1
+    assert weights["us-gaap:IncreaseDecreaseInAccountsPayable"] == -1
+    assert weights["us-gaap:IncreaseDecreaseInAccruedLiabilities"] == -1
+    assert weights["us-gaap:IncreaseDecreaseInContractWithCustomerLiability"] == -1
+    assert all(tag.startswith("us-gaap:IncreaseDecrease") for tag in weights)
+    assert (
+        8 * weights["us-gaap:IncreaseDecreaseInAccountsReceivable"]
+        + 3 * weights["us-gaap:IncreaseDecreaseInAccountsPayable"]
+        == 5
+    )
 
 
 def test_the_shipped_mapping_holds_the_rows_the_reviewed_one_reads_only_on_a_statement() -> None:
@@ -217,3 +249,34 @@ def test_a_tag_read_for_a_part_is_written_with_the_part() -> None:
     assert Term("us-gaap:CostOfRevenue", 1, "srt:Axis=us-gaap:ProductMember").written == (
         "us-gaap:CostOfRevenue[srt:Axis=us-gaap:ProductMember]"
     )
+
+
+def test_working_capital_added_leaves_out_what_its_meaning_leaves_out() -> None:
+    """ADR 0085: no non-cash item, restricted cash, investment or loan among its lines.
+
+    Costco prints its deferred income taxes among its adjustments and tags them
+    with an `IncreaseDecrease` tag; read as working capital, its fiscal 2026
+    was 306 million too low (2,626 released where the page gives 2,320).
+    """
+    tags = {
+        term.tag
+        for reading in packaged_plain_mapping()[Figure.WORKING_CAPITAL_ADDED]
+        for term in reading.terms
+    }
+    left_out = (
+        "DeferredIncomeTaxes",
+        "AllowanceForEquityFundsUsedDuringConstruction",
+        "RestrictedCash",
+        "Securities",
+        "FinancialInstrumentsUsedInOperatingActivities",
+        "LoansHeldForSale",
+        "FinanceReceivables",
+        "LeasingReceivables",
+        "BrokerDealers",
+        "RepurchaseAgreements",
+        "NotesPayable",
+        "BookOverdrafts",
+    )
+
+    assert [tag for tag in tags if any(word in tag for word in left_out)] == []
+    assert len(tags) == 134

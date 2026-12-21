@@ -439,3 +439,66 @@ def test_a_doubted_operating_profit_keeps_the_gross_margin_gates_open(
         "gross_margin": "operating_income is off_statement for the period to 2025-12-31",
         "gross_margin_steadiness": "operating_income is off_statement for the period to 2025-12-31",
     }
+
+
+# --- working capital added from the cash-flow statement (ADR 0085) --------------
+
+_WORKING_CAPITAL: str = "us-gaap:IncreaseDecreaseInOperatingCapital"
+_OWNER_EARNINGS_GATES: tuple[str, str] = ("reasonable_price", "owner_earnings_growth")
+
+# Everything else gates 12 and 14 read, by year to date, and on the balance
+# sheet cash and debt alone: no current assets, no current liabilities.
+_OWNER_EARNINGS_FLOWS: dict[str, tuple[int, int, int, int]] = {
+    _REVENUE: (100, 200, 300, 400),
+    _OPERATING: _PROFIT,
+    "us-gaap:PretaxIncome": (18, 36, 54, 72),
+    "us-gaap:IncomeTaxExpenseBenefit": (4, 8, 12, 16),
+    _CASH_FLOW: (15, 30, 45, 60),
+    _DEPRECIATION: (3, 6, 9, 12),
+    _AMORTIZATION: (1, 2, 3, 4),
+    "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment": (5, 10, 15, 20),
+}
+_WITHOUT_SPLIT: dict[str, tuple[int, int, int, int]] = {
+    _CASH: (50, 55, 60, 65),
+    "us-gaap:DebtCurrent": (10,) * 4,
+    "us-gaap:LongTermDebtNoncurrent": (90,) * 4,
+}
+
+
+def _owner_earnings_gates(
+    poc_year: PocYear, poc_filings: PocFilings, mapping: PlainMapping, working_capital: bool
+) -> dict[str, str]:
+    """Gates 12 and 14 of ten years of Alpha without a split, with or without the change."""
+    flows = dict(_OWNER_EARNINGS_FLOWS)
+    if working_capital:
+        flows[_WORKING_CAPITAL] = (2, 4, 6, 8)
+    filings = poc_filings(
+        [
+            report
+            for year in range(2016, 2026)
+            for report in poc_year(year, flows, balance=_WITHOUT_SPLIT)
+        ]
+    )
+    loaded = load(filings, mapping, [])
+    states = {
+        state.gate.key: state for state in scorecard(loaded, check(filings, loaded, mapping, []))
+    }
+    return {key: states[key].why for key in _OWNER_EARNINGS_GATES}
+
+
+def test_a_company_without_current_assets_has_its_owner_earnings_gates(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Blackstone, Lennar: no split on the balance sheet, a cash-flow statement as any other.
+
+    Gates 12 and 14 read the change the cash-flow statement prints, and never
+    ask for a current item; without that change they ask for it.
+    """
+    assert _owner_earnings_gates(poc_year, poc_filings, poc_mapping, working_capital=True) == {
+        "reasonable_price": "",
+        "owner_earnings_growth": "",
+    }
+    assert _owner_earnings_gates(poc_year, poc_filings, poc_mapping, working_capital=False) == {
+        "reasonable_price": "no working capital added for the fiscal year to 2018-12-31",
+        "owner_earnings_growth": "no working capital added for the fiscal year to 2016-12-31",
+    }
