@@ -34,6 +34,7 @@ from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.load import Loaded
 from pyvalue.poc.mapping import tag_key
 from pyvalue.poc.output import Checked, rests_on
+from pyvalue.poc.screen import TEN_YEARS
 from pyvalue.sources.sec import StatementKind
 from pyvalue.sources.xbrl import STANDARD_LABEL, Fact
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, Figure
@@ -46,10 +47,13 @@ MOST_YEARS: int = 11
 
 # The most parts of one line a statement shows, and the most a tag's history
 # shows, with the fiscal years it shows them for. A tag such as revenue is
-# stated for dozens of parts in the notes.
+# stated for dozens of parts in the notes. The years are the ten the screen
+# reads: with four, Chevron's interest income, tagged for one part to 2023 and
+# for another since 2022, showed the older part for two years only, and the
+# agent spent its requests looking for the other years in the pages.
 MOST_PARTS: int = 8
 MOST_PARTS_IN_HISTORY: int = 12
-PART_YEARS: int = 4
+PART_YEARS: int = TEN_YEARS
 
 # How many days a period may have to count as a fiscal year, and as a quarter.
 _YEAR_DAYS: tuple[int, int] = (350, 380)
