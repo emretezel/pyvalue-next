@@ -42,6 +42,11 @@ type SaveSample = Callable[[Path, str, date, str, Mapping[bytes, bytes]], Path]
 _ALPHA: str = "0000001001"
 _M: int = 1_000_000
 
+# Made-up ISINs of the two companies. The load reads neither: a saved company
+# carries them for whoever asks whether it is a US company (ADR 0091).
+_ISIN: str = "US00000A0000"
+_BETA_ISIN: str = "US00000B0000"
+
 
 def _row(tag: str, figure: Figure) -> MappingRow:
     """A standard row of the mapping file."""
@@ -100,7 +105,10 @@ def _saved(
         for form, filed_on, accession, change in reports
     )
     return SavedAtSec(
-        companies=(SavedCompany(alpha, ((_ALPHA, FoundBy.TICKER),)),), filings=filings
+        companies=(
+            SavedCompany(alpha, ((_ALPHA, FoundBy.TICKER),), "Alpha Corp", frozenset({_ISIN})),
+        ),
+        filings=filings,
     )
 
 
@@ -234,8 +242,10 @@ def test_a_report_two_companies_file_together_is_read_for_the_one_it_names(
     )
     saved = SavedAtSec(
         companies=(
-            SavedCompany(alpha, ((_ALPHA, FoundBy.TICKER),)),
-            SavedCompany(beta, (("0000001002", FoundBy.TICKER),)),
+            SavedCompany(alpha, ((_ALPHA, FoundBy.TICKER),), "Alpha Corp", frozenset({_ISIN})),
+            SavedCompany(
+                beta, (("0000001002", FoundBy.TICKER),), "Beta Plc", frozenset({_BETA_ISIN})
+            ),
         ),
         filings=(filing,),
     )

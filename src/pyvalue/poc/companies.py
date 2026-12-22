@@ -1,10 +1,16 @@
-"""The companies the trial works (ADR 0068, ADR 0077).
+"""The companies the trial works: its own 36, and every US company of the universe.
 
 The trial's companies are named here with the SEC's number each files under:
 the seven the trial was built and tuned on, and the 29 of the 30 it was
-widened to that are still in the universe (ADR 0082, ADR 0084). They are
-written down because they were chosen: the answer key and every earlier run
-are about them.
+widened to that are still in the universe (ADR 0068, ADR 0077, ADR 0082,
+ADR 0084). They are written down because they were chosen: the answer key and
+every earlier run are about them.
+
+Every US company of the universe is not written down anywhere: the universe
+says which companies there are, and the SEC's saved lists under which numbers
+each files (ADR 0091). ``us_companies`` works the list out from the two when
+a run of the agent asks for it, with no request, the way the download and the
+statements load find a company.
 
 A company is named by one number in every file of the trial. One that moved
 to a new number at a reorganisation has its older reports under a former
@@ -13,7 +19,14 @@ one, and is read under both (ADR 0090).
 Author: Emre Tezel
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+from pyvalue.db import Database
+from pyvalue.sources import IdentifierDecision
+from pyvalue.sources.sec import FoundBy, SavedCompany, is_us_company, saved_at_sec
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,3 +119,71 @@ COMPANIES: tuple[Company, ...] = FIRST_SEVEN + DRAWN
 # of them saved files another yearly form, a 20-F or a 40-F, and the trial
 # cannot read it.
 YEARLY_FORMS: frozenset[str] = frozenset({"10-K", "10-K/A", "10-KT", "10-KT/A"})
+
+
+def _named_by(company: SavedCompany) -> str:
+    """Return the number that names a company in the trial's files (ADR 0090).
+
+    The one found by its ticker is the number it files under today; a former
+    number, and a number code cannot find, come from a decision row. Where
+    no ticker leads to a number, the highest is taken: the SEC gives its
+    numbers in rising order, so it is the one registered last.
+    """
+    by_ticker = [number for number, found in company.numbers if found is FoundBy.TICKER]
+    return max(by_ticker or [number for number, _ in company.numbers])
+
+
+def us_companies(
+    database: Database,
+    sources_dir: Path,
+    *,
+    today: date | None = None,
+    decisions: Sequence[IdentifierDecision] | None = None,
+) -> tuple[Company, ...]:
+    """List every US company of the universe that the trial can read, with no request (ADR 0091).
+
+    A company is on the list when every one of its ISINs begins with ``US``,
+    it is found at the SEC, and a yearly report the trial reads is saved
+    under one of its numbers. A company of the trial has the name the
+    trial's files give it, so that it is called one thing in every run; each
+    other company has the universe's name.
+
+    Args:
+        database: The database the universe is read from.
+        sources_dir: The folder of everything downloaded.
+        today: The day of the run, which says which of the SEC's quarterly
+            lists there are; today when not given.
+        decisions: The decisions on identifiers. Defaults to the ones
+            shipped with the package; tests pass their own.
+
+    Returns:
+        The companies in the order of the numbers that name them.
+
+    Raises:
+        SourceError: If the universe is empty, or a list is not saved.
+        DatabaseError: If the database is not ready.
+    """
+    saved = saved_at_sec(database, sources_dir, today=today, decisions=decisions)
+    # The numbers a readable yearly report is saved under. A report two
+    # numbers file together counts for both.
+    with_yearly = {
+        number
+        for each in saved.filings
+        if each.filing.form in YEARLY_FORMS
+        for number in each.numbers
+    }
+    trial_names = {company.number: company.name for company in COMPANIES}
+    listed: list[Company] = []
+    for each in saved.companies:
+        numbers = [number for number, _ in each.numbers]
+        if not is_us_company(each.isins) or with_yearly.isdisjoint(numbers):
+            continue
+        named_by = _named_by(each)
+        listed.append(
+            Company(
+                trial_names.get(named_by, each.name),
+                named_by,
+                tuple(number for number in numbers if number != named_by),
+            )
+        )
+    return tuple(sorted(listed, key=lambda company: company.number))

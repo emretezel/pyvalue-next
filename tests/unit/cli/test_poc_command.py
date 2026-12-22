@@ -10,7 +10,8 @@ from types import SimpleNamespace
 import pytest
 
 from pyvalue.cli import main
-from pyvalue.poc import COMPANIES, DEFAULT_POC_DIR, CheckOutcome, ScoreOutcome
+from pyvalue.db import Database
+from pyvalue.poc import COMPANIES, DEFAULT_POC_DIR, CheckOutcome, Company, ScoreOutcome
 from pyvalue.poc.agent import FixOutcome, Ledger
 from pyvalue.poc.agent.company import CompanyWorked, State
 from pyvalue.poc.agent.run import Failed
@@ -305,6 +306,91 @@ def test_a_run_that_stopped_after_failures_in_a_row_says_so(
         "pyvalue: error: the run stopped because 5 companies in a row could not be worked; no "
         "further company was started."
     )
+
+
+def _stub_us_companies(
+    monkeypatch: pytest.MonkeyPatch, listed: tuple[Company, ...]
+) -> dict[str, object]:
+    """Put a list in place of the one made from the universe, and return what it was asked with."""
+    asked: dict[str, object] = {}
+
+    def us_companies(database: Database, sources_dir: Path) -> tuple[Company, ...]:
+        asked.update(database=database.path, sources_dir=sources_dir)
+        return listed
+
+    monkeypatch.setattr("pyvalue.cli.app.us_companies", us_companies)
+    return asked
+
+
+def test_the_fix_command_works_every_us_company_of_the_universe_when_told(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0091: the list comes from the database and the saved lists, and goes to the run."""
+    monkeypatch.chdir(tmp_path)
+    seen = _stub_fix(monkeypatch)
+    listed = (
+        Company("ALPHA INC", "0000001001"),
+        Company("MOVED, INC.", "0000002002", ("0000001500",)),
+    )
+    asked = _stub_us_companies(monkeypatch, listed)
+
+    status = main(["poc", "fix", "--all-us", "--agents", "16", "--run", "all-us"])
+
+    assert status == 0
+    assert asked == {
+        "database": Path("data") / "pyvalue.db",
+        "sources_dir": Path("data") / "sources",
+    }
+    assert seen["companies"] == listed
+    assert (seen["agents"], seen["run"]) == (16, "all-us")
+    # Another database, where the universe is kept elsewhere.
+    main(["poc", "fix", "--all-us", "--db", "elsewhere.db"])
+    assert asked["database"] == Path("elsewhere.db")
+
+
+def test_without_the_flag_the_universe_is_not_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run on the trial's companies opens no database, as before."""
+    monkeypatch.chdir(tmp_path)
+    seen = _stub_fix(monkeypatch)
+    asked = _stub_us_companies(monkeypatch, ())
+
+    main(["poc", "fix"])
+
+    assert asked == {}
+    assert seen["companies"] == COMPANIES
+
+
+def test_every_us_company_and_a_company_by_name_are_not_asked_together(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A name is a company of the trial's: the two say different things about one run."""
+    monkeypatch.chdir(tmp_path)
+    seen = _stub_fix(monkeypatch)
+
+    with pytest.raises(SystemExit):
+        main(["poc", "fix", "--all-us", "--company", "Nvidia"])
+
+    assert "not allowed with argument" in capsys.readouterr().err
+    assert seen == {}
+
+
+def test_a_universe_that_cannot_be_read_is_one_line_and_status_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """In an empty folder there is no database: the message says what to run first.
+
+    No model is made and no run is started.
+    """
+    monkeypatch.chdir(tmp_path)
+    seen = _stub_fix(monkeypatch)
+
+    status = main(["poc", "fix", "--all-us"])
+
+    assert status == 1
+    assert "pyvalue db migrate" in capsys.readouterr().err
+    assert "run" not in seen
 
 
 @pytest.mark.parametrize("agents", ["0", "-2", "many", "1.5"])

@@ -8,7 +8,13 @@ ADR 0070).
 Author: Emre Tezel
 """
 
-from pyvalue.sources.sec.companies import Finding, FoundBy, Security, report_of_a_us_company
+from pyvalue.sources.sec.companies import (
+    Finding,
+    FoundBy,
+    Security,
+    is_us_company,
+    report_of_a_us_company,
+)
 from pyvalue.sources.sec.documents import (
     SavedDocument,
     document_lines,
@@ -53,6 +59,7 @@ __all__ = [
     "StatementKind",
     "document_lines",
     "download_sec",
+    "is_us_company",
     "read_printed_report",
     "read_saved_report",
     "report_documents",

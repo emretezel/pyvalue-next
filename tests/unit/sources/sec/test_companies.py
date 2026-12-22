@@ -14,6 +14,7 @@ from pyvalue.sources.sec.companies import (
     FoundBy,
     Security,
     find_companies,
+    is_us_company,
     isins_by_number,
     normal_ticker,
     read_ticker_list,
@@ -236,7 +237,8 @@ def test_no_other_form_is_a_us_companys_report(form: str) -> None:
     ],
 )
 def test_every_isin_of_a_us_company_is_a_us_one(isins: set[str], expected: bool) -> None:
-    """The rule of the trial's draw (ADR 0077)."""
+    """The rule of the trial's draw (ADR 0077), for a company and for a report of its own."""
+    assert is_us_company(isins) is expected
     assert report_of_a_us_company(_report("10-K"), frozenset(isins)) is expected
 
 

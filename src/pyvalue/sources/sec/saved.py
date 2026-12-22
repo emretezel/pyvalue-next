@@ -35,10 +35,15 @@ class SavedCompany:
         numbers: Each SEC number it files under, with how it was found: by
             its ticker for the current one, by a decision row for a former
             one or one code cannot find.
+        name: The company's name in the universe.
+        isins: Every ISIN of the company, also of a security no number was
+            found for: they say whether it is a US company (ADR 0088).
     """
 
     company_id: int
     numbers: tuple[tuple[str, FoundBy], ...]
+    name: str
+    isins: frozenset[str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,15 +107,26 @@ def saved_at_sec(
     at_sec = find_at_sec(securities, lists.filings, lists.tickers_of, lists.ticker_list, decisions)
 
     numbers_of: dict[int, dict[str, FoundBy]] = {}
+    names: dict[int, str] = {}
+    isins_of: dict[int, set[str]] = {}
     for finding in at_sec.findings:
-        known = numbers_of.setdefault(finding.security.company_id, {})
+        security = finding.security
+        names[security.company_id] = security.company
+        # Every security of the company, whichever of them led to a number.
+        isins_of.setdefault(security.company_id, set()).add(security.isin)
+        known = numbers_of.setdefault(security.company_id, {})
         for number, found_by in finding.numbers:
             # Found by its ticker for one security and by a decision for
             # another, a number is the company's current one.
             if known.get(number) is not FoundBy.TICKER:
                 known[number] = found_by
     companies = tuple(
-        SavedCompany(company_id, tuple(sorted(numbers.items())))
+        SavedCompany(
+            company_id,
+            tuple(sorted(numbers.items())),
+            names[company_id],
+            frozenset(isins_of[company_id]),
+        )
         for company_id, numbers in sorted(numbers_of.items())
         if numbers
     )

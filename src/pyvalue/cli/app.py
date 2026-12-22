@@ -21,10 +21,12 @@ from pyvalue.errors import PyvalueError
 from pyvalue.poc import (
     COMPANIES,
     DEFAULT_POC_DIR,
+    Company,
     Mark,
     ProblemKind,
     check_companies,
     score_companies,
+    us_companies,
 )
 from pyvalue.poc.agent import (
     AGENTS_SIDE_BY_SIDE,
@@ -316,7 +318,13 @@ def _poc_fix(arguments: argparse.Namespace) -> int:
     max_tokens: int = arguments.max_tokens
     name: str = arguments.model
     agents: int = arguments.agents
-    chosen = [company for company in COMPANIES if company.name in (arguments.company or [])]
+    if arguments.all_us:
+        # Every US company of the universe, found as the download finds
+        # them, from the database and the saved lists (ADR 0091).
+        companies: Sequence[Company] = us_companies(Database(arguments.db), DEFAULT_SOURCES_DIR)
+    else:
+        chosen = [company for company in COMPANIES if company.name in (arguments.company or [])]
+        companies = chosen or COMPANIES
     ledger = Ledger(DEFAULT_POC_DIR / LEDGER_FILE, arguments.limit_usd)
     model = ClaudeModel(name, effort, max_tokens)
     run: str = arguments.run_name or model.run_name
@@ -332,7 +340,7 @@ def _poc_fix(arguments: argparse.Namespace) -> int:
             run=run,
             today=date.today(),
             settings=model.settings,
-            companies=chosen or COMPANIES,
+            companies=companies,
             agents=agents,
             progress=bar.update,
         )
@@ -580,7 +588,9 @@ def build_parser() -> argparse.ArgumentParser:
             "same time, each by one agent, and the cases of one company one after another; "
             "the files are the same however many agents work. A company whose work fails is "
             "told with its reason, and the others are worked all the same. Running it again "
-            "with the same run name goes on where it stopped and asks nothing twice. It needs "
+            "with the same run name goes on where it stopped and asks nothing twice. With "
+            "--all-us it works every US company of the universe, which it reads from the "
+            "database; without it the database is not opened. It needs "
             "credentials for the Claude API: a sign-in made with `ant auth login`, or "
             "ANTHROPIC_API_KEY."
         ),
@@ -635,13 +645,28 @@ def build_parser() -> argparse.ArgumentParser:
             f"another (default: {AGENTS_SIDE_BY_SIDE})"
         ),
     )
-    poc_fix.add_argument(
+    # Which companies a run works: the trial's, some of them, or every US
+    # company. The last two are not given together: a name is a company of
+    # the trial's (ADR 0091).
+    which = poc_fix.add_mutually_exclusive_group()
+    which.add_argument(
         "--company",
         action="append",
         choices=[company.name for company in COMPANIES],
         metavar="NAME",
         help=f"work one company only; may be given more than once (one of: {names})",
     )
+    which.add_argument(
+        "--all-us",
+        action="store_true",
+        help=(
+            f"work every US company of the universe in place of the trial's {len(COMPANIES)}: "
+            "each company whose every ISIN begins with US, that is found at the SEC, and of "
+            "which a 10-K is saved. The list is read from the database and the saved lists, "
+            "with no request"
+        ),
+    )
+    _add_database_option(poc_fix)
     poc_fix.set_defaults(run=_poc_fix)
     return parser
 

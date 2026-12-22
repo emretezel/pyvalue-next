@@ -43,6 +43,7 @@ import pytest
 
 from pyvalue.db import Database
 from pyvalue.identifiers import is_valid_isin
+from pyvalue.poc.companies import Company, us_companies
 from pyvalue.sources import (
     FilingStatus,
     IdentifierDecision,
@@ -1568,6 +1569,11 @@ def test_the_load_finds_the_companies_and_their_saved_filings_without_a_request(
             )
         )
     )
+    # Each with its name and every one of its ISINs, also Zeta's second
+    # security, which leads to the same number.
+    named = {each.name: each.isins for each in saved.companies}
+    assert named["Zeta Inc"] == frozenset({_F1, _F2})
+    assert named["Delta Ltd"] == frozenset({_D})
     # Every saved filing once, oldest first. Epsilon's failed and is not
     # saved. The report Beta and Zeta file together knows both numbers.
     assert [(each.filing.accession, each.numbers) for each in saved.filings] == [
@@ -1580,6 +1586,30 @@ def test_the_load_finds_the_companies_and_their_saved_filings_without_a_request(
         ("0001004004-16-000004", ("0000001004",)),
     ]
     assert all(each.path.is_file() for each in saved.filings)
+
+
+def test_the_us_companies_of_the_universe_are_listed_without_a_request(
+    universe: Database, tmp_path: Path, sec: _FakeSec
+) -> None:
+    """ADR 0091: from the universe and the saved files, each company a 10-K is saved for.
+
+    Gamma and Theta are not found at the SEC, and Epsilon files a 40-F. Beta
+    files a 20-F, and a 10-K together with Zeta, which counts for both. Eta
+    is named by the one number it has, a decision's.
+    """
+    _run(universe, tmp_path, sec, _FakeOpenFigi())
+    calls = len(sec.calls)
+
+    listed = us_companies(universe, tmp_path / "sources", today=_TODAY, decisions=_DECISIONS)
+
+    assert len(sec.calls) == calls
+    assert listed == (
+        Company("Alpha Corp", "0000001001"),
+        Company("Beta Plc", "0000001002"),
+        Company("Delta Ltd", "0000001004"),
+        Company("Zeta Inc", "0000001006"),
+        Company("Eta Holdings", "0000001007"),
+    )
 
 
 def test_the_saved_lists_read_as_the_download_found_them(

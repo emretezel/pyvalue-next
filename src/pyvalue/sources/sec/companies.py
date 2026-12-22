@@ -280,20 +280,26 @@ def isins_by_number(findings: Iterable[Finding]) -> dict[str, frozenset[str]]:
     }
 
 
+def is_us_company(isins: AbstractSet[str]) -> bool:
+    """Say whether a company is a US one: every one of its ISINs begins with ``US``.
+
+    The rule of the trial's draw (ADR 0077), by which a report is saved with
+    its pages (ADR 0088) and a company is on the list of the agent's run
+    (ADR 0091). Accenture reports as a US company does, under an Irish ISIN,
+    and is not one.
+
+    Args:
+        isins: Every ISIN of the company. Without one, nothing says that the
+            company is a US one.
+    """
+    return bool(isins) and all(isin.startswith(_US) for isin in isins)
+
+
 def report_of_a_us_company(filing: Filing, isins: frozenset[str]) -> bool:
     """Say whether a report is a US company's own yearly or quarterly report (ADR 0088).
 
-    A US company is one whose every ISIN begins with ``US``, the rule of the
-    trial's draw (ADR 0077). Accenture files the same forms under an Irish
-    ISIN and is not one.
-
     Args:
         filing: The report, amended or not.
-        isins: Every ISIN of the company it is filed under. Without one,
-            nothing says that the company is a US one.
+        isins: Every ISIN of the company it is filed under.
     """
-    return (
-        filing.form.removesuffix("/A") in _US_FORMS
-        and bool(isins)
-        and all(isin.startswith(_US) for isin in isins)
-    )
+    return filing.form.removesuffix("/A") in _US_FORMS and is_us_company(isins)

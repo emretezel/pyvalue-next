@@ -7,16 +7,17 @@ gates read, and gives each problem to an agent, whose answer is a row that
 names lines of the company's own filings and holds no amount. Code keeps a
 row only when its check holds.
 
-It opens no database and writes only under ``data/poc/``. If the trial is
-taken further, what stays moves to where it belongs; if not, this package
-goes.
+It writes only under ``data/poc/`` and opens no database itself. A run of the
+agent on every US company asks the sources which companies those are, and
+they read the universe (ADR 0091). If the trial is taken further, what stays
+moves to where it belongs; if not, this package goes.
 
 Author: Emre Tezel
 """
 
 from pyvalue.poc.answer_key import Mark
 from pyvalue.poc.checks import ProblemKind
-from pyvalue.poc.companies import COMPANIES, Company
+from pyvalue.poc.companies import COMPANIES, Company, us_companies
 from pyvalue.poc.errors import PocError
 from pyvalue.poc.output import DEFAULT_POC_DIR
 from pyvalue.poc.pipeline import CheckOutcome, ScoreOutcome, check_companies, score_companies
@@ -32,4 +33,5 @@ __all__ = [
     "ScoreOutcome",
     "check_companies",
     "score_companies",
+    "us_companies",
 ]
