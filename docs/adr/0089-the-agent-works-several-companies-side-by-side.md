@@ -7,7 +7,7 @@
 
 ## Context
 
-`pyvalue poc fix` works one case after another. The plain load and check on the 402 US companies raise 1,696 cases (2026-12-22, `data/poc/all-us-plain-adr-0086/`), and a case takes 33 to 48 seconds, so one run would take 15 to 22 hours. The author asked:
+`pyvalue poc fix` works one case after another. The plain load and check on the 407 US companies raise 1,696 cases (2026-12-22, `data/poc/all-us-plain-adr-0086/`), and a case takes 33 to 48 seconds, so one run would take 15 to 22 hours. The author asked:
 
 > "we want first the ability to run parallel agents so that the fixing process finishes quicker."
 
@@ -19,8 +19,8 @@ What was measured on 2026-12-22, from the ledger and from saved cases replayed w
 | Reading one company's reports | 1.4 to 12 seconds, about 3 |
 | One agent's use of the API | About 12,000 tokens written and 80,000 read without the cache a minute, in 10 requests |
 | The lowest standard limits of the API for Claude Haiku 5.5 | 400,000 and 2,000,000 tokens a minute, 4,000 requests |
-| Memory with every company held at once, as a run did | 2.8 GB for 37 companies, so about 30 GB for 402, on a machine with 16 GB |
-| Cases a company, over the 402 | 3 at the median, 21 at most; 10 companies have none |
+| Memory with every company held at once, as a run did | 2.8 GB for 37 companies, so about 30 GB for 407, on a machine with 16 GB |
+| Cases a company, over the 407 | 3 at the median, 21 at most; 10 companies have none |
 
 ## Decision
 
@@ -55,13 +55,13 @@ Three companies with three, two and one case, at 40 seconds a case:
 - **One client, because the library is built for it.** Its store of the sign-in's token lets one caller renew the token while the others wait (`anthropic/lib/credentials/_cache.py`). Eight clients would each renew it on their own.
 - **Eight is far below the limits.** Eight agents write about 96,000 tokens a minute and read about 640,000 without the cache, a quarter and a third of the lowest standard limits. An organization with lower limits gives `--agents` a lower number.
 - **Rows by company, because the saved answers already make a run safe to stop.** A company stopped half-way has its answers on disk; the next run reads them, in the same order, and asks nothing for them. Writing the files in the order of the companies is what makes two runs comparable byte for byte.
-- **A failure is a company's, not the run's.** With one case after another, stopping at the first failure cost nothing. With 402 companies and hours of work, one request that fails after its tries should cost one company.
+- **A failure is a company's, not the run's.** With one case after another, stopping at the first failure cost nothing. With 407 companies and hours of work, one request that fails after its tries should cost one company.
 
 ## Consequences
 
 - **About 2 to 3 hours for the 1,696 cases with eight agents**, at the same cost as one after another, about USD 15 to 20. Estimated; the run on the trial's companies gives the first measured number.
-- **A run that asks nothing still reads every company on one core**: about 22 minutes for 402 companies, 2 for the trial's 36.
-- **The memory of a run no longer grows with the companies' reports.** It keeps the lines of the check's files, about 0.3 GB for 402 companies by estimate, and at most N companies' reports.
+- **A run that asks nothing still reads every company on one core**: about 22 minutes for 407 companies, 2 for the trial's 36.
+- **The memory of a run no longer grows with the companies' reports.** It keeps the lines of the check's files, about 0.3 GB for 407 companies by estimate, and at most N companies' reports.
 - **A run that stops keeps the rows of the companies that were done**, no longer those of the company under way. Its answers are kept, as before.
 - **`outcomes.csv` and the other files come out in the order of the companies**, as before.
 - **The first failure no longer ends a run.** A missing sign-in shows as five companies failing in a row, after their reports were read.
@@ -72,7 +72,7 @@ Three companies with three, two and one case, at 40 seconds a case:
 | Alternative | Why not |
 |---|---|
 | Processes in place of threads | They would read the reports on every core: about 5 minutes in place of 22 for a run that asks nothing. They need a ledger shared between processes and a model made in each. Worth it only if the 22 minutes come to matter |
-| One conversation for all the cases of a company, which the author asked about | A conversation starts at about 12,000 tokens and a case adds 23,000 to 28,000. Five cases end near 150,000, and above 100,000 Claude Haiku 5.5 costs five times as much per token; 87 of the 402 companies have six cases or more. The time is the model's thinking about each figure, which stays. And every number of the trial was measured with one figure in a conversation. It can be tried on the trial's companies on the author's word |
+| One conversation for all the cases of a company, which the author asked about | A conversation starts at about 12,000 tokens and a case adds 23,000 to 28,000. Five cases end near 150,000, and above 100,000 Claude Haiku 5.5 costs five times as much per token; 87 of the 407 companies have six cases or more. The time is the model's thinking about each figure, which stays. And every number of the trial was measured with one figure in a conversation. It can be tried on the trial's companies on the author's word |
 | The cases of one company side by side | A kept row changes the next case, and an answer is refused when it brings a new problem anywhere in the company. Two answers tried at once could each pass alone and not together |
 | The API's batches | Half the price, and an answer comes when the batch has run. A case is about six requests, each made from the answer before |
 | Writing the rows after every case, under a lock | Not needed for a run to go on where it stopped, and the order of the file would follow which agent ended first |
@@ -80,5 +80,5 @@ Three companies with three, two and one case, at 40 seconds a case:
 
 ## Not decided here
 
-- **The run on every US company.** `pyvalue poc check` and `pyvalue poc fix` still work the trial's 36 companies. Where the list of the 402 comes from, and the check side by side, get their own plan.
+- **The run on every US company.** `pyvalue poc check` and `pyvalue poc fix` still work the trial's 36 companies. Where the list of the 407 comes from, and the check side by side, get their own plan.
 - **One conversation for a company**, as above.
