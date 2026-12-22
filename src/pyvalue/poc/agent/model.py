@@ -25,10 +25,16 @@ How a request is made:
   a model declines to another model. The trial compares models, so a reply
   from another one would spoil the measure: a declined request ends the case
   as not settled, and is counted.
-- The library tries a failed request again by itself; what still fails is
-  told in one line. A request may be silent for three minutes, so that one
-  that hangs does not hold a run, however long a reply that keeps arriving
-  takes.
+- The library tries a failed request again by itself, five times in all
+  (ADR 0089); what still fails is told in one line. Before a further try of
+  a request the API turned away for pace, it waits as long as the API says.
+  A request may be silent for three minutes, so that one that hangs does not
+  hold a run, however long a reply that keeps arriving takes.
+- **One client serves every conversation**, also those of agents that work
+  several companies at the same time (ADR 0089). The library is built for
+  it: its store of the sign-in's token lets one caller renew the token
+  while the others wait, where a client for each agent would renew it once
+  each.
 
 The prices are those of the day the trial was planned, 2026-12-17, with the
 second list of Claude Haiku 5.5, for a long prompt, added on 2026-12-20
@@ -106,6 +112,18 @@ _MOST_TOKENS: int = 128_000
 # three minutes of silence, and the run says so; what was answered is not
 # asked again.
 _TIMEOUT_SECONDS: float = 180.0
+
+# How often the library makes a request again after it failed, where the
+# failure may pass: no connection, a timeout, a busy server, or status 429,
+# the API turning requests away for pace (ADR 0089). The library's own number
+# is two. Several agents ask at the same time, and a sharp rise in an
+# organization's requests is itself turned away for a while; two further
+# tries a few seconds apart do not outlast that, and a company would count
+# as failed. Before a further try the library waits what the API's
+# `retry-after` says, and half a second to eight seconds where it says
+# nothing. The cost: a request that hangs holds one agent for up to fifteen
+# minutes, five tries of three.
+_FURTHER_TRIES: int = 4
 
 _MILLION: Decimal = Decimal(1_000_000)
 
@@ -358,7 +376,7 @@ class ClaudeModel:
         self._max_tokens = max_tokens
         # The library looks for credentials when the first request is made,
         # not here: a missing sign-in is told then (``send``).
-        self._client = anthropic.Anthropic(timeout=_TIMEOUT_SECONDS)
+        self._client = anthropic.Anthropic(timeout=_TIMEOUT_SECONDS, max_retries=_FURTHER_TRIES)
 
     @property
     def name(self) -> str:

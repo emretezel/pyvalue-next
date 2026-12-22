@@ -24,14 +24,21 @@ from pyvalue.poc.agent.model import (
     PRICES,
     ClaudeModel,
 )
-from pyvalue.poc.agent.run import FixOutcome, fix_companies
+from pyvalue.poc.agent.run import (
+    AGENTS_SIDE_BY_SIDE,
+    FAILURES_IN_A_ROW_THAT_STOP_A_RUN,
+    FixOutcome,
+    fix_companies,
+)
 
 __all__ = [
+    "AGENTS_SIDE_BY_SIDE",
     "DEFAULT_EFFORT",
     "DEFAULT_LIMIT",
     "DEFAULT_MAX_TOKENS",
     "DEFAULT_MODEL",
     "EFFORTS",
+    "FAILURES_IN_A_ROW_THAT_STOP_A_RUN",
     "LEDGER_FILE",
     "PRICES",
     "ClaudeModel",

@@ -1,8 +1,11 @@
 """A run of the fixer over the trial's companies: what ``pyvalue poc fix`` calls (ADR 0068).
 
-A run works its companies one at a time, each as ``company`` describes: read,
-loaded, checked, and its cases given to the fixer one after another. What a
-run adds is what the companies have in common:
+A run works several companies at the same time, each by one agent (ADR 0089),
+and each as ``company`` describes: read, loaded, checked, and its cases given
+to the fixer one after another. Nothing a company's work touches belongs to
+another company, so the agents share only the ledger and the model, and the
+run's files are the same bytes however many agents worked. What a run adds is
+what the companies have in common:
 
 - The run's own folder, ``runs/<name>`` in the trial's folder, so that the
   same cases can be run on several models and compared.
@@ -21,6 +24,12 @@ saved answers are read, and only what is new is asked.
 A company is read when its turn comes and let go when it is done: the run
 keeps of it only what its files need (ADR 0089).
 
+A company whose work fails does not stop the others. It is listed with the
+reason, and the next run works it: what was answered is in its files. Only
+several failures in a row stop a run, since then the fault is not a
+company's: the sign-in is missing, the API cannot be reached, or the
+organization's limit of the month is spent.
+
 Author: Emre Tezel
 """
 
@@ -28,11 +37,12 @@ import time
 from collections import Counter
 from collections.abc import Sequence
 from concurrent.futures import Future
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
+from pyvalue.errors import PyvalueError
 from pyvalue.poc.agent.company import CompanyWorked, Run, work_company
 from pyvalue.poc.agent.conversation import Model
 from pyvalue.poc.agent.fixer import Verdict
@@ -48,6 +58,33 @@ from pyvalue.side_by_side import work_side_by_side
 
 RUNS_FOLDER: str = "runs"
 
+# How many companies are worked at the same time where a run does not say
+# (ADR 0089). An agent waits for the model 39 seconds in 40, and writes about
+# 12,000 tokens a minute; eight of them stay at a quarter to a third of the
+# lowest limits the API gives an organization for Claude Haiku 5.5.
+AGENTS_SIDE_BY_SIDE: int = 8
+
+# How many companies in a row may fail before the run starts no further one.
+# One company can fail by itself: a saved report that cannot be read, a
+# request that failed after all its tries. Five in a row do not: the fault is
+# then with the sign-in, the network or the API, and every further company
+# would only read its reports to fail the same way. In a row is in the order
+# they end, which side by side is not quite the order they were started in.
+FAILURES_IN_A_ROW_THAT_STOP_A_RUN: int = 5
+
+
+@dataclass(frozen=True, slots=True)
+class Failed:
+    """A company a run could not work to its end.
+
+    Attributes:
+        company: The company.
+        reason: Why, in the words of the error.
+    """
+
+    company: Company
+    reason: str
+
 
 @dataclass(frozen=True, slots=True)
 class FixOutcome:
@@ -62,6 +99,11 @@ class FixOutcome:
         review: Where the cases for a person are listed.
         spent: What the run's requests cost, in US dollars.
         seconds: How long the run took.
+        failed: The companies whose work failed, in the order the companies
+            were given. Nothing of them is in the run's files; their answers
+            so far are kept, and the next run works them.
+        stopped_early: Whether so many companies failed in a row that no
+            further one was started.
     """
 
     run_dir: Path
@@ -71,6 +113,8 @@ class FixOutcome:
     review: Path
     spent: Decimal
     seconds: float
+    failed: tuple[Failed, ...] = ()
+    stopped_early: bool = False
 
     @property
     def worked(self) -> tuple[Worked, ...]:
@@ -150,6 +194,50 @@ def _write_kept(
         write_amounts(run_dir / AMOUNTS_FILE, [*amounts_at_start, *amounts])
 
 
+@dataclass(slots=True)
+class _Tally:
+    """What a run has of its companies so far. Only the thread that starts them writes it.
+
+    Attributes:
+        done: What the run keeps of each company that was worked, by the
+            SEC's number.
+        failed: Each company whose work failed, by the SEC's number.
+        in_a_row: How many of the last companies failed, one after the other.
+        stopped_early: Whether so many failed in a row that no further
+            company was started.
+    """
+
+    done: dict[str, CompanyWorked] = field(default_factory=dict)
+    failed: dict[str, Failed] = field(default_factory=dict)
+    in_a_row: int = 0
+    stopped_early: bool = False
+
+    def note(self, company: Company, ended: Future[CompanyWorked]) -> None:
+        """Take in one company whose work has ended.
+
+        An error that is not pyvalue's own is raised here: it is a fault of
+        the code, and no list of failed companies should hide it.
+        """
+        try:
+            worked = ended.result()
+        except PyvalueError as failure:
+            self.failed[company.number] = Failed(company, str(failure))
+            self.in_a_row += 1
+            if self.in_a_row >= FAILURES_IN_A_ROW_THAT_STOP_A_RUN:
+                self.stopped_early = True
+            return
+        self.done[company.number] = worked
+        # A company whose every answer was read from its file made no
+        # request, and says nothing about whether the API can be asked.
+        if any(not case.outcome.saved for case in worked.worked):
+            self.in_a_row = 0
+
+
+def _in_order[Kept](companies: Sequence[Company], kept: dict[str, Kept]) -> list[Kept]:
+    """Return what is kept by company, in the order the companies were given, not ended."""
+    return [kept[company.number] for company in companies if company.number in kept]
+
+
 def fix_companies(
     sources_dir: Path,
     out_dir: Path,
@@ -161,6 +249,7 @@ def fix_companies(
     settings: str = "",
     companies: Sequence[Company] = COMPANIES,
     mapping: PlainMapping | None = None,
+    agents: int = AGENTS_SIDE_BY_SIDE,
     progress: Progress | None = None,
 ) -> FixOutcome:
     """Work the cases of the trial's companies with a model, and write what came of it.
@@ -174,15 +263,19 @@ def fix_companies(
         today: The day written on the rows code keeps.
         settings: The run's settings that change an answer, such as the
             effort, for the saved answers' names.
-        companies: The companies; every company of the trial when not given.
+        companies: The companies, each once; every company of the trial
+            when not given.
         mapping: The plain mapping; the shipped one when not given.
-        progress: Told after each company how many are done, and how many
+        agents: How many companies are worked at the same time. With one,
+            they are worked in the order given. The files are the same
+            whatever the number.
+        progress: Told after each company how many have ended, and how many
             there are.
 
     Raises:
-        PocError: If nothing is saved for a company, the model cannot be
-            asked, or a file cannot be read or written.
-        SourceError: If a saved filing cannot be read.
+        PocError: If nothing is saved for a company, or a file of the run
+            cannot be read or written. An error in the work of one company
+            is not raised: the company is in the outcome's ``failed``.
     """
     started = time.monotonic()
     run_dir = out_dir / RUNS_FOLDER / run
@@ -203,9 +296,12 @@ def fix_companies(
     reports_saved(sources_dir, companies)
 
     spent_at_start = ledger.spent
-    done: list[CompanyWorked] = []
+    tally = _Tally()
+    ended_so_far = 0
 
     def work(company: Company) -> CompanyWorked:
+        # In a thread of its own. It reads what the run started with and
+        # writes nothing the run holds: what it gives comes back as a whole.
         return work_company(
             setup,
             company,
@@ -214,16 +310,21 @@ def fix_companies(
         )
 
     def keep(company: Company, ended: Future[CompanyWorked]) -> bool:
-        # An error of the company's work is raised here, and ends the run.
-        done.append(ended.result())
-        _write_kept(run_dir, rows_at_start, amounts_at_start, done)
+        nonlocal ended_so_far
+        tally.note(company, ended)
+        # The files follow the order of the companies, whichever ended first,
+        # so they are the same bytes however many agents worked (ADR 0089).
+        _write_kept(run_dir, rows_at_start, amounts_at_start, _in_order(companies, tally.done))
+        ended_so_far += 1
         if progress is not None:
-            progress(len(done), len(companies))
-        return True
+            progress(ended_so_far, len(companies))
+        return not tally.stopped_early
 
-    # One company at a time, in the order they were given.
-    work_side_by_side(companies, work, 1, keep, threads="agent")
+    # Left by an error or an interruption, the agents under way are told, and
+    # end with the case they are on in place of their whole company.
+    work_side_by_side(companies, work, agents, keep, threads="agent", leaving=setup.stop)
 
+    done = _in_order(companies, tally.done)
     outcomes, review = write_outcomes(run_dir, [case for each in done for case in each.worked])
     return FixOutcome(
         run_dir=run_dir,
@@ -233,4 +334,6 @@ def fix_companies(
         review=review,
         spent=ledger.spent - spent_at_start,
         seconds=time.monotonic() - started,
+        failed=tuple(_in_order(companies, tally.failed)),
+        stopped_early=tally.stopped_early,
     )

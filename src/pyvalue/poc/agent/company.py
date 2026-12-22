@@ -22,11 +22,18 @@ rows and amounts that were kept, and the lines of the check's files. The
 reports and the figures are let go with the company, so a run over hundreds
 of companies holds no more than the companies it is working.
 
+Two things end a company's work before its last case. The ledger at its
+limit: no case is started, and a case the limit cut short in the middle of
+its conversation is no answer. It is not saved, so the next run asks it
+again from its start. And the run's sign that it is being left: the case
+under way ends and is saved, and no further one is taken.
+
 Author: Emre Tezel
 """
 
+import threading
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 
@@ -34,6 +41,7 @@ from pyvalue.poc.agent.answers import answer_file, load_answer, save_answer
 from pyvalue.poc.agent.conversation import Model
 from pyvalue.poc.agent.fixer import Verdict, fix
 from pyvalue.poc.agent.ledger import Ledger
+from pyvalue.poc.agent.loop import Stopped
 from pyvalue.poc.agent.output import Worked
 from pyvalue.poc.agent.tools import Desk
 from pyvalue.poc.cases import cases
@@ -60,6 +68,11 @@ class Run:
         today: The day written on the rows code keeps.
         settings: The run's settings that change an answer, such as the
             effort, for the saved answers' names.
+        stop: Set when the run is being left, by an error or because the
+            person running it interrupted it. A company under way then takes
+            no further case. What comes back of it is not used: the run keeps
+            nothing of a company it did not see to its end, but the answers
+            given so far are in their files.
     """
 
     sources_dir: Path
@@ -70,6 +83,7 @@ class Run:
     ledger: Ledger
     today: date
     settings: str
+    stop: threading.Event = field(default_factory=threading.Event)
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,7 +171,7 @@ def work_company(
         kept_amounts = amounts_of(quoted, company.number)
         state = checked(filings, run.mapping, kept, kept_amounts)
         waiting = [each for each in cases(company, state.problems) if each.key not in tried]
-        if not waiting:
+        if not waiting or run.stop.is_set():
             break
         case = waiting[0]
         tried.add(case.key)
@@ -169,6 +183,14 @@ def work_company(
                 stopped_for_money = True
                 break
             outcome = fix(desk, run.model, run.ledger, run.name)
+            if outcome.talk is not None and outcome.talk.stopped is Stopped.MONEY:
+                # The limit was reached in the middle of the conversation,
+                # by this agent's requests or by those of the agents beside
+                # it (ADR 0089). That is no answer: saved, it would be read
+                # back as "not settled" by every later run and never asked
+                # again. The case is left like those after it.
+                stopped_for_money = True
+                break
             save_answer(path, outcome)
             # The conversation is in the answer's file now. It holds every
             # page the model was shown, so a run over hundreds of companies

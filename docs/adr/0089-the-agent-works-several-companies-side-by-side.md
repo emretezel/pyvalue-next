@@ -30,9 +30,9 @@ What was measured on 2026-12-22, from the ledger and from saved cases replayed w
 | 2 | **`pyvalue poc fix --agents N` says how many, 8 where it is not given.** With 1 a run goes as it did |
 | 3 | **Threads in one process**, as the download runs side by side (ADR 0088). One client of the Claude API is shared by all of them |
 | 4 | **A company is read when its turn comes and let go when it is done.** A run keeps for each company only what its files need: the counts, the cases without their conversations, the rows, and the lines of the check's files |
-| 5 | **The ledger is one for all agents.** A line is written and the total is read under one lock. The limit can be passed by the requests under way when it is reached, at most N-1 of them |
+| 5 | **The ledger is one for all agents.** A line is written and the total is read under one lock. The limit can be passed by the requests under way when it is reached, at most N-1 of them. A case the limit cuts short in the middle of its conversation is left, not saved as an answer: the next run asks it again from its start |
 | 6 | **The rows and the page amounts are written when a company is done**, in the order of the companies and not in the order they end. So the files of a run are the same bytes however many agents worked |
-| 7 | **A company that fails does not stop the others.** It is listed with the reason, the command ends with status 1, and running it again works that company: what was answered is not asked again. Five companies failing in a row stop the run: no further company is started, and those under way end |
+| 7 | **A company that fails does not stop the others.** It is listed with the reason, the command ends with status 1, and running it again works that company: what was answered is not asked again. Five companies failing in a row stop the run: no further company is started, and those under way end. A company whose every answer was read from its file made no request, and does not start the count again |
 | 8 | **A request the API turns away for pace is tried five times in place of three.** The library waits before each try as long as the API says |
 | 9 | **One progress bar, which counts companies.** How many cases there are is known only as the companies are read |
 
@@ -65,6 +65,8 @@ Three companies with three, two and one case, at 40 seconds a case:
 - **A run that stops keeps the rows of the companies that were done**, no longer those of the company under way. Its answers are kept, as before.
 - **`outcomes.csv` and the other files come out in the order of the companies**, as before.
 - **The first failure no longer ends a run.** A missing sign-in shows as five companies failing in a row, after their reports were read.
+- **A run that is interrupted ends with the cases under way, not with their companies.** The agents are told that the run is being left; each ends the case it is on, which is saved, and takes no further one. Without that, a person who stops a run would wait for up to 21 cases of the longest company.
+- **Before this record a case the limit cut short was saved as "not settled"**, and read from its file by every later run. One case a run did that; eight agents would do it eight times.
 - **A request that hangs holds one agent for up to fifteen minutes**, five tries of three minutes, where it held the run for nine.
 
 ## Alternatives considered

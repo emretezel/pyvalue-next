@@ -100,7 +100,7 @@ def _model(
 ) -> tuple[ClaudeModel, _Client]:
     """Make a model whose client is the stand-in."""
     client = _Client(list(replies))
-    monkeypatch.setattr(anthropic, "Anthropic", lambda timeout: client)
+    monkeypatch.setattr(anthropic, "Anthropic", lambda timeout, max_retries: client)
     return ClaudeModel(name, "low"), client
 
 
@@ -227,7 +227,7 @@ def test_the_cap_of_a_reply_is_the_runs_and_is_named_in_the_settings_only_when_n
 ) -> None:
     """The answers saved before the cap was a setting keep their names (ADR 0074)."""
     client = _Client([_response(SimpleNamespace(type="text", text="Looking."))])
-    monkeypatch.setattr(anthropic, "Anthropic", lambda timeout: client)
+    monkeypatch.setattr(anthropic, "Anthropic", lambda timeout, max_retries: client)
 
     ClaudeModel(HAIKU, "high", 64_000).open("the prompt", [_TOOL]).send("the case")
 
@@ -242,7 +242,7 @@ def test_a_run_is_asked_with_haiku_at_high_effort_where_it_does_not_say(
 ) -> None:
     """The author's choice of 2026-12-20 (ADR 0075)."""
     client = _Client([_response(SimpleNamespace(type="text", text="Looking."))])
-    monkeypatch.setattr(anthropic, "Anthropic", lambda timeout: client)
+    monkeypatch.setattr(anthropic, "Anthropic", lambda timeout, max_retries: client)
 
     assert (DEFAULT_MODEL, DEFAULT_EFFORT, DEFAULT_MAX_TOKENS) == (HAIKU, "high", 16_000)
     assert EFFORTS == ("low", "medium", "high", "xhigh", "max")
@@ -261,7 +261,7 @@ def test_a_run_without_a_name_is_named_by_the_model_the_effort_and_a_cap_that_is
 ) -> None:
     """The effort is always named: a run under the defaults must not go on in the folder of
     an earlier run, such as `claude-haiku-5-5`, the run of 2026-12-17 at medium effort."""
-    monkeypatch.setattr(anthropic, "Anthropic", lambda timeout: _Client([]))
+    monkeypatch.setattr(anthropic, "Anthropic", lambda timeout, max_retries: _Client([]))
 
     assert ClaudeModel(HAIKU).run_name == "claude-haiku-5-5-high"
     assert ClaudeModel(HAIKU, "medium").run_name == "claude-haiku-5-5-medium"
@@ -275,7 +275,7 @@ def test_a_request_may_be_silent_for_three_minutes_and_not_the_librarys_ten(
     """One that hung held a run for half an hour on 2026-12-17."""
     asked: list[float] = []
 
-    def client(timeout: float) -> _Client:
+    def client(timeout: float, max_retries: int) -> _Client:
         asked.append(timeout)
         return _Client([])
 
@@ -284,6 +284,44 @@ def test_a_request_may_be_silent_for_three_minutes_and_not_the_librarys_ten(
     ClaudeModel(OPUS)
 
     assert asked == [180.0]
+
+
+def test_a_failed_request_is_made_five_times_in_all(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Agents that ask side by side are turned away for pace now and then (ADR 0089).
+
+    The library waits before each further try as long as the API says; two
+    further tries, its own number, do not outlast a sharp rise in requests.
+    """
+    further: list[int] = []
+
+    def client(timeout: float, max_retries: int) -> _Client:
+        further.append(max_retries)
+        return _Client([])
+
+    monkeypatch.setattr(anthropic, "Anthropic", client)
+
+    ClaudeModel(OPUS)
+
+    assert further == [4]
+
+
+def test_every_conversation_of_a_model_is_held_through_one_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Agents that work side by side share the model, and with it the sign-in (ADR 0089)."""
+    made: list[_Client] = []
+
+    def client(timeout: float, max_retries: int) -> _Client:
+        made.append(_Client([_response(SimpleNamespace(type="text", text="One.")) for _ in "ab"]))
+        return made[-1]
+
+    monkeypatch.setattr(anthropic, "Anthropic", client)
+    model = ClaudeModel(OPUS)
+
+    model.open("the prompt", [_TOOL]).send("a first case")
+    model.open("the prompt", [_TOOL]).send("a second case")
+
+    assert len(made) == 1
 
 
 def test_a_machine_that_is_not_signed_in_is_told_how_to_sign_in(
@@ -305,7 +343,7 @@ def test_a_cap_below_one_token_or_above_the_largest_reply_is_refused(
     monkeypatch: pytest.MonkeyPatch, cap: int
 ) -> None:
     """Before anything is asked; the largest reply a model gives is itself a cap."""
-    monkeypatch.setattr(anthropic, "Anthropic", lambda timeout: _Client([]))
+    monkeypatch.setattr(anthropic, "Anthropic", lambda timeout, max_retries: _Client([]))
 
     with pytest.raises(PocError, match="the cap is between 1 and 128,000"):
         ClaudeModel(HAIKU, "medium", cap)
@@ -316,7 +354,7 @@ def test_a_model_without_a_price_or_an_effort_that_is_no_word_is_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Before anything is asked: a run on it could not count its money."""
-    monkeypatch.setattr(anthropic, "Anthropic", lambda timeout: _Client([]))
+    monkeypatch.setattr(anthropic, "Anthropic", lambda timeout, max_retries: _Client([]))
 
     with pytest.raises(PocError, match="no price is known for the model claude-opus-4"):
         ClaudeModel("claude-opus-4")

@@ -8,6 +8,7 @@ Author: Emre Tezel
 """
 
 import json
+import threading
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import date
@@ -17,12 +18,20 @@ from typing import Protocol
 
 import pytest
 
+from pyvalue.poc.agent.answers import ANSWERS_FOLDER
+from pyvalue.poc.agent.company import CompanyWorked, Run, work_company
 from pyvalue.poc.agent.conversation import Model, Reply, ToolCall, ToolResult, Usage
 from pyvalue.poc.agent.fixer import Verdict
 from pyvalue.poc.agent.ledger import LEDGER_FILE, Ledger
 from pyvalue.poc.agent.model import OPUS, cost
 from pyvalue.poc.agent.output import OUTCOMES_FILE, REVIEW_FILE, amounts_text, rows_text
-from pyvalue.poc.agent.run import RUNS_FOLDER, FixOutcome, fix_companies
+from pyvalue.poc.agent.run import (
+    AGENTS_SIDE_BY_SIDE,
+    FAILURES_IN_A_ROW_THAT_STOP_A_RUN,
+    RUNS_FOLDER,
+    FixOutcome,
+    fix_companies,
+)
 from pyvalue.poc.errors import PocError
 from pyvalue.poc.filings import Company, CompanyFilings, Report
 from pyvalue.poc.mapping import PlainMapping, Term
@@ -117,6 +126,7 @@ def _run(
     limit: Decimal = Decimal(60),
     progress: Callable[[int, int], None] | None = None,
     companies: Sequence[Company] = (_ALPHA,),
+    agents: int = AGENTS_SIDE_BY_SIDE,
 ) -> tuple[FixOutcome, Ledger]:
     """Run the fixer over Alpha with a model."""
     ledger = Ledger(tmp_path / LEDGER_FILE, limit)
@@ -130,6 +140,7 @@ def _run(
         settings="effort=medium",
         mapping=poc_mapping,
         companies=companies,
+        agents=agents,
         progress=progress,
     )
     return outcome, ledger
@@ -491,3 +502,317 @@ def test_page_amounts_are_written_for_a_person_with_their_report_period_and_numb
         "cash from_page 0001001001-26-010100 [..2025-12-31] -r.htm#3=(5) in thousands"
     )
     assert amounts_text([]) == ""
+
+
+# --- Several companies side by side (ADR 0089) --------------------------------------------------
+
+# Twelve made-up companies: each is Alpha's reports under a name and a number of its own.
+_TWELVE: tuple[Company, ...] = tuple(
+    Company(f"Company {index:02d}", f"{index:010d}") for index in range(1, 13)
+)
+
+# Every file a run writes for a person or for the next run.
+_FILES_OF_A_RUN: tuple[str, ...] = (
+    ROWS_FILE,
+    OUTCOMES_FILE,
+    REVIEW_FILE,
+    "figures.csv",
+    "years.csv",
+    "problems.csv",
+    "scorecard.csv",
+)
+
+
+def test_a_run_writes_the_same_bytes_with_one_agent_and_with_four(
+    tmp_path: Path,
+    alpha: CompanyFilings,
+    poc_mapping: PlainMapping,
+    scripted: Callable[..., _Scripted],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Side by side changes when a company is worked, and nothing a run writes.
+
+    Each run is made in a folder of its own and from inside it, so that the
+    paths its files name are the same words.
+    """
+    written: dict[int, dict[str, bytes]] = {}
+    for agents in (1, 4):
+        folder = tmp_path / str(agents)
+        folder.mkdir()
+        monkeypatch.chdir(folder)
+        outcome = fix_companies(
+            Path("sources"),
+            Path("poc"),
+            scripted(_play),
+            Ledger(Path("poc") / LEDGER_FILE),
+            run="trial",
+            today=_TODAY,
+            settings="effort=medium",
+            mapping=poc_mapping,
+            companies=_TWELVE,
+            agents=agents,
+        )
+        assert [each.company for each in outcome.companies] == list(_TWELVE)
+        assert outcome.rows_kept == len(_TWELVE)
+        written[agents] = {name: (outcome.run_dir / name).read_bytes() for name in _FILES_OF_A_RUN}
+
+    assert written[4] == written[1]
+    assert all(written[1].values())
+
+
+def test_as_many_companies_as_agents_are_under_way_and_each_is_worked_once(
+    tmp_path: Path,
+    alpha: CompanyFilings,
+    poc_mapping: PlainMapping,
+    scripted: Callable[..., _Scripted],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A company has one agent: its cases go one after another, never two at a time."""
+    lock = threading.Lock()
+    inside = 0
+    most = 0
+    started: list[Company] = []
+
+    def watched(
+        run: Run, company: Company, rows: Sequence[object], amounts: Sequence[object]
+    ) -> CompanyWorked:
+        nonlocal inside, most
+        with lock:
+            inside += 1
+            most = max(most, inside)
+            started.append(company)
+        try:
+            # Long enough for the other agents to be started beside it.
+            threading.Event().wait(0.02)
+            return work_company(run, company)
+        finally:
+            with lock:
+                inside -= 1
+
+    monkeypatch.setattr("pyvalue.poc.agent.run.work_company", watched)
+    progress: list[tuple[int, int]] = []
+
+    outcome, _ = _run(
+        tmp_path,
+        scripted(_play),
+        poc_mapping,
+        companies=_TWELVE,
+        agents=4,
+        progress=lambda done, of: progress.append((done, of)),
+    )
+
+    assert most == 4
+    assert sorted(started, key=lambda each: each.number) == list(_TWELVE)
+    assert progress == [(done, 12) for done in range(1, 13)]
+    assert (len(outcome.companies), outcome.failed, outcome.stopped_early) == (12, (), False)
+
+
+def _fails_for(
+    monkeypatch: pytest.MonkeyPatch, filings: CompanyFilings, failing: Sequence[Company]
+) -> list[Company]:
+    """Make the reports of some companies unreadable, and return a list of every company read."""
+    read: list[Company] = []
+
+    def read_filings(sources: Path, company: Company) -> CompanyFilings:
+        read.append(company)
+        if company in failing:
+            raise PocError(f"the reports of {company.name} cannot be read")
+        return replace(filings, company=company)
+
+    monkeypatch.setattr("pyvalue.poc.agent.company.read_filings", read_filings)
+    return read
+
+
+def test_a_company_that_fails_is_listed_and_the_others_are_worked(
+    tmp_path: Path,
+    alpha: CompanyFilings,
+    poc_mapping: PlainMapping,
+    scripted: Callable[..., _Scripted],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A failure is a company's, not the run's; the next run works that company."""
+    first, second, third = _TWELVE[:3]
+    _fails_for(monkeypatch, alpha, [second])
+
+    outcome, _ = _run(
+        tmp_path, scripted(_play), poc_mapping, companies=(first, second, third), agents=2
+    )
+
+    assert [each.company for each in outcome.companies] == [first, third]
+    (failed,) = outcome.failed
+    assert (failed.company, failed.reason) == (second, "the reports of Company 02 cannot be read")
+    assert not outcome.stopped_early
+    # Nothing of the company that failed is in the run's files.
+    assert [each.number for each in read_rows(outcome.run_dir / ROWS_FILE)] == [
+        first.number,
+        third.number,
+    ]
+    assert second.name not in outcome.files.scorecard.read_text(encoding="utf-8")
+
+    # The next run reads the others' answers from their files and works the one that failed.
+    _in_place_of_the_disk(monkeypatch, alpha)
+    again = scripted(_play)
+    mended, _ = _run(tmp_path, again, poc_mapping, companies=(first, second, third), agents=2)
+
+    assert mended.failed == ()
+    assert [each.company for each in mended.companies] == [first, second, third]
+    assert all("Company 02" in opening for opening in again.sent if isinstance(opening, str))
+    assert [each.number for each in read_rows(mended.run_dir / ROWS_FILE)] == [
+        first.number,
+        third.number,
+        second.number,
+    ]
+
+
+def test_five_failures_in_a_row_stop_a_run_and_no_further_company_is_started(
+    tmp_path: Path,
+    alpha: CompanyFilings,
+    poc_mapping: PlainMapping,
+    scripted: Callable[..., _Scripted],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The fault is then not a company's: the sign-in, the network or the API."""
+    assert FAILURES_IN_A_ROW_THAT_STOP_A_RUN == 5
+    worked, failing, never = _TWELVE[:1], _TWELVE[1:6], _TWELVE[6:]
+    read = _fails_for(monkeypatch, alpha, failing)
+
+    outcome, _ = _run(tmp_path, scripted(_play), poc_mapping, companies=_TWELVE, agents=1)
+
+    assert outcome.stopped_early
+    assert [each.company for each in outcome.failed] == list(failing)
+    assert [each.company for each in outcome.companies] == list(worked)
+    assert not set(read) & set(never)
+
+
+def test_four_failures_then_a_company_that_was_asked_about_do_not_stop_a_run(
+    tmp_path: Path,
+    alpha: CompanyFilings,
+    poc_mapping: PlainMapping,
+    scripted: Callable[..., _Scripted],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """In a row means in a row: a company the model answered for starts the count again."""
+    failing = [*_TWELVE[0:4], *_TWELVE[5:9]]
+    _fails_for(monkeypatch, alpha, failing)
+
+    outcome, _ = _run(tmp_path, scripted(_play), poc_mapping, companies=_TWELVE, agents=1)
+
+    assert not outcome.stopped_early
+    assert len(outcome.failed) == 8
+    assert [each.company for each in outcome.companies] == [_TWELVE[4], *_TWELVE[9:]]
+
+
+def test_a_company_read_from_its_saved_answers_does_not_start_the_count_again(
+    tmp_path: Path,
+    alpha: CompanyFilings,
+    poc_mapping: PlainMapping,
+    scripted: Callable[..., _Scripted],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It made no request, so it says nothing about whether the API can be asked."""
+    saved = _TWELVE[4]
+    _run(tmp_path, scripted(_play), poc_mapping, companies=(saved,))
+    failing = [*_TWELVE[0:4], *_TWELVE[5:9]]
+    read = _fails_for(monkeypatch, alpha, failing)
+    again = scripted(_play)
+
+    outcome, _ = _run(tmp_path, again, poc_mapping, companies=_TWELVE, agents=1)
+
+    assert again.sent == []
+    assert outcome.stopped_early
+    assert [each.company for each in outcome.companies] == [saved]
+    # Four failed, the saved company was read, and the fifth failure in a row ended it.
+    assert read == list(_TWELVE[:6])
+
+
+def test_an_error_that_is_not_pyvalues_own_ends_the_run(
+    tmp_path: Path,
+    alpha: CompanyFilings,
+    poc_mapping: PlainMapping,
+    scripted: Callable[..., _Scripted],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A fault of the code is not hidden in a list of failed companies."""
+    started: list[Company] = []
+
+    def faulty(
+        run: Run, company: Company, rows: Sequence[object], amounts: Sequence[object]
+    ) -> CompanyWorked:
+        started.append(company)
+        raise RuntimeError("a fault of the code")
+
+    monkeypatch.setattr("pyvalue.poc.agent.run.work_company", faulty)
+
+    with pytest.raises(RuntimeError, match="a fault of the code"):
+        _run(tmp_path, scripted(_play), poc_mapping, companies=_TWELVE, agents=1)
+
+    assert started == [_TWELVE[0]]
+
+
+def _in_two_requests(opening: str, turn: int, sent: str | Sequence[ToolResult]) -> Reply:
+    """End the first turn without an answer, and answer when reminded."""
+    if turn == 1:
+        return Reply("Let me think.", (), "end_turn", _USAGE)
+    return _play(opening, turn, sent)
+
+
+def test_a_case_the_limit_cut_short_is_not_saved_and_is_asked_again(
+    tmp_path: Path,
+    alpha: CompanyFilings,
+    poc_mapping: PlainMapping,
+    scripted: Callable[..., _Scripted],
+) -> None:
+    """Half a conversation is no answer (ADR 0089).
+
+    Agents side by side reach the limit in the middle of their cases. Saved
+    as "not settled", such a case would be read from its file by every later
+    run and never asked again.
+    """
+    # One request fits below the limit; the case needs two.
+    cut, ledger = _run(tmp_path, scripted(_in_two_requests), poc_mapping, limit=Decimal("0.001"))
+
+    assert cut.stopped_for_money
+    assert (len(cut.worked), ledger.spent) == (0, cost(OPUS, _USAGE))
+    assert not (cut.run_dir / ANSWERS_FOLDER).exists()
+
+    again = scripted(_in_two_requests)
+    whole, _ = _run(tmp_path, again, poc_mapping)
+
+    assert not whole.stopped_for_money
+    assert whole.asked == len(whole.worked) == whole.cases_before
+    # Every case from its start: the opening words, then the reminder.
+    assert len(again.sent) == 2 * len(whole.worked)
+
+
+def test_a_company_takes_no_further_case_once_the_run_is_being_left(
+    tmp_path: Path,
+    alpha: CompanyFilings,
+    poc_mapping: PlainMapping,
+    scripted: Callable[..., _Scripted],
+) -> None:
+    """The case under way ends and is saved; a person who interrupts a run waits for no more."""
+    stop = threading.Event()
+
+    def play(opening: str, turn: int, sent: str | Sequence[ToolResult]) -> Reply:
+        # The run is left while the first case is being answered.
+        stop.set()
+        return _play(opening, turn, sent)
+
+    model = scripted(play)
+    run = Run(
+        sources_dir=tmp_path / "sources",
+        folder=tmp_path / "run",
+        name="trial",
+        mapping=poc_mapping,
+        model=model,
+        ledger=Ledger(tmp_path / LEDGER_FILE),
+        today=_TODAY,
+        settings="effort=medium",
+        stop=stop,
+    )
+
+    worked = work_company(run, _ALPHA)
+
+    assert len(worked.worked) == 1 < worked.before.cases
+    assert len(list((run.folder / ANSWERS_FOLDER).iterdir())) == 1
+    assert len(model.sent) == 1

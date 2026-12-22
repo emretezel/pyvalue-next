@@ -13,6 +13,7 @@ from pyvalue.cli import main
 from pyvalue.poc import COMPANIES, DEFAULT_POC_DIR, CheckOutcome, ScoreOutcome
 from pyvalue.poc.agent import FixOutcome, Ledger
 from pyvalue.poc.agent.company import CompanyWorked, State
+from pyvalue.poc.agent.run import Failed
 from pyvalue.poc.output import CheckFiles, CheckLines
 
 
@@ -102,7 +103,13 @@ def _left_for_money() -> CompanyWorked:
     )
 
 
-def _fix_outcome(run_dir: Path, *, stopped_for_money: bool = False) -> FixOutcome:
+def _fix_outcome(
+    run_dir: Path,
+    *,
+    stopped_for_money: bool = False,
+    failed: tuple[Failed, ...] = (),
+    stopped_early: bool = False,
+) -> FixOutcome:
     """An outcome of a run that worked nothing."""
     files = CheckFiles(
         run_dir / "figures.csv",
@@ -118,11 +125,17 @@ def _fix_outcome(run_dir: Path, *, stopped_for_money: bool = False) -> FixOutcom
         review=run_dir / "review.csv",
         spent=Decimal("1.2345"),
         seconds=61.2,
+        failed=failed,
+        stopped_early=stopped_early,
     )
 
 
 def _stub_fix(
-    monkeypatch: pytest.MonkeyPatch, *, stopped_for_money: bool = False
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    stopped_for_money: bool = False,
+    failed: tuple[Failed, ...] = (),
+    stopped_early: bool = False,
 ) -> dict[str, object]:
     """Put an outcome in place of the run, and nothing in place of the model."""
     seen: dict[str, object] = {}
@@ -137,7 +150,12 @@ def _stub_fix(
         seen.update(arguments, places=places)
         run = arguments["run"]
         assert isinstance(run, str)
-        return _fix_outcome(DEFAULT_POC_DIR / "runs" / run, stopped_for_money=stopped_for_money)
+        return _fix_outcome(
+            DEFAULT_POC_DIR / "runs" / run,
+            stopped_for_money=stopped_for_money,
+            failed=failed,
+            stopped_early=stopped_early,
+        )
 
     monkeypatch.setattr("pyvalue.cli.app.ClaudeModel", model)
     monkeypatch.setattr("pyvalue.cli.app.fix_companies", fix)
@@ -165,12 +183,16 @@ def test_the_fix_command_runs_on_the_agreed_setting_and_prints_its_counts_once(
     )
     assert seen["settings"] == "the model's settings"
     assert seen["companies"] == COMPANIES
+    # Eight companies at the same time where the command does not say (ADR 0089).
+    assert seen["agents"] == 8
     ledger = seen["places"]
     assert isinstance(ledger, tuple) and isinstance(ledger[3], Ledger)
     assert (ledger[3].path, ledger[3].limit) == (DEFAULT_POC_DIR / "ledger.csv", Decimal(60))
     assert lines == [
         "Run: claude-haiku-5-5-high, on claude-haiku-5-5 at effort high, a reply of at most "
         "16,000 tokens",
+        "Companies worked side by side: 8",
+        "Companies worked: 0, failed: 0",
         "Cases without any row: 0",
         "Cases worked: 0, of them 0 asked of the model",
         "Cases kept: 0",
@@ -213,6 +235,8 @@ def test_the_fix_command_takes_a_model_an_effort_a_cap_a_limit_and_companies(
             "Nvidia",
             "--company",
             "Adobe",
+            "--agents",
+            "3",
         ]
     )
 
@@ -223,6 +247,7 @@ def test_the_fix_command_takes_a_model_an_effort_a_cap_a_limit_and_companies(
         "claude-opus-5-5-low",
     )
     assert seen["companies"] == [COMPANIES[0], COMPANIES[1]]
+    assert seen["agents"] == 3
     ledger = seen["places"]
     assert isinstance(ledger, tuple) and isinstance(ledger[3], Ledger)
     assert ledger[3].limit == Decimal("2.50")
@@ -242,6 +267,62 @@ def test_a_run_that_left_cases_for_want_of_money_says_so_and_ends_with_status_on
 
     assert status == 1
     assert "the run stopped because the money limit was reached" in capsys.readouterr().err
+
+
+def test_a_company_that_failed_is_told_with_its_reason_and_the_status_is_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The others were worked all the same, and the next run works this one (ADR 0089)."""
+    monkeypatch.chdir(tmp_path)
+    _stub_fix(monkeypatch, failed=(Failed(COMPANIES[3], "the Claude API could not be reached"),))
+
+    status = main(["poc", "fix"])
+
+    told = capsys.readouterr()
+    assert status == 1
+    assert "Companies worked: 0, failed: 1" in told.out.splitlines()
+    assert told.err.splitlines() == [
+        "pyvalue: error: Apple was not worked: the Claude API could not be reached",
+        "pyvalue: error: run the command again to work the companies that failed: what was "
+        "answered is not asked again",
+    ]
+
+
+def test_a_run_that_stopped_after_failures_in_a_row_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """No further company was started: the fault is not a company's."""
+    monkeypatch.chdir(tmp_path)
+    failed = tuple(Failed(company, "no credentials") for company in COMPANIES[:5])
+    _stub_fix(monkeypatch, failed=failed, stopped_early=True)
+
+    status = main(["poc", "fix"])
+
+    lines = capsys.readouterr().err.splitlines()
+    assert status == 1
+    assert len(lines) == 6
+    assert lines[-1].startswith(
+        "pyvalue: error: the run stopped because 5 companies in a row could not be worked; no "
+        "further company was started."
+    )
+
+
+@pytest.mark.parametrize("agents", ["0", "-2", "many", "1.5"])
+def test_a_number_of_agents_that_is_no_whole_number_from_one_is_refused(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    agents: str,
+) -> None:
+    """Before anything is read or asked."""
+    monkeypatch.chdir(tmp_path)
+    seen = _stub_fix(monkeypatch)
+
+    with pytest.raises(SystemExit):
+        main(["poc", "fix", "--agents", agents])
+
+    assert f"'{agents}' is not a number of agents (1 or more)" in capsys.readouterr().err
+    assert seen == {}
 
 
 @pytest.mark.parametrize("amount", ["0", "-5", "a lot", "nan"])

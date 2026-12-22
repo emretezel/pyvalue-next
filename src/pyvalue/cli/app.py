@@ -27,11 +27,13 @@ from pyvalue.poc import (
     score_companies,
 )
 from pyvalue.poc.agent import (
+    AGENTS_SIDE_BY_SIDE,
     DEFAULT_EFFORT,
     DEFAULT_LIMIT,
     DEFAULT_MAX_TOKENS,
     DEFAULT_MODEL,
     EFFORTS,
+    FAILURES_IN_A_ROW_THAT_STOP_A_RUN,
     LEDGER_FILE,
     PRICES,
     ClaudeModel,
@@ -313,6 +315,7 @@ def _poc_fix(arguments: argparse.Namespace) -> int:
     effort: str = arguments.effort
     max_tokens: int = arguments.max_tokens
     name: str = arguments.model
+    agents: int = arguments.agents
     chosen = [company for company in COMPANIES if company.name in (arguments.company or [])]
     ledger = Ledger(DEFAULT_POC_DIR / LEDGER_FILE, arguments.limit_usd)
     model = ClaudeModel(name, effort, max_tokens)
@@ -330,6 +333,7 @@ def _poc_fix(arguments: argparse.Namespace) -> int:
             today=date.today(),
             settings=model.settings,
             companies=chosen or COMPANIES,
+            agents=agents,
             progress=bar.update,
         )
     finally:
@@ -338,6 +342,8 @@ def _poc_fix(arguments: argparse.Namespace) -> int:
     ready_before, gates = outcome.gates_before
     ready_after, _ = outcome.gates_after
     print(f"Run: {run}, on {name} at effort {effort}, a reply of at most {max_tokens:,} tokens")
+    print(f"Companies worked side by side: {agents:,}")
+    print(f"Companies worked: {len(outcome.companies):,}, failed: {len(outcome.failed):,}")
     print(f"Cases without any row: {outcome.cases_before:,}")
     print(f"Cases worked: {len(outcome.worked):,}, of them {outcome.asked:,} asked of the model")
     for verdict in Verdict:
@@ -355,14 +361,32 @@ def _poc_fix(arguments: argparse.Namespace) -> int:
     print(f"Cases for a person: {outcome.review}")
     print(f"The figures with the rows: {outcome.files.years}")
     print(f"Time: {outcome.seconds:,.0f} seconds")
+    # A company that failed is told with its reason, and the others were
+    # worked all the same (ADR 0089).
+    for each in outcome.failed:
+        print(f"pyvalue: error: {each.company.name} was not worked: {each.reason}", file=sys.stderr)
+    if outcome.stopped_early:
+        print(
+            f"pyvalue: error: the run stopped because {FAILURES_IN_A_ROW_THAT_STOP_A_RUN} "
+            "companies in a row could not be worked; no further company was started. Run the "
+            "command again once the reason above is mended: what was answered is not asked again",
+            file=sys.stderr,
+        )
+    elif outcome.failed:
+        print(
+            "pyvalue: error: run the command again to work the companies that failed: what was "
+            "answered is not asked again",
+            file=sys.stderr,
+        )
     if outcome.stopped_for_money:
         print(
             "pyvalue: error: the run stopped because the money limit was reached; cases are left. "
             "Run it again with a higher --limit-usd to go on: what was answered is not asked again",
             file=sys.stderr,
         )
-        return 1
-    return 0
+    # A run that left a company or a case behind has not done what it was
+    # asked, even though the next run goes on from it.
+    return 1 if outcome.failed or outcome.stopped_for_money else 0
 
 
 def _dollars(text: str) -> Decimal:
@@ -552,9 +576,13 @@ def build_parser() -> argparse.ArgumentParser:
             "each answer and keeps it only when its check holds. A case not settled is "
             f"listed for a person. Everything is written under {DEFAULT_POC_DIR}/runs/<run>; "
             f"every request is written to {DEFAULT_POC_DIR / LEDGER_FILE}, and no request is "
-            "made once that file reaches the limit. Running it again with the same run name "
-            "goes on where it stopped and asks nothing twice. It needs credentials for the "
-            "Claude API: a sign-in made with `ant auth login`, or ANTHROPIC_API_KEY."
+            "made once that file reaches the limit. Several companies are worked at the "
+            "same time, each by one agent, and the cases of one company one after another; "
+            "the files are the same however many agents work. A company whose work fails is "
+            "told with its reason, and the others are worked all the same. Running it again "
+            "with the same run name goes on where it stopped and asks nothing twice. It needs "
+            "credentials for the Claude API: a sign-in made with `ant auth login`, or "
+            "ANTHROPIC_API_KEY."
         ),
     )
     poc_fix.add_argument(
@@ -596,6 +624,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_LIMIT,
         metavar="AMOUNT",
         help=f"the most the ledger may reach, over all runs (default: {DEFAULT_LIMIT})",
+    )
+    poc_fix.add_argument(
+        "--agents",
+        type=_count_of("agents"),
+        default=AGENTS_SIDE_BY_SIDE,
+        metavar="N",
+        help=(
+            "how many companies are worked at the same time; with 1 they are worked one after "
+            f"another (default: {AGENTS_SIDE_BY_SIDE})"
+        ),
     )
     poc_fix.add_argument(
         "--company",
