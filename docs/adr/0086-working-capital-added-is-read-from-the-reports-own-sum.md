@@ -1,6 +1,6 @@
 # ADR 0086: Working capital added is read from the report's own sum
 
-- Status: Accepted. The author agreed on 2026-12-22 ("yes"), and approved the plan the same day.
+- Status: Accepted. The author agreed on 2026-12-22 ("yes"), and approved the plan the same day. Built the same day. The sample read against the pages found two kinds more that a report's sum adds and the meaning leaves out, and they are left out too: a change in cash (Blackstone's cash relinquished with deconsolidated funds) and a consolidated fund's own items (Carlyle's lines held at its consolidated funds). The word for a broker's items became `BrokerDealer`, which also leaves one mapping row out. Ares states every line of its own only for a part of the company, so its case stays the agent's (decision 5).
 - Date: 2026-12-22
 - Changes ADR 0085's fourth decision: the trial's mapping rows for working capital added become the fallback, and the report's own sum is read first. ADR 0085's other decisions stand.
 - Settles findings 22 and 23 of `docs/poc-agent.md`, where the measurement below shows it.

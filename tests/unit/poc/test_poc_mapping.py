@@ -17,6 +17,7 @@ from pyvalue.poc.mapping import (
     tag_key,
 )
 from pyvalue.poc.screen import needs
+from pyvalue.poc.working_capital import is_left_out
 from pyvalue.statements.figures import Figure
 from pyvalue.statements.rules import RULES, SECOND_WAYS
 
@@ -263,20 +264,5 @@ def test_working_capital_added_leaves_out_what_its_meaning_leaves_out() -> None:
         for reading in packaged_plain_mapping()[Figure.WORKING_CAPITAL_ADDED]
         for term in reading.terms
     }
-    left_out = (
-        "DeferredIncomeTaxes",
-        "AllowanceForEquityFundsUsedDuringConstruction",
-        "RestrictedCash",
-        "Securities",
-        "FinancialInstrumentsUsedInOperatingActivities",
-        "LoansHeldForSale",
-        "FinanceReceivables",
-        "LeasingReceivables",
-        "BrokerDealers",
-        "RepurchaseAgreements",
-        "NotesPayable",
-        "BookOverdrafts",
-    )
-
-    assert [tag for tag in tags if any(word in tag for word in left_out)] == []
-    assert len(tags) == 134
+    assert [tag for tag in tags if is_left_out(tag)] == []
+    assert len(tags) == 133

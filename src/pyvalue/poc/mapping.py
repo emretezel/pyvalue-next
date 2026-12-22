@@ -36,15 +36,18 @@ which gates 12 and 14 read for owner earnings (ADR 0085). The first way is
 the total of the changes in operating assets and liabilities, where a
 report tags one. The second adds up their lines: every standard
 `IncreaseDecrease` tag that a census of the 407 US companies' reports found
-under the operating cash-flow total, less twenty that the figure's meaning
-leaves out. They are non-cash items (deferred income taxes, the equity funds
-used during construction), restricted cash and investments, investments
-and trading, lending and borrowing, and a broker's receivables and payables.
-Costco tags its deferred income taxes so among its adjustments, and the
-figure was 306 million too low with them. Each tag is signed the opposite of
-the weight a report's own sum of operating cash flow gives it, so an
-asset's increase adds and a liability's increase takes away. The reviewed
-mapping of the statements load has none.
+under the operating cash-flow total, less twenty-one that the figure's
+meaning leaves out (``working_capital.LEFT_OUT``). They are non-cash items
+(deferred income taxes, the equity funds used during construction),
+restricted cash and investments, investments and trading, lending and
+borrowing, and a broker's receivables and payables. Costco tags its
+deferred income taxes so among its adjustments, and the figure was 306
+million too low with them. Each tag is signed the opposite of the weight a
+report's own sum of operating cash flow gives it, so an asset's increase
+adds and a liability's increase takes away. The reviewed mapping of the
+statements load has none. Since 2026-12-22 the rows are the fallback: the
+load reads the figure first from the lines the report's own sum of
+operating cash flow adds, a company's own tags included (ADR 0086).
 
 Still not in the file:
 

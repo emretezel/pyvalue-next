@@ -424,10 +424,15 @@ def _facts(columns: Columns) -> list[Fact]:
 
 
 def _kind(fact: Fact, on_cash_flow: Collection[str]) -> StatementKind:
-    """Say which statement a made-up line stands on."""
+    """Say which statement a made-up line stands on.
+
+    A change in an operating asset or liability, whatever its vocabulary,
+    stands on the cash-flow statement, as in every report (ADR 0086).
+    """
     if fact.start is None:
         return StatementKind.BALANCE_SHEET
-    cash_flow = fact.tag in _ON_CASH_FLOW or fact.tag in on_cash_flow
+    change = fact.tag.rpartition(":")[2].startswith("IncreaseDecrease")
+    cash_flow = fact.tag in _ON_CASH_FLOW or fact.tag in on_cash_flow or change
     return StatementKind.CASH_FLOW if cash_flow else StatementKind.INCOME
 
 
@@ -442,8 +447,9 @@ def poc_report() -> PocReport:
     names it. What ``parts`` states is a line of a statement that the report
     gives only by a breakdown: for each period and tag, the amount of each
     part of the company (ADR 0070). What ``sums`` states is the report's own
-    sums: for each total, the lines its statement adds up to it. A sum stands
-    in the statement that shows its total.
+    sums: for each total, the lines its statement adds up to it, a line
+    written with a minus before it taken away. A sum stands in the statement
+    that shows its total.
     """
 
     def build(
@@ -476,7 +482,7 @@ def poc_report() -> PocReport:
                     lines=frozenset(tags[kind]),
                     tree=(),
                     sums=tuple(
-                        Sum(total, part, 1)
+                        Sum(total, part.removeprefix("-"), -1 if part.startswith("-") else 1)
                         for total, added in (sums or {}).items()
                         if total in tags[kind]
                         for part in added

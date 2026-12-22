@@ -55,6 +55,7 @@ from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import PlainMapping, Reading, Term, breakdown_key, tag_key
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.page_amounts import FACTORS, PageAmount, PrintedNumber
+from pyvalue.poc.working_capital import own_sum_reading
 from pyvalue.sources.xbrl import Fact
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, NEVER_NEGATIVE, Figure
 from pyvalue.statements.load.report_view import STATEMENT_OF
@@ -353,10 +354,19 @@ def _read_figure(
     the lines of the figure's own statement first (ADR 0071). A report in
     which that statement was not told apart shows no line of it, so every
     way is read from anywhere there.
+
+    Working capital added is read first from the lines the report's own sum
+    of operating cash flow adds, a company's own tags included, and from
+    the mapping's rows only where that gives nothing (ADR 0086).
     """
     chosen = _row_for(figure, last_day, rows)
     if chosen is None:
         lines = report.view.lines.get(STATEMENT_OF[figure], frozenset())
+        if figure is Figure.WORKING_CAPITAL_ADDED:
+            own = own_sum_reading(report.view.signed, lines)
+            found = None if own is None else _read(report, (own,), first_day, last_day)
+            if found is not None:
+                return found
         return _read(report, mapping.get(figure, ()), first_day, last_day, lines)
     if chosen.kind is RowKind.NOT_PRINTED:
         return None

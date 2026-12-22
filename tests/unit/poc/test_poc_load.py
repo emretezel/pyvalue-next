@@ -827,3 +827,34 @@ def test_working_capital_added_reads_a_stated_total_before_its_lines(
     amount = loaded.in_year(Figure.WORKING_CAPITAL_ADDED, loaded.closed[0])
     assert amount is not None
     assert amount.value == 4 * _M
+
+
+def test_working_capital_added_is_read_from_the_reports_own_sum_before_the_rows(
+    poc_year: PocYear, poc_filings: PocFilings
+) -> None:
+    """ADR 0086: the sum names Alpha's own lease line, which no row can name.
+
+    With the sum: receivables up 8, payables up 3, lease liability up 1 by
+    the year: 4 tied up. Without it the rows read the two standard lines: 5.
+    """
+    operating = "us-gaap:NetCashProvidedByUsedInOperatingActivities"
+    receivables = "us-gaap:IncreaseDecreaseInAccountsReceivable"
+    payables = "us-gaap:IncreaseDecreaseInAccountsPayable"
+    leases = "alph:IncreaseDecreaseInLeaseLiability"
+    to_date = {
+        operating: (15, 30, 45, 60),
+        receivables: (2, 4, 6, 8),
+        payables: (1, 2, 2, 3),
+        leases: (1, 1, 1, 1),
+    }
+    sums = {operating: [f"-{receivables}", payables, leases]}
+
+    with_sum = load(poc_filings(poc_year(2025, to_date, sums=sums)), packaged_plain_mapping())
+    without = load(poc_filings(poc_year(2025, to_date)), packaged_plain_mapping())
+
+    amount = with_sum.in_year(Figure.WORKING_CAPITAL_ADDED, with_sum.closed[0])
+    assert amount is not None
+    assert amount.value == 4 * _M
+    fallback = without.in_year(Figure.WORKING_CAPITAL_ADDED, without.closed[0])
+    assert fallback is not None
+    assert fallback.value == 5 * _M

@@ -64,7 +64,7 @@ How to read the tables:
 | `share_repurchases` | Cash paid to buy back shares | Stated |
 | `share_issuance` | Cash received for new shares | Stated |
 | `stock_based_compensation` | Pay in shares, as added back in the cash-flow statement | Stated |
-| `working_capital_added` | The money the business tied up in its operating assets and liabilities in the period, as the cash-flow statement's changes in operating assets and liabilities give it: receivables, inventory, payables, accrued and deferred items. Positive where it tied more up, negative where it released some. Not the buying and selling of consolidated funds' investments, and not restricted cash. Owner earnings subtract it (ADR 0085) | The total where the statement prints one; otherwise the sum of its lines, an asset's increase added and a liability's taken away |
+| `working_capital_added` | The money the business tied up in its operating assets and liabilities in the period, as the cash-flow statement's changes in operating assets and liabilities give it: receivables, inventory, payables, accrued and deferred items. Positive where it tied more up, negative where it released some. Not the buying and selling of consolidated funds' investments, and not restricted cash. Owner earnings subtract it (ADR 0085) | The lines the report's own sum of operating cash flow adds, a company's own tags included, each with the opposite of its sign there (ADR 0086); where the report has no such sum, the total it tags, or the sum of its standard lines |
 
 ### Balance sheet
 

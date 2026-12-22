@@ -1,0 +1,125 @@
+"""Working capital added, as a report's own sum of operating cash flow gives it (ADR 0086).
+
+A cash-flow statement adds the changes in the operating assets and
+liabilities into the cash its operations made: an increase in receivables
+is taken away, an increase in payables is added. The report's own sum (its
+calculation) names each of those lines and the sign it adds it with, the
+company's own tags included. So working capital added, the money the
+business tied up, is each such line with the opposite sign.
+
+The lines are the tags whose name begins ``IncreaseDecrease``. Of them, the
+figure's meaning leaves out what ADR 0085 left out of the mapping's rows
+(non-cash items, restricted cash and investments, investments and trading,
+lending and borrowing, a broker's receivables and payables) and, read from
+a report's own sum, a change in cash and a consolidated fund's items (ADR
+0086). The same words keep them out of the plain mapping's rows, which a
+test holds. Only the company's whole amounts are read: a line a report
+states only for a part of the company, as Ares states every line of its
+own, is the agent's.
+
+Author: Emre Tezel
+"""
+
+from collections.abc import Mapping, Set
+
+from pyvalue.poc.mapping import Reading, Term
+
+# The totals of operating cash flow a report's own sum may have.
+OPERATING_TOTALS: tuple[str, ...] = (
+    "us-gaap:NetCashProvidedByUsedInOperatingActivities",
+    "us-gaap:NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+)
+
+# How the name of a tag for a change in an operating asset or liability
+# begins, whatever its vocabulary and its capitals: Lennox writes
+# `lii:IncreaseDecreaseinOperatingleaseassetandliabilitynet`.
+_CHANGE: str = "increasedecrease"
+
+# Words of a tag the figure's meaning leaves out, whatever its capitals:
+# non-cash items (deferred income taxes, the equity funds used during
+# construction), restricted cash and investments, investments and trading,
+# lending and borrowing, and a broker's receivables and payables. Costco
+# tags its deferred income taxes so among its adjustments; read as working
+# capital, its fiscal 2026 was 306 million too low (ADR 0085). Read from a
+# report's own sum, two kinds more (ADR 0086): a change in cash, which is
+# not working capital (Blackstone's cash relinquished with the funds it
+# deconsolidated, under its own tag), and the consolidated funds' own items,
+# which are not the company's (Carlyle's lines "held at Consolidated
+# Funds").
+LEFT_OUT: tuple[str, ...] = (
+    "DeferredIncomeTaxes",
+    "AllowanceForEquityFundsUsedDuringConstruction",
+    "RestrictedCash",
+    "RestrictedInvestments",
+    "Securities",
+    "FinancialInstruments",
+    "LoansHeldForSale",
+    "FinanceReceivables",
+    "LeasingReceivables",
+    "Brokerage",
+    "BrokerDealer",
+    "RepurchaseAgreements",
+    "NotesPayable",
+    "BookOverdrafts",
+    "IncreaseDecreaseInCash",
+    "ConsolidatedFund",
+)
+
+
+def is_change_line(tag: str) -> bool:
+    """Say whether a tag is a change in an operating asset or liability, by its name."""
+    return tag.rpartition(":")[2].lower().startswith(_CHANGE)
+
+
+def is_left_out(tag: str) -> bool:
+    """Say whether the figure's meaning leaves a tag out (ADR 0085)."""
+    name = tag.lower()
+    return any(word.lower() in name for word in LEFT_OUT)
+
+
+def own_sum_reading(signed: Mapping[str, Set[tuple[str, int]]], lines: Set[str]) -> Reading | None:
+    """Return the way a report's own sum gives working capital added; None where it gives none.
+
+    Args:
+        signed: The report's own sums: for each total, its parts with the
+            sign each is added with (``ReportView.signed``). They hold the
+            sums of every statement.
+        lines: The lines the report's cash-flow statement shows. Only they
+            are gone through and taken, so the sum of net income, which
+            operating cash flow starts from, is not followed into the income
+            statement. Empty where the statement was not told apart; then
+            every line is.
+
+    Returns:
+        One way to read the figure: every change line the sum of operating
+        cash flow adds, at any depth, each with the opposite of the sign it
+        is added with, and any of them enough. A change line that is itself
+        a sum of others is taken whole, so its parts are not added a second
+        time; a line of another kind that is a sum is gone through. None
+        where the report has no such sum, or the sum adds no change line.
+    """
+    total = next((each for each in OPERATING_TOTALS if each in signed), None)
+    if total is None:
+        return None
+    found: dict[str, int] = {}
+    # Each total once, with the sign it reaches the sum of operating cash
+    # flow with; a report's sums are a tree, and this guards against one
+    # that is not.
+    waiting: list[tuple[str, int]] = [(total, 1)]
+    seen: set[str] = {total}
+    while waiting:
+        tag, sign = waiting.pop()
+        for part, weight in sorted(signed.get(tag, ())):
+            if part in seen or (lines and part not in lines):
+                continue
+            seen.add(part)
+            if is_change_line(part):
+                if not is_left_out(part):
+                    found[part] = sign * weight
+            else:
+                waiting.append((part, sign * weight))
+    if not found:
+        return None
+    # An increase the cash-flow statement takes away is money tied up: the
+    # figure takes each line with the opposite of its sign in the sum.
+    return Reading(tuple(Term(tag, -sign) for tag, sign in sorted(found.items())), 1)
