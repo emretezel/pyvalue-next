@@ -51,7 +51,7 @@ Three companies with three, two and one case, at 40 seconds a case:
 ## Why
 
 - **The company is the unit because nothing else is shared.** A row holds for one company, and code accepts an answer by checking that company again. Two agents on two companies never read or write the same thing but the ledger.
-- **Threads, because the work is waiting.** A case is on this machine for one second in forty. Eight threads fill an eighth of one core with it, and the reading of a company's reports, three seconds once, fits beside. The download already works this way, and its loop becomes a module both use.
+- **Threads, because the work is waiting.** A case is on this machine for one second in forty, and the reading of a company's reports takes three seconds once. Measured on the run of the trial's companies: eight agents used 38% of the one core that Python's threads share, the library's handling of the replies included. The download already works this way, and its loop becomes a module both use.
 - **One client, because the library is built for it.** Its store of the sign-in's token lets one caller renew the token while the others wait (`anthropic/lib/credentials/_cache.py`). Eight clients would each renew it on their own.
 - **Eight is far below the limits.** Eight agents write about 96,000 tokens a minute and read about 640,000 without the cache, a quarter and a third of the lowest standard limits. An organization with lower limits gives `--agents` a lower number.
 - **Rows by company, because the saved answers already make a run safe to stop.** A company stopped half-way has its answers on disk; the next run reads them, in the same order, and asks nothing for them. Writing the files in the order of the companies is what makes two runs comparable byte for byte.
@@ -59,7 +59,7 @@ Three companies with three, two and one case, at 40 seconds a case:
 
 ## Consequences
 
-- **About 2 to 3 hours for the 1,696 cases with eight agents**, at the same cost as one after another, about USD 15 to 20. Estimated; the run on the trial's companies gives the first measured number.
+- **About 2 to 3 hours for the 1,696 cases with eight agents**, at the same cost as one after another, about USD 15 to 20. Estimated. The run on the trial's companies took 15 minutes for 131 cases, 5.5 times faster than one after another, for USD 1.27 (`docs/poc-agent.md`); it is as long as its longest company, which among 36 companies weighs more than among 407.
 - **A run that asks nothing still reads every company on one core**: about 22 minutes for 407 companies, 2 for the trial's 36.
 - **The memory of a run no longer grows with the companies' reports.** It keeps the lines of the check's files, about 0.3 GB for 407 companies by estimate, and at most N companies' reports.
 - **A run that stops keeps the rows of the companies that were done**, no longer those of the company under way. Its answers are kept, as before.
@@ -73,7 +73,7 @@ Three companies with three, two and one case, at 40 seconds a case:
 
 | Alternative | Why not |
 |---|---|
-| Processes in place of threads | They would read the reports on every core: about 5 minutes in place of 22 for a run that asks nothing. They need a ledger shared between processes and a model made in each. Worth it only if the 22 minutes come to matter |
+| Processes in place of threads | They would read the reports on every core: about 5 minutes in place of 22 for a run that asks nothing. They need a ledger shared between processes and a model made in each. Worth it if the 22 minutes come to matter, or if more than about sixteen agents are wanted: that many fill the one core threads share |
 | One conversation for all the cases of a company, which the author asked about | A conversation starts at about 12,000 tokens and a case adds 23,000 to 28,000. Five cases end near 150,000, and above 100,000 Claude Haiku 5.5 costs five times as much per token; 87 of the 407 companies have six cases or more. The time is the model's thinking about each figure, which stays. And every number of the trial was measured with one figure in a conversation. It can be tried on the trial's companies on the author's word |
 | The cases of one company side by side | A kept row changes the next case, and an answer is refused when it brings a new problem anywhere in the company. Two answers tried at once could each pass alone and not together |
 | The API's batches | Half the price, and an answer comes when the batch has run. A case is about six requests, each made from the answer before |

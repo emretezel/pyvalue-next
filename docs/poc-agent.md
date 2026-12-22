@@ -914,6 +914,47 @@ Duke's gross profit and Chevron's operating profit settled with them.
 
 **The model hardly used the new tools.** It never called `show_sum`, and searched every yearly report at once one to three times a case. It still searched one report at a time 6 to 20 times, several in one request. So the run shows that the cases can be settled under the limits, not that the tools did it, and AT&T came within one request of the limit.
 
+## Several companies side by side: 2026-12-22
+
+The author asked for agents that run side by side, so that the cases of every US company do not take most of a day one after another. ADR 0089: `pyvalue poc fix --agents N` works N companies at the same time, each by one agent, eight where it is not told. The cases of one company still go one after another, because a row kept for one case changes what the next case is shown.
+
+What was measured first, from the ledger and from saved cases replayed with no request:
+
+| | Measured |
+|---|---|
+| Time of a case spent on this machine | 1.0 second of about 40; the rest is waiting for the model |
+| Reading one company's reports | 1.4 to 12 seconds, about 3 |
+| One agent's use of the API | About 12,000 tokens written and 80,000 read without the cache a minute |
+| Cases a company, over the 407 US companies | 3 at the median, 21 at most; 10 have none; 87 have six or more |
+
+**The run before and after, with no request.** A run now reads a company when its turn comes and keeps of it only what its files need. The old code and the new replayed the run `wider-37` on the 36 companies with the ledger closed, once with its rows and once from none. Every file came out the same, byte for byte: 39,819 lines of figures, 12,034 of years, the problems, the scorecard, the rows. The run held 0.6 GB in place of 2.5 GB.
+
+**The run `side-by-side-8`**: the trial's 36 companies, eight at a time, at the defaults of ADR 0075, the prompt at version 11.
+
+| | `side-by-side-8` |
+|---|---|
+| Companies | 36 worked, none failed |
+| Cases without any row | 137 |
+| Cases asked of the model | 131; six more were closed by another case's row |
+| Kept | 122 |
+| Cannot tell | 9 |
+| Refused, or not settled | 0 |
+| Rows code kept; amounts read from a page | 162; 8 |
+| Gates that can be worked out | 304 → 435 of 468; of the 33 companies that are not young, 425 of 429 |
+| Cost | USD 1.27, about one cent a case; the ledger stands at USD 12.06 |
+| Time | 15.1 minutes |
+| The same cases one after another, by the ledger's times | About 83 minutes: 38 seconds a case |
+| Faster by | 5.5 times |
+
+- **It is 5.5 times and not eight because a run is as long as its longest company.** Eight to thirteen companies had a request in each of the first eight minutes. From the twelfth minute only Ares and Rocket Lab were left, with about ten cases each. Among 407 companies that tail is a small part.
+- **The API was far from its limits.** The busiest minute had 99 requests, 101,000 tokens written and 443,000 read without the cache. The lowest standard limits for Claude Haiku 5.5 are 4,000, 400,000 and 2,000,000.
+- **The ledger is whole.** 775 lines of the run, each with its ten cells, and every case's requests numbered from one without a gap.
+- **This machine had room.** The run used 342 seconds of processor time in 907, 38% of the one core that Python's threads share, and 1.5 GB of memory. About sixteen agents would fill that core; beyond that the processor and not the API would set the pace, which is where processes would be needed (ADR 0089's alternatives).
+- **The gates of the 33 are as many as the best state before**, 425 of 429, which was put together from several runs one case after another. The four open: West Pharmaceutical's debt service; Ares's leverage and reasonable price, for want of depreciation in the newest period; Carlyle's gross-margin steadiness in 2018. The run's amounts were not read against the pages: it shows that the run works side by side, not that its answers are right.
+- **The nine cases for a person are of the kinds `wider-37` left**: West Pharmaceutical's interest expense, net of capitalized interest; Toast's and Reddit's cash and equity a year before their first balance sheet; and four of Rocket Lab's fiscal 2020, the five months of the company it merged with.
+
+**What every US company would take, by this run's rates.** 1,696 cases at 38 seconds and one cent: about 18 hours one after another, about 2.3 to 2.5 hours with eight agents, about USD 16.5. The commands still work the trial's 36 companies; the run on the 407 is the next step and not decided.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -1167,3 +1208,4 @@ Since 2026-12-22, what ADR 0086 and ADR 0087 add (see "Working capital from the 
 | The run of 2026-12-22 on the new working-capital cases of Lennox and Ares | `wc-added` |
 | The run of 2026-12-22 on the three limit cases with the tools of ADR 0087 | `tools-ten-years` |
 | The plain check on the 407 after ADR 0086 | `data/poc/all-us-plain-adr-0086/` |
+| The run of 2026-12-22 on the 36 companies with eight agents side by side (ADR 0089) | `side-by-side-8` |
