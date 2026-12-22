@@ -1,4 +1,4 @@
-"""Tests for the agent's ``run`` and ``output``: the fixer over a company, and its files.
+"""Tests for the agent's ``run``, ``company`` and ``output``: the fixer over a company, its files.
 
 The model is a stand-in, and the company is Alpha Corp, made up by hand: its
 capital expenditure is under a tag of its own in 2025. The stand-in knows
@@ -7,6 +7,7 @@ that one answer and cannot tell any other.
 Author: Emre Tezel
 """
 
+import json
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import date
@@ -22,7 +23,8 @@ from pyvalue.poc.agent.ledger import LEDGER_FILE, Ledger
 from pyvalue.poc.agent.model import OPUS, cost
 from pyvalue.poc.agent.output import OUTCOMES_FILE, REVIEW_FILE, amounts_text, rows_text
 from pyvalue.poc.agent.run import RUNS_FOLDER, FixOutcome, fix_companies
-from pyvalue.poc.filings import CompanyFilings, Report
+from pyvalue.poc.errors import PocError
+from pyvalue.poc.filings import Company, CompanyFilings, Report
 from pyvalue.poc.mapping import PlainMapping, Term
 from pyvalue.poc.overrides import ROWS_FILE, AgentRow, RowKind, read_rows
 from pyvalue.poc.page_amounts import (
@@ -42,6 +44,24 @@ _CAPEX: str = "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment"
 _OWN_CAPEX: str = "alph:PurchasesOfEquipment"
 _USAGE = Usage(input=1_000, output=100)
 _TODAY = date(2026, 12, 17)
+
+# The company every test of a run works, unless it names others.
+_ALPHA = Company("Alpha", "0000001001")
+_BETA = Company("Beta", "0000002002")
+
+
+def _in_place_of_the_disk(monkeypatch: pytest.MonkeyPatch, filings: CompanyFilings) -> None:
+    """Make a run read made-up reports, for whichever company it asks.
+
+    Each company gets the same reports under its own name and number, so a
+    test with several companies has several of Alpha.
+    """
+    monkeypatch.setattr(
+        "pyvalue.poc.agent.company.read_filings",
+        lambda sources, company: replace(filings, company=company),
+    )
+    # Nothing is saved under the test's folder; the made-up reports stand for it.
+    monkeypatch.setattr("pyvalue.poc.agent.run.reports_saved", lambda sources, companies: {})
 
 
 class _Scripted(Model, Protocol):
@@ -84,9 +104,7 @@ def alpha(
             *poc_year(2025, {_REVENUE: (100, 200, 300, 400), _OWN_CAPEX: (6, 12, 18, 24)}),
         ]
     )
-    monkeypatch.setattr(
-        "pyvalue.poc.agent.run.read_companies", lambda sources, companies, progress: (filings,)
-    )
+    _in_place_of_the_disk(monkeypatch, filings)
     return filings
 
 
@@ -98,6 +116,7 @@ def _run(
     run: str = "trial",
     limit: Decimal = Decimal(60),
     progress: Callable[[int, int], None] | None = None,
+    companies: Sequence[Company] = (_ALPHA,),
 ) -> tuple[FixOutcome, Ledger]:
     """Run the fixer over Alpha with a model."""
     ledger = Ledger(tmp_path / LEDGER_FILE, limit)
@@ -110,12 +129,13 @@ def _run(
         today=_TODAY,
         settings="effort=medium",
         mapping=poc_mapping,
-        cases_progress=progress,
+        companies=companies,
+        progress=progress,
     )
     return outcome, ledger
 
 
-def test_every_case_is_worked_and_the_rows_code_keeps_are_written_at_once(
+def test_every_case_is_worked_and_the_rows_code_keeps_are_written(
     tmp_path: Path,
     alpha: CompanyFilings,
     poc_mapping: PlainMapping,
@@ -138,7 +158,8 @@ def test_every_case_is_worked_and_the_rows_code_keeps_are_written_at_once(
     assert outcome.cases_after == outcome.cases_before - 1
     assert outcome.asked == worked
     assert not outcome.stopped_for_money
-    assert progress[-1] == (worked, worked)
+    # The bar counts companies (ADR 0089).
+    assert progress == [(1, 1)]
     # One request a case, each in the ledger.
     assert outcome.spent == ledger.spent == worked * cost(OPUS, _USAGE)
     # The row is in the run's file, with who decided it, when and on what.
@@ -245,6 +266,75 @@ def test_a_run_stops_asking_when_the_ledger_is_at_its_limit(
     assert outcome.cases_after >= outcome.cases_before - 1
 
 
+def test_a_run_keeps_of_a_company_its_counts_its_cases_and_its_lines(
+    tmp_path: Path,
+    alpha: CompanyFilings,
+    poc_mapping: PlainMapping,
+    scripted: Callable[..., _Scripted],
+) -> None:
+    """The reports are let go with the company, and so is every conversation (ADR 0089)."""
+    outcome, _ = _run(tmp_path, scripted(_play), poc_mapping)
+
+    (company,) = outcome.companies
+    assert company.company == _ALPHA
+    assert (company.before.cases, company.after.cases) == (
+        len(company.worked),
+        len(company.worked) - 1,
+    )
+    assert company.before.gates == company.after.gates > 0
+    assert (len(company.rows), company.amounts, company.stopped_for_money) == (1, (), False)
+    assert {line[:2] for line in company.lines.scorecard} == {("Alpha", "0000001001")}
+    assert len(company.lines.scorecard) == company.after.gates
+    # A conversation holds every page the model was shown. It is in the
+    # answer's file, and not kept in memory beside it.
+    assert all(each.outcome.talk is None for each in company.worked)
+    saved = json.loads(company.worked[0].answer.read_text(encoding="utf-8"))
+    assert saved["conversation"]
+
+
+def test_the_rows_of_several_companies_are_written_in_the_order_of_the_companies(
+    tmp_path: Path,
+    alpha: CompanyFilings,
+    poc_mapping: PlainMapping,
+    scripted: Callable[..., _Scripted],
+) -> None:
+    """Each company is read when its turn comes, and the files follow the companies."""
+    progress: list[tuple[int, int]] = []
+
+    outcome, _ = _run(
+        tmp_path,
+        scripted(_play),
+        poc_mapping,
+        companies=(_BETA, _ALPHA),
+        progress=lambda done, of: progress.append((done, of)),
+    )
+
+    assert [each.company for each in outcome.companies] == [_BETA, _ALPHA]
+    assert progress == [(1, 2), (2, 2)]
+    assert [each.number for each in read_rows(outcome.run_dir / ROWS_FILE)] == [
+        _BETA.number,
+        _ALPHA.number,
+    ]
+    assert outcome.rows_kept == 2
+    assert outcome.cases_before == 2 * outcome.companies[0].before.cases
+    every = (outcome.run_dir / OUTCOMES_FILE).read_text(encoding="utf-8").splitlines()[1:]
+    assert [line.split(",")[0] for line in every] == ["Beta"] * (len(every) // 2) + ["Alpha"] * (
+        len(every) // 2
+    )
+
+
+def test_a_company_with_nothing_saved_is_told_before_any_company_is_worked(
+    tmp_path: Path, poc_mapping: PlainMapping, scripted: Callable[..., _Scripted]
+) -> None:
+    """The files are only listed, so it costs nothing to ask before the first request."""
+    model = scripted(_play)
+
+    with pytest.raises(PocError, match="no report of Alpha is saved"):
+        _run(tmp_path, model, poc_mapping)
+
+    assert model.sent == []
+
+
 def test_rows_are_written_for_a_person_with_their_tags_and_days() -> None:
     """One line per answer in the files of a run."""
     rows = [
@@ -321,13 +411,11 @@ def unprinted(
     reports = poc_year(2025, {_REVENUE: (250, 500, 750, 1000)})
     reports[-1] = replace(reports[-1], path=saved_pages)
     filings = poc_filings(reports)
-    monkeypatch.setattr(
-        "pyvalue.poc.agent.run.read_companies", lambda sources, companies, progress: (filings,)
-    )
+    _in_place_of_the_disk(monkeypatch, filings)
     return filings
 
 
-def test_a_page_amount_code_keeps_is_written_to_its_own_file_at_once(
+def test_a_page_amount_code_keeps_is_written_to_its_own_file(
     tmp_path: Path,
     unprinted: CompanyFilings,
     poc_mapping: PlainMapping,

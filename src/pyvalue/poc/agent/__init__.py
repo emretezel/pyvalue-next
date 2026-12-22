@@ -7,8 +7,9 @@ every call cost (``ledger``), the bounded loop (``loop``), what the agent is
 shown of the tagged data (``views``) and of the pages a person reads
 (``pages``, ADR 0070), the fixer's tools (``tools``), its prompt
 (``prompt``), the handling of one case from start to finish (``fixer``), the
-saved answers (``answers``), the run over the companies (``run``) and the
-files it writes (``output``).
+saved answers (``answers``), the work of one company from its saved reports
+to what a run keeps of it (``company``, ADR 0089), the run over the companies
+(``run``) and the files it writes (``output``).
 
 Author: Emre Tezel
 """

@@ -1,22 +1,25 @@
 """A run of the fixer over the trial's companies: what ``pyvalue poc fix`` calls (ADR 0068).
 
-Code owns the order of work. For each company:
+A run works its companies one at a time, each as ``company`` describes: read,
+loaded, checked, and its cases given to the fixer one after another. What a
+run adds is what the companies have in common:
 
-1. The company is loaded and checked with the rows kept so far.
-2. Its first case not yet worked in this run is given to the fixer, or its
-   saved answer is read.
-3. Rows that code kept are written to the run's file at once, so that a run
-   that stops keeps what it has. So are the amounts an answer read from a
-   page, to a file of their own (ADR 0070).
-4. The company is checked again, and the next case is taken. A row often
-   settles more than its own case: a debt total follows its parts.
+- The run's own folder, ``runs/<name>`` in the trial's folder, so that the
+  same cases can be run on several models and compared.
+- The rows and the page amounts code kept (ADR 0070). They are written to the
+  run's files each time a company is done, so that a run that stops keeps
+  what its finished companies gave. The answers of a company under way are
+  kept as well, each in its own file.
+- The ledger. A run stops making requests when it reaches its limit; what is
+  left is not worked, and the outcome says so.
+- The files for a person: every case, the cases not settled, and the check's
+  four files with the rows applied.
 
-A run stops making requests when the ledger reaches its limit; what is left
-is not worked, and the outcome says so. Everything a run writes is under its
-own folder, ``runs/<name>`` in the trial's folder, so that the same cases can
-be run on several models and compared. Running it again with the same name
-continues it: kept rows are applied, saved answers are read, and only what
-is new is asked.
+Running it again with the same name continues it: kept rows are applied,
+saved answers are read, and only what is new is asked.
+
+A company is read when its turn comes and let go when it is done: the run
+keeps of it only what its files need (ADR 0089).
 
 Author: Emre Tezel
 """
@@ -29,25 +32,17 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from pyvalue.poc.agent.answers import answer_file, load_answer, save_answer
+from pyvalue.poc.agent.company import CompanyWorked, Run, work_company
 from pyvalue.poc.agent.conversation import Model
-from pyvalue.poc.agent.fixer import Verdict, fix
+from pyvalue.poc.agent.fixer import Verdict
 from pyvalue.poc.agent.ledger import Ledger
 from pyvalue.poc.agent.output import Worked, write_outcomes
-from pyvalue.poc.agent.tools import Desk
-from pyvalue.poc.cases import cases
 from pyvalue.poc.filings import COMPANIES, Company, Progress
 from pyvalue.poc.mapping import PlainMapping, packaged_plain_mapping
-from pyvalue.poc.output import Checked, CheckFiles, write_check
-from pyvalue.poc.overrides import ROWS_FILE, StoredRow, read_rows, rows_of, write_rows
-from pyvalue.poc.page_amounts import (
-    AMOUNTS_FILE,
-    StoredAmount,
-    amounts_of,
-    read_amounts,
-    write_amounts,
-)
-from pyvalue.poc.pipeline import checked, read_companies
+from pyvalue.poc.output import CheckFiles, write_check_lines
+from pyvalue.poc.overrides import ROWS_FILE, StoredRow, read_rows, write_rows
+from pyvalue.poc.page_amounts import AMOUNTS_FILE, StoredAmount, read_amounts, write_amounts
+from pyvalue.poc.pipeline import reports_saved
 
 RUNS_FOLDER: str = "runs"
 
@@ -58,29 +53,32 @@ class FixOutcome:
 
     Attributes:
         run_dir: The run's folder.
-        worked: Every case that was worked, in order.
-        before: Each company as the plain load and the check leave it,
-            without any row.
-        after: Each company with the rows the run's file holds.
+        companies: What the run keeps of each company it worked, in the
+            order the companies were given.
         files: Where the check's files of the state after are.
         outcomes: Where every case is listed.
         review: Where the cases for a person are listed.
         spent: What the run's requests cost, in US dollars.
-        stopped_for_money: Whether cases were left because the ledger
-            reached its limit.
         seconds: How long the run took.
     """
 
     run_dir: Path
-    worked: tuple[Worked, ...]
-    before: tuple[Checked, ...]
-    after: tuple[Checked, ...]
+    companies: tuple[CompanyWorked, ...]
     files: CheckFiles
     outcomes: Path
     review: Path
     spent: Decimal
-    stopped_for_money: bool
     seconds: float
+
+    @property
+    def worked(self) -> tuple[Worked, ...]:
+        """Every case that was worked, in the order of the companies and of their cases."""
+        return tuple(case for each in self.companies for case in each.worked)
+
+    @property
+    def stopped_for_money(self) -> bool:
+        """Whether cases were left because the ledger reached its limit."""
+        return any(each.stopped_for_money for each in self.companies)
 
     @property
     def verdicts(self) -> Counter[Verdict]:
@@ -95,47 +93,59 @@ class FixOutcome:
     @property
     def rows_kept(self) -> int:
         """How many rows code kept in this run."""
-        return sum(
-            len(each.outcome.rows) for each in self.worked if each.outcome.verdict is Verdict.KEPT
-        )
+        return sum(len(each.rows) for each in self.companies)
 
     @property
     def amounts_kept(self) -> int:
         """How many amounts read from a page code kept in this run."""
-        return sum(
-            len(each.outcome.amounts)
-            for each in self.worked
-            if each.outcome.verdict is Verdict.KEPT
-        )
-
-    @staticmethod
-    def _ready(states: Sequence[Checked]) -> tuple[int, int]:
-        gates = [state for each in states for state in each.gates]
-        return sum(1 for state in gates if state.ready), len(gates)
+        return sum(len(each.amounts) for each in self.companies)
 
     @property
     def gates_before(self) -> tuple[int, int]:
         """How many gates could be worked out before the run, and how many there are."""
-        return self._ready(self.before)
+        return (
+            sum(each.before.gates_ready for each in self.companies),
+            sum(each.before.gates for each in self.companies),
+        )
 
     @property
     def gates_after(self) -> tuple[int, int]:
         """How many gates can be worked out with the run's rows."""
-        return self._ready(self.after)
-
-    @staticmethod
-    def _open(states: Sequence[Checked]) -> int:
-        return sum(len(cases(each.filings.company, each.problems)) for each in states)
+        return (
+            sum(each.after.gates_ready for each in self.companies),
+            sum(each.after.gates for each in self.companies),
+        )
 
     @property
     def cases_before(self) -> int:
         """How many cases there were without any row."""
-        return self._open(self.before)
+        return sum(each.before.cases for each in self.companies)
 
     @property
     def cases_after(self) -> int:
         """How many cases are left with the run's rows."""
-        return self._open(self.after)
+        return sum(each.after.cases for each in self.companies)
+
+
+def _write_kept(
+    run_dir: Path,
+    rows_at_start: Sequence[StoredRow],
+    amounts_at_start: Sequence[StoredAmount],
+    done: Sequence[CompanyWorked],
+) -> None:
+    """Write the run's rows and page amounts: those it started with, then those it kept.
+
+    The new ones follow in the order of the companies, each company's in the
+    order they were kept. The file of the rows is written once an answer was
+    kept, and that of the page amounts once one was: a run that keeps nothing
+    leaves no empty file.
+    """
+    if any(case.outcome.verdict is Verdict.KEPT for each in done for case in each.worked):
+        rows = [row for each in done for row in each.rows]
+        write_rows(run_dir / ROWS_FILE, [*rows_at_start, *rows])
+    amounts = [amount for each in done for amount in each.amounts]
+    if amounts:
+        write_amounts(run_dir / AMOUNTS_FILE, [*amounts_at_start, *amounts])
 
 
 def fix_companies(
@@ -149,8 +159,7 @@ def fix_companies(
     settings: str = "",
     companies: Sequence[Company] = COMPANIES,
     mapping: PlainMapping | None = None,
-    reports_progress: Progress | None = None,
-    cases_progress: Progress | None = None,
+    progress: Progress | None = None,
 ) -> FixOutcome:
     """Work the cases of the trial's companies with a model, and write what came of it.
 
@@ -165,9 +174,8 @@ def fix_companies(
             effort, for the saved answers' names.
         companies: The companies; every company of the trial when not given.
         mapping: The plain mapping; the shipped one when not given.
-        reports_progress: Told after each saved filing how far the reading is.
-        cases_progress: Told after each case how far the work is, against
-            the number of cases there were at the start.
+        progress: Told after each company how many are done, and how many
+            there are.
 
     Raises:
         PocError: If nothing is saved for a company, the model cannot be
@@ -175,91 +183,45 @@ def fix_companies(
         SourceError: If a saved filing cannot be read.
     """
     started = time.monotonic()
-    plain = packaged_plain_mapping() if mapping is None else mapping
     run_dir = out_dir / RUNS_FOLDER / run
-    stored = list(read_rows(run_dir / ROWS_FILE))
-    quoted = list(read_amounts(run_dir / AMOUNTS_FILE))
-    every = read_companies(sources_dir, companies, reports_progress)
-    before = tuple(checked(filings, plain) for filings in every)
-    total = sum(len(cases(each.filings.company, each.problems)) for each in before)
-
-    worked: list[Worked] = []
-    spent_at_start = ledger.spent
-    stopped_for_money = False
-    for filings in every:
-        company = filings.company
-        tried: set[str] = set()
-        while True:
-            kept = rows_of(stored, company.number)
-            kept_amounts = amounts_of(quoted, company.number)
-            state = checked(filings, plain, kept, kept_amounts)
-            waiting = [each for each in cases(company, state.problems) if each.key not in tried]
-            if not waiting:
-                break
-            case = waiting[0]
-            tried.add(case.key)
-            desk = Desk(filings, plain, kept, case, state, kept_amounts)
-            path = answer_file(run_dir, desk, model.name, settings)
-            outcome = load_answer(path)
-            if outcome is None:
-                if not ledger.open:
-                    stopped_for_money = True
-                    break
-                outcome = fix(desk, model, ledger, run)
-                save_answer(path, outcome)
-            if outcome.verdict is Verdict.KEPT:
-                stored.extend(
-                    StoredRow(
-                        company.name,
-                        company.number,
-                        row,
-                        case.key,
-                        outcome.model,
-                        today,
-                        outcome.label,
-                        outcome.filing,
-                        outcome.reason,
-                    )
-                    for row in outcome.rows
-                )
-                write_rows(run_dir / ROWS_FILE, stored)
-                if outcome.amounts:
-                    quoted.extend(
-                        StoredAmount(
-                            company.name,
-                            company.number,
-                            amount,
-                            case.key,
-                            outcome.model,
-                            today,
-                            outcome.reason,
-                        )
-                        for amount in outcome.amounts
-                    )
-                    write_amounts(run_dir / AMOUNTS_FILE, quoted)
-            worked.append(Worked(company, outcome, path))
-            if cases_progress is not None:
-                cases_progress(min(len(worked), total), total)
-
-    after = tuple(
-        checked(
-            filings,
-            plain,
-            rows_of(stored, filings.company.number),
-            amounts_of(quoted, filings.company.number),
-        )
-        for filings in every
+    setup = Run(
+        sources_dir=sources_dir,
+        folder=run_dir,
+        name=run,
+        mapping=packaged_plain_mapping() if mapping is None else mapping,
+        model=model,
+        ledger=ledger,
+        today=today,
+        settings=settings,
     )
-    outcomes, review = write_outcomes(run_dir, worked)
+    rows_at_start = read_rows(run_dir / ROWS_FILE)
+    amounts_at_start = read_amounts(run_dir / AMOUNTS_FILE)
+    # Before the first company is read: a company whose reports were never
+    # downloaded is told now, and not after an hour of work on the others.
+    reports_saved(sources_dir, companies)
+
+    spent_at_start = ledger.spent
+    done: list[CompanyWorked] = []
+    for company in companies:
+        done.append(
+            work_company(
+                setup,
+                company,
+                [each for each in rows_at_start if each.number == company.number],
+                [each for each in amounts_at_start if each.number == company.number],
+            )
+        )
+        _write_kept(run_dir, rows_at_start, amounts_at_start, done)
+        if progress is not None:
+            progress(len(done), len(companies))
+
+    outcomes, review = write_outcomes(run_dir, [case for each in done for case in each.worked])
     return FixOutcome(
         run_dir=run_dir,
-        worked=tuple(worked),
-        before=before,
-        after=after,
-        files=write_check(run_dir, after),
+        companies=tuple(done),
+        files=write_check_lines(run_dir, [each.lines for each in done]),
         outcomes=outcomes,
         review=review,
         spent=ledger.spent - spent_at_start,
-        stopped_for_money=stopped_for_money,
         seconds=time.monotonic() - started,
     )

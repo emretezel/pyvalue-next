@@ -110,14 +110,15 @@ def checked(
     return Checked(filings, loaded, problems, scorecard(loaded, problems, rows))
 
 
-def read_companies(
-    sources_dir: Path, companies: Sequence[Company], progress: Progress | None = None
-) -> tuple[CompanyFilings, ...]:
-    """Read the saved reports of several companies, with one progress over all of them.
+def reports_saved(sources_dir: Path, companies: Sequence[Company]) -> dict[str, int]:
+    """Count the saved filings of several companies, by the SEC's number of each.
+
+    Nothing is opened: the files are listed. So a run can ask it of every
+    company before it reads the first, and a company whose reports were never
+    downloaded is told before any work is done or any money spent.
 
     Raises:
         PocError: If nothing is saved for a company.
-        SourceError: If a saved filing cannot be read.
     """
     counts = {
         company.number: len(saved_packages(sources_dir, company.number)) for company in companies
@@ -128,6 +129,19 @@ def read_companies(
                 f"no report of {company.name} is saved under {sources_dir}; run "
                 "`pyvalue sources download` first"
             )
+    return counts
+
+
+def read_companies(
+    sources_dir: Path, companies: Sequence[Company], progress: Progress | None = None
+) -> tuple[CompanyFilings, ...]:
+    """Read the saved reports of several companies, with one progress over all of them.
+
+    Raises:
+        PocError: If nothing is saved for a company.
+        SourceError: If a saved filing cannot be read.
+    """
+    counts = reports_saved(sources_dir, companies)
     total = sum(counts.values())
     done = 0
     read: list[CompanyFilings] = []

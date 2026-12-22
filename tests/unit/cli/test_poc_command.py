@@ -12,7 +12,8 @@ import pytest
 from pyvalue.cli import main
 from pyvalue.poc import COMPANIES, DEFAULT_POC_DIR, CheckOutcome, ScoreOutcome
 from pyvalue.poc.agent import FixOutcome, Ledger
-from pyvalue.poc.output import CheckFiles
+from pyvalue.poc.agent.company import CompanyWorked, State
+from pyvalue.poc.output import CheckFiles, CheckLines
 
 
 def _stub(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
@@ -86,6 +87,21 @@ def test_a_company_with_nothing_saved_is_one_line_and_status_one(
 # --- pyvalue poc fix ---------------------------------------------------------------------------
 
 
+def _left_for_money() -> CompanyWorked:
+    """A company none of whose cases was worked, because the ledger was at its limit."""
+    nothing = State(gates_ready=0, gates=0, cases=0)
+    return CompanyWorked(
+        company=COMPANIES[0],
+        worked=(),
+        rows=(),
+        amounts=(),
+        before=nothing,
+        after=nothing,
+        lines=CheckLines((), (), (), ()),
+        stopped_for_money=True,
+    )
+
+
 def _fix_outcome(run_dir: Path, *, stopped_for_money: bool = False) -> FixOutcome:
     """An outcome of a run that worked nothing."""
     files = CheckFiles(
@@ -96,14 +112,11 @@ def _fix_outcome(run_dir: Path, *, stopped_for_money: bool = False) -> FixOutcom
     )
     return FixOutcome(
         run_dir=run_dir,
-        worked=(),
-        before=(),
-        after=(),
+        companies=(_left_for_money(),) if stopped_for_money else (),
         files=files,
         outcomes=run_dir / "outcomes.csv",
         review=run_dir / "review.csv",
         spent=Decimal("1.2345"),
-        stopped_for_money=stopped_for_money,
         seconds=61.2,
     )
 

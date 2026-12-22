@@ -317,7 +317,9 @@ def _poc_fix(arguments: argparse.Namespace) -> int:
     ledger = Ledger(DEFAULT_POC_DIR / LEDGER_FILE, arguments.limit_usd)
     model = ClaudeModel(name, effort, max_tokens)
     run: str = arguments.run_name or model.run_name
-    bars = SuccessiveBars(sys.stderr)
+    # One bar, which counts companies: how many cases there are is known only
+    # as the companies are read, each when its turn comes (ADR 0089).
+    bar = ProgressBar(sys.stderr, label="Companies")
     try:
         outcome = fix_companies(
             DEFAULT_SOURCES_DIR,
@@ -328,11 +330,10 @@ def _poc_fix(arguments: argparse.Namespace) -> int:
             today=date.today(),
             settings=model.settings,
             companies=chosen or COMPANIES,
-            reports_progress=bars.bar("Reports"),
-            cases_progress=bars.bar("Cases  "),
+            progress=bar.update,
         )
     finally:
-        bars.finish()
+        bar.finish()
 
     ready_before, gates = outcome.gates_before
     ready_after, _ = outcome.gates_after

@@ -26,7 +26,7 @@ from pyvalue.poc.filings import (
 )
 from pyvalue.poc.load import load
 from pyvalue.poc.mapping import PlainMapping
-from pyvalue.poc.output import rests_on, write_check
+from pyvalue.poc.output import check_lines, rests_on, write_check, write_check_lines
 from pyvalue.poc.overrides import ROWS_FILE, AgentRow, RowKind, StoredRow, write_rows
 from pyvalue.poc.page_amounts import (
     AMOUNTS_FILE,
@@ -219,6 +219,31 @@ def test_an_amount_names_its_tags_and_the_newest_report_it_rests_on(
     # The files are written for any company the check was run on.
     files = write_check(tmp_path, [done])
     assert files.figures.read_text(encoding="utf-8").count("\n") == 1 + 4
+
+
+def test_the_files_of_several_companies_are_the_same_from_their_lines_in_any_order(
+    tmp_path: Path, poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A run keeps a company's lines and lets its reports go (ADR 0089).
+
+    The lines of the figures, the years and the problems are sorted over all
+    companies; the scorecard keeps the order the companies are given in.
+    """
+    alpha = checked(poc_filings(poc_year(2025, {_REVENUE: (100, 210, 300, 420)})), poc_mapping)
+    beta = replace(alpha, filings=replace(alpha.filings, company=Company("Beta", "0000002002")))
+    lines = [check_lines(alpha), check_lines(beta)]
+
+    whole = write_check(tmp_path / "whole", [alpha, beta])
+    forward = write_check_lines(tmp_path / "forward", lines)
+    backward = write_check_lines(tmp_path / "backward", lines[::-1])
+
+    for name in ("figures", "years", "problems", "scorecard"):
+        assert getattr(forward, name).read_bytes() == getattr(whole, name).read_bytes()
+    for name in ("figures", "years", "problems"):
+        assert getattr(backward, name).read_bytes() == getattr(whole, name).read_bytes()
+    first_gates = [line.split(",")[0] for line in backward.scorecard.read_text().splitlines()[1:]]
+    assert first_gates[0] == "Beta" and first_gates[-1] == "Alpha"
+    assert {line[1] for line in lines[1].figures} == {"0000002002"}
 
 
 def test_the_agents_page_amounts_reach_the_load_and_the_files(
