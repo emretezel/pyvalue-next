@@ -140,10 +140,10 @@ The records are ADR 0039 and ADR 0044 for the fund and how its filing is read, a
 | A report saved before without its pages | It gets them added when it should have them. The SEC's listing in its zip names them, so only the pages are fetched; the zip is written again with the files it had, each checked against its checksum, and the day those were fetched stays (ADR 0088) |
 | `--poc-only` | The run downloads filings for the proof of concept's 36 companies alone, and what the others filed since the last run waits for a run without the flag (ADR 0069) |
 | The zip's description | Says whether a data file of the zip tags statements, since pages no longer mean that none does (layout 2). A zip saved before 2026-12-18 is of layout 1 and is read by the rule it was written under: a data file and no page |
-| A failure | A request is tried three times. A filing that still fails is listed and tried again by the next run. Ten failed filings in a row stop the run |
+| A failure | A request is tried three times. A filing that still fails is listed and tried again by the next run. Ten failed filings in a row stop the run: no further one is started, and those under way end |
 | The output | How each security was found, and what is saved for each yearly and quarterly report |
 
-The requests to the SEC are spaced to five a second, half of what it allows, and those to OpenFIGI to one every 2.6 seconds.
+Eight filings are downloaded side by side. Together they make at most eight requests a second to the SEC, which allows ten (ADR 0088). Those to OpenFIGI are made one at a time, one every 2.6 seconds.
 
 ## Statements, as designed
 

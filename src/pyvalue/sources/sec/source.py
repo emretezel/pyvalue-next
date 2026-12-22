@@ -32,9 +32,15 @@ SOURCE_NAME: str = "The SEC's EDGAR"
 # Where the SEC keeps its filings and its lists of them.
 ARCHIVES: str = f"https://{SEC_HOST}/Archives/"
 
-# The SEC allows ten requests a second. Half of that leaves room for whatever
-# else on this machine asks it, and keeps a long run well inside the rule.
-SECONDS_BETWEEN_REQUESTS: float = 0.2
+# The SEC allows ten requests a second. Eight, the author's choice (ADR 0088),
+# leaves room for a request that starts a little late and falls next to the
+# one after it.
+SECONDS_BETWEEN_REQUESTS: float = 0.125
+
+# How many filings are downloaded side by side. One at a time waits for each
+# answer and never reaches the pace above; so many fill it, and share it. More
+# would only wait for each other.
+DOWNLOADS_SIDE_BY_SIDE: int = 8
 
 # A request that failed is made again after these waits. The second is long
 # enough for a server that asked for a pause to have forgotten the client.

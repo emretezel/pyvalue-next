@@ -33,6 +33,7 @@ Author: Emre Tezel
 
 import gzip
 import json
+import threading
 import zipfile
 from collections.abc import Callable, Collection
 from datetime import date
@@ -398,6 +399,7 @@ def _run(
     today: date = _TODAY,
     keep_pages: Callable[[Filing, frozenset[str]], bool] = _of_no_company,
     only: Collection[str] | None = None,
+    side_by_side: int = 8,
 ) -> SecDownload:
     """Run the download on the made-up world, without waiting."""
     return download_sec(
@@ -408,6 +410,7 @@ def _run(
         limit=limit,
         only=only,
         keep_pages=keep_pages,
+        side_by_side=side_by_side,
         today=today,
         fetch=sec.fetch,
         ask=figi.ask,
@@ -1242,7 +1245,7 @@ def test_too_many_failures_in_a_row_stop_the_run(
         if url.endswith("/index.json"):
             sec.failing[url] = 99
 
-    outcome = _run(universe, tmp_path, sec, _FakeOpenFigi())
+    outcome = _run(universe, tmp_path, sec, _FakeOpenFigi(), side_by_side=1)
 
     assert outcome.stopped_early
     assert (outcome.downloaded, outcome.count(FilingStatus.FAILED)) == (0, 2)
@@ -1254,6 +1257,99 @@ def test_too_many_failures_in_a_row_stop_the_run(
     assert len(asked_for_listings) == 6
 
 
+def test_a_run_that_stops_side_by_side_starts_no_further_filing(
+    universe: Database, tmp_path: Path, sec: _FakeSec, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0088: what was under way ends and is counted, and nothing new begins."""
+    monkeypatch.setattr(download_module, "FAILURES_IN_A_ROW_THAT_STOP_A_RUN", 2)
+    for url in list(sec.pages):
+        if url.endswith("/index.json"):
+            sec.failing[url] = 99
+
+    outcome = _run(universe, tmp_path, sec, _FakeOpenFigi(), side_by_side=3)
+
+    assert outcome.stopped_early
+    failed = outcome.count(FilingStatus.FAILED)
+    # Three were started. One more takes the place of each that ended before
+    # the second failure: at most one of them.
+    assert 3 <= failed <= 4
+    assert outcome.count(FilingStatus.NOT_DOWNLOADED) == 9 - failed
+    # Every filing that was started is counted: three tries each, no stray one.
+    assert len([url for url in sec.urls if url.endswith("/index.json")]) == 3 * failed
+
+
+def test_filings_are_downloaded_side_by_side(
+    universe: Database, tmp_path: Path, sec: _FakeSec
+) -> None:
+    """ADR 0088: three are under way at once, and never more."""
+    meeting = threading.Barrier(3, timeout=10)
+    lock = threading.Lock()
+    under_way: set[str] = set()
+    most = 0
+    met = 0
+
+    def fetch(url: str, user_agent: str) -> bytes:
+        nonlocal most, met
+        if not url.endswith("/index.json"):
+            return sec.fetch(url, user_agent)
+        with lock:
+            under_way.add(url)
+            most = max(most, len(under_way))
+            met += 1
+            first_three = met <= 3
+        # The first three wait for each other: one at a time, they would
+        # wait in vain and the barrier would break.
+        if first_three:
+            meeting.wait()
+        with lock:
+            under_way.remove(url)
+        return sec.fetch(url, user_agent)
+
+    outcome = download_sec(
+        universe,
+        tmp_path / "sources",
+        tmp_path / "reports",
+        lambda: _CONTACT,
+        side_by_side=3,
+        today=_TODAY,
+        fetch=fetch,
+        ask=_FakeOpenFigi().ask,
+        decisions=_DECISIONS,
+        clock=lambda: 0.0,
+        sleep=lambda seconds: None,
+    )
+
+    assert most == 3
+    assert outcome.downloaded == 8
+
+
+def test_side_by_side_saves_what_one_at_a_time_saves(universe: Database, tmp_path: Path) -> None:
+    """ADR 0088: the same zips and the same two files, whichever filing ended first."""
+    saved: list[dict[str, bytes]] = []
+    for workers in (1, 8):
+        folder = tmp_path / str(workers)
+        served = _FakeSec(quarterly=True)
+        _list_in_folder(served, _BETA_FOLDER, _BETA_PAGES)
+        served.failing[_FAILING] = 3
+        _run(universe, folder, served, _FakeOpenFigi(), keep_pages=_of_beta, side_by_side=workers)
+        saved.append({name: (folder / name).read_bytes() for name in _tree(folder)})
+
+    assert "reports/sec/filings.csv" in saved[0]
+    assert saved[0] == saved[1]
+
+
+def test_a_fault_of_the_code_ends_the_run(
+    universe: Database, tmp_path: Path, sec: _FakeSec
+) -> None:
+    """It is no failed filing, and must not be counted as one."""
+
+    def broken(filing: Filing, isins: frozenset[str]) -> bool:
+        raise RuntimeError("a fault")
+
+    with pytest.raises(RuntimeError, match="a fault"):
+        _run(universe, tmp_path, sec, _FakeOpenFigi(), keep_pages=broken)
+
+
 def test_one_failure_among_successes_does_not_stop_the_run(
     universe: Database, tmp_path: Path, sec: _FakeSec, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1262,7 +1358,7 @@ def test_one_failure_among_successes_does_not_stop_the_run(
     # A second filing fails, but not next to Epsilon's.
     sec.failing[_folder_url(1001, "0001001001-16-000001") + "index.json"] = 3
 
-    outcome = _run(universe, tmp_path, sec, _FakeOpenFigi())
+    outcome = _run(universe, tmp_path, sec, _FakeOpenFigi(), side_by_side=1)
 
     assert not outcome.stopped_early
     assert outcome.count(FilingStatus.FAILED) == 2

@@ -148,9 +148,12 @@ def test_a_failed_download_names_the_address_and_never_the_contact_string(
     assert _CONTACT not in str(raised.value)
 
 
-def test_the_pace_stays_well_inside_what_the_sec_allows() -> None:
+def test_the_pace_stays_inside_what_the_sec_allows() -> None:
     """The SEC allows ten requests a second; a change here is a change of manners."""
-    assert source.SECONDS_BETWEEN_REQUESTS >= 0.2
+    # Eight a second, the author's choice (ADR 0088), however many downloads
+    # run side by side.
+    assert source.SECONDS_BETWEEN_REQUESTS >= 0.125
+    assert source.DOWNLOADS_SIDE_BY_SIDE == 8
     assert len(source.WAITS_BEFORE_ANOTHER_TRY) == 2
     assert source.SOURCE_CODE == "SEC"
     assert source.SOURCE_FOLDER == "sec"

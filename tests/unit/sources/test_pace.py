@@ -1,11 +1,13 @@
 """Tests for ``pyvalue.sources.pace``: no faster than allowed, and again after a failure.
 
-No test waits: the clock and the wait are stand-ins.
+No test waits for time to pass: the clock and the wait are stand-ins.
 
 Author: Emre Tezel
 """
 
+import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -117,3 +119,40 @@ def test_without_further_tries_a_failure_is_final() -> None:
 
     with pytest.raises(SourceError):
         pace.run(_answers(SourceError("failed")))
+
+
+def test_requests_of_several_threads_are_given_starts_the_interval_apart() -> None:
+    """ADR 0088: the limit is the source's, however many ask at once."""
+    waits: list[float] = []
+    # A clock that stands still: every request asks at the same moment, so
+    # the wait of each is the start it was given.
+    pace = Pace(0.125, (), lambda: 100.0, waits.append)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        answers = list(pool.map(lambda number: pace.run(_answers(b"%d" % number)), range(40)))
+
+    assert answers == [b"%d" % number for number in range(40)]
+    # The first starts at once. Each of the others has a start of its own.
+    assert sorted(waits) == pytest.approx([0.125 * turn for turn in range(1, 40)])
+
+
+def test_a_request_that_waits_before_its_next_try_holds_up_no_other() -> None:
+    """ADR 0088: one minute of one download is not a minute of all of them."""
+    waiting, may_go_on = threading.Event(), threading.Event()
+
+    def sleep(seconds: float) -> None:
+        # Only the wait before the further try is a long one here.
+        if seconds == 60.0:
+            waiting.set()
+            assert may_go_on.wait(timeout=10)
+
+    pace = Pace(0.125, (60.0,), lambda: 100.0, sleep)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        slow = pool.submit(pace.run, _answers(SourceError("busy"), b"at last"))
+        assert waiting.wait(timeout=10)
+        # The other request is in its wait. This one gets its answer now.
+        assert pace.run(_answers(b"at once")) == b"at once"
+        assert not slow.done()
+        may_go_on.set()
+        assert slow.result(timeout=10) == b"at last"
