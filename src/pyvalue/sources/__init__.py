@@ -27,7 +27,12 @@ from pyvalue.sources.decisions.identifier import (
     read_identifier_decisions,
 )
 from pyvalue.sources.errors import NotAtSourceError, PageNotReadableError, SourceError
-from pyvalue.sources.sec import FilingStatus, SecDownload, download_sec
+from pyvalue.sources.sec import (
+    FilingStatus,
+    SecDownload,
+    download_sec,
+    report_of_a_us_company,
+)
 from pyvalue.sources.store import DEFAULT_REPORTS_DIR, DEFAULT_SOURCES_DIR
 
 __all__ = [
@@ -42,4 +47,5 @@ __all__ = [
     "download_sec",
     "packaged_identifier_decisions",
     "read_identifier_decisions",
+    "report_of_a_us_company",
 ]

@@ -1,12 +1,13 @@
-"""The zip that holds everything saved for one filing (ADR 0045, ADR 0046, ADR 0069).
+"""The zip that holds everything saved for one filing (ADR 0045, ADR 0046, ADR 0069, ADR 0088).
 
 One filing is one file: an ordinary zip named by the SEC's number for the
 filing, in the folder of the SEC's number for the company. Inside are a short
 description of the download (``manifest.json``), the SEC's own listing of the
 filing's folder (``index.json``), and the tagged files under the SEC's names.
 A filing without tagged statements also holds the pages the company filed,
-and the SEC's page that says which of them is what. So does every filing of
-a company the download was told to keep the pages of (ADR 0069).
+and the SEC's page that says which of them is what. So does every report the
+download was told to keep the pages of (ADR 0069): today each one of a US
+company (ADR 0088). Pages may join a zip on a later day than its tagged files.
 
 The description is inside the zip, not beside it, so the two are whole or
 absent together. A filing without tagged data still gets its zip: the gap is
@@ -23,6 +24,7 @@ import hashlib
 import io
 import json
 import zipfile
+import zlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -100,7 +102,9 @@ class Manifest:
         filing: The SEC's number for the filing, with its dashes.
         form: The form of the report.
         filed_on: The day it was filed.
-        fetched_on: The day it was downloaded.
+        fetched_on: The day its tagged files were downloaded. Pages that were
+            added later do not change it: the database records this day of
+            the report, and nothing reads the day of a page (ADR 0088).
         folder: The address of the filing's folder at the SEC.
         with_statements: Whether a data file of the zip tags at least one
             fact of a statement, as the download found when it read the
@@ -132,11 +136,21 @@ class Manifest:
         """How many pages of the company the zip holds.
 
         Pages are kept for a filing without tagged statements (ADR 0046),
-        and for every filing of a company the download was told (ADR 0069).
-        So their number does not say whether statements are tagged:
-        ``with_statements`` does.
+        and for every report the download was told to keep them of
+        (ADR 0069, ADR 0088). So their number does not say whether
+        statements are tagged: ``with_statements`` does.
         """
         return self.count(Kind.DOCUMENT)
+
+    @property
+    def has_pages(self) -> bool:
+        """Whether the filing was saved with its pages.
+
+        The SEC's page of a filing's documents counts too. A folder may hold
+        that page and nothing the company filed as a page, and such a zip has
+        all the pages there are.
+        """
+        return any(each.kind in (Kind.HEADER, Kind.DOCUMENT) for each in self.files)
 
 
 def package_file(sources_dir: Path, filing: Filing) -> Path:
@@ -196,7 +210,7 @@ def build_package(
 
     Args:
         filing: The filing, as the index names it.
-        fetched_on: The day of the download.
+        fetched_on: The day the tagged files were downloaded.
         listing: The SEC's listing of the filing's folder, as served.
         members: The tagged files, and the pages where they are kept, in
             the order they are to be kept.
@@ -265,6 +279,35 @@ def read_checked(path: Path, archive: zipfile.ZipFile, saved: ManifestFile) -> b
             "run `pyvalue sources download` to fetch it again"
         )
     return body
+
+
+def read_members(path: Path, manifest: Manifest) -> tuple[Member, ...]:
+    """Read every file out of a saved zip, each checked against its checksum.
+
+    What adds pages to a zip needs all of them, because a zip is written
+    whole (ADR 0088). A reader of facts or of one page has its own, smaller
+    way in.
+
+    Args:
+        path: The zip of one filing.
+        manifest: The zip's description, as ``read_manifest`` returns it.
+
+    Returns:
+        The files in the order the description lists them, the SEC's listing
+        of the folder first.
+
+    Raises:
+        SavedFileChangedError: If a file is not the one the download saved.
+        SourceError: If the zip or one of its files cannot be read.
+    """
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return tuple(
+                Member(name=each.name, kind=each.kind, body=read_checked(path, archive, each))
+                for each in manifest.files
+            )
+    except (OSError, KeyError, zipfile.BadZipFile, zlib.error) as failure:
+        raise SourceError(f"cannot read the saved filing {path}: {failure}") from failure
 
 
 def _text(content: dict[str, object], key: str, where: str) -> str:

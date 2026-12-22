@@ -44,6 +44,7 @@ from pyvalue.sources import (
     DEFAULT_SOURCES_DIR,
     FilingStatus,
     download_sec,
+    report_of_a_us_company,
 )
 from pyvalue.statements import DEFAULT_REPORTS_DIR as STATEMENTS_REPORTS_DIR
 from pyvalue.statements import FindingKind, load_statements
@@ -167,10 +168,11 @@ def _sources_download(arguments: argparse.Namespace) -> int:
             # other companies fetched: with the flag the run is for the
             # trial's companies alone (ADR 0069).
             only=trial if arguments.poc_only else None,
-            # Every report of the trial's companies is saved with the pages a
-            # person reads (ADR 0069). Told on every run, with the flag or
-            # without, because a saved filing is never fetched again.
-            pages_for=trial,
+            # Every report of a US company is saved with the pages a person
+            # or an agent reads, and one saved without them gets them added
+            # (ADR 0088). With the flag and without: the trial's companies
+            # are US ones.
+            keep_pages=report_of_a_us_company,
             lists_progress=bars.bar("Lists  "),
             filings_progress=bars.bar("Filings"),
         )
@@ -195,6 +197,7 @@ def _sources_download(arguments: argparse.Namespace) -> int:
     )
     print(f"Filings this run was to have: {outcome.chosen:,}")
     print(f"Downloaded in this run: {outcome.downloaded:,}")
+    print(f"Saved before, and given their pages in this run: {outcome.pages_added:,}")
     print(f"Saved with tagged statements: {outcome.count(FilingStatus.SAVED):,}")
     print(
         "Saved with a data file that tags no statement: "
@@ -446,9 +449,10 @@ def build_parser() -> argparse.ArgumentParser:
             "Find each company of the universe at the SEC, list its yearly and quarterly "
             "reports filed since 2016, and save the tagged data of each one as a zip under "
             f"{DEFAULT_SOURCES_DIR}. For a report without tagged statements the company's "
-            "pages are saved too, and for every report of the proof of concept's "
-            "companies. Nothing is written to the database. How each security "
-            f"was found, and what is saved for each filing, is written to {DEFAULT_REPORTS_DIR}. "
+            "pages are saved too, and for every report of a US company; one saved "
+            "without its pages gets them added. Nothing is written to the database. How each "
+            "security was found, and what is saved for each filing, is written to "
+            f"{DEFAULT_REPORTS_DIR}. "
             "Running it again fetches only what is missing."
         ),
     )

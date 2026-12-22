@@ -1,4 +1,6 @@
-"""The SEC download from end to end, against a made-up SEC (ADR 0045, ADR 0046, ADR 0069).
+"""The SEC download from end to end, against a made-up SEC.
+
+The decisions are in ADR 0045, ADR 0046, ADR 0069 and ADR 0088.
 
 No test here reaches the network. A stand-in serves a small world of made-up
 companies and filings, built in this file, and records every request. Every
@@ -12,8 +14,8 @@ third still under way):
   data: its pages are saved, its image is not.
 - Beta Plc: found by ticker. A report tagged inside its page, with a schema
   that holds the companion files. It also files Zeta's report together with
-  Zeta. The page is served only in the tests of ADR 0069, where the download
-  is told to keep Beta's pages.
+  Zeta. The page is served only in the tests of ADR 0069 and ADR 0088, where
+  the download is told to keep Beta's pages.
 - Gamma Inc: a ticker and a number, but only a notice of a late filing. Not
   found.
 - Delta Ltd: OpenFIGI knows no ticker; a decision row gives the number. Its
@@ -32,7 +34,7 @@ Author: Emre Tezel
 import gzip
 import json
 import zipfile
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from datetime import date
 from pathlib import Path
 
@@ -47,8 +49,9 @@ from pyvalue.sources import (
     SecDownload,
     SourceError,
     download_sec,
+    report_of_a_us_company,
 )
-from pyvalue.sources.sec import FoundBy, saved_at_sec
+from pyvalue.sources.sec import Filing, FoundBy, read_saved_report, saved_at_sec
 from pyvalue.sources.sec import download as download_module
 from pyvalue.sources.sec.index import Quarter
 from pyvalue.sources.sec.lists import index_file, read_saved_lists, ticker_list_file
@@ -286,6 +289,16 @@ _EPSILON_FOLDER: str = f"{_ARCHIVES}edgar/data/1005/000100500516000005/"
 _FAILING: str = f"{_EPSILON_FOLDER}eps-20151231_lab.xml"
 
 
+def _of_beta(filing: Filing, isins: frozenset[str]) -> bool:
+    """Keep the pages of Beta's reports alone, though their statements are tagged."""
+    return filing.cik == _BETA
+
+
+def _of_no_company(filing: Filing, isins: frozenset[str]) -> bool:
+    """Keep the pages of no report with tagged statements."""
+    return False
+
+
 def _index_url(quarter: int) -> str:
     """Return the address of the index of one quarter of 2016."""
     return f"{_ARCHIVES}edgar/full-index/2016/QTR{quarter}/master.gz"
@@ -383,7 +396,7 @@ def _run(
     figi: _FakeOpenFigi,
     limit: int | None = None,
     today: date = _TODAY,
-    pages_for: Collection[str] = frozenset(),
+    keep_pages: Callable[[Filing, frozenset[str]], bool] = _of_no_company,
     only: Collection[str] | None = None,
 ) -> SecDownload:
     """Run the download on the made-up world, without waiting."""
@@ -394,7 +407,7 @@ def _run(
         lambda: _CONTACT,
         limit=limit,
         only=only,
-        pages_for=pages_for,
+        keep_pages=keep_pages,
         today=today,
         fetch=sec.fetch,
         ask=figi.ask,
@@ -614,7 +627,7 @@ def _list_in_folder(sec: _FakeSec, folder: str, files: dict[str, bytes | None]) 
             sec.pages[folder + name] = body
 
 
-def test_a_company_the_download_is_told_gets_its_pages_though_its_statements_are_tagged(
+def test_a_report_the_download_is_told_gets_its_pages_though_its_statements_are_tagged(
     universe: Database, tmp_path: Path, sec: _FakeSec
 ) -> None:
     """ADR 0069: every page the company filed, in the report's own zip, for a person to read."""
@@ -633,7 +646,7 @@ def test_a_company_the_download_is_told_gets_its_pages_though_its_statements_are
     # Delta's report has a page too, and Delta is not told: never asked for.
     _list_in_folder(sec, _DELTA_FOLDER, {"delt10k.htm": None})
 
-    outcome = _run(universe, tmp_path, sec, _FakeOpenFigi(), pages_for={_BETA})
+    outcome = _run(universe, tmp_path, sec, _FakeOpenFigi(), keep_pages=_of_beta)
 
     path = tmp_path / "sources" / "sec" / "filings" / _BETA / "0001002002-16-000003.zip"
     with zipfile.ZipFile(path) as archive:
@@ -709,40 +722,154 @@ def test_a_page_of_a_told_company_that_cannot_be_fetched_fails_its_filing(
     sec.failing[f"{_BETA_FOLDER}d123d20f.htm"] = 3
     path = tmp_path / "sources" / "sec" / "filings" / _BETA / "0001002002-16-000003.zip"
 
-    first = _run(universe, tmp_path, sec, figi, pages_for={_BETA})
+    first = _run(universe, tmp_path, sec, figi, keep_pages=_of_beta)
 
     (beta,) = [each for each in first.outcomes if each.filing.accession.endswith("000003")]
     assert beta.status is FilingStatus.FAILED
     assert not path.exists()
 
-    second = _run(universe, tmp_path, sec, figi, pages_for={_BETA})
+    second = _run(universe, tmp_path, sec, figi, keep_pages=_of_beta)
 
     (beta,) = [each for each in second.outcomes if each.filing.accession.endswith("000003")]
     assert (beta.status, beta.documents) == (FilingStatus.SAVED, 1)
 
 
-def test_a_report_saved_without_its_pages_gets_them_only_when_its_zip_is_deleted(
+# The pages of Beta's report in the tests of ADR 0088.
+_BETA_PAGES: dict[str, bytes | None] = {
+    "0001002002-16-000003-index-headers.html": _DOCUMENTS_PAGE,
+    "0001002002-16-000003-index.html": None,
+    "d123d20f.htm": _REPORT_PAGE,
+    "d123d20f_ex13.htm": _EXHIBIT_PAGE,
+    "chart.jpg": None,
+}
+
+
+def _beta_zip(tmp_path: Path) -> Path:
+    """Return where Beta's own report is saved."""
+    return tmp_path / "sources" / "sec" / "filings" / _BETA / "0001002002-16-000003.zip"
+
+
+def test_a_report_saved_without_its_pages_gets_them_and_nothing_else_is_asked_for(
     universe: Database, tmp_path: Path, sec: _FakeSec
 ) -> None:
-    """ADR 0045, ADR 0069: a saved filing is never fetched again, also not for its pages."""
+    """ADR 0088: the listing and the tagged files are in the zip already."""
     figi = _FakeOpenFigi()
-    _list_in_folder(sec, _BETA_FOLDER, {"d123d20f.htm": _REPORT_PAGE})
-    path = tmp_path / "sources" / "sec" / "filings" / _BETA / "0001002002-16-000003.zip"
+    _list_in_folder(sec, _BETA_FOLDER, _BETA_PAGES)
+    path = _beta_zip(tmp_path)
     _run(universe, tmp_path, sec, figi)
-    before, calls = path.read_bytes(), len(sec.calls)
+    before, calls = read_saved_report(path), len(sec.calls)
 
-    told = _run(universe, tmp_path, sec, figi, pages_for={_BETA})
+    # Four days later, so that the day of the tagged files can be told apart.
+    told = _run(universe, tmp_path, sec, figi, today=date(2016, 8, 14), keep_pages=_of_beta)
+
+    assert [url for url in sec.urls[calls:] if url.startswith(_BETA_FOLDER)] == [
+        f"{_BETA_FOLDER}0001002002-16-000003-index-headers.html",
+        f"{_BETA_FOLDER}d123d20f.htm",
+        f"{_BETA_FOLDER}d123d20f_ex13.htm",
+    ]
+    # Beta's other report has no page in its folder: nothing to add.
+    assert (told.pages_added, told.documents_beside_statements) == (1, 2)
+    with zipfile.ZipFile(path) as archive:
+        assert archive.read("d123d20f_htm.xml") == _INSTANCE
+        assert archive.read("d123d20f_ex13.htm") == _EXHIBIT_PAGE
+        manifest = json.loads(archive.read("manifest.json"))
+    assert (manifest["fetched_on"], manifest["tagged_statements"]) == ("2016-08-10", True)
+    # What the load reads of the report is what it read before.
+    assert read_saved_report(path) == before
+
+    # And a further run finds nothing to do.
+    calls = len(sec.calls)
+    again = _run(universe, tmp_path, sec, figi, keep_pages=_of_beta)
+
+    assert (again.pages_added, again.documents_beside_statements) == (0, 2)
+    assert not any(url.startswith(_BETA_FOLDER) for url in sec.urls[calls:])
+
+
+def test_pages_added_later_give_the_zip_a_download_with_pages_would_have_saved(
+    universe: Database, tmp_path: Path, sec: _FakeSec
+) -> None:
+    """ADR 0088: byte for byte, so nobody has to ask which way a zip was made."""
+    _list_in_folder(sec, _BETA_FOLDER, _BETA_PAGES)
+    at_once, later = tmp_path / "at_once", tmp_path / "later"
+
+    _run(universe, at_once, sec, _FakeOpenFigi(), keep_pages=_of_beta)
+    _run(universe, later, sec, _FakeOpenFigi())
+    assert _beta_zip(later).read_bytes() != _beta_zip(at_once).read_bytes()
+    _run(universe, later, sec, _FakeOpenFigi(), today=date(2016, 8, 14), keep_pages=_of_beta)
+
+    assert _beta_zip(later).read_bytes() == _beta_zip(at_once).read_bytes()
+
+
+def test_a_page_that_cannot_be_added_leaves_the_saved_zip_as_it_was(
+    universe: Database, tmp_path: Path, sec: _FakeSec
+) -> None:
+    """ADR 0088: the tagged data is not lost for a page, and the next run tries again."""
+    figi = _FakeOpenFigi()
+    _list_in_folder(sec, _BETA_FOLDER, _BETA_PAGES)
+    path = _beta_zip(tmp_path)
+    _run(universe, tmp_path, sec, figi)
+    before = path.read_bytes()
+    failing = f"{_BETA_FOLDER}d123d20f_ex13.htm"
+    sec.failing[failing] = 3
+
+    first = _run(universe, tmp_path, sec, figi, keep_pages=_of_beta)
 
     assert path.read_bytes() == before
-    assert not any(url.startswith(_BETA_FOLDER) for url in sec.urls[calls:])
-    assert told.documents_beside_statements == 0
+    assert first.pages_added == 0
+    (beta,) = [each for each in first.outcomes if each.filing.accession.endswith("000003")]
+    assert beta.status is FilingStatus.FAILED
+    assert beta.detail == (
+        f"saved, but its pages were not added: cannot download {failing}: the server is busy"
+    )
 
-    path.unlink()
-    again = _run(universe, tmp_path, sec, figi, pages_for={_BETA})
+    second = _run(universe, tmp_path, sec, figi, keep_pages=_of_beta)
 
-    assert again.documents_beside_statements == 1
+    assert second.pages_added == 1
+    (beta,) = [each for each in second.outcomes if each.filing.accession.endswith("000003")]
+    assert (beta.status, beta.documents) == (FilingStatus.SAVED, 2)
+
+
+def test_a_saved_file_that_was_changed_is_not_taken_into_a_new_zip(
+    universe: Database, tmp_path: Path, sec: _FakeSec
+) -> None:
+    """A changed file with a new checksum would pass for the one the SEC served."""
+    figi = _FakeOpenFigi()
+    _list_in_folder(sec, _BETA_FOLDER, _BETA_PAGES)
+    path = _beta_zip(tmp_path)
+    _run(universe, tmp_path, sec, figi)
     with zipfile.ZipFile(path) as archive:
-        assert archive.read("d123d20f.htm") == _REPORT_PAGE
+        files = {name: archive.read(name) for name in archive.namelist()}
+    files["d123d20f_htm.xml"] = _COVER
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, body in files.items():
+            archive.writestr(name, body)
+    before, calls = path.read_bytes(), len(sec.calls)
+
+    outcome = _run(universe, tmp_path, sec, figi, keep_pages=_of_beta)
+
+    (beta,) = [each for each in outcome.outcomes if each.filing.accession.endswith("000003")]
+    assert beta.status is FilingStatus.FAILED
+    assert "is not the file the download saved" in beta.detail
+    assert path.read_bytes() == before
+    assert not any(url.startswith(_BETA_FOLDER) for url in sec.urls[calls:])
+
+
+def test_the_rule_of_us_companies_picks_the_reports_that_get_their_pages(
+    universe: Database, tmp_path: Path, sec: _FakeSec
+) -> None:
+    """ADR 0088: Delta's 10-K gets its page; Beta's 20-F, of a US ISIN too, does not."""
+    _list_in_folder(sec, _BETA_FOLDER, {"d123d20f.htm": None})
+    _list_in_folder(sec, _DELTA_FOLDER, {"delt10k.htm": _REPORT_PAGE})
+    figi = _FakeOpenFigi()
+    _run(universe, tmp_path, sec, figi)
+
+    outcome = _run(universe, tmp_path, sec, figi, keep_pages=report_of_a_us_company)
+
+    assert outcome.pages_added == 1
+    documents = {each.filing.accession: each.documents for each in outcome.outcomes}
+    assert documents["0001004004-16-000004"] == 1
+    assert documents["0001002002-16-000003"] == 0
+    assert f"{_BETA_FOLDER}d123d20f.htm" not in sec.urls
 
 
 def test_a_page_that_cannot_be_fetched_fails_its_filing_until_a_later_run(

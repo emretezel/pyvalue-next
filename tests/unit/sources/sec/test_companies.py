@@ -10,12 +10,16 @@ import pytest
 
 from pyvalue.sources import IdentifierDecision, SourceError
 from pyvalue.sources.sec.companies import (
+    Finding,
     FoundBy,
     Security,
     find_companies,
+    isins_by_number,
     normal_ticker,
     read_ticker_list,
+    report_of_a_us_company,
 )
+from pyvalue.sources.sec.index import Filing
 
 _ALPHA = Security(isin="US00000A0001", company_id=1, company="Alpha Corp")
 _BETA = Security(isin="US00000B0002", company_id=2, company="Beta Plc")
@@ -196,3 +200,62 @@ def test_the_findings_come_in_the_order_of_the_isins() -> None:
     findings = find_companies([_BETA, _ALPHA], {}, _LIST, set(), [])
 
     assert [each.security.isin for each in findings] == [_ALPHA.isin, _BETA.isin]
+
+
+def _report(form: str) -> Filing:
+    """Return a made-up report of one form."""
+    return Filing(
+        cik="0000001001",
+        company="ALPHA CORP",
+        form=form,
+        filed_on=date(2026, 2, 1),
+        accession="0001001001-26-000001",
+    )
+
+
+@pytest.mark.parametrize("form", ["10-K", "10-K/A", "10-KT", "10-KT/A", "10-Q", "10-Q/A"])
+def test_the_reports_of_a_us_company_are_told_by_their_form(form: str) -> None:
+    """ADR 0088: its yearly and quarterly reports, amended or not."""
+    assert report_of_a_us_company(_report(form), frozenset({"US00000A0001"}))
+
+
+@pytest.mark.parametrize("form", ["20-F", "20-F/A", "40-F", "6-K", "8-K", "NT 10-K"])
+def test_no_other_form_is_a_us_companys_report(form: str) -> None:
+    """A foreign company's yearly report, or no yearly or quarterly report at all."""
+    assert not report_of_a_us_company(_report(form), frozenset({"US00000A0001"}))
+
+
+@pytest.mark.parametrize(
+    ("isins", "expected"),
+    [
+        ({"US00000A0001", "US00000A0019"}, True),
+        # Accenture and Aon file a 10-K under an Irish ISIN.
+        ({"IE00000A0001"}, False),
+        ({"US00000A0001", "IE00000A0001"}, False),
+        (set(), False),
+    ],
+)
+def test_every_isin_of_a_us_company_is_a_us_one(isins: set[str], expected: bool) -> None:
+    """The rule of the trial's draw (ADR 0077)."""
+    assert report_of_a_us_company(_report("10-K"), frozenset(isins)) is expected
+
+
+def test_a_number_has_every_isin_of_its_company() -> None:
+    """Also of a security that led to no number: it can say that the company is no US one."""
+    foreign = Security(isin="IE00000A0009", company_id=1, company="Alpha Corp")
+    findings = (
+        Finding(
+            _ALPHA,
+            ("ALPH",),
+            (("0000001001", FoundBy.TICKER), ("0000001005", FoundBy.DECISION)),
+            "",
+        ),
+        Finding(foreign, (), (), "OpenFIGI names no US ticker"),
+        Finding(_BETA, ("BETA",), (("0000001002", FoundBy.TICKER),), ""),
+    )
+
+    assert isins_by_number(findings) == {
+        "0000001001": frozenset({"US00000A0001", "IE00000A0009"}),
+        "0000001005": frozenset({"US00000A0001", "IE00000A0009"}),
+        "0000001002": frozenset({"US00000B0002"}),
+    }

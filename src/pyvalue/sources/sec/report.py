@@ -57,8 +57,8 @@ class FilingStatus(StrEnum):
     """What is on disk for one report after a run."""
 
     # A zip with a data file that tags statements: the report's facts are
-    # saved. The company's pages are saved with it only for a company the
-    # download was told (ADR 0069).
+    # saved. The company's pages are saved with it only for a report the
+    # download was told to keep them of (ADR 0069, ADR 0088).
     SAVED = "saved"
     # A zip with a data file that tags the cover page and no statement. The
     # company's pages are saved with it.
@@ -69,6 +69,8 @@ class FilingStatus(StrEnum):
     # A zip without any tagged file. The company's pages are saved in it.
     NO_TAGGED_DATA = "no_tagged_data"
     # The download was tried in this run and failed. The next run tries again.
+    # A report whose tagged data was saved before, and whose pages could not
+    # be added, is one of these too: its zip stays as it was (ADR 0088).
     FAILED = "failed"
     # No zip, and this run did not try: a trial run leaves most filings so.
     NOT_DOWNLOADED = "not_downloaded"
@@ -84,7 +86,7 @@ class FilingOutcome:
         tagged_files: How many tagged files its zip holds.
         documents: How many pages of the company its zip holds. None for a
             filing with tagged statements, unless the download was told to
-            keep the pages of its company (ADR 0069).
+            keep them (ADR 0069, ADR 0088).
         detail: Why a download failed; empty otherwise.
     """
 

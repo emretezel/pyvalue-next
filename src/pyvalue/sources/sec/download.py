@@ -1,13 +1,16 @@
-"""The download of the SEC's reports, from start to finish (ADR 0045, ADR 0046, ADR 0054, ADR 0069).
+"""The download of the SEC's reports, from start to finish.
+
+The decisions are in ADR 0045, ADR 0046, ADR 0054, ADR 0069 and ADR 0088.
 
 This is the one function the command line calls. It reads the securities of
 the universe from the database, brings the lists up to date, finds the
 companies, downloads the tagged data of every yearly and quarterly report that
 is not saved yet, and writes the two report files. For a report without tagged statements
 it downloads the company's pages as well, for an agent to read later. For
-the companies it is told, it downloads the pages of every report, tagged
-statements or not, for whoever has to check a figure against the page
-(ADR 0069).
+the reports it is told to, it downloads the pages though the statements are
+tagged, for whoever has to check a figure against the page (ADR 0069). When
+such a report was saved before without its pages, they are added to its zip,
+and nothing else of it is asked for again (ADR 0088).
 
 It writes no table: a download saves files and never the database (ADR 0041).
 And it can be run again at any time. A filing that is saved is a whole file
@@ -17,9 +20,11 @@ Author: Emre Tezel
 """
 
 import time
+from collections import Counter
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from datetime import date
+from enum import Enum, auto
 from functools import partial
 from pathlib import Path
 
@@ -29,7 +34,13 @@ from pyvalue.sources.decisions.identifier import IdentifierDecision, packaged_id
 from pyvalue.sources.errors import SourceError
 from pyvalue.sources.pace import Pace
 from pyvalue.sources.sec import source
-from pyvalue.sources.sec.companies import Finding, FoundBy, find_at_sec, securities_of_universe
+from pyvalue.sources.sec.companies import (
+    Finding,
+    FoundBy,
+    find_at_sec,
+    isins_by_number,
+    securities_of_universe,
+)
 from pyvalue.sources.sec.folder import (
     LISTING_NAME,
     Kind,
@@ -43,13 +54,39 @@ from pyvalue.sources.sec.folder import (
 from pyvalue.sources.sec.folder import tagged_files as choose_tagged_files
 from pyvalue.sources.sec.index import Filing
 from pyvalue.sources.sec.lists import Progress, bring_up_to_date
-from pyvalue.sources.sec.package import Member, build_package, package_file, read_manifest
+from pyvalue.sources.sec.package import (
+    Member,
+    build_package,
+    package_file,
+    read_manifest,
+    read_members,
+)
 from pyvalue.sources.sec.report import FilingOutcome, FilingStatus, ReportFiles, write_reports
 from pyvalue.sources.store import save_whole
 
 # How many filings in a row may fail before the run gives up. A client the
 # SEC has blocked fails on every request, and must not go on asking for hours.
 FAILURES_IN_A_ROW_THAT_STOP_A_RUN: int = 10
+
+# What says of a report whether it is saved with its pages though its
+# statements are tagged: told the report and every ISIN of its company.
+type KeepPages = Callable[[Filing, frozenset[str]], bool]
+
+
+def _of_no_report(filing: Filing, isins: frozenset[str]) -> bool:
+    """Keep the pages of no report with tagged statements: the rule of ADR 0046 alone."""
+    return False
+
+
+class _Done(Enum):
+    """What a run did for one filing."""
+
+    # Everything there is to keep of it was saved before.
+    NOTHING = auto()
+    # The filing was not saved, and is now.
+    DOWNLOADED = auto()
+    # It was saved without its pages, and has them now.
+    PAGES_ADDED = auto()
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +106,8 @@ class SecDownload:
         chosen: How many of those reports this run was to have. All of them,
             unless the run was limited to some companies.
         downloaded: How many this run fetched and saved.
+        pages_added: How many that were saved before without their pages got
+            them in this run.
         stopped_early: Whether the run gave up after too many failures in a
             row.
         reports: Where the two report files were written.
@@ -83,6 +122,7 @@ class SecDownload:
     outcomes: tuple[FilingOutcome, ...]
     chosen: int
     downloaded: int
+    pages_added: int
     stopped_early: bool
     reports: ReportFiles
 
@@ -121,8 +161,8 @@ class SecDownload:
     def documents_beside_statements(self) -> int:
         """How many pages are saved, over all reports with tagged statements.
 
-        None unless the download was told a company to keep the pages of
-        (ADR 0069).
+        None unless the download was told to keep the pages of such reports
+        (ADR 0069, ADR 0088).
         """
         return sum(each.documents for each in self.outcomes if each.status is FilingStatus.SAVED)
 
@@ -152,6 +192,23 @@ def _spread(numbers: Sequence[str], limit: int | None) -> tuple[str, ...]:
     return tuple(numbers[position * len(numbers) // limit] for position in range(limit))
 
 
+def _fetch_pages(
+    chosen: Sequence[tuple[str, Kind]], folder: str, get: Callable[[str], bytes]
+) -> list[Member]:
+    """Fetch the pages chosen of one filing's folder.
+
+    Raises:
+        SourceError: If one cannot be fetched, or is not what its name says.
+    """
+    fetched: list[Member] = []
+    for name, kind in chosen:
+        body = get(folder + name)
+        if not is_page(name, body):
+            raise SourceError(f"{folder}{name} is not the page its name says it is")
+        fetched.append(Member(name=name, kind=kind, body=body))
+    return fetched
+
+
 def _download_filing(
     filing: Filing,
     destination: Path,
@@ -164,8 +221,7 @@ def _download_filing(
     The tagged data always. The company's pages too when no data file tags a
     statement: the statements are then in the pages, which an agent reads,
     and an agent reads saved files only (ADR 0046). And whenever the caller
-    says so, for a company whose every report is kept with its pages
-    (ADR 0069).
+    says so, for a report that is kept with its pages (ADR 0069).
 
     Args:
         filing: The filing, as the index names it.
@@ -198,15 +254,83 @@ def _download_filing(
         if each.kind is Kind.INSTANCE
     )
     if keep_pages or not with_statements:
-        for name, kind in pages(names, filing.accession):
-            body = get(folder + name)
-            if not is_page(name, body):
-                raise SourceError(f"{folder}{name} is not the page its name says it is")
-            members.append(Member(name=name, kind=kind, body=body))
+        members += _fetch_pages(pages(names, filing.accession), folder, get)
     # The description says what was found in the data file: with pages kept
-    # for some companies' tagged reports, the files no longer tell (ADR 0069).
+    # for some tagged reports, the files no longer tell (ADR 0069).
     package = build_package(filing, fetched_on, listing, members, with_statements=with_statements)
     save_whole(package, destination)
+
+
+def _add_pages(filing: Filing, path: Path, get: Callable[[str], bytes]) -> bool:
+    """Give a saved filing its pages, when it was saved without them (ADR 0088).
+
+    Which pages it has is in the SEC's listing of the folder, which the zip
+    holds. So the pages are all that is asked for. The files the zip had go
+    into the new one as they are, checked against their checksums, and the
+    day they were fetched stays: the result is the zip a download with the
+    pages would have saved that day.
+
+    Args:
+        filing: The filing, as the index names it.
+        path: Its zip.
+        get: What fetches an address of the SEC, at the SEC's pace.
+
+    Returns:
+        Whether pages were added. False when the zip has them, or the folder
+        holds none.
+
+    Raises:
+        SourceError: If the zip cannot be read, or a page cannot be fetched
+            or is not what its name says. The zip stays as it was then, and
+            the next run tries again.
+    """
+    manifest = read_manifest(path)
+    if manifest.has_pages:
+        return False
+    saved = read_members(path, manifest)
+    listings = [each.body for each in saved if each.kind is Kind.LISTING]
+    if len(listings) != 1:
+        raise SourceError(f"{path}: {len(listings)} listings of the folder; a zip has one")
+    (listing,) = listings
+    chosen = pages(read_listing(listing, f"{path}:{LISTING_NAME}"), filing.accession)
+    if not chosen:
+        return False
+    try:
+        added = _fetch_pages(chosen, folder_address(filing.cik, filing.accession), get)
+    except SourceError as failure:
+        # The message goes into the list of filings, beside filings of which
+        # nothing is saved. This one has its tagged data.
+        raise SourceError(f"saved, but its pages were not added: {failure}") from failure
+    kept = [each for each in saved if each.kind is not Kind.LISTING]
+    package = build_package(
+        filing,
+        manifest.fetched_on,
+        listing,
+        [*kept, *added],
+        with_statements=manifest.with_statements,
+    )
+    save_whole(package, path)
+    return True
+
+
+def _bring_filing_up_to_date(
+    filing: Filing,
+    destination: Path,
+    today: date,
+    get: Callable[[str], bytes],
+    keep_pages: bool,
+) -> _Done:
+    """Fetch what is missing of one filing, and nothing that is saved.
+
+    Raises:
+        SourceError: If something of it cannot be fetched or kept.
+    """
+    if not destination.is_file():
+        _download_filing(filing, destination, today, get, keep_pages)
+        return _Done.DOWNLOADED
+    if keep_pages and _add_pages(filing, destination, get):
+        return _Done.PAGES_ADDED
+    return _Done.NOTHING
 
 
 def _outcome(sources_dir: Path, filing: Filing, failure: str | None) -> FilingOutcome:
@@ -236,7 +360,7 @@ def download_sec(
     *,
     limit: int | None = None,
     only: Collection[str] | None = None,
-    pages_for: Collection[str] = frozenset(),
+    keep_pages: KeepPages = _of_no_report,
     today: date | None = None,
     fetch: source.Fetch = source.fetch,
     ask: openfigi.Ask = openfigi.fetch_from_openfigi,
@@ -263,11 +387,11 @@ def download_sec(
             is left for a run without it (ADR 0069). The lists are brought
             up to date in full all the same. Every company found when not
             given. With a limit, the limit is taken among these.
-        pages_for: The SEC's numbers, ten digits, of the companies whose
-            every report is saved with its pages, tagged statements or not
-            (ADR 0069). A filing already saved is not fetched again for it:
-            delete its zip. None by default: pages are then kept only for a
-            report without tagged statements.
+        keep_pages: Says of a report whether it is saved with its pages
+            though its statements are tagged (ADR 0069, ADR 0088). It is told
+            the report and every ISIN of its company. A report saved before
+            without its pages gets them added. By default it says no: pages
+            are then kept only for a report without tagged statements.
         today: The day of the run; today when not given. Tests pass their
             own.
         fetch: What fetches an address of the SEC. Tests pass their own.
@@ -325,24 +449,31 @@ def download_sec(
     # the ones the caller named.
     wanted = numbers if only is None else [number for number in numbers if number in only]
     chosen = [filing for number in _spread(wanted, limit) for filing in filings_of.get(number, ())]
+    isins_under = isins_by_number(findings)
 
     failures: dict[tuple[str, str], str] = {}
-    downloaded = 0
+    done: Counter[_Done] = Counter()
     in_a_row = 0
     stopped_early = False
     for position, filing in enumerate(chosen, start=1):
-        destination = package_file(sources_dir, filing)
-        if not destination.is_file():
-            try:
-                _download_filing(filing, destination, day, get, filing.cik in pages_for)
-            except SourceError as failure:
-                failures[(filing.cik, filing.accession)] = str(failure)
-                in_a_row += 1
-                if in_a_row >= FAILURES_IN_A_ROW_THAT_STOP_A_RUN:
-                    stopped_early = True
-                    break
-            else:
-                downloaded += 1
+        try:
+            did = _bring_filing_up_to_date(
+                filing,
+                package_file(sources_dir, filing),
+                day,
+                get,
+                keep_pages(filing, isins_under[filing.cik]),
+            )
+        except SourceError as failure:
+            failures[(filing.cik, filing.accession)] = str(failure)
+            in_a_row += 1
+            if in_a_row >= FAILURES_IN_A_ROW_THAT_STOP_A_RUN:
+                stopped_early = True
+                break
+        else:
+            done[did] += 1
+            # A filing nothing was asked for says nothing about the SEC.
+            if did is not _Done.NOTHING:
                 in_a_row = 0
         if filings_progress is not None:
             filings_progress(position, len(chosen))
@@ -363,7 +494,8 @@ def download_sec(
         findings=findings,
         outcomes=outcomes,
         chosen=len(chosen),
-        downloaded=downloaded,
+        downloaded=done[_Done.DOWNLOADED],
+        pages_added=done[_Done.PAGES_ADDED],
         stopped_early=stopped_early,
         reports=write_reports(reports_dir / source.SOURCE_FOLDER, findings, filings_of, outcomes),
     )

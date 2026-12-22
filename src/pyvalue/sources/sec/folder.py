@@ -1,6 +1,6 @@
 """The folder of one filing at the SEC, and which of its files are kept.
 
-The decisions are in ADR 0045, ADR 0046 and ADR 0069.
+The decisions are in ADR 0045, ADR 0046, ADR 0069 and ADR 0088.
 
 The SEC keeps a filing as a folder of files: the report as a page, its
 exhibits, its images, the rendered statements, and the tagged data. The tagged
@@ -13,9 +13,9 @@ Some filings have no tagged statements: no data file at all, or a data file
 that tags the cover page and nothing else. Their statements are in the pages,
 which an agent will read. For such a filing the pages the company filed are
 kept as well, with the SEC's own page that says which file is the report and
-which is which exhibit. The same pages are kept for every filing of a company
-the download is told, tagged statements or not (ADR 0069). Images are never
-kept.
+which is which exhibit. The same pages are kept for every report the download
+is told to keep them of, tagged statements or not (ADR 0069): today each one of
+a US company (ADR 0088). Images are never kept.
 
 The SEC also serves a zip of each filing. It is not used: since reports are
 tagged inside the page, that zip carries the page and every image and leaves
@@ -189,7 +189,7 @@ def pages(names: Sequence[str], accession: str) -> tuple[tuple[str, Kind], ...]:
     """Choose the pages of a folder: what a person, or an agent, reads.
 
     They are kept for a filing without tagged statements (ADR 0046), and
-    for every filing of a company the download is told (ADR 0069). Every web
+    for every report the download is told to keep them of (ADR 0088). Every web
     page and PDF the company filed is taken, the report and its exhibits
     alike. The statements are often not in the main document: many foreign
     companies file their annual report as an exhibit, and AT&T's yearly

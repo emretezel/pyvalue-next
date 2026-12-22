@@ -16,7 +16,13 @@ import pytest
 from pyvalue.cli import main
 from pyvalue.db import Database
 from pyvalue.poc import COMPANIES
-from pyvalue.sources import DEFAULT_REPORTS_DIR, DEFAULT_SOURCES_DIR, FilingStatus, SecDownload
+from pyvalue.sources import (
+    DEFAULT_REPORTS_DIR,
+    DEFAULT_SOURCES_DIR,
+    FilingStatus,
+    SecDownload,
+    report_of_a_us_company,
+)
 from pyvalue.sources.sec import (
     Filing,
     FilingOutcome,
@@ -58,7 +64,7 @@ def _filing(number: int) -> Filing:
 
 
 # How many pages a made-up filing has, by its state. A filing with tagged
-# statements has them only for a company the download was told (ADR 0046,
+# statements has them only where the download was told to keep them (ADR 0046,
 # ADR 0069): here, as if every such filing were one of those.
 _PAGES: dict[FilingStatus, int] = {
     FilingStatus.SAVED: 7,
@@ -90,6 +96,7 @@ def _outcome(statuses: list[FilingStatus], stopped_early: bool = False) -> SecDo
         ),
         chosen=len(statuses),
         downloaded=sum(1 for status in statuses if status is FilingStatus.SAVED),
+        pages_added=3,
         stopped_early=stopped_early,
         reports=_REPORTS,
     )
@@ -147,6 +154,8 @@ def test_the_command_prints_its_counts_once(
         "Filings listed: 7: 4 yearly, 3 quarterly",
         "Filings this run was to have: 7",
         "Downloaded in this run: 2",
+        # ADR 0088: apart from the downloads, of which none was saved before.
+        "Saved before, and given their pages in this run: 3",
         "Saved with tagged statements: 2",
         "Saved with a data file that tags no statement: 1",
         "Saved without a data file: 1",
@@ -180,21 +189,15 @@ def test_the_command_hands_the_download_its_folders_and_the_settings_reader(
     assert callable(seen["filings_progress"])
 
 
-def test_the_command_tells_the_download_the_trials_companies(
+def test_the_command_tells_the_download_the_rule_of_us_companies(
     workspace: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ADR 0069: their reports are saved with their pages, on every run and without a flag."""
+    """ADR 0088: their reports are saved with their pages, on every run and without a flag."""
     seen = _stub(monkeypatch, _outcome([FilingStatus.SAVED]))
 
     assert main(["sources", "download"]) == 0
 
-    assert seen["pages_for"] == frozenset(each.number for each in COMPANIES)
-    told = seen["pages_for"]
-    assert isinstance(told, frozenset)
-    # The seven it began with, and 29 of the 30 it was widened to (ADR 0077,
-    # ADR 0082, ADR 0084).
-    assert told > _TRIAL
-    assert len(told) == 36
+    assert seen["keep_pages"] is report_of_a_us_company
     # Without the flag the run is for every company found.
     assert seen["only"] is None
 
@@ -207,10 +210,15 @@ def test_with_the_flag_the_run_is_for_the_trials_companies_alone(
 
     assert main(["sources", "download", "--poc-only"]) == 0
 
-    trial = frozenset(each.number for each in COMPANIES)
-    assert seen["only"] == trial
+    told = seen["only"]
+    assert isinstance(told, frozenset)
+    assert told == frozenset(each.number for each in COMPANIES)
+    # The seven it began with, and 29 of the 30 it was widened to (ADR 0077,
+    # ADR 0082, ADR 0084).
+    assert told > _TRIAL
+    assert len(told) == 36
     # Their pages are kept with the flag as without it.
-    assert seen["pages_for"] == trial
+    assert seen["keep_pages"] is report_of_a_us_company
     assert seen["limit"] is None
 
 

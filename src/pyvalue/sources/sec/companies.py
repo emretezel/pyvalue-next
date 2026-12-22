@@ -1,4 +1,4 @@
-"""Find the companies of the universe at the SEC (ADR 0041, ADR 0045).
+"""Find the companies of the universe at the SEC (ADR 0041, ADR 0045, ADR 0088).
 
 A company is found by code: OpenFIGI gives the US ticker of its security, and
 the SEC's own list of tickers gives the SEC's number for the company. A number
@@ -6,6 +6,9 @@ counts only when the quarterly indexes show a yearly report under it: a
 foreign company can have a US ticker and a number and file no yearly report
 there. What code cannot find is settled by a decision row, which adds a number
 and never takes one away.
+
+Which of them are US companies is told here too: the rule by which a report is
+saved with the pages a person reads (ADR 0088).
 
 Apart from reading the universe's securities, everything here is a pure
 function of saved files and the universe, so the same files always find the
@@ -32,6 +35,13 @@ _NO_TICKER: str = "OpenFIGI names no US ticker"
 _NOT_LISTED: str = "the ticker is not in the SEC's list"
 _NO_YEARLY_REPORT: str = "no yearly report is filed under the ticker's number"
 _SEVERAL: str = "the tickers lead to several numbers that file yearly reports"
+
+# The country an ISIN of a US security begins with.
+_US: str = "US"
+
+# The forms a US company reports on: its yearly report, the one for a changed
+# fiscal year, and its quarterly report. A foreign company uses others.
+_US_FORMS: frozenset[str] = frozenset({"10-K", "10-KT", "10-Q"})
 
 
 class FoundBy(StrEnum):
@@ -245,3 +255,45 @@ def find_at_sec(
     }
     findings = find_companies(securities, tickers_of, ticker_list, yearly_filers, decisions)
     return AtSec(findings=findings, filings_of=filings_of)
+
+
+def isins_by_number(findings: Iterable[Finding]) -> dict[str, frozenset[str]]:
+    """Return, for each of the SEC's numbers, every ISIN of the company found under it.
+
+    Every ISIN of the company, also of a security no number was found for: a
+    company with one ISIN of another country is no US company, whichever of
+    its securities led to the number.
+
+    Args:
+        findings: What was found for each security of the universe.
+    """
+    isins_of_company: dict[int, set[str]] = {}
+    companies_under: dict[str, set[int]] = {}
+    for each in findings:
+        company = each.security.company_id
+        isins_of_company.setdefault(company, set()).add(each.security.isin)
+        for number, _ in each.numbers:
+            companies_under.setdefault(number, set()).add(company)
+    return {
+        number: frozenset(isin for company in companies for isin in isins_of_company[company])
+        for number, companies in companies_under.items()
+    }
+
+
+def report_of_a_us_company(filing: Filing, isins: frozenset[str]) -> bool:
+    """Say whether a report is a US company's own yearly or quarterly report (ADR 0088).
+
+    A US company is one whose every ISIN begins with ``US``, the rule of the
+    trial's draw (ADR 0077). Accenture files the same forms under an Irish
+    ISIN and is not one.
+
+    Args:
+        filing: The report, amended or not.
+        isins: Every ISIN of the company it is filed under. Without one,
+            nothing says that the company is a US one.
+    """
+    return (
+        filing.form.removesuffix("/A") in _US_FORMS
+        and bool(isins)
+        and all(isin.startswith(_US) for isin in isins)
+    )
