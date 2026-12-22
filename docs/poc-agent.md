@@ -876,6 +876,44 @@ Gates 12 and 14 of Blackstone and Carlyle can be worked out, and the owner-earni
 
 The 19 gates lost are each a question for the agent: working capital read from a note, absent, or without its trailing twelve months, at 29 companies in all.
 
+## Working capital from the report's own sum, and ten years in one call: 2026-12-22
+
+Asked whether to raise the reply cap for Ares, the author asked what happens when other companies fail at the limits too, and at each quarter's refresh, and then whether better or more tools would help. The five cases that had ended at a limit (Ares's working capital; Duke's cost of revenue; AT&T's interest income; Chevron's interest income, twice) had each spent their requests on one report at a time. The author agreed to two records in place of doubled limits, which stay in reserve.
+
+**ADR 0086: working capital added from the report's own sum.** The load reads the lines that the report's own sum of operating cash flow adds, a company's own tags included, each with the opposite of its sign there. The rows of ADR 0085 are the fallback. The sample against the pages, newest fiscal year:
+
+| Company | Page (millions) | ADR 0085's rows | The report's own sum |
+|---|---|---|---|
+| Apple | 14,858 | 14,858 | 14,858 |
+| Blackstone | 1,668.5 | 1,668.5 | 1,668.5 |
+| Costco | −2,320 | −2,320 | −2,320 |
+| Lennox | 212.2 | 224.3 | 212.2 |
+| Carlyle | −248.9 | −259.0 | −248.6 |
+| Ares | −142.9 | none | none: Ares states every line of its own only for a part of the company, its business apart from the consolidated funds. That is a row by part for the agent |
+
+The first reading of the sum found two kinds more that the meaning leaves out, and they are left out now. Blackstone's cash relinquished with deconsolidated funds made its figure 69.5 million too high. Carlyle's lines held at its consolidated funds made it −588.8. The word for a broker's items became `BrokerDealer`, which also takes one mapping row out.
+
+| Without the agent | Before | After |
+|---|---|---|
+| Gates of the 407 US companies | 3,239 of 5,291 | 3,245 |
+| Cases | 1,703 | 1,696 |
+| Gates 12 and 14 of those that are not young | | 6 won, none lost |
+| Companies with a working-capital case | 30 | 23 |
+
+The trial with each company's newest rows keeps 425 of 429 gates of the 33 that are not young.
+
+**ADR 0087: two tools that read every year at once.** `search_pages` with an empty filing searches every yearly report's pages, and `show_sum` shows a total's lines over ten years. The prompt is at version 11. The run `tools-ten-years` was seeded with each company's newest rows, less those of the figure in question, and asked the three limit cases that were still worth asking. It cost USD 0.21, and the ledger stands at USD 10.79.
+
+| Case | Before | `tools-ten-years` | Against the pages |
+|---|---|---|---|
+| Duke Energy, cost of revenue | 16 requests, not settled | Kept in 9 | Right in every year read: 6,890, 6,982, 7,528, 7,453, 6,511 for 2016–2020, 9,041 for 2025 |
+| Chevron, interest income | 16 requests, not settled, twice | Kept in 14 | Right in all ten years, and 278 for the twelve months |
+| AT&T, interest income | 16 requests, not settled | Kept in 15 | 2016 from a page amount (118), 2017–2020 "not printed", 2021 on as loaded. Not read in the pages here; no gate reads it |
+
+Duke's gross profit and Chevron's operating profit settled with them.
+
+**The model hardly used the new tools.** It never called `show_sum`, and searched every yearly report at once one to three times a case. It still searched one report at a time 6 to 20 times, several in one request. So the run shows that the cases can be settled under the limits, not that the tools did it, and AT&T came within one request of the limit.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -1099,6 +1137,14 @@ Since 2026-12-21, what ADR 0085 adds (see "Working capital added from the cash-f
 | 22, new | **A line of the working-capital section that the reading leaves out is raised by nothing.** Lennox's "Leases, net" and Carlyle's lease line are each the company's own tag: 5.7% and 4.1% off. To decide: whether the check compares the figure with the lines the report's own sum of operating cash flow adds, as the census did |
 | 23, new | **Ares's working capital is not settled**: its own lines are all its own tags, and the agent's reply was cut off at 16,000 tokens |
 
+Since 2026-12-22, what ADR 0086 and ADR 0087 add (see "Working capital from the report's own sum, and ten years in one call" above):
+
+| # | What changed |
+|---|---|
+| 22 | **Settled by ADR 0086**: Lennox's and Carlyle's lease lines are read from their own sums; both within 0.1% of the page |
+| 23 | **Still open, and now clear**: Ares states every working-capital line of its own only for a part of the company. The agent can name a tag for a part (ADR 0070). It was asked before the new tools, and its reply was cut off |
+| 24, new | **The agent rarely uses the tools that read every year at once.** The three limit cases settled within 9 to 15 requests, but `show_sum` was not called, and the search of every report one to three times a case. To decide: whether the prompt says more, for instance that a case asking about ten years starts with them, or whether doubled limits are kept for what still ends at a limit |
+
 ## Where everything is
 
 | What | Where |
@@ -1119,3 +1165,5 @@ Since 2026-12-21, what ADR 0085 adds (see "Working capital added from the cash-f
 | The plain load and check on the 402 US companies, without the agent (2026-12-21) | `data/poc/all-us-plain/companies.csv`, `scorecard.csv`, `problems.csv`, made by a one-off script |
 | The same after ADR 0085, on the 407 (2026-12-22) | `data/poc/all-us-plain-adr-0085/` |
 | The run of 2026-12-22 on the new working-capital cases of Lennox and Ares | `wc-added` |
+| The run of 2026-12-22 on the three limit cases with the tools of ADR 0087 | `tools-ten-years` |
+| The plain check on the 407 after ADR 0086 | `data/poc/all-us-plain-adr-0086/` |
