@@ -3,6 +3,8 @@
 Author: Emre Tezel
 """
 
+import csv
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -133,3 +135,35 @@ def test_a_ledger_whose_cost_is_no_number_is_refused(tmp_path: Path) -> None:
 
     with pytest.raises(PocError, match="cannot read the ledger"):
         Ledger(path)
+
+
+def test_agents_that_write_at_the_same_time_leave_whole_lines_and_one_total(
+    tmp_path: Path,
+) -> None:
+    """Eight agents share one ledger (ADR 0089): no line is torn, and none is left out."""
+    ledger = Ledger(tmp_path / LEDGER_FILE, now=_fixed)
+    agents, requests = 8, 200
+
+    def work(agent: int) -> Decimal:
+        return sum(
+            (
+                ledger.record("trial", f"case-{agent}", HAIKU, turn, _USAGE)
+                for turn in range(1, requests + 1)
+            ),
+            Decimal(0),
+        )
+
+    with ThreadPoolExecutor(max_workers=agents) as pool:
+        counted = sum(pool.map(work, range(agents)), Decimal(0))
+
+    with ledger.path.open(encoding="utf-8", newline="") as handle:
+        header, *lines = list(csv.reader(handle))
+    assert len(lines) == agents * requests
+    assert header[0] == "at" and all(len(line) == len(header) for line in lines)
+    # Every agent's every request is there once.
+    assert sorted((line[2], int(line[4])) for line in lines) == sorted(
+        (f"case-{agent}", turn) for agent in range(agents) for turn in range(1, requests + 1)
+    )
+    assert ledger.spent == counted == agents * requests * cost(HAIKU, _USAGE)
+    # A run started afterwards reads the same total from the file.
+    assert Ledger(ledger.path).spent == ledger.spent
