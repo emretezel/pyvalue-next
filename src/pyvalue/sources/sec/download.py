@@ -26,15 +26,15 @@ Author: Emre Tezel
 import time
 from collections import Counter
 from collections.abc import Callable, Collection, Sequence
-from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from concurrent.futures import Future
 from dataclasses import dataclass, field
 from datetime import date
 from enum import Enum, auto
 from functools import partial
-from itertools import islice
 from pathlib import Path
 
 from pyvalue.db import Database
+from pyvalue.side_by_side import work_side_by_side
 from pyvalue.sources import openfigi
 from pyvalue.sources.decisions.identifier import IdentifierDecision, packaged_identifier_decisions
 from pyvalue.sources.errors import SourceError
@@ -387,9 +387,10 @@ def _work_side_by_side(
 ) -> _Tally:
     """Do the work of every filing, several at a time, and count what was done.
 
-    A filing is started only when another has ended and been counted. So a
-    run that has to stop starts not one more, and what is under way then is
-    ended and counted: a filing is whole or absent.
+    A filing is started only when another has ended and been counted
+    (``pyvalue.side_by_side``). So a run that has to stop starts not one
+    more, and what is under way then is ended and counted: a filing is whole
+    or absent.
 
     Args:
         filings: The filings, started in this order.
@@ -399,22 +400,17 @@ def _work_side_by_side(
     """
     tally = _Tally()
     ended_so_far = 0
-    left = iter(filings)
-    under_way: dict[Future[_Done], Filing] = {}
-    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="download") as pool:
-        while True:
-            if not tally.stopped_early:
-                for filing in islice(left, workers - len(under_way)):
-                    under_way[pool.submit(work, filing)] = filing
-            if not under_way:
-                return tally
-            ended, _ = wait(under_way, return_when=FIRST_COMPLETED)
-            # In the order they were started, where several ended together.
-            for each in [future for future in under_way if future in ended]:
-                tally.note(under_way.pop(each), each)
-                ended_so_far += 1
-                if progress is not None:
-                    progress(ended_so_far, len(filings))
+
+    def count(filing: Filing, ended: Future[_Done]) -> bool:
+        nonlocal ended_so_far
+        tally.note(filing, ended)
+        ended_so_far += 1
+        if progress is not None:
+            progress(ended_so_far, len(filings))
+        return not tally.stopped_early
+
+    work_side_by_side(filings, work, workers, count, threads="download")
+    return tally
 
 
 def _outcome(sources_dir: Path, filing: Filing, failure: str | None) -> FilingOutcome:

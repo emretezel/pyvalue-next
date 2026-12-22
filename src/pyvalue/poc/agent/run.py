@@ -27,6 +27,7 @@ Author: Emre Tezel
 import time
 from collections import Counter
 from collections.abc import Sequence
+from concurrent.futures import Future
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -43,6 +44,7 @@ from pyvalue.poc.output import CheckFiles, write_check_lines
 from pyvalue.poc.overrides import ROWS_FILE, StoredRow, read_rows, write_rows
 from pyvalue.poc.page_amounts import AMOUNTS_FILE, StoredAmount, read_amounts, write_amounts
 from pyvalue.poc.pipeline import reports_saved
+from pyvalue.side_by_side import work_side_by_side
 
 RUNS_FOLDER: str = "runs"
 
@@ -202,18 +204,25 @@ def fix_companies(
 
     spent_at_start = ledger.spent
     done: list[CompanyWorked] = []
-    for company in companies:
-        done.append(
-            work_company(
-                setup,
-                company,
-                [each for each in rows_at_start if each.number == company.number],
-                [each for each in amounts_at_start if each.number == company.number],
-            )
+
+    def work(company: Company) -> CompanyWorked:
+        return work_company(
+            setup,
+            company,
+            [each for each in rows_at_start if each.number == company.number],
+            [each for each in amounts_at_start if each.number == company.number],
         )
+
+    def keep(company: Company, ended: Future[CompanyWorked]) -> bool:
+        # An error of the company's work is raised here, and ends the run.
+        done.append(ended.result())
         _write_kept(run_dir, rows_at_start, amounts_at_start, done)
         if progress is not None:
             progress(len(done), len(companies))
+        return True
+
+    # One company at a time, in the order they were given.
+    work_side_by_side(companies, work, 1, keep, threads="agent")
 
     outcomes, review = write_outcomes(run_dir, [case for each in done for case in each.worked])
     return FixOutcome(
