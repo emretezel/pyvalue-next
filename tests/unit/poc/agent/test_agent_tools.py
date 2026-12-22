@@ -24,15 +24,17 @@ from pyvalue.poc.agent.tools import (
     SEARCH_PAGES,
     SHOW_HISTORY,
     SHOW_STATEMENT,
+    SHOW_SUM,
     SPECS,
     SUBMIT,
     TRY_ROWS,
     Desk,
     reading_tools,
 )
-from pyvalue.poc.agent.views import millions
+from pyvalue.poc.agent.views import millions, sum_history
 from pyvalue.poc.cases import cases
 from pyvalue.poc.filings import CompanyFilings, Report
+from pyvalue.poc.load import load
 from pyvalue.poc.mapping import PlainMapping, Term, packaged_plain_mapping
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
@@ -106,12 +108,16 @@ def _row(
 # --- The tools the model is told about ---------------------------------------------------------
 
 
-def test_the_model_has_seven_tools_and_no_other() -> None:
-    """No file, no shell, no web (ADR 0068); two tools read the saved pages (ADR 0070)."""
+def test_the_model_has_eight_tools_and_no_other() -> None:
+    """No file, no shell, no web (ADR 0068); two tools read the saved pages (ADR 0070).
+
+    One shows a total's lines over ten years (ADR 0087).
+    """
     assert [spec.name for spec in SPECS] == [
         SHOW_STATEMENT,
         SEARCH_LINES,
         SHOW_HISTORY,
+        SHOW_SUM,
         SEARCH_PAGES,
         READ_PAGE,
         TRY_ROWS,
@@ -157,6 +163,7 @@ def test_an_answer_has_no_place_for_an_amount_of_the_agents_own() -> None:
         "statement",
         "words",
         "name",
+        "total",
         "page",
         "line",
         "rows",
@@ -717,7 +724,6 @@ def test_working_capital_added_is_told_with_its_sign_and_what_stays_out() -> Non
     assert "an increase in receivables adds and an increase in payables takes away" in meaning
     assert "consolidated funds' investments" in meaning
     assert f"- working_capital_added: {meaning}" in SYSTEM
-    assert PROMPT_VERSION == "10"
 
 
 def test_the_system_prompt_says_how_a_row_reads_a_part_of_the_company() -> None:
@@ -785,3 +791,44 @@ def test_the_case_lists_the_rows_already_kept(desk: Desk) -> None:
     assert "- revenue | as_loaded |  | since 2025-01-01 | until the newest period" in brief(
         with_kept
     )
+
+
+def test_a_sum_is_shown_for_every_fiscal_year_with_its_signs_and_own_tags(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """ADR 0087: Ares and Duke opened a statement a year; one call shows them all."""
+    operating = "us-gaap:NetCashProvidedByUsedInOperatingActivities"
+    receivables = "us-gaap:IncreaseDecreaseInAccountsReceivable"
+    leases = "alph:IncreaseDecreaseInLeaseLiability"
+    sums = {operating: [f"-{receivables}", leases]}
+    flows = {operating: (15, 30, 45, 60), receivables: (2, 4, 6, 8), leases: (1, 1, 1, 1)}
+    filings = poc_filings([*poc_year(2024, flows, sums=sums), *poc_year(2025, flows, sums=sums)])
+    loaded = load(filings, poc_mapping)
+
+    text = sum_history(filings, loaded, operating)
+
+    assert "line | label | to 2024-12-31 | to 2025-12-31" in text
+    assert f"{receivables} | " in text
+    assert "| -8 | -8" in text
+    assert f"{leases} | " in text
+    assert "| +1 | +1" in text
+    assert "Read from: to 2024-12-31: " in text
+
+
+def test_a_total_without_an_own_sum_is_told_back(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """The model is told what a total is, not given an empty table."""
+    filings = poc_filings(poc_year(2025, {"us-gaap:Revenues": (100, 200, 300, 400)}))
+
+    text = sum_history(filings, load(filings, poc_mapping), "us-gaap:Revenues")
+
+    assert text.startswith("No report of Alpha has its own sum of us-gaap:Revenues")
+    assert "followed by = and its parts" in text
+
+
+def test_the_system_prompt_names_the_tools_that_read_every_year() -> None:
+    """ADR 0087: the model is told to look at ten years at once before one report at a time."""
+    assert "show_sum shows the lines a total adds in each of the ten years" in SYSTEM
+    assert "search_pages with an empty filing searches the pages of every" in SYSTEM
+    assert PROMPT_VERSION == "11"

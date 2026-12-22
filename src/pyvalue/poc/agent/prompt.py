@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "10"
+PROMPT_VERSION: str = "11"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071)
@@ -204,12 +204,21 @@ payment. The other tools show amounts as tagged, in millions. Look in the page:
 - before you answer not_printed. The tagged data can leave a line out that the page prints, or \
 give it only by a breakdown. Search the newest yearly report for the words such a line usually \
 has.
+- to see a line in every year: search_pages with an empty filing searches the pages of every \
+yearly report at once, newest first, a few lines from each. Search one report after another \
+only where that leaves a year unclear.
 - where a label does not settle what a line is, or two lines could be the figure. The page \
 shows the words in brackets after a label, the lines above and below, and the notes.
 A page of a report filed since about 2020 names the tag of each amount, so a line you find \
 there tells you the tag a row can name, and whether the amount is for a part of the company \
 only: what stands after "only for" is the part a row names. An older page has no tags: find the \
 line's tag with show_statement or search_lines.
+
+Ten years at once
+A case asks about ten fiscal years, and you have a limited number of requests. Where a figure \
+is made of a statement's lines, show_sum shows the lines a total adds in each of the ten years \
+in one table, with their tags and signs, and which lines a report gives only by part: use it \
+before opening the reports of the years one by one.
 
 How an answer is judged
 Nobody approves a row. Code loads and checks the company again with your rows, and keeps them \

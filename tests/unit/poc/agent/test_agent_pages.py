@@ -14,7 +14,15 @@ from pathlib import Path
 
 import pytest
 
-from pyvalue.poc.agent.pages import MOST_HITS, PART_CHARACTERS, PART_LINES, found, part
+from pyvalue.poc.agent.pages import (
+    MOST_HITS,
+    MOST_HITS_A_REPORT,
+    PART_CHARACTERS,
+    PART_LINES,
+    found,
+    found_everywhere,
+    part,
+)
 from pyvalue.poc.filings import Report
 from pyvalue.poc.pages import PageError, Pages
 from pyvalue.sources.pages import PageLine
@@ -328,3 +336,42 @@ def test_nothing_is_read_before_a_page_is_asked_for(
     )
 
     Pages()
+
+
+# --- Every yearly report at once (ADR 0087) --------------------------------------------------
+
+
+def test_every_yearly_report_is_searched_at_once_newest_first(
+    poc_report: PocReport, saved_pages: Path
+) -> None:
+    """One search for ten years: a few lines of each yearly report, the newest first.
+
+    A quarterly report is not searched; a yearly report without a page saved
+    is named.
+    """
+    year = {(date(2025, 1, 1), date(2025, 12, 31)): {"us-gaap:Revenues": 1000}}
+    older = replace(poc_report("10-K", date(2025, 2, 1), year), path=saved_pages)
+    newer = replace(poc_report("10-K", date(2026, 2, 1), year), path=saved_pages)
+    quarterly = replace(poc_report("10-Q", date(2025, 5, 1), year), path=saved_pages)
+    unsaved = poc_report("10-K", date(2024, 2, 1), year)
+
+    text = found_everywhere(Pages(), [unsaved, older, quarterly, newer], "interest expense")
+
+    assert text.index(newer.printed.report.filing) < text.index(older.printed.report.filing)
+    assert quarterly.printed.report.filing not in text
+    assert f"No page saved for: {unsaved.printed.report.filing}." in text
+    assert "8: Interest expense | (25) | (20)" in text
+    assert f"at most {MOST_HITS_A_REPORT} of each" in text
+    assert "Amounts are as the page prints them" in text
+
+
+def test_a_search_of_every_report_names_those_without_a_line(
+    poc_report: PocReport, saved_pages: Path
+) -> None:
+    """The model learns where the words are not, which is an answer too."""
+    year = {(date(2025, 1, 1), date(2025, 12, 31)): {"us-gaap:Revenues": 1000}}
+    report = replace(poc_report("10-K", date(2026, 2, 1), year), path=saved_pages)
+
+    text = found_everywhere(Pages(), [report], "no such words anywhere")
+
+    assert f"No line in: {report.printed.report.filing}." in text

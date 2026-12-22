@@ -32,7 +32,7 @@ from pyvalue.poc.agent.answer_form import (
 )
 from pyvalue.poc.agent.conversation import ToolSpec
 from pyvalue.poc.agent.loop import Tool, ToolError, ToolOutput
-from pyvalue.poc.agent.pages import found, part
+from pyvalue.poc.agent.pages import found, found_everywhere, part
 from pyvalue.poc.agent.views import (
     figure_history,
     find_report,
@@ -40,6 +40,7 @@ from pyvalue.poc.agent.views import (
     millions,
     problems_text,
     statement,
+    sum_history,
     tag_history,
 )
 from pyvalue.poc.cases import Case
@@ -55,6 +56,7 @@ from pyvalue.statements.figures import Figure
 SHOW_STATEMENT: str = "show_statement"
 SEARCH_LINES: str = "search_lines"
 SHOW_HISTORY: str = "show_history"
+SHOW_SUM: str = "show_sum"
 SEARCH_PAGES: str = "search_pages"
 READ_PAGE: str = "read_page"
 TRY_ROWS: str = "try_rows"
@@ -147,6 +149,28 @@ SPECS: tuple[ToolSpec, ...] = (
         },
     ),
     ToolSpec(
+        SHOW_SUM,
+        "Show the lines a total adds in the report's own sum, for each of the ten fiscal "
+        "years in one table: each line's tag, label, the sign it is added with, and its amount "
+        "in each year. Use it where a figure is made of a statement's lines, to see which "
+        "lines, under which tags, in every year at once, rather than opening one report "
+        "after another. A total is a line show_statement shows followed by = and its parts.",
+        {
+            "type": "object",
+            "properties": {
+                "total": {
+                    "type": "string",
+                    "description": (
+                        "The total's tag, such as "
+                        "us-gaap:NetCashProvidedByUsedInOperatingActivities."
+                    ),
+                }
+            },
+            "required": ["total"],
+            "additionalProperties": False,
+        },
+    ),
+    ToolSpec(
         SEARCH_PAGES,
         "Find lines in the pages of one report as a person reads them: the page the company "
         "filed, not the tagged data. Give words of a label, a number as printed (25,424), or a "
@@ -154,13 +178,18 @@ SPECS: tuple[ToolSpec, ...] = (
         "amounts where the page carries them (reports filed since about 2020), and the head "
         "of its table, which says the columns and the scale. Use it to see whether a line is "
         "printed at all, what the words around a label say, and what a line the tagged data "
-        "gives only by a breakdown looks like in print.",
+        "gives only by a breakdown looks like in print. Leave the filing empty to search "
+        "the pages of every yearly report at once, newest first, a few lines from each: one "
+        "search for ten years.",
         {
             "type": "object",
             "properties": {
                 "filing": {
                     "type": "string",
-                    "description": "The filing number of the report, from the list in the case.",
+                    "description": (
+                        "The filing number of the report, from the list in the case; empty "
+                        "for every yearly report."
+                    ),
                 },
                 "words": {
                     "type": "string",
@@ -278,7 +307,7 @@ def trial_text(trial: Trial) -> str:
 
 
 def reading_tools(desk: Desk, pages: Pages | None = None) -> dict[str, Tool]:
-    """Return the six tools that look and try, for one case.
+    """Return the seven tools that look and try, for one case.
 
     Args:
         desk: The case.
@@ -329,12 +358,21 @@ def reading_tools(desk: Desk, pages: Pages | None = None) -> dict[str, Tool]:
                 "us-gaap:Revenues."
             ) from None
 
+    def show_sum(arguments: Mapping[str, object]) -> ToolOutput:
+        return ToolOutput(
+            sum_history(desk.filings, desk.before.loaded, text_of(arguments, "total"))
+        )
+
     def search_pages(arguments: Mapping[str, object]) -> ToolOutput:
         page = arguments.get("page", "")
         if not isinstance(page, str):
             raise ToolError("'page' has to be a page's name, or left out.")
-        report = report_of(arguments)
         words = text_of(arguments, "words")
+        filing = arguments.get("filing", "")
+        if isinstance(filing, str) and not filing.strip():
+            # Every yearly report at once (ADR 0087).
+            return shown(lambda: found_everywhere(pages, desk.filings.reports, words))
+        report = report_of(arguments)
         return shown(lambda: found(pages, report, words, page.strip()))
 
     def read_page(arguments: Mapping[str, object]) -> ToolOutput:
@@ -352,6 +390,7 @@ def reading_tools(desk: Desk, pages: Pages | None = None) -> dict[str, Tool]:
         SHOW_STATEMENT: show_statement,
         SEARCH_LINES: search_lines,
         SHOW_HISTORY: show_history,
+        SHOW_SUM: show_sum,
         SEARCH_PAGES: search_pages,
         READ_PAGE: read_page,
         TRY_ROWS: try_them,

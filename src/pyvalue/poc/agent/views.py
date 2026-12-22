@@ -361,6 +361,95 @@ def tag_history(filings: CompanyFilings, loaded: Loaded, tag: str) -> str:
     return "\n".join(out)
 
 
+def _own_sum(report: Report, key: str) -> tuple[str, set[tuple[str, int]]] | None:
+    """Return a report's own sum of a total, with the total as the report writes it."""
+    for total, parts in report.view.signed.items():
+        if tag_key(total) == key:
+            return total, parts
+    return None
+
+
+def sum_history(filings: CompanyFilings, loaded: Loaded, total: str) -> str:
+    """Show the lines a total's own sum adds in each fiscal year, ten years in one table.
+
+    Each year is read from the newest report whose own sum of the total gives
+    the year an amount, which is the yearly report of that year or a later
+    one. A case that had to open ten statements one by one sees which lines
+    make up a figure, and under which tags, in every year at once (ADR 0087).
+
+    Args:
+        filings: The company and its reports.
+        loaded: The company's figures, for its fiscal years.
+        total: The total's tag, as a report writes it.
+    """
+    key = tag_key(total)
+    years = [year for year in loaded.closed[-TEN_YEARS:] if year.last_day is not None]
+    # The report each year is read from: the newest whose own sum of the
+    # total, and the total itself, are there for the year.
+    chosen: list[tuple[date, Report | None]] = []
+    for year in years:
+        assert year.last_day is not None
+        found: Report | None = None
+        for candidate in reversed(filings.reports):
+            if _own_sum(candidate, key) is not None and (
+                candidate.facts.get((key, year.first_day, year.last_day)) is not None
+            ):
+                found = candidate
+                break
+        chosen.append((year.last_day, found))
+    if all(report is None for _, report in chosen):
+        return (
+            f"No report of {filings.company.name} has its own sum of {total} for a fiscal year. "
+            "A total is a line show_statement shows followed by = and its parts."
+        )
+    # Each line, under the tag and label of the newest report that adds it,
+    # with what each year's report gives it: its sign and amount, "by part"
+    # where the report states it only for parts of the company, "-" where it
+    # gives the year no amount.
+    lines: dict[str, tuple[str, str, bool, dict[date, str]]] = {}
+    for (last_day, read_from), year in zip(reversed(chosen), reversed(years), strict=True):
+        if read_from is None:
+            continue
+        report = read_from
+        own = _own_sum(report, key)
+        assert own is not None
+        for part, sign in sorted(own[1]):
+            part_key = tag_key(part)
+            fact = report.facts.get((part_key, year.first_day, last_day))
+            if fact is not None:
+                cell = f"{'+' if sign > 0 else '-'}{millions(fact.value)}"
+            elif (part_key, year.first_day, last_day) in report.only_by_part:
+                cell = f"{'+' if sign > 0 else '-'}by part"
+            else:
+                cell = f"{'+' if sign > 0 else '-'} -"
+            written, label, is_sum, cells = lines.setdefault(
+                part_key, (part, label_of(report, part), part in report.view.signed, {})
+            )
+            cells.setdefault(last_day, cell)
+    out = [
+        f"The lines {filings.company.name}'s own sum of {total} adds, by fiscal year, in "
+        "millions: each year from the newest report that shows it. + added, - taken away; "
+        "'by part' where the report gives the line only for parts of the company "
+        "(show_history of the tag shows the parts); (a sum) where the line is a sum itself, "
+        "which show_sum shows.",
+        "line | label | " + " | ".join(f"to {last_day}" for last_day, _ in chosen),
+    ]
+    for written, label, is_sum, cells in lines.values():
+        name = f"{written} (a sum)" if is_sum else written
+        out.append(
+            f"{name} | {label} | " + " | ".join(cells.get(last_day, "") for last_day, _ in chosen)
+        )
+    out.append(
+        "Read from: "
+        + "; ".join(
+            f"to {last_day}: {source.printed.report.filing}"
+            for last_day, source in chosen
+            if source is not None
+        )
+    )
+    return "\n".join(out)
+
+
 def _parts_by_year(filings: CompanyFilings, loaded: Loaded, key: str) -> list[str]:
     """Write the parts reports state a tag for, with their amounts in the newest fiscal years.
 
