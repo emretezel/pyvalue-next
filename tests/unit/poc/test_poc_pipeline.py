@@ -14,16 +14,9 @@ from pathlib import Path
 import pytest
 
 from pyvalue.poc.answer_key import KeyRow, Period
+from pyvalue.poc.companies import Company
 from pyvalue.poc.errors import PocError
-from pyvalue.poc.filings import (
-    COMPANIES,
-    DRAWN,
-    FIRST_SEVEN,
-    Company,
-    CompanyFilings,
-    Report,
-    read_filings,
-)
+from pyvalue.poc.filings import CompanyFilings, Report, read_filings, saved_reports
 from pyvalue.poc.load import load
 from pyvalue.poc.mapping import PlainMapping
 from pyvalue.poc.output import check_lines, rests_on, write_check, write_check_lines
@@ -61,30 +54,6 @@ _ALPHA_KEY = KeyRow(
 )
 
 
-def test_the_trial_is_the_seven_it_was_built_on_and_those_drawn() -> None:
-    """ADR 0077, ADR 0082, ADR 0084: the seven first and unchanged, then 29 of the 30 drawn.
-
-    Each company is named once and each number has ten digits.
-    """
-    assert [company.name for company in FIRST_SEVEN] == [
-        "Nvidia",
-        "Adobe",
-        "Microsoft",
-        "Apple",
-        "AT&T",
-        "Caterpillar",
-        "Broadridge",
-    ]
-    assert len(DRAWN) == 29
-    assert COMPANIES == FIRST_SEVEN + DRAWN
-    assert len({company.name for company in COMPANIES}) == len(COMPANIES)
-    assert len({company.number for company in COMPANIES}) == len(COMPANIES)
-    assert all(len(each.number) == 10 and each.number.isdigit() for each in COMPANIES)
-    # They were drawn in the order of the SEC's numbers, and stand so.
-    drawn = [company.number for company in DRAWN]
-    assert drawn == sorted(drawn)
-
-
 def _saved(tmp_path: Path, save_sample: SaveSample) -> Path:
     """Save two reports of Alpha, and one of a form the trial does not read."""
     sources = tmp_path / "sources"
@@ -111,6 +80,76 @@ def test_a_companys_reports_are_read_from_its_folder_the_oldest_first(
     # The trial's view of a report: its amounts by tag and period.
     facts = filings.reports[0].facts
     assert facts[(_REVENUE, date(2025, 1, 1), date(2025, 12, 31))].value == 1_000_000_000
+
+
+def _moved(tmp_path: Path, save_sample: SaveSample) -> tuple[Path, Company]:
+    """Save the reports of a company that moved from a former number to Alpha's.
+
+    One report under the former number alone, one that both numbers filed
+    together, and one under the new number alone.
+    """
+    sources = tmp_path / "sources"
+    former = "0000000901"
+    before = sources / "sec" / "filings" / former
+    after = sources / "sec" / "filings" / _ALPHA.number
+    save_sample(before, "10-K", date(2025, 2, 20), "0001001001-25-000001", {})
+    save_sample(before, "10-K", date(2026, 2, 20), "0001001001-26-000003", {})
+    save_sample(after, "10-K", date(2026, 2, 20), "0001001001-26-000003", {})
+    save_sample(after, "10-K/A", date(2026, 3, 1), "0001001001-26-000004", {})
+    return sources, Company(_ALPHA.name, _ALPHA.number, (former,))
+
+
+def test_a_company_that_changed_its_number_is_read_under_its_former_number_too(
+    tmp_path: Path, save_sample: SaveSample
+) -> None:
+    """ADR 0090: its older reports are its own, and a filing under both numbers is read once."""
+    sources, moved = _moved(tmp_path, save_sample)
+    progress: list[tuple[int, int]] = []
+
+    filings = read_filings(sources, moved, lambda done, of: progress.append((done, of)))
+
+    assert [each.printed.report.filing for each in filings.reports] == [
+        "0001001001-25-000001",
+        "0001001001-26-000003",
+        "0001001001-26-000004",
+    ]
+    # Three filings, not four: the one under both numbers is counted once.
+    assert progress == [(1, 3), (2, 3), (3, 3)]
+    # The one both numbers filed is read from the folder of the number that
+    # names the company.
+    assert [path.parent.name for path in saved_reports(sources, moved)] == [
+        "0000000901",
+        _ALPHA.number,
+        _ALPHA.number,
+    ]
+    # Without its former number the company is half of itself, as before.
+    assert len(read_filings(sources, _ALPHA).reports) == 2
+
+
+def test_the_check_counts_the_reports_under_every_number_of_a_company(
+    tmp_path: Path, save_sample: SaveSample
+) -> None:
+    """ADR 0090: the check reads what the agent's run reads."""
+    sources, moved = _moved(tmp_path, save_sample)
+
+    assert check_companies(sources, tmp_path / "poc", companies=[moved]).reports == 3
+
+
+def test_a_company_with_reports_only_under_its_former_number_is_read(
+    tmp_path: Path, save_sample: SaveSample
+) -> None:
+    """Nothing is saved under the new number yet: that is no company without reports."""
+    sources = tmp_path / "sources"
+    save_sample(
+        sources / "sec" / "filings" / "0000000901",
+        "10-K",
+        date(2026, 2, 20),
+        "0001001001-26-000003",
+        {},
+    )
+    moved = Company(_ALPHA.name, _ALPHA.number, ("0000000901",))
+
+    assert check_companies(sources, tmp_path / "poc", companies=[moved]).reports == 1
 
 
 def test_the_check_writes_its_four_files_and_the_same_bytes_again(

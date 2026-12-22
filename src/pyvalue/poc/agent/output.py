@@ -22,8 +22,8 @@ from pathlib import Path
 
 from pyvalue.csv_file import write_csv
 from pyvalue.poc.agent.fixer import Outcome, Verdict
+from pyvalue.poc.companies import Company
 from pyvalue.poc.errors import PocError
-from pyvalue.poc.filings import Company
 from pyvalue.poc.overrides import AgentRow, tags_text
 from pyvalue.poc.page_amounts import PageAmount, numbers_text
 

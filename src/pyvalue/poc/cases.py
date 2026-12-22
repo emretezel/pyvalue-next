@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from pyvalue.poc.checks import Problem
-from pyvalue.poc.filings import Company
+from pyvalue.poc.companies import Company
 from pyvalue.poc.load import Loaded
 from pyvalue.poc.overrides import AgentRow, RowKind, says
 from pyvalue.poc.screen import GATES, Gate, Need

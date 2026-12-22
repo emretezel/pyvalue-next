@@ -19,8 +19,9 @@ from pathlib import Path
 from pyvalue.poc.answer_key import KeyRow, Mark, Scored, packaged_answer_key, score
 from pyvalue.poc.cases import cases, scorecard
 from pyvalue.poc.checks import ProblemKind, check
+from pyvalue.poc.companies import COMPANIES, Company
 from pyvalue.poc.errors import PocError
-from pyvalue.poc.filings import COMPANIES, Company, CompanyFilings, Progress, read_filings
+from pyvalue.poc.filings import CompanyFilings, Progress, read_filings, saved_reports
 from pyvalue.poc.load import load
 from pyvalue.poc.mapping import PlainMapping, packaged_plain_mapping
 from pyvalue.poc.output import Checked, CheckFiles, write_check, write_score
@@ -32,7 +33,6 @@ from pyvalue.poc.page_amounts import (
     amounts_of,
     read_amounts,
 )
-from pyvalue.sources.sec import saved_packages
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,9 +120,8 @@ def reports_saved(sources_dir: Path, companies: Sequence[Company]) -> dict[str, 
     Raises:
         PocError: If nothing is saved for a company.
     """
-    counts = {
-        company.number: len(saved_packages(sources_dir, company.number)) for company in companies
-    }
+    # Under every number a company files under (ADR 0090).
+    counts = {company.number: len(saved_reports(sources_dir, company)) for company in companies}
     for company in companies:
         if not counts[company.number]:
             raise PocError(

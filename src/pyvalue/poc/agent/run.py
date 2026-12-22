@@ -48,7 +48,8 @@ from pyvalue.poc.agent.conversation import Model
 from pyvalue.poc.agent.fixer import Verdict
 from pyvalue.poc.agent.ledger import Ledger
 from pyvalue.poc.agent.output import Worked, write_outcomes
-from pyvalue.poc.filings import COMPANIES, Company, Progress
+from pyvalue.poc.companies import COMPANIES, Company
+from pyvalue.poc.filings import Progress
 from pyvalue.poc.mapping import PlainMapping, packaged_plain_mapping
 from pyvalue.poc.output import CheckFiles, write_check_lines
 from pyvalue.poc.overrides import ROWS_FILE, StoredRow, read_rows, write_rows

@@ -18,8 +18,9 @@ from pyvalue.poc.answer_key import (
     read_answer_key,
     score,
 )
+from pyvalue.poc.companies import FIRST_SEVEN, Company
 from pyvalue.poc.errors import PocError
-from pyvalue.poc.filings import FIRST_SEVEN, Company, CompanyFilings, Report
+from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.load import load
 from pyvalue.poc.mapping import PlainMapping
 from pyvalue.poc.output import SCORE_FILE

@@ -32,8 +32,9 @@ from pyvalue.poc.agent.run import (
     FixOutcome,
     fix_companies,
 )
+from pyvalue.poc.companies import Company
 from pyvalue.poc.errors import PocError
-from pyvalue.poc.filings import Company, CompanyFilings, Report
+from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import PlainMapping, Term
 from pyvalue.poc.overrides import ROWS_FILE, AgentRow, RowKind, read_rows
 from pyvalue.poc.page_amounts import (

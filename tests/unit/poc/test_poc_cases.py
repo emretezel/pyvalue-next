@@ -8,7 +8,8 @@ from datetime import date
 
 from pyvalue.poc.cases import cases, difference, scorecard
 from pyvalue.poc.checks import Problem, ProblemKind, check
-from pyvalue.poc.filings import Company, CompanyFilings, Report
+from pyvalue.poc.companies import Company
+from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.load import load
 from pyvalue.poc.mapping import PlainMapping
 from pyvalue.poc.overrides import AgentRow, RowKind

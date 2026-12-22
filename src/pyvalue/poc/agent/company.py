@@ -45,7 +45,8 @@ from pyvalue.poc.agent.loop import Stopped
 from pyvalue.poc.agent.output import Worked
 from pyvalue.poc.agent.tools import Desk
 from pyvalue.poc.cases import cases
-from pyvalue.poc.filings import Company, read_filings
+from pyvalue.poc.companies import Company
+from pyvalue.poc.filings import read_filings
 from pyvalue.poc.mapping import PlainMapping
 from pyvalue.poc.output import Checked, CheckLines, check_lines
 from pyvalue.poc.overrides import StoredRow, rows_of

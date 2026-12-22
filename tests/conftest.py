@@ -20,7 +20,8 @@ import pytest
 from pyvalue.db import Database, migrate
 from pyvalue.db.connection import connect
 from pyvalue.poc.agent.conversation import Conversation, Reply, ToolResult, ToolSpec
-from pyvalue.poc.filings import Company, CompanyFilings, Report, as_read
+from pyvalue.poc.companies import Company
+from pyvalue.poc.filings import CompanyFilings, Report, as_read
 from pyvalue.poc.mapping import PlainMapping, Reading, Term
 from pyvalue.sources.sec import PrintedReport, SavedReport, Statement, StatementKind
 from pyvalue.sources.sec.folder import Kind
