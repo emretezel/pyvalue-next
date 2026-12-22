@@ -473,7 +473,7 @@ When the checks held, the 308 copies set aside were deleted.
 
 - **Whether the trial is pinned to the reports it was scored on.** It reads whatever is saved, so a new report of one of the seven moves its newest period, as Nvidia's did. The agent's cases for Nvidia may be asked again by the next `pyvalue poc fix`; they cost between USD 0.01 and USD 0.27 in the five runs so far.
 - **Who reads the pages.** Since 2026-12-18 a reader in `pyvalue.sources` gives a saved page as lines of text (ADR 0070); see below.
-- **The pages of the other companies.** Not asked for.
+- **The pages of the other companies.** Not asked for then. Every US company's were saved on 2026-12-22 (ADR 0088); see the last section.
 
 ### The pages as text, read on 2026-12-18
 
@@ -584,3 +584,54 @@ When the checks held, the 1,247 copies set aside were deleted.
 | Carlyle | 13, every report from 2023 to 2026 | 11. One, the quarterly report to 2025-09-30, is refused as noise, like Adobe's since 2022. One, the quarterly report to 2023-09-30 (63 MB), gives no line at all: its pages carry no text, only drawn shapes |
 
 Every one of the 44 reports is also filed as a web page, so no statement is in a PDF only. A PDF that gives no line is not refused; the page tools look in a report's web page where it has one, and read a PDF only when it is named.
+
+## The SEC: the pages of every US company
+
+The state on 2026-12-22, after the first runs under ADR 0088: every 10-K, 10-KT and 10-Q of a US company, amended or not, has its pages, and a report saved before got its pages alone. A US company is one whose every ISIN begins with `US`. Nothing was read into the database.
+
+### In short
+
+| What | Count |
+|---|---|
+| US companies | 407, under 415 of the SEC's numbers |
+| Their reports saved | 17,142: 4,205 of form 10-K, 158 of 10-K/A, 4 of 10-KT, one 10-KT/A, 12,712 of 10-Q, 62 of 10-Q/A. 31 of them are the same filing under Dow Inc.'s and Dow Chemical's numbers |
+| Of them with their pages | All 17,142 |
+| Pages of the 17,142 | 129,559, of them 313 PDFs; 56.0 GB as served |
+| Reports saved before that were given their pages | 15,457: 116,962 pages, and the SEC's page of documents for each |
+| Reports saved for the first time | 19, of any company: those listed as `not_downloaded` since 2026-12-08 |
+| All zips of the SEC | 20,492: 11.4 GB, where they were 7.4 GB; the same files as served are 172 GB |
+| Failed, or not downloaded | 0 |
+
+A report has between 1 and 120 pages; Exelon's yearly report filed in 2017 has the most.
+
+### The runs
+
+All on 2026-12-22, eight filings side by side at eight requests a second at most.
+
+| Run | Given their pages | Saved for the first time | Failed |
+|---|---|---|---|
+| 13:47 to 13:53, `--limit 10` | 308 | 0 | 2 |
+| 13:53 to 18:44, the full run | 15,013 | 19 | 136 |
+| 18:44 to 18:50 | 129 | 0 | 7 |
+| 18:50 to 18:52 | 4 | 0 | 3 |
+| 18:52 to 18:54 | 2 | 0 | 1 |
+| 18:55, less than a minute | 1 | 0 | 0 |
+
+The full run made 52 reports a minute; the runs before ADR 0088 made a little under eight, and fetched each report whole. Of its 136 failures, 135 were a gateway error of the SEC's server, three times in a row for one file (HTTP 504 for 82, HTTP 502 for 53), and one was a name that could not be looked up. The last report, Arista's 10-Q filed on 2021-08-03, failed in four runs on the same file and was saved by the last.
+
+### Checks made on the saved files
+
+The 20,473 zips saved before were copied first, and every one was compared with its copy after the last run.
+
+| Check | Result |
+|---|---|
+| Zips that were given pages: the description, and the size and checksum (CRC) of every file they had | The same in all 15,457; whatever is new is a page |
+| All other zips | Byte for byte the same, all 5,016 |
+| The 15,476 zips written on the day, read whole: every file against the SHA-256 its description states | None broken |
+| A US company's report without pages | None |
+| A half-written file left behind | None |
+| The database | Not written |
+
+### What is open
+
+- **The 45 companies that file a 10-K under an ISIN of another country**, Accenture, Aon and CRH among them. Their pages are saved only for a report without tagged statements (ADR 0088).
