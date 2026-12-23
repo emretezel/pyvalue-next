@@ -1368,6 +1368,112 @@ No company turns from fail to pass. Six more changed margin with the same verdic
 | Roblox's gross margin of 27% | The company prints a cost of revenue of 1.1 billion, mostly payment fees. The agent added what it pays developers and its hosting, 2.7 billion more, in both runs, though prompt 15 says a company's own cost of revenue is not added to |
 | What the check does not see | A gross profit made with 30% of the costs or more is not asked about. 58 companies pass gate 3 so and would fail it on their operating margin; most print a cost of revenue. Berkshire Hathaway's is a row of the agent that reads cost of sales and leaves its insurance losses out: 55% beside 20% |
 
+## The figures that were wrong and not raised: 2026-12-23 and 2026-12-24
+
+Every gate of the US companies that are not young could be worked out, and the author asked which figures were known to be wrong all the same. The three samples had left a list: four that can turn a gate, nine that turn none, and five smaller ones. The author then set a goal: the project is to calculate these figures correctly, by trying in turn a check that raises the figure, the prompt, the tools and the mapping, "until all figures are correct or very close correct +/- 5%". ADR 0104 to ADR 0107 record what was decided for it. They were decided by Claude under that goal, without a question to the author, and the author has not read them.
+
+**The list, and where each figure stands now.** Amounts in millions of USD.
+
+| Figure | Was | Is | What took it |
+|---|---|---|---|
+| Insulet, working capital added of 2022 | 88.3 | 2.5, as the page | The check works a sum out with two lines by part (ADR 0104); a row of the agent |
+| Duke Energy, cost of revenue of 2016 to 2020 | 6,051 in 2020, fuel alone | 6,511, with the cost of natural gas | A line read for the company that is one of its parts (ADR 0104); rows |
+| Utilities, gross profit | A gross margin of 54% to 85% at about twenty, an operating margin at three | The operating margin at every one | One reading for the industry, and a check that finds them by the line of operation and maintenance (ADR 0105) |
+| Berkshire Hathaway, gross profit of 2025 | 211,382, a margin of 57% | 142,011, a margin of 38% | A cost read for a part of the company is asked about (ADR 0105); rows with the insurance losses, the benefits and the cost of leasing |
+| Roblox, cost of revenue of 2025 | 3,729 | 3,729 | Asked again and "right as loaded": its line called cost of revenue stands among costs by their nature, and prompt 16 says such a statement is read as one |
+| Duke Energy, net interest expense | 3,583 in 2025 | No amount | A net figure beside gross interest has none (ADR 0107) |
+| Rockwell Automation, net interest expense | 118 in fiscal 2026 | No amount | The same |
+| Strategy, interest expense of 2025 | 65, quoted from a row called net | No amount; the net line is 65 | A page's net row is refused as interest expense (ADR 0107) |
+| Lennar, cost of revenue of 2025 | 28,121.5 | 26,606.3, homes and land | Prompt 16: a line with all the costs of one business is left out |
+| Bloom Energy, debt at the end of 2016 | None, read as zero | 773, the long-term portion its selected data prints | Debt answered "not printed" in a year with interest is asked about (ADR 0106) |
+| Evergy, debt at the end of 2016 | None, read as zero | 3,699, its long-term obligations | The same |
+| Expand Energy, cost of revenue of 2020 | 3,288 | 3,437; a reader had read 3,493 | Prompt 16 names severance and ad valorem taxes |
+| Charter, cost of revenue of 2025 | 15,526 | 15,526 | Asked again and "right as loaded": the two lines the company calls costs of revenue |
+| Occidental, cost of revenue of 2025 and 2018 | 7,547 and 7,007 | The same | Asked again and "right as loaded": production taxes are a producer's cost, and the newer report wins |
+| Corpay, cost of revenue of 2017 | 430 | 430 | Asked again, and the rows are the same: processing expenses, without the merchant commissions a reader counted |
+| GE, interest income of 2025 | 946 | 946 | Not asked: the wider line, which the figure's meaning allows and the reader of that sample chose too |
+| Blackstone's depreciation, Honeywell's twelve months of capital expenditure, Edwards' non-operating line of 2020 | | Unchanged | Not asked: the first is the figure's meaning, the second mixes two bases that no filed report separates, the third is read by no gate |
+
+**What was changed.**
+
+| Change | Record |
+|---|---|
+| `line_left_out` works a report's sum out where another of its lines is stated only by a breakdown, split one way. A line with no amount for the period, and a subsidiary's line, count as nothing. A line read for the company is left out in part where the sum holds only with the line's parts. For working capital added the lines are those the report's own sum adds. A fiscal year is judged by the yearly report's amount | ADR 0104 |
+| `small_cost` is raised also where the income statement prints a line of the company's staff or of operation and maintenance that the cost leaves out, and where a cost under 60% of the operating costs is not read from lines the company calls its cost of sales for the whole company. The check reads the statement's labels for this. A utility is answered "not printed" | ADR 0105 |
+| A new doubt, `interest_without_debt`: debt answered "not printed" on a day that ends a period with interest of a million or more | ADR 0106 |
+| A new problem, `net_beside_gross`: net interest expense read from beside an income statement that prints interest expense. A page amount from a table's row called net, and a row that reads a net tag, are refused as interest expense or interest income | ADR 0107 |
+| The prompt is version 18: 16 for the pilot, 17 after its two "cannot tell" on a debt of an oldest year, 18 after the sample | ADR 0105, ADR 0106, ADR 0107 |
+
+A fifth check was built, measured and taken out again: the years before a row of the agent begins, where the row had changed what the plain mapping gives. It raised 29 figures at 28 companies, the years it doubted looked right at every one that was looked at, and it did not find the case it was built for, Duke Energy's cost of revenue, which decision 3 of ADR 0104 finds.
+
+**What the checks raised**, on the 407 with the rows of `issue-3-b` and no request: 131 cases at 113 companies, and no amount moved.
+
+| Check | Companies |
+|---|---|
+| A gross profit not read from the company's own cost of sales | 39 |
+| A gross profit that leaves out a line of costs by their nature | 29, and 7 more once an earlier "right as loaded" was set aside |
+| Net interest beside gross interest | 20, and 13 more once each line was held against the statement of its own report |
+| Debt answered "not printed" in a period with interest | 29 |
+| A line left out, or read short | 18 |
+
+**The runs.** All at the defaults of ADR 0075 and the limits of ADR 0101, eight companies side by side. Each started from the rows of the one before; the first from the rows of `issue-3-b` without nine rows and eight page amounts that were to be asked again: the earlier "right as loaded" of seven companies with a line of operation and maintenance, Lennar's cost rows, Expand Energy's answer for 2020 and Strategy's page amount.
+
+| | `issue-4-pilot` | `issue-4-a` | `issue-4-b` | `issue-4-c` | `issue-4-d` |
+|---|---|---|---|---|---|
+| Companies | The 16 of the list | 115: every company with a new problem | Cheniere, which the list of `issue-4-a` had missed | The 13 the refined interest check raises | The four whose answer a reader contradicted |
+| Prompt | 16 | 17 | 17 | 17 | 18 |
+| Cases asked | 21 | 148 | 1 | 14 | 6 |
+| Kept | 19 | 129 | 1 | 14 | 4 |
+| Cannot tell | 2 | 19 | 0 | 0 | 2 |
+| Cost, USD | 0.33 | 2.18 | 0.02 | 0.16 | 0.07 |
+
+190 cases in all for USD 2.76; the ledger stands at USD 31.99 of 60. A case took 5 requests at the median and 20 at the most. `issue-4-a` also worked the open cases of the young companies among its 115, which no run since `all-us` had asked: that is where its balances of an oldest year come from.
+
+**Every US company again, with no request.** The 407 were loaded and checked with the rows of `issue-4-d` (`data/poc/all-us-adr-0107/`), and every gate and every amount held against the state before (`data/poc/all-us-adr-0103/`):
+
+| | Before | After |
+|---|---|---|
+| Gates that can be worked out, of 5,291 | 4,965 | 4,965 |
+| Gates of the 367 companies that are not young, of 4,771 | 4,771 | 4,771 |
+| Gates that were ready and are not | | 9, at five young companies |
+| Gates of young companies that can now be worked out | | 9 |
+| Problems the agent is asked about | 115 | 76 |
+| Amounts that moved | | 275, at 19 companies |
+| Amounts that went | | 557: the gross profit of 26 companies answered "not printed" and one year of Live Nation's, and the net interest expense of 32 |
+| Amounts that are new | | 77: the interest income of six companies whose note's line carried a net tag, five debts of an oldest year, and balances of young companies |
+
+- **The nine gates lost are right to be lost.** AppLovin, CoreWeave, CrowdStrike, GE HealthCare and Rivian paid interest in their oldest year, and no report they filed prints their borrowings on its last day. Their debt was read as zero; now it is asked about, and the agent cannot tell. They are for a person, with Ferguson, Medline, Sunbelt Rentals and Vertiv, whose gates were open already.
+- **Gate 3 turns from pass to fail at 26 companies, and at none the other way.** 21 utilities and power producers and Kinder Morgan, now read by an operating margin of 13% to 32%; Comcast (70% to an operating margin of 15%); Starbucks (68% to 22%, with its store operating expenses); Chevron (46% to 32%, with its operating expenses); Targa (42% to 34%). Eleven more changed margin with the same verdict: Berkshire Hathaway passes at 37% where it had 55%, Atmos Energy and Williams pass on an operating margin of 37%.
+- **Other amounts that moved**: ConocoPhillips' revenue of 2016 to 2019, which was its total with equity earnings and gains and is its sales; McDonald's debt of 2025, 39,973 million where 41,496 counted commercial paper twice, which its balance sheet holds in long-term debt; Marriott's working capital, now with the change in its loyalty programme's liability; Textron's, with its lines for income taxes, pensions and captive finance receivables.
+
+**The sample read against the pages.** 45 readings at 41 companies by six blind readers given the figures' meanings and the pages of one report each, and not the loaded amounts (`docs/readings/poc-wrong-figures-45.csv`; about 630,000 tokens). They are the figures of the list, the newest fiscal year of each figure whose amount the runs moved, seven answers that a company has no such figure, and nine balances and lines of young companies. Twelve readings had to be made twice: the task list named a quarterly report for them, which the first four readers said.
+
+| | Readings | Agree |
+|---|---|---|
+| After `issue-4-c` | 45 | 37: 30 amounts within 5%, 7 "not printed" |
+| After `issue-4-d` | 45 | 41: 33 amounts, each to the tenth of a million, and 8 "not printed" |
+
+- **Four readings differed and changed something.** Berkshire Hathaway's cost held the railroad's operating expenses and not the utilities'; the reader left both out, as lines with all the costs of one business. Coeur Mining's cost held a part of its cost tag that is its exploration line. Arista's lease financing obligation was read as debt because the company calls it indebtedness. Ferguson's "Interest expense, net" was read, with a minus, as its interest expense. Prompt 18 and one refusal in code followed (ADR 0107, decision 4), and the four cases asked again agree with the reader.
+- **The four that still differ are each the reading the reader named second**:
+
+| Figure | Loaded | The reader's | What differs |
+|---|---|---|---|
+| Lennar's cost of revenue of 2025 | 26,606.3 | Not printed | The statement prints one line a business; the reader names the segment note's homes and land second, 26,606.3, which the reader of the earlier sample gave first |
+| Marriott's working capital added of 2025 | 108 | 147: the line "Working capital changes" | The loaded figure counts the loyalty programme's liability and the contract acquisition costs too |
+| PayPal's cost of revenue of 2025 | 17,707 | 19,411: with customer support and operations | Whether that line is wholly a cost of what is sold. Gate 3 passes either way, 47% or 41% |
+| Cheniere's cost of revenue of 2025 | 9,116 | Not printed, as a pipeline | The reader names 7,150 and 9,116 second. Gate 3 passes at 36% by the loaded figure and fails on an operating margin of 28% |
+
+**For a person to look at.**
+
+| What | Why a person |
+|---|---|
+| Berkshire Hathaway passes gate 3 at 37% | Its cost leaves out all the operating expenses of its railroad and its utilities, as mixed lines, and its revenue holds 23 billion of investment income. With those two lines the margin is about 29%. It is an investment holding company, which the author has yet to look at |
+| A utility is read by its operating margin | Decision 4 of ADR 0105 answers finding 38 without the author. The other reading, fuel and purchased power as the cost of revenue, passes about twenty utilities at gate 3 |
+| Cheniere and Targa keep a gross margin, Kinder Morgan, ONEOK and Williams do not | The agent read the first two as makers and sellers of a commodity, with their operating expenses in the cost, and the three as pipelines. Cheniere's verdict turns on it |
+| The debt of ten young companies in their oldest year | No report they filed prints it. Nine gates are open for it, where they were worked out on a debt of zero |
+| Constellation Energy's balance sheet of 2020 | Its first yearly report prints it for its predecessor, tagged only for that legal entity, and code refused the page amounts. Seven cases ended "cannot tell" |
+| Bloom Energy's and Evergy's debt of 2016 are parts | 773 million is the long-term portion without the current one; 3,699 million holds capital leases and leaves commercial paper out. Each row's reason says so |
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -1640,6 +1746,24 @@ Since 2026-12-23, what the work on the 72 open gates adds (see "The 72 open gate
 | 38, new | **A utility's gross margin is read two ways, and the rule does not settle it.** A utility lists fuel and purchased power, then an operations and maintenance line that mixes the running of its plants with administration. Where the first is the larger, the agent reads a gross margin of 54% to 85%, which passes gate 3; where the second is, it answers "not printed" and the operating margin of 20% to 30% fails. CenterPoint, NextEra and Sempra fall on one side, Entergy, NiSource, PG&E, Ameren and at least fifteen others on the other, and a blind reader split them as well. To decide: one reading for the industry. Either every utility is read by its operating margin, or fuel and purchased power are its cost of revenue |
 | 39, new | **The check of ADR 0103 asks only below 30%.** 58 companies pass gate 3 on a gross profit made from their costs, with a cost of 30% to 60% of what they spend, and would fail it on their operating margin. Most print a cost of revenue. Berkshire Hathaway's is a row of the agent without its insurance losses, 55% beside 20%; Roblox's is 27% by the agent and 78% by the line the company prints. To decide: whether the limit is raised for a gross profit the agent built, where no line of the statement is called a cost of revenue |
 
+Since 2026-12-24, what the work on the figures that were wrong and not raised adds (see "The figures that were wrong and not raised" above). ADR 0104 to ADR 0107 were decided by Claude under the author's goal of 2026-12-23, and the author can reverse each:
+
+| # | What changed |
+|---|---|
+| 15 | **Settled by ADR 0107**: a net interest figure beside an income statement that prints interest gross has no amount. 32 companies |
+| 17 | **Settled for the case it was found at, by ADR 0104**: Duke Energy's cost of revenue before 2021 was the amount its tag states for the company, which is one part of the line. A check that doubted every year before a row begins was built, measured and dropped |
+| 30 | **Settled by ADR 0107**: a page amount from a table's row called net is refused as interest expense, and so is a row that reads a net tag |
+| 33 | **Settled by ADR 0104**: a sum with two lines stated only by a breakdown is worked out. Insulet's 2022 is 2.5 million |
+| 34 | **Settled by ADR 0106**: debt answered "not printed" in a period with interest is asked about. Bloom Energy and Evergy have a debt for 2016; ten young companies have none that any report prints |
+| 36 | **One rule since prompt 16**: a line with all the costs of one business is left out. Lennar's cost is its homes and land, as PulteGroup's was |
+| 37 | **A fourth sample at this size**, again of the turn's own answers: 45 readings, 41 that agree. The run on every US company has still not been read against the pages as a whole |
+| 38 | **Answered without the author, by ADR 0105**: a utility is read by its operating margin, whichever of its lines is the larger. 26 companies answered so; the author can reverse it |
+| 39 | **Narrowed by ADR 0105**: above 30% a gross profit is asked about where the cost is not the company's own cost of sales, to 60%, or where a line of staff or of operation and maintenance is left out. A company that prints a cost of sales above 30% of its costs is still not asked about |
+| 40, new | **Berkshire Hathaway passes gate 3 on a gross margin of 37%.** The cost leaves out its railroad's and its utilities' operating expenses, by the rule for a line that mixes costs. To decide: how the screen reads an investment holding company |
+| 41, new | **A maker of a commodity and a pipeline are read two ways.** Cheniere and Targa keep a gross margin with their operating expenses in the cost; Kinder Morgan, ONEOK and Williams are read by their operating margin. To decide: whether the rule for a utility holds for all five |
+| 42, new | **A debt of an oldest year that no report prints is no longer zero**, and nine gates of five young companies are open for it. To decide: nothing at once; they are young |
+| 43, new | **A report tagged only for a predecessor cannot be quoted from.** Constellation Energy's first yearly report prints the balance sheet of 2020 for its predecessor, and a page amount for a day its own statements do not show is refused. To decide: whether such a day may be quoted |
+
 ## Where everything is
 
 | What | Where |
@@ -1673,3 +1797,6 @@ Since 2026-12-23, what the work on the 72 open gates adds (see "The 72 open gate
 | The runs of 2026-12-23 on the doubt of ADR 0103: the open cases of 55 companies under prompt 14, started from the rows of `issue-2-a`; then twelve of them asked again under prompt 15 | `issue-3-a`, and `issue-3-b`, which started from the rows of `issue-3-a` without its answers to those twelve cases. The `rows.csv` and `page_amounts.csv` of `issue-3-b` are the fullest set |
 | The check on the 407 with those rows, the mapping of ADR 0102 and the check of ADR 0103, with no request (2026-12-23) | `data/poc/all-us-adr-0103/`, made by a one-off script |
 | The sample of that turn read in the pages | `docs/readings/poc-small-cost-28.csv` |
+| The runs of 2026-12-23 and 2026-12-24 on the checks of ADR 0104 to ADR 0107, each started from the rows of the one before, the first from those of `issue-3-b` without nine rows and eight page amounts | `issue-4-pilot`, `issue-4-a`, `issue-4-b`, `issue-4-c`, `issue-4-d`; the `rows.csv` and `page_amounts.csv` of `issue-4-d` are the fullest set |
+| The check on the 407 with those rows and the checks of ADR 0104 to ADR 0107, with no request (2026-12-24) | `data/poc/all-us-adr-0107/`, made by a one-off script |
+| The sample of that turn read in the pages | `docs/readings/poc-wrong-figures-45.csv` |
