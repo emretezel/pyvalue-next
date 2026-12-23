@@ -6,7 +6,7 @@ Author: Emre Tezel
 from collections.abc import Callable, Sequence
 from datetime import date
 
-from pyvalue.poc.cases import cases, difference, scorecard
+from pyvalue.poc.cases import GateState, cases, difference, scorecard
 from pyvalue.poc.checks import Problem, ProblemKind, check
 from pyvalue.poc.companies import Company
 from pyvalue.poc.filings import CompanyFilings, Report
@@ -15,6 +15,7 @@ from pyvalue.poc.mapping import PlainMapping
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.statements.figures import Figure
 
+type PocReport = Callable[..., Report]
 type PocYear = Callable[..., list[Report]]
 type PocFilings = Callable[[Sequence[Report]], CompanyFilings]
 
@@ -354,6 +355,172 @@ def test_a_company_without_debt_that_prints_an_interest_line_is_read_as_printed(
     interest = loaded.trailing(Figure.INTEREST_EXPENSE)
     assert interest is not None
     assert interest.value == 8_000_000
+
+
+# --- interest where the debt total is zero (ADR 0094) ----------------------------
+
+_SHORT_DEBT: str = "us-gaap:DebtCurrent"
+
+
+def test_interest_is_zero_where_the_debt_total_is_zero(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Lululemon: a credit line nothing is drawn on, printed as zero, and no interest line."""
+    no_interest_line = [_NO_INTEREST_LINE]
+    undrawn = poc_filings(poc_year(2025, {_OPERATING: _PROFIT}, balance={_SHORT_DEBT: (0,) * 4}))
+    borrowed = poc_filings(poc_year(2025, {_OPERATING: _PROFIT}, balance={_SHORT_DEBT: (5,) * 4}))
+
+    assert _debt_service(undrawn, poc_mapping, no_interest_line) == ""
+    # A company that borrows and prints no interest line is not read as paying none.
+    assert _debt_service(borrowed, poc_mapping, no_interest_line) == (
+        "no interest expense for the newest period"
+    )
+
+
+def test_a_debt_of_zero_does_not_answer_an_open_question_about_interest(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Until the agent has looked, an absent interest line may be one the load did not find."""
+    undrawn = poc_filings(poc_year(2025, {_OPERATING: _PROFIT}, balance={_SHORT_DEBT: (0,) * 4}))
+
+    assert _debt_service(undrawn, poc_mapping, []) == (
+        "interest_expense is no_trailing_twelve_months for the period to 2025-12-31"
+    )
+
+
+# --- the newest period read from the newest fiscal year (ADR 0092) ---------------
+
+_NEWEST: date = date(2026, 3, 31)
+
+
+def _a_quarter_on(
+    poc_year: PocYear,
+    poc_report: PocReport,
+    poc_filings: PocFilings,
+    year: dict[str, tuple[int, int, int, int]],
+    quarter: dict[str, int],
+) -> CompanyFilings:
+    """Alpha's year 2025 and the first quarter of 2026, each with the lines it prints."""
+    return poc_filings(
+        [
+            *poc_year(2025, year),
+            poc_report("10-Q", date(2026, 4, 1), {(date(2026, 1, 1), _NEWEST): quarter}),
+        ]
+    )
+
+
+def _states(
+    filings: CompanyFilings, mapping: PlainMapping, rows: Sequence[AgentRow]
+) -> dict[str, GateState]:
+    """Every gate of a company, loaded and checked with some rows of the agent."""
+    loaded = load(filings, mapping, rows)
+    return {
+        state.gate.key: state
+        for state in scorecard(loaded, check(filings, loaded, mapping, rows), rows)
+    }
+
+
+def test_a_gate_reads_the_newest_fiscal_year_where_the_agent_says_quarters_are_missing(
+    poc_year: PocYear, poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """EMCOR prints interest expense in its yearly report and one net line in each quarter."""
+    filings = _a_quarter_on(
+        poc_year,
+        poc_report,
+        poc_filings,
+        {_OPERATING: _PROFIT, _INTEREST: (2, 4, 6, 8)},
+        {_OPERATING: 25},
+    )
+
+    # The question comes first: the twelve months may only want another tag.
+    asked = _states(filings, poc_mapping, [])["debt_service"]
+    assert not asked.ready
+    assert asked.why == "interest_expense is no_trailing_twelve_months for the period to 2026-03-31"
+    assert asked.from_fiscal_year == ()
+
+    # The agent looked: no report gives the quarter. The gate reads the year 2025.
+    missing = [AgentRow(Figure.INTEREST_EXPENSE, RowKind.QUARTERS_MISSING, (), _NEWEST, _NEWEST)]
+    answered = _states(filings, poc_mapping, missing)["debt_service"]
+    assert answered.ready
+    assert answered.from_fiscal_year == ("interest expense",)
+    # Operating profit makes its twelve months, and is not read from the year.
+    assert load(filings, poc_mapping, missing).trailing(Figure.OPERATING_INCOME) is not None
+
+
+def test_not_printed_for_the_newest_period_reads_the_newest_fiscal_year_too(
+    poc_year: PocYear, poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Ares: the line was last printed in the yearly report, and in no report since."""
+    filings = _a_quarter_on(
+        poc_year,
+        poc_report,
+        poc_filings,
+        {_OPERATING: _PROFIT, _INTEREST: (2, 4, 6, 8)},
+        {_OPERATING: 25},
+    )
+    since_2026 = [AgentRow(Figure.INTEREST_EXPENSE, RowKind.NOT_PRINTED, (), date(2026, 1, 1))]
+
+    state = _states(filings, poc_mapping, since_2026)["debt_service"]
+
+    assert state.ready
+    assert state.from_fiscal_year == ("interest expense",)
+
+
+def test_a_gate_whose_twelve_months_are_formed_reads_nothing_from_the_fiscal_year(
+    poc_year: PocYear, poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """The year is the reading of last resort for a period, never the first."""
+    filings = _a_quarter_on(
+        poc_year,
+        poc_report,
+        poc_filings,
+        {_OPERATING: _PROFIT, _INTEREST: (2, 4, 6, 8)},
+        {_OPERATING: 25, _INTEREST: 3},
+    )
+
+    state = _states(filings, poc_mapping, [])["debt_service"]
+
+    assert state.ready
+    assert state.from_fiscal_year == ()
+
+
+def test_quarters_missing_opens_no_gate_where_the_fiscal_year_has_nothing_either(
+    poc_year: PocYear, poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Neurocrine's yearly report prints no interest line: there is no year to read."""
+    filings = _a_quarter_on(
+        poc_year, poc_report, poc_filings, {_OPERATING: _PROFIT}, {_OPERATING: 25, _INTEREST: 3}
+    )
+    missing = [AgentRow(Figure.INTEREST_EXPENSE, RowKind.QUARTERS_MISSING, (), _NEWEST, _NEWEST)]
+
+    state = _states(filings, poc_mapping, missing)["debt_service"]
+
+    assert not state.ready
+    assert state.why == "no interest expense for the newest period"
+
+
+def test_the_last_resort_is_read_after_the_fiscal_year_of_the_printed_line(
+    poc_year: PocYear, poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A wider line of the newest quarters does not come before last year's interest line."""
+    filings = _a_quarter_on(
+        poc_year,
+        poc_report,
+        poc_filings,
+        {_OPERATING: _PROFIT, _INTEREST: (2, 4, 6, 8), _NONOPERATING: _BELOW},
+        {_OPERATING: 25, _NONOPERATING: -1},
+    )
+    missing = [AgentRow(Figure.INTEREST_EXPENSE, RowKind.QUARTERS_MISSING, (), _NEWEST, _NEWEST)]
+    # A doubt about the wider line holds a gate only where the gate reads it.
+    doubt = Problem(
+        Figure.NONOPERATING_INCOME, ProblemKind.OFF_STATEMENT, None, _NEWEST, None, "", True
+    )
+    loaded = load(filings, poc_mapping, missing)
+
+    state = {state.gate.key: state for state in scorecard(loaded, [doubt], missing)}["debt_service"]
+
+    assert state.ready
+    assert state.from_fiscal_year == ("interest expense",)
 
 
 # --- operating profit in place of a gross profit not printed (ADR 0083) ----------

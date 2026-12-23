@@ -235,6 +235,26 @@ def test_right_as_loaded_settles_a_doubt_and_not_an_absent_figure(
     assert not refused.kept
 
 
+def test_quarters_missing_settles_the_twelve_months_and_not_an_absent_year(
+    alpha: CompanyFilings, poc_mapping: PlainMapping
+) -> None:
+    """The answer for a line printed once a year: kept beside the row that mends the year."""
+    case = _case(alpha, poc_mapping, _CAPEX_FIGURE)
+    newest = date(2025, 12, 31)
+    missing = AgentRow(_CAPEX_FIGURE, RowKind.QUARTERS_MISSING, (), newest, newest)
+
+    alone = try_rows(alpha, poc_mapping, (), case, [missing])
+
+    # The year 2025 is still absent: the answer says nothing about a year.
+    assert not alone.kept
+    assert alone.refusals == (
+        "still there: capital_expenditure absent for the period to 2025-12-31",
+    )
+    assert alone.changes == ()
+    # With the row that reads the year, nothing is left of the case.
+    assert try_rows(alpha, poc_mapping, (), case, [_own_tag(), missing]).kept
+
+
 def test_a_row_is_tried_on_top_of_the_rows_already_kept(
     alpha: CompanyFilings, poc_mapping: PlainMapping
 ) -> None:
@@ -258,7 +278,12 @@ def test_a_row_is_tried_on_top_of_the_rows_already_kept(
 # either sign, from the first year or from 2025.
 _ROWS = st.builds(
     lambda figure, kind, tags, since: AgentRow(
-        figure, kind, tuple(tags) if kind in (RowKind.READ_AS, RowKind.READ_ALL) else (), since
+        figure,
+        kind,
+        tuple(tags) if kind in (RowKind.READ_AS, RowKind.READ_ALL) else (),
+        since,
+        # A row that says quarters are missing names its last day (ADR 0092).
+        date(2025, 12, 31) if kind is RowKind.QUARTERS_MISSING else None,
     ),
     st.sampled_from([_CAPEX_FIGURE, Figure.COST_OF_REVENUE, Figure.GROSS_PROFIT]),
     st.sampled_from(list(RowKind)),

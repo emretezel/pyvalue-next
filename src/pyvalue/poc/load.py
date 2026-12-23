@@ -17,7 +17,10 @@ Three steps, with one rule of judgement in the first and none in the others:
    way a company's fiscal years are found (``load.years``).
 3. **What no tag states is worked out** from the figures of the same period:
    gross profit, EBIT, the debt total, the equity lines. Again the load's own
-   second pass (``pyvalue.statements.rules``, ADR 0049).
+   second pass (``pyvalue.statements.rules``, ADR 0049). One thing is the
+   trial's own: where the agent has answered that a company prints no
+   interest income, the pass reads it as none, so that EBIT is pretax income
+   plus interest expense (ADR 0093).
 
 Where a report's tags give a figure no amount for a period, an amount the
 agent read from the report's page stands in its place (``page_amounts``,
@@ -53,7 +56,7 @@ from datetime import date, timedelta
 from pyvalue.db import FoundAs
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import PlainMapping, Reading, Term, breakdown_key, tag_key
-from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.overrides import AgentRow, RowKind, says
 from pyvalue.poc.page_amounts import FACTORS, PageAmount, PrintedNumber
 from pyvalue.poc.working_capital import own_sum_reading
 from pyvalue.sources.xbrl import Fact
@@ -241,6 +244,21 @@ class Loaded:
             days += (row.last_day - row.first_day).days + 1
             day = row.first_day - _DAY
         return _amount(parts[::-1]) if days <= _LONGEST_TWELVE_MONTHS else None
+
+    def newest(self, figure: Figure) -> Amount | None:
+        """Return a figure's amount for the newest period a gate reads (ADR 0092).
+
+        The trailing twelve months, or the amount on the newest day of the
+        balance sheet. Where a flow's twelve months cannot be formed, its
+        amount for the newest closed fiscal year: a company that prints a
+        line once a year has no newer one, and the year is at most three
+        quarters old. None where that has no amount either.
+        """
+        amount = self.trailing(figure)
+        if amount is not None or figure in BALANCE_SHEET_FIGURES:
+            return amount
+        closed = self.closed
+        return self.in_year(figure, closed[-1]) if closed else None
 
     def trailing_first_day(self) -> date | None:
         """The first day of the trailing twelve months, where revenue or any flow makes them.
@@ -481,15 +499,24 @@ def load(
                 for each in joined
             )
 
-    for figure, worked in work_out(made).items():
+    def keep(worked: Mapping[Figure, Sequence[Row]]) -> None:
         # "Not printed" means the figure has no amount: also not one worked
         # out from other figures, for the periods the row holds for.
-        made.setdefault(figure, []).extend(
-            row
-            for row in worked
-            if (chosen := _row_for(figure, row.last_day, rows)) is None
-            or chosen.kind is not RowKind.NOT_PRINTED
-        )
+        for figure, found in worked.items():
+            made.setdefault(figure, []).extend(
+                row
+                for row in found
+                if (chosen := _row_for(figure, row.last_day, rows)) is None
+                or chosen.kind is not RowKind.NOT_PRINTED
+            )
+
+    keep(work_out(made))
+    # Only then, over what the pass left absent: interest income answered
+    # "not printed" is none (ADR 0093). An EBIT the pass made from the net
+    # interest line holds the company's interest income, and stays.
+    without_income = _with_no_interest_income(made, rows)
+    if without_income is not made:
+        keep(work_out(without_income))
 
     return Loaded(
         years=years,
@@ -500,6 +527,52 @@ def load(
         sources=tuple(sources),
         negatives=_told_once(negatives),
     )
+
+
+def _with_no_interest_income(
+    made: Mapping[Figure, Sequence[Row]], rows: Sequence[AgentRow]
+) -> Mapping[Figure, Sequence[Row]]:
+    """Return what the second pass reads: the rows, with interest income as none where so answered.
+
+    EBIT is pretax income plus interest expense less interest income, and
+    the pass makes it only where all three are there: a line a report leaves
+    out is not none. But where the agent has looked and answered that the
+    company prints no interest income, there is nothing to take off, and
+    without this the company has no operating profit at all (ADR 0093).
+
+    So for each period interest expense has a row for, and the answer "not
+    printed" holds for, interest income is given a row of nothing here. The
+    row is for the pass alone: it is not stored, and the figure stays
+    absent in every file. It carries no fact, so EBIT is traced to the two
+    lines it was made of.
+
+    The pass is run on this after it has run on the rows as they are, and
+    never works out a figure that is there. So a period whose EBIT was made
+    from the net interest line keeps it: that line is the company's own
+    difference of the two, and none is assumed where one is printed.
+
+    Returns:
+        The rows with those of nothing added; the mapping it was given,
+        itself, where the answer holds for no period.
+    """
+    income = made.get(Figure.INTEREST_INCOME, ())
+    none = [
+        Row(row.first_day, row.last_day, 0, row.currency, FoundAs.WORKED_OUT, ())
+        for row in made.get(Figure.INTEREST_EXPENSE, ())
+        if row.first_day is not None
+        and says(rows, Figure.INTEREST_INCOME, row.last_day, RowKind.NOT_PRINTED)
+        # A period interest income has an amount in is read as stated: a
+        # page amount can stand where the answer says the tags give nothing.
+        and not any(
+            each.first_day is not None
+            and each.first_day <= row.last_day
+            and row.first_day <= each.last_day
+            for each in income
+        )
+    ]
+    if not none:
+        return made
+    return {**made, Figure.INTEREST_INCOME: [*income, *none]}
 
 
 def _told_once(negatives: Sequence[Negative]) -> tuple[Negative, ...]:

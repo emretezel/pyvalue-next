@@ -50,7 +50,9 @@ _ROW: Mapping[str, object] = {
                 "whichever of the tags a report states, added up; for one tag, or for lines "
                 "a company prints apart that are each whole by themselves. not_printed: the "
                 "company prints no line with this figure's meaning. as_loaded: you looked, "
-                "and the figure is right as it is loaded."
+                "and the figure is right as it is loaded. quarters_missing: no report gives "
+                "the figure for one of the quarters of the newest twelve months, so they "
+                "cannot be formed; give 'since' and 'until' the last day of the newest period."
             ),
         },
         "tags": {
@@ -90,7 +92,10 @@ _ROW: Mapping[str, object] = {
         },
         "until": {
             "type": "string",
-            "description": "The last such day. Empty for to the newest period.",
+            "description": (
+                "The last such day. Empty for to the newest period; never empty for "
+                "quarters_missing."
+            ),
         },
     },
     "required": ["figure", "kind", "tags", "since", "until"],

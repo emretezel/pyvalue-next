@@ -278,6 +278,160 @@ def test_every_amount_names_the_fact_and_the_report_it_rests_on(
     assert sorted(source.report for source in sources) == [0, 1]
 
 
+# --- The newest period a gate reads (ADR 0092) --------------------------------------------------
+
+
+def test_the_newest_period_is_the_twelve_months_or_the_newest_fiscal_year(
+    poc_year: PocYear, poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A line printed once a year has no newer amount than its last fiscal year."""
+    reports = [
+        *poc_year(2025, {_REVENUE: (100, 210, 300, 420), _CAPEX: (5, 10, 15, 20)}),
+        # The first quarter of 2026 prints revenue and no capital expenditure.
+        poc_report(
+            "10-Q", date(2026, 4, 1), {(date(2026, 1, 1), date(2026, 3, 31)): {_REVENUE: 130}}
+        ),
+    ]
+
+    loaded = load(poc_filings(reports), poc_mapping)
+
+    # Revenue makes twelve months: three quarters of 2025 and one of 2026.
+    revenue = loaded.newest(Figure.REVENUE)
+    assert revenue is not None and revenue.value == 450 * _M
+    assert revenue == loaded.trailing(Figure.REVENUE)
+    # Capital expenditure does not, and is read for the year 2025.
+    assert loaded.trailing(Figure.CAPITAL_EXPENDITURE) is None
+    capex = loaded.newest(Figure.CAPITAL_EXPENDITURE)
+    assert capex is not None and capex.value == 20 * _M
+    assert capex == loaded.in_year(Figure.CAPITAL_EXPENDITURE, loaded.closed[-1])
+
+
+def test_the_newest_period_has_no_amount_where_the_fiscal_year_has_none_either(
+    poc_year: PocYear, poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Nothing is made up: a figure no year states stays absent, and so does a balance."""
+    reports = [
+        *poc_year(2025, {_REVENUE: (100, 210, 300, 420)}, balance={_CASH: (50, 55, 60, 65)}),
+        poc_report(
+            "10-Q", date(2026, 4, 1), {(date(2026, 1, 1), date(2026, 3, 31)): {_REVENUE: 130}}
+        ),
+    ]
+
+    loaded = load(poc_filings(reports), poc_mapping)
+
+    assert loaded.newest(Figure.CAPITAL_EXPENDITURE) is None
+    # A balance is a state on one day. Cash was last printed at the end of
+    # 2025, which is the newest day any balance has, so it is read there.
+    cash = loaded.newest(Figure.CASH)
+    assert cash is not None and cash.value == 65 * _M
+    assert loaded.newest(Figure.TOTAL_DEBT) is None
+
+
+def test_before_the_first_yearly_report_there_is_no_fiscal_year_to_read(
+    poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A company with one quarterly report has neither twelve months nor a closed year."""
+    report = poc_report(
+        "10-Q", date(2026, 4, 1), {(date(2026, 1, 1), date(2026, 3, 31)): {_REVENUE: 130}}
+    )
+
+    assert load(poc_filings([report]), poc_mapping).newest(Figure.REVENUE) is None
+
+
+# --- EBIT where interest income is answered not printed (ADR 0093) ------------------------------
+
+_PRETAX: str = "us-gaap:PretaxIncome"
+_INTEREST_INCOME: str = "us-gaap:InvestmentIncomeInterest"
+
+# A company that prints pretax income and interest expense, no operating
+# line and no interest income, to date by quarter.
+_NO_OPERATING_LINE: dict[str, tuple[int, int, int, int]] = {
+    _PRETAX: (18, 36, 54, 72),
+    _INTEREST: (2, 4, 6, 8),
+}
+_NO_INTEREST_INCOME: AgentRow = AgentRow(Figure.INTEREST_INCOME, RowKind.NOT_PRINTED)
+
+
+def test_ebit_is_not_worked_out_while_interest_income_is_only_absent(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A line a report leaves out is not none: until the agent has looked, there is no EBIT."""
+    loaded = load(poc_filings(poc_year(2025, _NO_OPERATING_LINE)), poc_mapping)
+
+    assert Figure.EBIT not in loaded.rows
+
+
+def test_ebit_is_pretax_income_plus_interest_expense_where_no_interest_income_is_printed(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """HCA, MasTec: the agent answered that no interest income is printed, so none is taken off."""
+    filings = poc_filings(poc_year(2025, _NO_OPERATING_LINE))
+
+    loaded = load(filings, poc_mapping, [_NO_INTEREST_INCOME])
+
+    assert _millions(loaded.rows[Figure.EBIT]) == [20, 20, 20, 20]
+    assert {row.found_as for row in loaded.rows[Figure.EBIT]} == {FoundAs.WORKED_OUT}
+    # Interest income itself stays absent: nothing says that it is zero.
+    assert Figure.INTEREST_INCOME not in loaded.rows
+    # EBIT is traced to the two lines it was made of.
+    sources = {
+        loaded.sources[fact].written for row in loaded.rows[Figure.EBIT] for fact in row.facts
+    }
+    assert sources == {_PRETAX, _INTEREST}
+
+
+def test_interest_income_is_none_only_for_the_periods_the_answer_holds_for(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """An answer for the years to 2024 leaves 2025 as it was: without EBIT."""
+    filings = poc_filings(
+        [*poc_year(2024, _NO_OPERATING_LINE), *poc_year(2025, _NO_OPERATING_LINE)]
+    )
+    to_2024 = AgentRow(Figure.INTEREST_INCOME, RowKind.NOT_PRINTED, (), None, date(2024, 12, 31))
+
+    loaded = load(filings, poc_mapping, [to_2024])
+
+    assert {row.last_day.year for row in loaded.rows[Figure.EBIT]} == {2024}
+
+
+def test_an_interest_income_that_has_an_amount_is_taken_off_as_stated(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """The rule fills in only where the figure has nothing: a printed income is read as printed."""
+    mapping = {
+        **poc_mapping,
+        Figure.INTEREST_INCOME: (Reading((Term(_INTEREST_INCOME, 1),)),),
+    }
+    filings = poc_filings(poc_year(2025, {**_NO_OPERATING_LINE, _INTEREST_INCOME: (1, 2, 3, 4)}))
+    # An answer for the years before, which does not reach the year 2025.
+    earlier = AgentRow(Figure.INTEREST_INCOME, RowKind.NOT_PRINTED, (), None, date(2024, 12, 31))
+
+    loaded = load(filings, mapping, [earlier])
+
+    assert _millions(loaded.rows[Figure.EBIT]) == [19, 19, 19, 19]
+    assert _millions(loaded.rows[Figure.INTEREST_INCOME]) == [1, 1, 1, 1]
+
+
+def test_an_ebit_made_from_the_net_interest_line_is_not_made_again_without_interest_income(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Devon, 2016: the net line holds the interest income, and none is assumed beside it."""
+    net_line = "us-gaap:InterestIncomeExpenseNonoperatingNet"
+    mapping = {
+        **poc_mapping,
+        # The net line is typed as income, so it is read with the reverse sign.
+        Figure.NET_INTEREST_EXPENSE: (Reading((Term(net_line, -1),)),),
+    }
+    # Interest expense of 8 for the year, and a net line of 5: income of 3.
+    filings = poc_filings(poc_year(2025, {**_NO_OPERATING_LINE, net_line: (-1, -2, -4, -5)}))
+
+    loaded = load(filings, mapping, [_NO_INTEREST_INCOME])
+
+    year = loaded.in_year(Figure.EBIT, loaded.closed[-1])
+    assert year is not None and year.value == (72 + 5) * _M
+    assert load(filings, mapping).rows[Figure.EBIT] == loaded.rows[Figure.EBIT]
+
+
 # --- The agent's rows --------------------------------------------------------------------------
 
 
@@ -326,6 +480,16 @@ def test_not_printed_leaves_the_figure_without_an_amount_also_a_worked_out_one(
     # The cost stays; only the figure the row names loses its amount.
     assert Figure.COST_OF_REVENUE in without_gross.rows
     assert not without_gross.rows.get(Figure.GROSS_PROFIT)
+
+
+def test_quarters_missing_changes_no_amount(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """The row settles that twelve months cannot be formed, and the mapping reads on (ADR 0092)."""
+    filings = poc_filings(poc_year(2025, {_REVENUE: (100, 210, 300, 420)}))
+    row = AgentRow(Figure.REVENUE, RowKind.QUARTERS_MISSING, (), None, date(2025, 12, 31))
+
+    assert load(filings, poc_mapping, [row]) == load(filings, poc_mapping)
 
 
 def test_right_as_loaded_changes_no_amount(

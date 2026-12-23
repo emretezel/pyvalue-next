@@ -103,42 +103,77 @@ class GateState:
             and none of them has a problem the agent is asked about. An
             input is there on a figure of its last resort too (ADR 0076),
             and debt and interest are there as zero where the agent has
-            answered that the company prints no debt (ADR 0079, ADR 0080).
-            Where it has answered that the company prints no gross profit,
-            the gross-margin gates read operating profit in its place (ADR
-            0083).
+            answered that the company prints no debt (ADR 0079, ADR 0080),
+            interest also where its debt is zero (ADR 0094). Where it has
+            answered that the company prints no gross profit, the
+            gross-margin gates read operating profit in its place (ADR
+            0083). For the newest period an input is there on its newest
+            fiscal year too, where its twelve months cannot be formed (ADR
+            0092).
         why: Where it is not ready, the first reason; empty where it is.
+        from_fiscal_year: The inputs the gate reads for the newest period
+            from the newest closed fiscal year, because their twelve months
+            cannot be formed; empty where it reads none so, and where it is
+            not ready. A metric built on the gate has to say the same.
     """
 
     gate: Gate
     ready: bool
     why: str
+    from_fiscal_year: tuple[str, ...] = ()
 
 
 def _falls_back(need: Need, gate: Gate, loaded: Loaded, years: Sequence[Year]) -> bool:
     """Say whether a gate reads an input from its last resort (ADR 0076).
 
     It does where none of the figures the input means has an amount, for a
-    fiscal year the gate reads or for the newest period.
+    fiscal year the gate reads or for the newest period, for which the
+    newest fiscal year of such a figure counts too (ADR 0092).
     """
     if not need.last_resort:
         return False
-    if gate.trailing and all(loaded.trailing(figure) is None for figure in need.any_of):
+    if gate.trailing and all(loaded.newest(figure) is None for figure in need.any_of):
         return True
     return any(
         all(loaded.in_year(figure, year) is None for figure in need.any_of) for year in years
     )
 
 
-def _zero(need: Need, day: date | None, rows: Sequence[AgentRow]) -> bool:
-    """Say whether an input with no amount is zero for a period, on the agent's answer.
+def _zero(need: Need, day: date | None, loaded: Loaded, rows: Sequence[AgentRow]) -> bool:
+    """Say whether an input with no amount is zero for a period.
 
-    It is where the agent has answered that the company prints no debt total
-    for the period that ends on the day, and the input is debt (ADR 0079) or
-    interest (ADR 0080): a company without borrowings has neither.
+    It is where the company has no debt for the period that ends on the
+    day, and the input is debt (ADR 0079) or interest (ADR 0080): a company
+    without borrowings has neither. It has no debt where the agent has
+    answered that it prints no debt total, or where its debt total on that
+    day is zero (ADR 0094).
     """
-    return day is not None and any(
-        says(rows, figure, day, RowKind.NOT_PRINTED) for figure in need.zero_where_not_printed
+    if day is None:
+        return False
+    for figure in need.zero_without:
+        amount = loaded.on_day(figure, day)
+        if says(rows, figure, day, RowKind.NOT_PRINTED) or (
+            amount is not None and amount.value == 0
+        ):
+            return True
+    return False
+
+
+def _from_fiscal_year(need: Need, loaded: Loaded) -> bool:
+    """Say whether an input's newest period is read from the newest closed fiscal year (ADR 0092).
+
+    It is where none of the figures the gate reads for it makes twelve
+    months, and one of them has an amount for that year. The figures the
+    input means come first, their fiscal year included: the last resort, a
+    wider line, is read only where they have nothing (ADR 0076). A balance
+    is a state on one day and has no such reading.
+    """
+    if need.is_balance:
+        return False
+    meant = any(loaded.newest(figure) is not None for figure in need.any_of)
+    read = need.any_of if meant else need.last_resort
+    return all(loaded.trailing(figure) is None for figure in read) and any(
+        loaded.newest(figure) is not None for figure in read
     )
 
 
@@ -166,7 +201,7 @@ def _in_place(
     ]
     if gate.trailing:
         newest = loaded.balance_day if need.is_balance else loaded.as_of
-        periods.append((newest, all(loaded.trailing(figure) is None for figure in need.served_by)))
+        periods.append((newest, all(loaded.newest(figure) is None for figure in need.served_by)))
     answered = bool(periods) and all(
         day is not None
         and missing
@@ -174,6 +209,24 @@ def _in_place(
         for day, missing in periods
     )
     return stand_in if answered else None
+
+
+def _read_by(
+    gate: Gate, loaded: Loaded, years: Sequence[Year], rows: Sequence[AgentRow]
+) -> list[tuple[Need, str]]:
+    """Return the inputs a gate reads, each with its name in a reason.
+
+    Where another input serves in one's place (ADR 0083), the gate reads
+    that input in every way, and a reason names both.
+    """
+    read: list[tuple[Need, str]] = []
+    for asked in gate.needs:
+        stand_in = _in_place(asked, gate, loaded, years, rows)
+        if stand_in is None:
+            read.append((asked, asked.name))
+        else:
+            read.append((stand_in, f"{stand_in.name} in place of {asked.name}"))
+    return read
 
 
 def _not_ready(
@@ -185,22 +238,19 @@ def _not_ready(
         return f"{len(closed)} closed fiscal years where {gate.fiscal_years} are read"
     years = closed[len(closed) - gate.fiscal_years :] if gate.fiscal_years else ()
     doubted = {problem.figure: problem for problem in problems if problem.asked}
-    for asked in gate.needs:
-        # Where another input serves in this one's place, the gate reads that
-        # input in every way below, and a reason names both.
-        stand_in = _in_place(asked, gate, loaded, years, rows)
-        need = asked if stand_in is None else stand_in
-        name = asked.name if stand_in is None else f"{stand_in.name} in place of {asked.name}"
+    for need, name in _read_by(gate, loaded, years, rows):
         for year in years:
             if all(loaded.in_year(figure, year) is None for figure in need.served_by) and not (
-                _zero(need, year.last_day, rows)
+                _zero(need, year.last_day, loaded, rows)
             ):
                 return f"no {name} for the fiscal year to {year.last_day}"
         newest = loaded.balance_day if need.is_balance else loaded.as_of
+        # The newest period is the twelve months, or the newest fiscal year
+        # where they cannot be formed (ADR 0092).
         if (
             gate.trailing
-            and all(loaded.trailing(figure) is None for figure in need.served_by)
-            and not _zero(need, newest, rows)
+            and all(loaded.newest(figure) is None for figure in need.served_by)
+            and not _zero(need, newest, loaded, rows)
         ):
             return f"no {name} for the newest period"
         # A question about a figure the input means is open whatever serves:
@@ -230,8 +280,18 @@ def scorecard(
             its place (ADR 0083).
     """
     states: list[GateState] = []
+    closed = loaded.closed
     for gate in GATES:
-        if gate.checked:
-            why = _not_ready(gate, loaded, problems, rows)
-            states.append(GateState(gate, not why, why))
+        if not gate.checked:
+            continue
+        why = _not_ready(gate, loaded, problems, rows)
+        from_year: tuple[str, ...] = ()
+        if not why and gate.trailing:
+            years = closed[len(closed) - gate.fiscal_years :] if gate.fiscal_years else ()
+            from_year = tuple(
+                name
+                for need, name in _read_by(gate, loaded, years, rows)
+                if _from_fiscal_year(need, loaded)
+            )
+        states.append(GateState(gate, not why, why, from_year))
     return tuple(states)

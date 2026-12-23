@@ -5,7 +5,7 @@ names lines of the company's own filings and holds no amount: code computes
 every amount from the tagged data, so the agent can choose a wrong line and
 cannot invent a number.
 
-There are four kinds, two of which read the figure from tags:
+There are five kinds, two of which read the figure from tags:
 
 - ``read_all``: the figure is the tags the row names together, each added or
   taken away: revenue less its cost lines, the parts of a breakdown. It
@@ -28,6 +28,14 @@ There are four kinds, two of which read the figure from tags:
 - ``as_loaded``: the agent looked, and the figure is right as the plain
   mapping reads it. The row changes no amount. It is kept so that a doubt
   the check raised, such as a figure read from a note, is not raised again.
+- ``quarters_missing``: no report gives the figure for one of the quarters
+  the newest twelve months are made of, so they cannot be formed: an airline
+  prints the changes of its working capital line by line once a year, and
+  one net line in each quarterly report. The row changes no amount either.
+  It settles that the twelve months are absent, and the screen reads the
+  newest fiscal year in their place (ADR 0092). It names the last day of
+  the newest period it was given for, so that the question is asked again
+  when a later report moves that day on.
 
 A row holds for the periods that end inside its days, or for every period
 where it names none. The first two kinds stand in the plain mapping's place
@@ -93,10 +101,15 @@ class RowKind(StrEnum):
     READ_ALL = "read_all"
     NOT_PRINTED = "not_printed"
     AS_LOADED = "as_loaded"
+    QUARTERS_MISSING = "quarters_missing"
 
 
 # The kinds that read the figure from tags.
 _READS: frozenset[RowKind] = frozenset({RowKind.READ_AS, RowKind.READ_ALL})
+
+# The kinds that change no amount: they settle a question the check raised,
+# and the plain mapping goes on reading the figure.
+_SETTLES_ONLY: frozenset[RowKind] = frozenset({RowKind.AS_LOADED, RowKind.QUARTERS_MISSING})
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,6 +141,14 @@ class AgentRow:
             )
         if self.since is not None and self.until is not None and self.since > self.until:
             raise PocError(f"a row of {self.figure.value}: its first day is after its last")
+        # Without a last day the row would hold for every later period too,
+        # and a twelve months that a new tag breaks a year on would never be
+        # asked about (ADR 0092).
+        if self.kind is RowKind.QUARTERS_MISSING and self.until is None:
+            raise PocError(
+                f"a row of {self.figure.value}: a row that says quarters are missing names in "
+                "'until' the last day of the newest period it holds for"
+            )
         for term in self.terms:
             if term.breakdown is not None and _PART.fullmatch(term.breakdown) is None:
                 raise PocError(
@@ -138,7 +159,7 @@ class AgentRow:
     @property
     def changes_reading(self) -> bool:
         """Whether the row stands in the plain mapping's place for its figure."""
-        return self.kind is not RowKind.AS_LOADED
+        return self.kind not in _SETTLES_ONLY
 
     def covers(self, last_day: date) -> bool:
         """Say whether the row holds for a period that ends on a day."""

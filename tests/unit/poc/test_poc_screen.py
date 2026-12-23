@@ -139,9 +139,9 @@ def test_debt_and_interest_are_zero_where_the_agent_answered_no_debt_is_printed(
     """ADR 0079, ADR 0080: no borrowings, no debt, no interest; no other input is made zero."""
     by_name = {need.name: need for need in needs()}
 
-    assert by_name["debt"].zero_where_not_printed == (Figure.TOTAL_DEBT,)
-    assert by_name["interest expense"].zero_where_not_printed == (Figure.TOTAL_DEBT,)
-    assert sorted(name for name, need in by_name.items() if need.zero_where_not_printed) == [
+    assert by_name["debt"].zero_without == (Figure.TOTAL_DEBT,)
+    assert by_name["interest expense"].zero_without == (Figure.TOTAL_DEBT,)
+    assert sorted(name for name, need in by_name.items() if need.zero_without) == [
         "debt",
         "interest expense",
     ]

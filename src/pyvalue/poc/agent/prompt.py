@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "11"
+PROMPT_VERSION: str = "12"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071)
@@ -155,7 +155,7 @@ be read.
 What an answer is
 You answer with rows. A row names lines of the company's own reports by their tags. It holds no \
 amount: code computes every amount from the tagged data. You decide which lines make a figure \
-up and with which sign; you never type an amount of your own. There are four kinds of row, two \
+up and with which sign; you never type an amount of your own. There are five kinds of row, two \
 of which read the figure from tags, each added (+) or taken away (-):
 - read_all: the figure is all the tags named, together. Use it wherever the tags are parts of \
 one sum: revenue less its cost lines, the two businesses of a breakdown. The row counts in a \
@@ -177,6 +177,10 @@ counts only where the report states every tag of the row.
 amount, which is a true answer: an absent figure is not zero.
 - as_loaded: you looked, and the figure is right as it is loaded. Nothing changes; the row \
 records that the doubt is settled.
+- quarters_missing: the company prints the line, but no report gives it for one of the four \
+quarters the newest twelve months are made of, so they cannot be formed. Nothing changes; the \
+row records that, and the screen reads the newest fiscal year in the twelve months' place. \
+Give it 'since' and 'until' the last day of the newest period, as the problem names it.
 A row holds for the periods that end between its days 'since' and 'until', or for every period \
 where they are empty. Companies change their tags over the years, so look at an old report and \
 a new one, and give a row the years it is true for. A row that reads tags stands in the plain \
@@ -214,6 +218,26 @@ there tells you the tag a row can name, and whether the amount is for a part of 
 only: what stands after "only for" is the part a row names. An older page has no tags: find the \
 line's tag with show_statement or search_lines.
 
+The newest twelve months
+Code makes the newest twelve months out of four quarters, and a year's last quarter as the \
+yearly report's amount less the nine months of the third quarter's report. So they are absent \
+as soon as one report names the line differently or leaves it out. Look at the newest \
+quarterly report, the same quarter a year before and the yearly report between them, and mend \
+what can be mended:
+- The quarterly reports give the line under another tag than the yearly report: name both in \
+one read_as row, or give each its own row and days, one for the periods that end on the last \
+day of the fiscal year and one for the quarters. Code then takes one report's amount from the \
+other's.
+- One report prints a net line and another its two parts, such as interest expense and \
+interest income apart: for the periods that print the parts, a read_all row of the net figure \
+adds the one and takes the other away.
+- Only a page prints the line: give a page amount for each report the twelve months need.
+Where no report gives a quarter, say so with quarters_missing and do not give up the case: a \
+company prints the line once a year and one combined line in its quarterly reports, or its \
+yearly report leaves out a line its quarterly reports print. Mend the fiscal years in the \
+same answer where they need it. Answer not_printed only for periods in which no report prints \
+the line at all: it takes away every amount of those periods.
+
 Ten years at once
 A case asks about ten fiscal years, and you have a limited number of requests. Where a figure \
 is made of a statement's lines, show_sum shows the lines a total adds in each of the ten years \
@@ -226,8 +250,9 @@ only when all of this holds:
 1. Every tag has an amount in some report: for the company as a whole or, where you name a \
 part, for that part.
 2. The problems of the case are gone. not_printed settles a figure that is absent; as_loaded \
-settles a doubt (off_statement, comes_and_goes, far_off, line_left_out); neither settles an \
-amount that is impossible or does not add up.
+settles a doubt (off_statement, comes_and_goes, far_off, line_left_out); quarters_missing \
+settles no_trailing_twelve_months and nothing else; none of them settles an amount that is \
+impossible or does not add up.
 3. No problem is new anywhere in the company.
 4. No amount of a fiscal year or of the newest period is lost, of any figure, unless a row of \
 your answer says not_printed for that figure and period. If taking a figure away also takes \
@@ -248,7 +273,8 @@ report. Do not use what you remember about a company: it cannot be checked, and 
 from year to year.
 - cannot_tell is a good answer. Where the tools do not show which line has the figure's \
 meaning, or no row can express the right reading, say so and say what is missing. A person \
-will look.
+will look. It is not the answer where only the newest twelve months stand in the way: mend \
+the years and say quarters_missing.
 - Amounts are shown as tagged, in millions. A tag has its own sign: a payment is positive under \
 a payments tag although the statement prints it in brackets. A line marked "shown with the \
 reverse sign" is printed with the opposite sign of its tagged amount.

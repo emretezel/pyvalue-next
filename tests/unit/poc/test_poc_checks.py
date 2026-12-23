@@ -285,6 +285,102 @@ def test_an_input_without_its_newest_quarter_has_no_trailing_twelve_months(
     )
 
 
+# --- twelve months that no report's quarters make up (ADR 0092) ---------------------
+
+
+def _a_quarter_without(years: Years, poc_report: PocReport, *left_out: str) -> list[Report]:
+    """Three healthy years and a first quarter of 2026 that leaves some lines out."""
+    first_quarter = {tag: amounts[0] for tag, amounts in _FLOWS.items() if tag not in left_out}
+    return [
+        *years([2023, 2024, 2025]),
+        poc_report(
+            "10-Q",
+            date(2026, 4, 1),
+            {
+                (date(2026, 1, 1), date(2026, 3, 31)): first_quarter,
+                (None, date(2026, 3, 31)): {tag: amounts[0] for tag, amounts in _BALANCE.items()},
+            },
+        ),
+    ]
+
+
+def test_quarters_missing_settles_twelve_months_that_cannot_be_formed(
+    years: Years, problems: Check, poc_report: PocReport
+) -> None:
+    """United prints its working capital line by line once a year: nothing is left to ask."""
+    reports = _a_quarter_without(years, poc_report, _WORKING_CAPITAL)
+    newest = date(2026, 3, 31)
+
+    assert _kinds(problems(reports)) == [
+        (Figure.WORKING_CAPITAL_ADDED, ProblemKind.NO_TRAILING, newest)
+    ]
+    row = AgentRow(Figure.WORKING_CAPITAL_ADDED, RowKind.QUARTERS_MISSING, (), newest, newest)
+    assert problems(reports, [row]) == ()
+
+
+def test_quarters_missing_holds_only_to_its_last_day(
+    years: Years, problems: Check, poc_report: PocReport
+) -> None:
+    """A row given a quarter ago does not answer for the newest period: it is asked again."""
+    reports = _a_quarter_without(years, poc_report, _WORKING_CAPITAL)
+    a_quarter_ago = date(2025, 12, 31)
+    row = AgentRow(
+        Figure.WORKING_CAPITAL_ADDED, RowKind.QUARTERS_MISSING, (), a_quarter_ago, a_quarter_ago
+    )
+
+    assert _kinds(problems(reports, [row])) == [
+        (Figure.WORKING_CAPITAL_ADDED, ProblemKind.NO_TRAILING, date(2026, 3, 31))
+    ]
+
+
+def test_quarters_missing_settles_nothing_but_the_twelve_months(
+    years: Years, problems: Check
+) -> None:
+    """A fiscal year without the figure is still absent: only "not printed" answers that."""
+    reports = years([2023, 2024, 2025], {2024: {_CAPEX: None}})
+    row = AgentRow(
+        Figure.CAPITAL_EXPENDITURE,
+        RowKind.QUARTERS_MISSING,
+        (),
+        date(2024, 1, 1),
+        date(2025, 12, 31),
+    )
+
+    assert _kinds(problems(reports, [row])) == [
+        (Figure.CAPITAL_EXPENDITURE, ProblemKind.ABSENT, date(2024, 12, 31))
+    ]
+
+
+def test_quarters_missing_settles_the_twelve_months_of_a_line_ebit_lacks(
+    years: Years, problems: Check, poc_report: PocReport
+) -> None:
+    """KLA prints no operating line, and its interest income once a year, in a note."""
+    # No report prints an operating line, and the newest quarter no interest expense.
+    newest_quarter = _a_quarter_without(years, poc_report, _OPERATING, _INTEREST)[-1]
+    reports = [
+        *years([2023, 2024, 2025], {year: {_OPERATING: None} for year in (2023, 2024, 2025)}),
+        newest_quarter,
+    ]
+    newest = date(2026, 3, 31)
+    answered = [
+        AgentRow(Figure.OPERATING_INCOME, RowKind.NOT_PRINTED),
+        # The three years print interest expense and no interest income.
+        AgentRow(Figure.INTEREST_INCOME, RowKind.NOT_PRINTED, (), None, date(2025, 12, 31)),
+    ]
+
+    # So EBIT has its years, and no twelve months.
+    asked = [problem for problem in problems(reports, answered) if problem.last_day == newest]
+    assert _kinds(asked) == [
+        (Figure.INTEREST_EXPENSE, ProblemKind.NO_TRAILING, newest),
+        (Figure.INTEREST_INCOME, ProblemKind.NO_TRAILING, newest),
+    ]
+    missing = [
+        AgentRow(figure, RowKind.QUARTERS_MISSING, (), newest, newest)
+        for figure in (Figure.INTEREST_EXPENSE, Figure.INTEREST_INCOME)
+    ]
+    assert problems(reports, [*answered, *missing]) == ()
+
+
 def test_a_balance_absent_on_the_newest_balance_sheet_is_told_in_its_own_words(
     years: Years, problems: Check, poc_report: PocReport
 ) -> None:

@@ -172,6 +172,10 @@ def test_the_check_writes_its_four_files_and_the_same_bytes_again(
     assert written["years.csv"].splitlines()[0] == (
         b"company,number,figure,period,last_day,amount,currency,rows,tags,filing"
     )
+    # A gate says which inputs it reads from the newest fiscal year (ADR 0092).
+    assert written["scorecard.csv"].splitlines()[0] == (
+        b"company,number,gate,ready,why,from_fiscal_year"
+    )
     # Revenue of the sample's year, from the newer of the two reports.
     assert (
         b"Alpha,0000001001,revenue,fiscal_year,2025-12-31,1000000000,USD,1,"

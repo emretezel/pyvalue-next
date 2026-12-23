@@ -234,6 +234,10 @@ def test_a_row_is_read_as_the_model_wrote_it() -> None:
         ({"rows": [_row(since="2025")]}, "is not a day written as"),
         ({"rows": [{**_row(), "until": None}]}, "'until' has to be a day"),
         ({"rows": [_row(kind="not_printed")]}, "only a row that reads the figure from tags"),
+        (
+            {"rows": [_row("cash", "quarters_missing", (), "2026-09-30", "")]},
+            "names in 'until' the last day of the newest period",
+        ),
         ({"rows": [_row(since="2026-01-01", until="2025-01-01")]}, "first day is after its last"),
     ],
 )
@@ -831,4 +835,36 @@ def test_the_system_prompt_names_the_tools_that_read_every_year() -> None:
     """ADR 0087: the model is told to look at ten years at once before one report at a time."""
     assert "show_sum shows the lines a total adds in each of the ten years" in SYSTEM
     assert "search_pages with an empty filing searches the pages of every" in SYSTEM
-    assert PROMPT_VERSION == "11"
+
+
+def test_the_system_prompt_says_what_to_do_about_twelve_months_that_cannot_be_formed() -> None:
+    """ADR 0092: mend what can be mended, say which quarters are missing, and keep the years."""
+    assert "There are five kinds of row" in SYSTEM
+    assert "quarters_missing settles no_trailing_twelve_months and nothing else" in SYSTEM
+    assert "the screen reads the newest fiscal year in the twelve months' place" in SYSTEM
+    # How twelve months are made, so that the model can see which report breaks them.
+    assert "a year's last quarter as the yearly report's amount less the nine months" in SYSTEM
+    assert "a read_all row of the net figure adds the one and takes the other away" in SYSTEM
+    assert "Answer not_printed only for periods in which no report prints the line at all" in SYSTEM
+    assert PROMPT_VERSION == "12"
+
+
+def test_a_row_that_says_quarters_are_missing_is_read_with_its_days() -> None:
+    """The fifth kind of row, as the model writes it (ADR 0092)."""
+    rows = parse_rows(
+        {
+            "rows": [
+                _row("working_capital_added", "quarters_missing", (), "2026-09-30", "2026-09-30")
+            ]
+        }
+    )
+
+    assert rows == (
+        AgentRow(
+            Figure.WORKING_CAPITAL_ADDED,
+            RowKind.QUARTERS_MISSING,
+            (),
+            date(2026, 9, 30),
+            date(2026, 9, 30),
+        ),
+    )

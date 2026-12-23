@@ -47,9 +47,10 @@ figures that were there, plausible and wrong:
   and leaves the line out does not.
 
 A row of the agent settles a problem without an amount changing, where the
-row says so: "not printed" settles an absent figure, and "right as loaded"
-settles a doubt (``overrides``). A figure that is wrong is settled only by
-its amount.
+row says so: "not printed" settles an absent figure, "right as loaded"
+settles a doubt, and "quarters missing" settles twelve months that no
+report's quarters make up (``overrides``, ADR 0092). A figure that is wrong
+is settled only by its amount.
 
 A problem is *asked* when it is about what the screen reads: one of the ten
 newest fiscal years, or the newest four quarters. The agent is given those.
@@ -223,6 +224,19 @@ def _waived(need: Need, last_day: date, rows: Sequence[AgentRow]) -> bool:
     return says(rows, need.any_of[0], last_day, RowKind.NOT_PRINTED)
 
 
+def _no_twelve_months(figure: Figure, newest: date, rows: Sequence[AgentRow]) -> bool:
+    """Say whether the agent has settled that a figure's newest twelve months cannot be formed.
+
+    Two answers settle it. "Not printed" says the company prints no such
+    line in the newest period. "Quarters missing" says a quarter of the
+    twelve months is given by no report, though the line is printed
+    elsewhere: once a year, or in the newest quarter and not in the one
+    before (ADR 0092). Either way nothing is left to ask, and what the gate
+    reads in the twelve months' place is the scorecard's to say.
+    """
+    return says(rows, figure, newest, RowKind.NOT_PRINTED, RowKind.QUARTERS_MISSING)
+
+
 def _first(loaded: Loaded, need: Need, year: Year) -> Amount | None:
     """An input's amount for a fiscal year: that of the first of its figures that has one."""
     for figure in need.any_of:
@@ -256,7 +270,7 @@ def _absent(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
                     )
                 )
         newest = loaded.balance_day if need.is_balance else loaded.as_of
-        if not read_trailing(need) or newest is None or _waived(need, newest, rows):
+        if not read_trailing(need) or newest is None or _no_twelve_months(subject, newest, rows):
             continue
         if all(loaded.trailing(figure) is None for figure in need.any_of):
             words = (
@@ -286,7 +300,9 @@ def _ebit_line_absent(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]
     line EBIT lacks. Where neither reading has an amount, each line of EBIT
     with none is raised, whether or not the operating line is answered yet:
     otherwise the answer "not printed" would make these problems new, and be
-    refused for it. A line the agent has answered is not printed is not.
+    refused for it. A line the agent has answered is not printed is not,
+    and for the newest twelve months neither is one whose quarters it has
+    answered are missing (ADR 0092).
     """
     found: list[Problem] = []
     closed = loaded.closed
@@ -317,7 +333,12 @@ def _ebit_line_absent(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]
         for first_day, last_day, kind, amount_of in periods:
             words = "fiscal year" if kind is ProblemKind.ABSENT else "trailing twelve months"
             for line in EBIT_INPUTS:
-                if amount_of(line) is None and not says(rows, line, last_day, RowKind.NOT_PRINTED):
+                settled = (
+                    _no_twelve_months(line, last_day, rows)
+                    if kind is ProblemKind.NO_TRAILING
+                    else says(rows, line, last_day, RowKind.NOT_PRINTED)
+                )
+                if amount_of(line) is None and not settled:
                     found.append(
                         Problem(
                             line,

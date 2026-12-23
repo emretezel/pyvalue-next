@@ -69,17 +69,34 @@ def test_a_row_that_reads_a_figure_is_the_sum_of_the_tags_a_report_states() -> N
     assert row.changes_reading
 
 
-def test_only_right_as_loaded_leaves_the_reading_alone() -> None:
-    """ "Not printed" takes the figure's amount away; "right as loaded" changes nothing."""
+def test_the_rows_that_only_settle_a_question_leave_the_reading_alone() -> None:
+    """ "Not printed" takes the figure's amount away; the two other kinds change nothing."""
+    until = date(2026, 9, 30)
     assert AgentRow(Figure.COST_OF_REVENUE, RowKind.NOT_PRINTED).changes_reading
     assert not AgentRow(Figure.COST_OF_REVENUE, RowKind.AS_LOADED).changes_reading
+    assert not AgentRow(
+        Figure.COST_OF_REVENUE, RowKind.QUARTERS_MISSING, (), None, until
+    ).changes_reading
 
 
-@pytest.mark.parametrize("kind", [RowKind.NOT_PRINTED, RowKind.AS_LOADED])
+@pytest.mark.parametrize("kind", [RowKind.NOT_PRINTED, RowKind.AS_LOADED, RowKind.QUARTERS_MISSING])
 def test_only_a_row_that_reads_a_figure_names_tags(kind: RowKind) -> None:
     """A row that names a tag and says the line is not printed contradicts itself."""
     with pytest.raises(PocError, match="only a row that reads the figure from tags"):
-        AgentRow(Figure.COST_OF_REVENUE, kind, (_TERM,))
+        AgentRow(Figure.COST_OF_REVENUE, kind, (_TERM,), None, date(2026, 9, 30))
+
+
+def test_a_row_that_says_quarters_are_missing_names_its_last_day() -> None:
+    """Without one it would answer for every later period, which nobody has looked at (ADR 0092)."""
+    with pytest.raises(PocError, match="names in 'until' the last day of the newest period"):
+        AgentRow(Figure.WORKING_CAPITAL_ADDED, RowKind.QUARTERS_MISSING, (), date(2026, 9, 30))
+
+    row = AgentRow(
+        Figure.WORKING_CAPITAL_ADDED, RowKind.QUARTERS_MISSING, (), None, date(2026, 9, 30)
+    )
+    assert row.covers(date(2026, 9, 30))
+    # The next quarterly report moves the newest period on, and the row does not follow.
+    assert not row.covers(date(2026, 12, 31))
 
 
 def test_a_row_that_reads_a_figure_names_at_least_one_tag() -> None:
@@ -133,6 +150,15 @@ def test_the_rows_come_back_from_their_file_as_they_were_written(tmp_path: Path)
         ),
         _stored(AgentRow(Figure.COST_OF_REVENUE, RowKind.NOT_PRINTED)),
         _stored(AgentRow(Figure.CASH, RowKind.AS_LOADED, since=date(2025, 1, 1))),
+        _stored(
+            AgentRow(
+                Figure.WORKING_CAPITAL_ADDED,
+                RowKind.QUARTERS_MISSING,
+                (),
+                date(2026, 9, 30),
+                date(2026, 9, 30),
+            )
+        ),
     ]
     path = tmp_path / "poc" / ROWS_FILE
 

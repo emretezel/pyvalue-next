@@ -9,7 +9,9 @@ sorted, so that two runs on the same files write the same bytes:
   months, which is what the screen reads and what an answer key is held
   against.
 - ``problems.csv``: what the check found.
-- ``scorecard.csv``: for each gate, whether it can be worked out.
+- ``scorecard.csv``: for each gate, whether it can be worked out, and which
+  of its inputs it reads from the newest fiscal year because their newest
+  twelve months cannot be formed (ADR 0092).
 
 A company is named by its name and the SEC's number, and a report by the
 SEC's number for it.
@@ -180,6 +182,7 @@ def check_lines(checked: Checked) -> CheckLines:
             state.gate.key,
             "yes" if state.ready else "no",
             state.why,
+            "; ".join(state.from_fiscal_year),
         )
         for state in checked.gates
     )
@@ -254,7 +257,7 @@ def write_check_lines(out_dir: Path, companies: Sequence[CheckLines]) -> CheckFi
     )
     write_csv(
         files.scorecard,
-        ("company", "number", "gate", "ready", "why"),
+        ("company", "number", "gate", "ready", "why", "from_fiscal_year"),
         # In the order of the companies and the gates, which is the order of
         # the document.
         [line for each in companies for line in each.scorecard],
