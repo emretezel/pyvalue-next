@@ -955,6 +955,97 @@ What was measured first, from the ledger and from saved cases replayed with no r
 
 **What every US company would take, by this run's rates.** 1,696 cases at 38 seconds and one cent: about 18 hours one after another, about 2.3 to 2.5 hours with eight agents, about USD 16.5. The commands still work the trial's 36 companies; the run on the 407 is the next step and not decided.
 
+## The agent on every US company: 2026-12-23
+
+The author asked for the agents to work the cases of every US company side by side, and answered two questions first: a company that changed its SEC number is read under both numbers, and sixteen agents work at the same time. ADR 0090 and ADR 0091 record it. Nothing was changed for what the run shows.
+
+**A company is read under every SEC number it files under (ADR 0090).** Eight US companies got a new SEC number when they reorganised, and the trial read only the reports under the new one. The plain load and check on the eight, before and after:
+
+| Company | Reports | Closed fiscal years | Cases | Gates of 13 |
+|---|---|---|---|---|
+| BlackRock | 9 → 44 | 4 → 13 | 10 → 3 | 2 → 7 |
+| Broadcom | 35 → 44 | 11 → 13 | 1 → 1 | 13 → 13 |
+| Cigna | 32 → 44 | 10 → 13 | 13 → 4 | 6 → 10 |
+| Disney | 32 → 45 | 10 → 13 | 15 → 5 | 3 → 3 |
+| Dow | 31 → 44 | 9 → 13 | 13 → 3 | 3 → 8 |
+| Ferguson | 10 → 18 | 5 → 7 | 21 → 21 | 0 → 0 |
+| Marvell | 23 → 46 | 7 → 13 | 12 → 6 | 4 → 7 |
+| Texas Pacific Land | 24 → 44 | 8 → 13 | 9 → 5 | 3 → 5 |
+| The eight | | | 94 → 48 | 34 → 53 of 104 |
+
+For none of them is a report filed under the former number alone on or after the day of the new number's first report. Dow's 31 joint filings are saved under both numbers and read once. `pyvalue poc check` on the trial's 36 companies writes the same bytes as before the change.
+
+**The list (ADR 0091).** `pyvalue poc fix --all-us` takes the US companies from the universe and the saved SEC lists, with no request, in 16 seconds. The universe has 411 companies whose every ISIN begins with `US`. The download finds three of them at the SEC with no yearly report (Honeywell Aerospace, Space Exploration Technologies and Sysco), and Sea Limited files a 20-F. 407 are left, the same numbers and names as in the plain check of 2026-12-22.
+
+**The plain state before the run**, by a one-off script as in the earlier checks, with the eight read under both numbers and the reports saved since. Its gates and cases are those the run itself counted before its first request:
+
+| Without the agent | 2026-12-22 | 2026-12-23 |
+|---|---|---|
+| Reports read | 16,806 | 16,956 |
+| Gates of the 407 | 3,245 of 5,291 | 3,265 |
+| Cases | 1,696 | 1,638 |
+| Companies with fewer than ten closed fiscal years | 44 | 40 |
+| Gates of the companies that are not young | 3,128 of 4,719 | 3,160 of 4,771 |
+| Companies with every gate | 48 | 49 |
+
+**The run `all-us`**: the 407 companies, sixteen at a time, at the defaults of ADR 0075, the prompt at version 11. It is a fresh run: the trial's 36 were asked again, so every company is in one state.
+
+| | `all-us` |
+|---|---|
+| Companies | 407 worked, none failed; 397 had a case |
+| Cases without any row | 1,638 |
+| Cases asked of the model | 1,598; 40 more were closed by another case's row |
+| Kept | 1,429 |
+| Cannot tell | 153 |
+| Not settled | 16: 14 at the 16 requests a case may take, 2 with a reply cut off at 16,000 tokens |
+| Refused | 0 |
+| Rows code kept; amounts read from a page | 1,861; 79 |
+| Gates that can be worked out | 3,265 → 4,763 of 5,291 |
+| Gates of the 367 companies that are not young | 3,160 → 4,615 of 4,771 |
+| Companies with every gate | 49 → 322, each of them not young |
+| Cost | USD 14.86, 0.9 cents a case; the ledger stands at USD 26.92 of 60 |
+| Time | 78.5 minutes |
+| The same cases one after another, by the ledger's times | About 18 hours: 41 seconds a case |
+| Faster by | 13.8 times |
+
+- **Against the estimate.** The plan said about USD 16.5, between 15 and 21, and 1.2 to 1.5 hours. The run took USD 14.86 and 1.3 hours.
+- **The first seven against the key**: 36 of 36 right and 91 of 91 gates, as in the runs before.
+- **The tokens written came to half of the API's limit.** The run made 9,435 requests, about 120 a minute. The busiest minute had 204. The most tokens written in a minute were 202,000, and the most read without the cache 842,000. The lowest standard limits for Claude Haiku 5.5 are 4,000, 400,000 and 2,000,000, so about twice as many agents would reach the limit of the tokens written.
+- **The ledger is whole.** 9,435 lines of the run, each with its ten cells, and every case's requests numbered from one without a gap.
+- **Half of what was kept rests on the model's word** (finding 5). Of the 1,861 rows, 468 say "not printed" and 485 "right as loaded", and 775 of the 1,429 kept cases have no other row.
+- **The run's amounts were not read against the pages.** The gates say how much the screen can read, not how much of it is right (`docs/flywheel.md`, rule 1). The sample is the next plan.
+
+**The 36 against `side-by-side-8`**, the same code, prompt and setting a day apart. 433 of their 468 gates can be worked out where 435 could, and 423 of the 429 of the 33 that are not young where 425 could. Three of the 131 cases ended otherwise:
+
+| Case | `side-by-side-8` | `all-us` | Gates |
+|---|---|---|---|
+| Blackstone, depreciation and amortisation | Kept: the amortisation the cash-flow statement adds back, alone | Cannot tell: that amortisation plus the depreciation of a note, which no quarterly report prints | Three lost: leverage, reasonable price, owner-earnings growth |
+| AT&T, interest income | Kept | Not settled at 16 requests, as before the run `tools-ten-years` | None |
+| Warner Bros. Discovery, minority interest | Kept | Cannot tell | None |
+
+Carlyle's gross-margin steadiness can be worked out now: its gross profit is answered "not printed" for every year, where it was from 2018 only. Caterpillar's debt total was asked this time, where another case's row had closed it.
+
+**What stays open: 528 gates.**
+
+- **372 at the 40 young companies**, 294 of them first of all because fewer than ten fiscal years are closed. 113 of the 169 cases for a person are theirs, at 37 companies: mostly equity (33), cash (31) and total assets (11) a year before the first balance sheet (finding 12). Ferguson, which moved the end of its fiscal year from July to December in 2025, has 13 of them and none of its gates.
+- **156 at 45 of the 367 companies that are not young**; the other 322 have every gate. By what the gate lacks:
+
+| What the gate lacks | Gates | Companies | Why |
+|---|---|---|---|
+| Operating profit, every case kept | 56 | HCA, Avery Dennison, Genuine Parts, Coherent, Mettler-Toledo, Carvana, Textron, KLA | The company prints no operating line and no interest income line. Both are answered "not printed", EBIT needs interest income, and nothing asks again |
+| Operating profit, a case for a person | 35 | Comfort Systems, MasTec, Eli Lilly, AutoZone, GE | Comfort Systems: below. The others: the operating line or interest income cannot be told, or was not settled in 16 requests |
+| Gross profit | 18 | 11 | Lennar, PulteGroup, Union Pacific, Sempra, Charter, Liberty Media: cannot tell or not settled. ResMed: one quarter that the load does not form. Gallagher, Booking, Elevance, Alnylam: "not printed" in some of the ten years and printed in the others, so the steadiness gate reads neither margin (ADR 0083) |
+| A balance of the first year the screen reads | 15 | Bloom Energy, Evergy, Fox | Printed only in a later report's selected data or statement of equity (finding 12) |
+| Interest expense | 12 | 12 | Nine cannot tell: the newest reports print only a net line or only a note, or a quarter comes out negative. EMCOR, Palo Alto Networks, Lululemon: "not printed", kept |
+| Working capital added | 7 | 5 | Take-Two, Insulet: the reply was cut off. Delta, United, Hilton: "not printed" for the newest period, kept |
+| Capital expenditure | 6 | Honeywell, Lennar, Neurocrine | A quarter that comes out negative when one report's shorter stretch is taken from another's longer one |
+| Depreciation and amortisation for the newest period | 5 | Blackstone, Ares | The quarterly reports do not print it |
+| Revenue | 2 | Comfort Systems | Below |
+
+- **68 of the 156 are open on an answer that was kept, with nothing raised**, at 19 companies whose every case was kept. Before the agent every open gate was asked about (see "Every US company without the agent" above). After it, a "not printed" that code keeps closes the question and leaves the gate open.
+- **Comfort Systems: a report tags a quarter as a year.** Its 10-Q for the first quarter of 2026 gives the first quarter of 2025 a second time, tagged as the twelve months of 2025: revenue 1,831.3 million and operating profit 209.1, after a revenue of 7,027.4 in 2024. This was read in the filing's tagged file. The newer report wins, so fiscal 2025 holds the quarter. The agent saw it in five cases and wrote that no row can take the 10-K's amount over the 10-Q's: ten gates.
+- **The 16 cases not settled**: nine of the 14 that ended at 16 requests are interest income, and the two cut off at 16,000 tokens are the working capital of Take-Two and Insulet. The doubled limits are still in reserve (2026-12-22).
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -1186,6 +1277,19 @@ Since 2026-12-22, what ADR 0086 and ADR 0087 add (see "Working capital from the 
 | 23 | **Still open, and now clear**: Ares states every working-capital line of its own only for a part of the company. The agent can name a tag for a part (ADR 0070). It was asked before the new tools, and its reply was cut off |
 | 24, new | **The agent rarely uses the tools that read every year at once.** The three limit cases settled within 9 to 15 requests, but `show_sum` was not called, and the search of every report one to three times a case. To decide: whether the prompt says more, for instance that a case asking about ten years starts with them, or whether doubled limits are kept for what still ends at a limit |
 
+Since 2026-12-23, what the run on every US company adds (see "The agent on every US company" above). Nothing was changed for it (ADR 0091):
+
+| # | What changed |
+|---|---|
+| 5 | **Half of the run rests on it.** 468 of the 1,861 rows say "not printed" and 485 "right as loaded"; 775 of the 1,429 kept cases have no other row. None was read against the pages |
+| 12 | **It is most of what is left for a person**: 113 of the 169 cases are at 37 young companies, mostly equity, cash and total assets a year before the first balance sheet. Three companies that are not young lack such a balance too: Bloom Energy, Evergy and Fox, 15 gates |
+| 20 | Dow, Marvell and Texas Pacific Land have their history back (ADR 0090), and BlackRock with them. 40 of the 407 are young. The spin-offs are as before |
+| 24 | 16 cases were not settled: 14 at 16 requests, nine of them interest income, and two cut off at 16,000 tokens. The doubled limits are still in reserve |
+| 25, new | **A gate left open by an answer that is kept.** 68 gates of 19 companies that are not young are open with nothing raised. 56 of them are the operating profit of eight companies that print neither an operating line nor interest income (HCA, Avery Dennison, Genuine Parts and others): both are answered "not printed", and EBIT needs interest income. The others are a "not printed" for the newest period alone, or for some of the ten years. To decide: whether interest income answered "not printed" counts as zero in EBIT, as debt does (ADR 0079), and how a gate reads the other two |
+| 26, new | **A report that tags a wrong period wins over the right one.** Comfort Systems' 10-Q for the first quarter of 2026 tags the first quarter of 2025 as the whole year, and the newer report wins: ten gates. To decide: whether a check holds a newer report's fiscal year against the 10-K's, or the agent gets a row that sets one report's fact aside |
+| 27, new | **The same case can end otherwise in a second run.** Three of the 36 companies' 131 cases did, with nothing changed, and Blackstone lost three gates by it: the model read depreciation and amortisation once as the cash-flow statement's line and once with a note's depreciation. To decide: nothing at once. It is a reason not to ask a kept answer again, and to diff every turn (`docs/flywheel.md`, rule 4) |
+| 28, new | **Three US companies of the universe have no yearly report at the SEC under their ticker's number**: Honeywell Aerospace, Space Exploration Technologies and Sysco. The first two have not filed one yet. Sysco has filed yearly reports for decades, so its ticker may lead to a new number, as ExxonMobil's did. To decide: whether Sysco gets a decision row like ExxonMobil's |
+
 ## Where everything is
 
 | What | Where |
@@ -1209,3 +1313,5 @@ Since 2026-12-22, what ADR 0086 and ADR 0087 add (see "Working capital from the 
 | The run of 2026-12-22 on the three limit cases with the tools of ADR 0087 | `tools-ten-years` |
 | The plain check on the 407 after ADR 0086 | `data/poc/all-us-plain-adr-0086/` |
 | The run of 2026-12-22 on the 36 companies with eight agents side by side (ADR 0089) | `side-by-side-8` |
+| The plain check on the 407 with eight companies read under both SEC numbers (ADR 0090, 2026-12-23) | `data/poc/all-us-plain-adr-0090/` |
+| The run of 2026-12-23 on the 407 US companies with sixteen agents side by side (ADR 0091) | `all-us` |
