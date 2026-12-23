@@ -435,7 +435,7 @@ def test_a_row_that_turns_the_sign_takes_the_problem_away(years: Years, problems
     assert problems(reports, [row]) == ()
 
 
-def test_an_impossible_amount_in_an_older_quarter_is_counted_and_not_asked(
+def test_a_negative_quarter_in_an_older_year_is_counted_and_not_asked(
     years: Years, problems: Check
 ) -> None:
     """A quarter of 2023 that would be negative: the year adds up, and no gate reads the quarter."""
@@ -444,7 +444,7 @@ def test_an_impossible_amount_in_an_older_quarter_is_counted_and_not_asked(
     assert found == (
         Problem(
             Figure.CAPITAL_EXPENDITURE,
-            ProblemKind.IMPOSSIBLE,
+            ProblemKind.NEGATIVE_QUARTER,
             date(2023, 7, 1),
             date(2023, 9, 30),
             -3 * _M,
@@ -452,6 +452,41 @@ def test_an_impossible_amount_in_an_older_quarter_is_counted_and_not_asked(
             False,
         ),
     )
+
+
+def test_a_negative_quarter_of_the_newest_year_is_a_doubt_right_as_loaded_settles(
+    years: Years, problems: Check
+) -> None:
+    """Two years to date that both reports print: a doubt, not an amount that cannot be true.
+
+    The capital expenditure of 2025 is 20 for the year and 22 for its first
+    nine months: the company stated the year again on another basis.
+    """
+    reports = years([2023, 2024, 2025], {2025: {_CAPEX: (5, 15, 22, 20)}})
+
+    found = problems(reports)
+    assert _kinds(found) == [
+        (Figure.CAPITAL_EXPENDITURE, ProblemKind.NEGATIVE_QUARTER, date(2025, 12, 31))
+    ]
+    assert found[0].asked
+
+    looked = AgentRow(Figure.CAPITAL_EXPENDITURE, RowKind.AS_LOADED, since=date(2025, 12, 31))
+    assert problems(reports, [looked]) == ()
+    # The answer is about that period: a row for other days settles nothing.
+    elsewhere = AgentRow(Figure.CAPITAL_EXPENDITURE, RowKind.AS_LOADED, until=date(2025, 9, 30))
+    assert problems(reports, [elsewhere]) == found
+
+
+def test_a_negative_amount_a_report_states_is_not_settled_by_right_as_loaded(
+    years: Years, problems: Check
+) -> None:
+    """An amount a report types negative is wrong as it is loaded: only its sign mends it."""
+    reports = years([2023, 2024, 2025], {2025: {_INTEREST: (-2, -4, -6, -8)}})
+    looked = AgentRow(Figure.INTEREST_EXPENSE, RowKind.AS_LOADED)
+
+    still = problems(reports, [looked])
+
+    assert ProblemKind.IMPOSSIBLE in {problem.kind for problem in still}
 
 
 def test_a_balance_that_cannot_be_negative_is_impossible_where_it_is(

@@ -42,9 +42,17 @@ from pyvalue.poc.pages import Pages
 
 # How many requests a case may take, and how many answers with rows. Twelve
 # requests were enough for five tools on two models and all used by a third
-# in one case; with the two tools that read the pages it is sixteen (ADR 0070).
-MAX_TURNS: int = 16
+# in one case; with the two tools that read the pages it was sixteen (ADR
+# 0070). On every US company 13 of 1,598 cases ended at sixteen with no
+# answer, most of them one request short of the answer they were trying: a
+# figure made of several lines under other tags in every stretch of years
+# takes a request for each stretch. It is thirty-two since ADR 0101, and the
+# model is told the number, and again as they run out.
+MAX_TURNS: int = 32
 MAX_ANSWERS: int = 2
+
+# From how many requests left the model is told that they are running out.
+_WARN_FROM: int = 4
 
 
 class Verdict(StrEnum):
@@ -108,6 +116,34 @@ class _Answered:
     reason: str = ""
     refusals: tuple[str, ...] = ()
     answers: int = field(default=0)
+
+
+def budget_words(max_turns: int) -> str:
+    """Say, at the end of a case's opening words, how many requests the case may take."""
+    return (
+        f"You may make {max_turns} requests in this case, each with several tool calls. Try an "
+        "answer with try_rows well before they run out, and keep the last for submit."
+    )
+
+
+def running_out(left: int) -> str | None:
+    """Say what the model is told as its requests run out; None while there are enough.
+
+    Args:
+        left: How many requests are left, the one about to be made included.
+    """
+    if left > _WARN_FROM:
+        return None
+    if left == 1:
+        return (
+            "This is your last request in this case. Call submit now: the rows that try_rows "
+            "kept, or cannot_tell with what is missing."
+        )
+    return (
+        f"You have {left} requests left in this case. Stop looking: try the answer you have "
+        "with try_rows, and give it with submit. Mend the fiscal years even where the newest "
+        "twelve months stay open."
+    )
 
 
 # Why no answer came, in words for the review list.
@@ -184,11 +220,12 @@ def fix(
     conversation = model.open(SYSTEM, SPECS)
     held = talk(
         conversation,
-        brief(desk),
+        f"{brief(desk)}\n\n{budget_words(max_turns)}",
         {**reading_tools(desk, pages), SUBMIT: submit},
         max_turns=max_turns,
         may_ask=lambda: ledger.open,
         asked=asked,
+        running_out=running_out,
     )
 
     verdict = heard.verdict

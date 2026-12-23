@@ -49,8 +49,8 @@ rows, for the check to report.
 Author: Emre Tezel
 """
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
 from pyvalue.db import FoundAs
@@ -73,6 +73,17 @@ _DAY: timedelta = timedelta(days=1)
 # and three or five quarters do not.
 _SHORTEST_TWELVE_MONTHS: int = 350
 _LONGEST_TWELVE_MONTHS: int = 380
+
+# How many days apart this year to date and the same stretch of the year
+# before may be in length. A company whose quarters end on a Saturday counts
+# 12 or 13 weeks to a quarter, so the two can differ by a week; a stretch one
+# quarter longer or shorter differs by twelve.
+_SAME_STRETCH_DAYS: int = 10
+
+# How many lines of a fiscal year a quarterly report has to give the amount of
+# a shorter period, for the year's column to be judged a repeated quarter's:
+# with fewer, two lines of nothing in both periods would prove it.
+_FEWEST_REPEATED: int = 5
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,12 +175,18 @@ class Loaded:
             here (``Row.facts``).
         negatives: The negative amounts of figures that cannot be negative,
             which no row holds.
+        twelve_months: For a flow whose newest four quarters cannot be
+            formed, its newest twelve months as one row: the newest fiscal
+            year, plus this year to date, less the same stretch of the year
+            before (ADR 0095). Such a row is beside the figure's rows and
+            overlaps them; only ``trailing`` reads it.
     """
 
     years: tuple[Year, ...]
     rows: Mapping[Figure, tuple[Row, ...]]
     sources: tuple[Source, ...]
     negatives: tuple[Negative, ...]
+    twelve_months: Mapping[Figure, Row] = field(default_factory=dict)
 
     @property
     def closed(self) -> tuple[Year, ...]:
@@ -214,7 +231,7 @@ class Loaded:
             return None
         if figure in BALANCE_SHEET_FIGURES:
             return self.on_day(figure, year.last_day)
-        return self._between(figure, year.first_day, year.last_day)
+        return self.between(figure, year.first_day, year.last_day)
 
     def trailing(self, figure: Figure) -> Amount | None:
         """Return a figure's amount for the trailing twelve months, or on the newest day.
@@ -222,13 +239,30 @@ class Loaded:
         A flow's is the sum of its newest rows that make twelve months, back
         from the newest period any flow of the company has (``as_of``): four
         quarters, or one row of a year where the newest report is the yearly
-        one and the figure is stated by year only. A balance's is its amount
+        one and the figure is stated by year only. Where the rows do not
+        make twelve months, it is the newest fiscal year plus this year to
+        date less the same stretch of the year before, where the reports
+        state those (``twelve_months``, ADR 0095). A balance's is its amount
         on the newest day of the balance sheet. None where the figure has no
-        row for the newest period, or its rows do not make twelve months.
+        row for the newest period, or neither way gives twelve months.
         """
         if figure in BALANCE_SHEET_FIGURES:
             day = self.balance_day
             return None if day is None else self.on_day(figure, day)
+        by_quarters = self.four_quarters(figure)
+        if by_quarters is not None:
+            return by_quarters
+        to_date = self.twelve_months.get(figure)
+        return None if to_date is None else Amount(to_date.value, to_date.currency, (to_date,))
+
+    def four_quarters(self, figure: Figure) -> Amount | None:
+        """Return a flow's newest twelve months as the sum of its newest rows; None without them.
+
+        The rows have to follow each other back from the newest period any
+        flow of the company has, and make twelve months exactly: a row that
+        holds two quarters, one of them older than the twelve months, makes
+        none.
+        """
         last_day = self.as_of
         if last_day is None:
             return None
@@ -275,7 +309,7 @@ class Loaded:
                 return amount.rows[0].first_day
         return last_day - timedelta(days=364)
 
-    def _between(self, figure: Figure, first_day: date, last_day: date) -> Amount | None:
+    def between(self, figure: Figure, first_day: date, last_day: date) -> Amount | None:
         """Add up a flow's rows that make a period up exactly, without a gap."""
         by_first_day = {
             row.first_day: row for row in self.rows.get(figure, ()) if row.first_day is not None
@@ -318,6 +352,8 @@ def _read(
     first_day: date | None,
     last_day: date,
     lines: frozenset[str] | None = None,
+    *,
+    only_lines: bool = False,
 ) -> tuple[int, tuple[Fact, ...], FoundAs] | None:
     """Read a figure for one period of one report: the first way the report has the tags for.
 
@@ -330,6 +366,9 @@ def _read(
             where the ways are the plain mapping's: a way is then read from
             those lines first (ADR 0071). None for a row of the agent, which
             is read as written.
+        only_lines: Whether a way counts only where those lines are enough
+            for it, and is never read from anywhere else: for a day beside
+            the balance sheet (ADR 0097).
 
     Returns:
         The amount, the facts it rests on and how it was found; None where
@@ -349,6 +388,8 @@ def _read(
             shown = [(weight, fact) for weight, fact in found if fact.tag in lines]
             if shown and len(shown) >= reading.at_least:
                 found = shown
+            elif only_lines:
+                continue
         if found and len(found) >= reading.at_least:
             value = sum(weight * fact.value for weight, fact in found)
             found_as = FoundAs.STATED if len(reading.terms) == 1 else FoundAs.SUM_OF_PARTS
@@ -376,6 +417,11 @@ def _read_figure(
     Working capital added is read first from the lines the report's own sum
     of operating cash flow adds, a company's own tags included, and from
     the mapping's rows only where that gives nothing (ADR 0086).
+
+    On a day beside the balance sheet, which the report gives a balance for
+    in its statement of equity or of cash flows only, the mapping reads the
+    lines the report's balance sheet shows and nothing else: a note's amount
+    for such a day is too often a part of the line (ADR 0097).
     """
     chosen = _row_for(figure, last_day, rows)
     if chosen is None:
@@ -385,7 +431,8 @@ def _read_figure(
             found = None if own is None else _read(report, (own,), first_day, last_day)
             if found is not None:
                 return found
-        return _read(report, mapping.get(figure, ()), first_day, last_day, lines)
+        beside = first_day is None and last_day in report.days_beside
+        return _read(report, mapping.get(figure, ()), first_day, last_day, lines, only_lines=beside)
     if chosen.kind is RowKind.NOT_PRINTED:
         return None
     return _read(report, (chosen.reading,), first_day, last_day)
@@ -432,15 +479,35 @@ def load(
     from_pages = {each.place: each for each in amounts}
     sources: list[Source] = []
     stated: dict[Figure, list[Stated]] = {}
-    negatives: list[Negative] = []
+    # The balances a report gives beside its balance sheet (ADR 0097).
+    beside: dict[Figure, list[Stated]] = {}
+    # The negative amounts reports state, each with its report's place.
+    stated_negative: list[tuple[int, Negative]] = []
+
+    years, _ = fiscal_years(
+        [
+            YearlyPeriods(rank, report.view.own_year, report.view.flow_periods)
+            for rank, report in enumerate(filings.reports)
+            if report.printed.report.yearly
+        ],
+        [
+            end
+            for report in filings.reports
+            if not report.printed.report.yearly
+            for _, end in report.view.flow_periods
+        ],
+    )
+    whole_years = {(year.first_day, year.last_day) for year in years if year.last_day is not None}
 
     for rank, report in enumerate(filings.reports):
         view = report.view
         if view.currency is None:
             continue
         filing = report.printed.report.filing
-        flows = sorted(view.flow_periods)
-        days = sorted(view.balance_days)
+        # A quarter's column tagged as a fiscal year is not read (ADR 0096).
+        repeated = _quarters_tagged_as_years(report, whole_years)
+        flows = sorted(period for period in view.flow_periods if period not in repeated)
+        days = sorted({*view.balance_days, *report.days_beside})
         for figure in figures:
             periods: list[tuple[date | None, date]] = (
                 [(None, day) for day in days] if figure in BALANCE_SHEET_FIGURES else [*flows]
@@ -463,25 +530,29 @@ def load(
                     continue
                 ids = tuple(range(len(sources), len(sources) + len(resting_on)))
                 sources.extend(resting_on)
-                stated.setdefault(figure, []).append(
+                on_the_sheet = first_day is not None or last_day in view.balance_days
+                (stated if on_the_sheet else beside).setdefault(figure, []).append(
                     Stated(rank, first_day, last_day, value, view.currency, rounding, found_as, ids)
                 )
                 if first_day is not None and figure in NEVER_NEGATIVE and value < 0:
-                    negatives.append(Negative(figure, first_day, last_day, value, True))
+                    stated_negative.append(
+                        (rank, Negative(figure, first_day, last_day, value, True))
+                    )
 
-    years, _ = fiscal_years(
-        [
-            YearlyPeriods(rank, report.view.own_year, report.view.flow_periods)
-            for rank, report in enumerate(filings.reports)
-            if report.printed.report.yearly
-        ],
-        [
-            end
-            for report in filings.reports
-            if not report.printed.report.yearly
-            for _, end in report.view.flow_periods
-        ],
-    )
+    # A negative amount is a problem where it is what the newest report gives
+    # the period: the rows are made from the newest report's amount, so one a
+    # later report states again as a positive amount is read by nothing
+    # (ADR 0098).
+    newest_rank: dict[tuple[Figure, date | None, date], int] = {}
+    for figure, statements in stated.items():
+        for each in statements:
+            key = (figure, each.first_day, each.last_day)
+            newest_rank[key] = max(newest_rank.get(key, each.rank), each.rank)
+    negatives: list[Negative] = [
+        each
+        for rank, each in stated_negative
+        if newest_rank[(each.figure, each.first_day, each.last_day)] == rank
+    ]
 
     made: dict[Figure, list[Row]] = {}
     for figure, statements in sorted(stated.items()):
@@ -499,26 +570,27 @@ def load(
                 for each in joined
             )
 
-    def keep(worked: Mapping[Figure, Sequence[Row]]) -> None:
-        # "Not printed" means the figure has no amount: also not one worked
-        # out from other figures, for the periods the row holds for.
-        for figure, found in worked.items():
-            made.setdefault(figure, []).extend(
-                row
-                for row in found
-                if (chosen := _row_for(figure, row.last_day, rows)) is None
-                or chosen.kind is not RowKind.NOT_PRINTED
-            )
+    for figure, found_rows in _worked_out(made, rows).items():
+        made.setdefault(figure, []).extend(found_rows)
 
-    keep(work_out(made))
-    # Only then, over what the pass left absent: interest income answered
-    # "not printed" is none (ADR 0093). An EBIT the pass made from the net
-    # interest line holds the company's interest income, and stays.
-    without_income = _with_no_interest_income(made, rows)
-    if without_income is not made:
-        keep(work_out(without_income))
+    # A balance beside a balance sheet stands only on a day the figure has
+    # no amount for, stated or worked out: what a balance sheet prints is
+    # never replaced by the opening balance of a later statement of equity,
+    # which a change of accounting rules may have adjusted (ADR 0097). The
+    # second pass then runs once more, for what the new days allow: the
+    # group's equity from the parent's on such a day.
+    filled = False
+    for figure, statements in sorted(beside.items()):
+        there = {row.last_day for row in made.get(figure, ())}
+        absent = [each for each in statements if each.last_day not in there]
+        if absent:
+            made.setdefault(figure, []).extend(balance_rows(absent)[0])
+            filled = True
+    if filled:
+        for figure, found_rows in _worked_out(made, rows).items():
+            made.setdefault(figure, []).extend(found_rows)
 
-    return Loaded(
+    loaded = Loaded(
         years=years,
         rows={
             figure: tuple(sorted(figure_rows, key=lambda row: row.last_day))
@@ -527,6 +599,198 @@ def load(
         sources=tuple(sources),
         negatives=_told_once(negatives),
     )
+    return replace(loaded, twelve_months=_by_years_to_date(loaded, stated, rows))
+
+
+def _quarters_tagged_as_years(
+    report: Report, whole_years: Collection[tuple[date, date]]
+) -> frozenset[tuple[date, date]]:
+    """Return the fiscal years a quarterly report gives a quarter's amounts for (ADR 0096).
+
+    A quarterly report prints a quarter and the year to date, beside the
+    same periods of the year before. Comfort Systems' report of the first
+    quarter of 2026 tags its column of the first quarter of 2025 twice: for
+    the quarter, and for the whole year 2025. The newer report wins, so
+    revenue of the year 2025 was 1,831 million, the quarter's, where the
+    yearly report prints 9,102.
+
+    Such a column is told by what it holds: the amounts it gives the year
+    are the amounts the same report gives a shorter period that begins with
+    the year, line for line. A year's revenue is not its first quarter's.
+    The lines counted are those both periods have: Comfort's column holds
+    ten lines of its first quarter and two amounts that are the year's, in
+    a note. A quarterly report that states a year again with amounts of its
+    own, as Axon's of the third quarter of 2024 revises 2021 to 2023, is
+    read as before: the newer report wins.
+
+    Args:
+        report: The report.
+        whole_years: The company's closed fiscal years.
+
+    Returns:
+        The closed fiscal years whose amounts in this report are a shorter
+        period's; none for a yearly report.
+    """
+    if report.printed.report.yearly:
+        return frozenset()
+    by_period: dict[tuple[date, date], dict[str, int]] = {}
+    for (tag, first_day, last_day), fact in report.facts.items():
+        if first_day is not None:
+            by_period.setdefault((first_day, last_day), {})[tag] = fact.value
+    repeated: set[tuple[date, date]] = set()
+    for year in report.view.flow_periods & frozenset(whole_years):
+        of_year = by_period.get(year, {})
+        for (first_day, last_day), shorter in by_period.items():
+            if first_day != year[0] or last_day >= year[1]:
+                continue
+            both = [tag for tag in of_year if tag in shorter]
+            same = sum(1 for tag in both if of_year[tag] == shorter[tag])
+            if same >= _FEWEST_REPEATED and same * 10 >= len(both) * 9:
+                repeated.add(year)
+    return frozenset(repeated)
+
+
+def _worked_out(
+    made: Mapping[Figure, Sequence[Row]], rows: Sequence[AgentRow]
+) -> dict[Figure, list[Row]]:
+    """Run the second pass over some rows, and return what it works out (step 3).
+
+    Twice: over the rows as they are, and then, for what that left absent,
+    with interest income as none where the agent has answered that the
+    company prints none (ADR 0093). An EBIT the first run made from the net
+    interest line holds the company's interest income, and stays.
+
+    "Not printed" means the figure has no amount: also not one worked out
+    from other figures, for the periods the row holds for.
+    """
+    worked: dict[Figure, list[Row]] = {}
+
+    def keep(found: Mapping[Figure, Sequence[Row]]) -> None:
+        for figure, figure_rows in found.items():
+            worked.setdefault(figure, []).extend(
+                row
+                for row in figure_rows
+                if (chosen := _row_for(figure, row.last_day, rows)) is None
+                or chosen.kind is not RowKind.NOT_PRINTED
+            )
+
+    keep(work_out(made))
+    with_those = {
+        figure: [*made.get(figure, ()), *worked.get(figure, ())] for figure in {*made, *worked}
+    }
+    without_income = _with_no_interest_income(with_those, rows)
+    if without_income is not with_those:
+        keep(work_out(without_income))
+    return worked
+
+
+def _by_years_to_date(
+    loaded: Loaded, stated: Mapping[Figure, Sequence[Stated]], rows: Sequence[AgentRow]
+) -> dict[Figure, Row]:
+    """Form the newest twelve months of the flows whose four quarters cannot be formed (ADR 0095).
+
+    The twelve months to the newest quarter are the newest fiscal year, plus
+    this year to date, less the same stretch of the year before. The four
+    quarters give the same sum where they can be formed, and need more: the
+    quarter that is the fiscal year less its first nine months, by itself.
+    That quarter cannot be cut out where a newer report states an earlier
+    quarter again with another amount (ResMed, AutoZone), and has no row
+    where it would be negative (West Pharmaceutical's interest of 2025 is
+    0.5 million for the year and 0.7 for nine months). The sum of the three
+    stretches needs neither.
+
+    The fiscal year and this year to date are read from the figure's rows.
+    The stretch of the year before is read as the newest report that states
+    it gives it, which is nearly always the newest quarterly report, in the
+    column beside this year's: both years to date are then on one basis.
+
+    A figure no tag states is worked out for the twelve months from the
+    figures of the twelve months, as the second pass works it out for any
+    period: gross profit from revenue and a cost of revenue formed this way.
+
+    Returns:
+        For each such flow, one row of the twelve months, which rests on
+        the facts of the three stretches. Nothing for a figure whose four
+        quarters can be formed, and nothing where the newest report is the
+        yearly one: the year is then the twelve months.
+    """
+    closed = loaded.closed
+    last_day = loaded.as_of
+    if not closed or last_day is None:
+        return {}
+    year = closed[-1]
+    assert year.last_day is not None
+    if last_day <= year.last_day:
+        return {}
+    running_from = year.last_day + _DAY
+    length = (last_day - running_from).days
+
+    found: dict[Figure, Row] = {}
+    for figure, statements in stated.items():
+        if figure in BALANCE_SHEET_FIGURES or loaded.four_quarters(figure) is not None:
+            continue
+        whole_year = loaded.in_year(figure, year)
+        to_date = loaded.between(figure, running_from, last_day)
+        same_stretch = [
+            each
+            for each in statements
+            if each.first_day == year.first_day
+            and each.value is not None
+            and abs((each.last_day - each.first_day).days - length) <= _SAME_STRETCH_DAYS
+        ]
+        if whole_year is None or to_date is None or not same_stretch:
+            continue
+        before = max(same_stretch, key=lambda each: each.rank)
+        assert before.value is not None
+        value = whole_year.value + to_date.value - before.value
+        first_day = before.last_day + _DAY
+        days = (last_day - first_day).days + 1
+        if (
+            len({whole_year.currency, to_date.currency, before.currency}) != 1
+            or not _SHORTEST_TWELVE_MONTHS <= days <= _LONGEST_TWELVE_MONTHS
+            # An amount that cannot be negative is not made from one that is.
+            or (figure in NEVER_NEGATIVE and min(value, before.value) < 0)
+        ):
+            continue
+        facts = tuple(
+            dict.fromkeys(
+                [
+                    *(fact for row in (*whole_year.rows, *to_date.rows) for fact in row.facts),
+                    *before.facts,
+                ]
+            )
+        )
+        found[figure] = Row(
+            first_day, last_day, value, whole_year.currency, FoundAs.SUBTRACTED, facts
+        )
+
+    # The second pass over the twelve months, each figure as one row of them.
+    # The four quarters of one figure and the three stretches of another can
+    # start a few days apart, where a company's quarters end on a Saturday;
+    # they are the same twelve months, and are given one first day here so
+    # that the pass reads them as one period.
+    starts_on = loaded.trailing_first_day()
+    assert starts_on is not None
+    whole: dict[Figure, list[Row]] = {}
+    for figure in loaded.rows:
+        amount = (
+            None
+            if figure in BALANCE_SHEET_FIGURES
+            else loaded.four_quarters(figure) or _as_amount(found.get(figure))
+        )
+        if amount is not None:
+            facts = tuple(dict.fromkeys(fact for row in amount.rows for fact in row.facts))
+            how = FoundAs.WORKED_OUT if amount.worked_out else FoundAs.SUBTRACTED
+            whole[figure] = [Row(starts_on, last_day, amount.value, amount.currency, how, facts)]
+    for figure, worked in _worked_out(whole, rows).items():
+        if figure not in whole and worked:
+            found[figure] = worked[0]
+    return found
+
+
+def _as_amount(row: Row | None) -> Amount | None:
+    """A row as an amount of one row; None for none."""
+    return None if row is None else Amount(row.value, row.currency, (row,))
 
 
 def _with_no_interest_income(

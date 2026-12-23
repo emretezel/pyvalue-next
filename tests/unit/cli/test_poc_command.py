@@ -63,6 +63,7 @@ def test_the_command_prints_its_counts_once(
         "Problems comes_and_goes: 0",
         "Problems off_statement: 0",
         "Problems line_left_out: 0",
+        "Problems negative_quarter: 0",
         "Problems in older quarters, counted and not asked: 0",
         "Cases for the agent: 0",
         "Gates that can be worked out: 0 of 0",
@@ -166,8 +167,8 @@ def _stub_fix(
 def test_the_fix_command_runs_on_the_agreed_setting_and_prints_its_counts_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Without an option: Claude Haiku 5.5 at high effort, a reply of at most 16,000 tokens
-    (ADR 0075), the trial's limit, every company, and the run named as the model names it."""
+    """Without an option: Claude Haiku 5.5 at high effort (ADR 0075), a reply of at most 64,000
+    tokens (ADR 0101), the trial's limit, every company, and the run named as the model names it."""
     monkeypatch.chdir(tmp_path)
     seen = _stub_fix(monkeypatch)
 
@@ -179,7 +180,7 @@ def test_the_fix_command_runs_on_the_agreed_setting_and_prints_its_counts_once(
     assert (seen["model"], seen["effort"], seen["max_tokens"], seen["run"]) == (
         "claude-haiku-5-5",
         "high",
-        16_000,
+        64_000,
         "claude-haiku-5-5-high",
     )
     assert seen["settings"] == "the model's settings"
@@ -191,7 +192,7 @@ def test_the_fix_command_runs_on_the_agreed_setting_and_prints_its_counts_once(
     assert (ledger[3].path, ledger[3].limit) == (DEFAULT_POC_DIR / "ledger.csv", Decimal(60))
     assert lines == [
         "Run: claude-haiku-5-5-high, on claude-haiku-5-5 at effort high, a reply of at most "
-        "16,000 tokens",
+        "64,000 tokens",
         "Companies worked side by side: 8",
         "Companies worked: 0, failed: 0",
         "Cases without any row: 0",

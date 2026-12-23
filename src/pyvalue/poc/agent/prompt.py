@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "12"
+PROMPT_VERSION: str = "13"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071)
@@ -198,7 +198,21 @@ adds the numbers up and multiplies by the scale. So a cost the page prints as (4
 positive figure with the sign -. The period has to be one the report's statements show, as \
 the heads of their columns say. A report prints its newest periods only: a figure that no tag \
 gives in any year needs a page amount from the report of each year, and of the newest quarter \
-for the trailing twelve months. Give those the case asks about first.
+for the trailing twelve months. Give those the case asks about first. Where a table prints a \
+dash for an amount of none, quote the dash as the cell prints it: it is read as zero.
+
+A balance of the oldest year
+A yearly report shows three years of income and cash flows and two balance sheets. So for a \
+company's oldest years no balance sheet shows the last day of a year, and its cash, debt or \
+equity is absent, though the reports print them: the statement of equity opens with the \
+equity of that day, the cash-flow statement gives the cash at the beginning and the end of \
+each year, and the selected financial data, a table of five years in a yearly report, gives \
+cash, total assets, debt and equity. Look there with search_pages, in the oldest yearly \
+reports. Where the page names a tag for the number, give a row that reads the tag: a row reads \
+a balance on such a day, and try_rows shows it. Where the page gives the number no tag, give a \
+page amount of that report for that day. The cash a cash-flow statement prints together with \
+restricted cash is not the balance sheet's cash: take the selected data's line, or a row that \
+takes the restricted part away, where either is there.
 
 The pages
 Beside the tagged data you can read a report as a person does: search_pages and read_page show \
@@ -232,6 +246,11 @@ other's.
 interest income apart: for the periods that print the parts, a read_all row of the net figure \
 adds the one and takes the other away.
 - Only a page prints the line: give a page amount for each report the twelve months need.
+Code forms the twelve months a second way where the four quarters cannot be made: the newest \
+fiscal year, plus this year to date, less the same stretch of the year before as the newest \
+quarterly report gives it. So they are there as soon as your rows give the figure for those \
+three periods, whatever the single quarters are: a row for the periods of the quarterly \
+reports and a row for the fiscal years are enough.
 Where no report gives a quarter, say so with quarters_missing and do not give up the case: a \
 company prints the line once a year and one combined line in its quarterly reports, or its \
 yearly report leaves out a line its quarterly reports print. Mend the fiscal years in the \
@@ -250,9 +269,9 @@ only when all of this holds:
 1. Every tag has an amount in some report: for the company as a whole or, where you name a \
 part, for that part.
 2. The problems of the case are gone. not_printed settles a figure that is absent; as_loaded \
-settles a doubt (off_statement, comes_and_goes, far_off, line_left_out); quarters_missing \
-settles no_trailing_twelve_months and nothing else; none of them settles an amount that is \
-impossible or does not add up.
+settles a doubt (off_statement, comes_and_goes, far_off, line_left_out, negative_quarter); \
+quarters_missing settles no_trailing_twelve_months and nothing else; none of them settles an \
+amount that is impossible or does not add up.
 3. No problem is new anywhere in the company.
 4. No amount of a fiscal year or of the newest period is lost, of any figure, unless a row of \
 your answer says not_printed for that figure and period. If taking a figure away also takes \
@@ -260,7 +279,8 @@ away a figure worked out from it, your answer has to say so with a row of its ow
 5. A page amount is taken only where each number stands in the line you name as you quote it, \
 the page gives that number no tag, and the tagged data, read with your rows, gives the figure \
 nothing for that report and period. Where the page names a tag for the number, name the tag in \
-a row.
+a row. The period is one the report's statements show; for a balance also a day that opens or \
+closes a year or a quarter of its income statement.
 try_rows shows you exactly this judgement before you answer. If submit is refused you are told \
 why, and may answer once more.
 
@@ -283,6 +303,34 @@ of revenue, total debt from short-term and long-term debt, EBIT from pretax inco
 interest figures.
 - A doubt is not a defect. A figure read from a note may be right: many companies state \
 interest expense only there. Look, and answer as_loaded where it is.
+- Think about the sign. Interest expense, capital expenditure, cost of revenue and \
+depreciation are positive amounts however a report types them. A company that types a line \
+negative in some reports and positive in others needs a read_as row with - for exactly the \
+periods typed negative: give such a row the last day of the period as 'since' and as 'until', \
+one row for each period, and look at what try_rows gives for the periods beside them. Only the \
+newest report that states a period counts: an older report's sign is no problem once a newer \
+one states the period again.
+- negative_quarter is the doubt that two reports do not state the same line. A figure that \
+cannot be negative has a year to date above a later one, most often nine months above the \
+fiscal year, so the quarter between them would be negative. Look at both reports. Where they \
+print one line under two tags, or one prints a part of the other's line, mend it with rows. \
+Where both print the same line with the amounts the tags give, the company has stated the \
+later amount on another basis: a line moved within the year, interest net of what was \
+capitalised at the year's end, a business moved to discontinued operations. Then answer \
+as_loaded for the period of that quarter: no quarter is stored for it, the fiscal year is \
+the yearly report's, and the twelve months are formed from the years to date.
+- Interest income where a company prints no operating line. EBIT is then worked out, and needs \
+interest income. Where no report prints interest income for a period, on the income statement \
+or in a note, answer not_printed for that period, and as_loaded for the periods that are read \
+right: EBIT is then pretax income plus interest expense. A note's line that is not interest on \
+the company's own cash and investments, such as interest on customer advances, is not it.
+- Gross profit where costs are listed by their nature. A railroad, an airline or a cable \
+company lists compensation, fuel, purchased services and depreciation, and no cost of sales: \
+the lines that are wholly a cost of what is sold leave the larger part of it out. Do not build \
+a figure from them, and do not answer cannot_tell: answer not_printed for gross_profit for \
+every year and the newest period. That is a true answer, and the screen then reads the \
+company's operating margin in the gross margin's place. A home builder, a retailer or a \
+manufacturer prints its cost of sales, by business where it has several: read that with rows.
 - line_left_out is the doubt that a figure is a sum with a line missing. The statement's own \
 sum adds a line beside the lines the figure was read from, the plain list reads that line for \
 this figure, and the report states it only by a breakdown, for each business or product, so \

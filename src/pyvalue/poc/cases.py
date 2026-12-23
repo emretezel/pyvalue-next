@@ -107,7 +107,8 @@ class GateState:
             interest also where its debt is zero (ADR 0094). Where it has
             answered that the company prints no gross profit, the
             gross-margin gates read operating profit in its place (ADR
-            0083). For the newest period an input is there on its newest
+            0083), for every period they read where it has answered so for
+            some of them (ADR 0100). For the newest period an input is there on its newest
             fiscal year too, where its twelve months cannot be formed (ADR
             0092).
         why: Where it is not ready, the first reason; empty where it is.
@@ -180,14 +181,20 @@ def _from_fiscal_year(need: Need, loaded: Loaded) -> bool:
 def _in_place(
     need: Need, gate: Gate, loaded: Loaded, years: Sequence[Year], rows: Sequence[AgentRow]
 ) -> Need | None:
-    """Return the input a gate reads in place of another, where it does (ADR 0083).
+    """Return the input a gate reads in place of another, where it does (ADR 0083, ADR 0100).
 
     A gate reads operating profit in place of gross profit where the agent
     has answered that the company prints no gross profit, and gross profit
-    has no amount, for every period the gate reads. Where that holds for
-    some periods only, the gate reads gross profit as before: a gross margin
-    in some years and an operating margin in others would make a spread of
-    two measures.
+    has no amount, for a period the gate reads, and every other period the
+    gate reads has gross profit or the same answer. The gate then reads
+    operating profit for every one of its periods: a gross margin in some
+    years and an operating margin in others would make a spread of two
+    measures, and the operating margin is the one every year has. Booking
+    printed a cost of revenues to 2017 and none since; its ten years are
+    read by the operating margin.
+
+    Where a period has neither an amount nor the answer, the gate reads
+    gross profit as before, and is open for that period.
     """
     stand_in = need.in_place_where_not_printed
     if stand_in is None:
@@ -202,13 +209,15 @@ def _in_place(
     if gate.trailing:
         newest = loaded.balance_day if need.is_balance else loaded.as_of
         periods.append((newest, all(loaded.newest(figure) is None for figure in need.served_by)))
-    answered = bool(periods) and all(
+    answered = [
         day is not None
-        and missing
         and any(says(rows, figure, day, RowKind.NOT_PRINTED) for figure in need.any_of)
-        for day, missing in periods
-    )
-    return stand_in if answered else None
+        for day, _ in periods
+    ]
+    missing = [absent for _, absent in periods]
+    # Every period without an amount is answered, and at least one is such.
+    settled = all(said for said, absent in zip(answered, missing, strict=True) if absent)
+    return stand_in if any(missing) and settled else None
 
 
 def _read_by(

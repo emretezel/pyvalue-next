@@ -13,7 +13,7 @@ Author: Emre Tezel
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from pyvalue.poc.companies import YEARLY_FORMS, Company
@@ -49,7 +49,8 @@ class Report:
             labels.
         view: What its statements show: periods, days, currency, sums.
         facts: Its amounts for the company as a whole, in the report's
-            currency, for the periods and days its statements show, by what a
+            currency, for the periods and days its statements show and for
+            the days beside its balance sheet (``days_beside``), by what a
             tag is matched by (``mapping.tag_key``) and the period.
         path: The zip the report was read from, where the pages a person
             reads are kept beside the tagged data (ADR 0069). They are not
@@ -66,6 +67,15 @@ class Report:
             (``mapping.tag_key``) and the period, each with the tag as this
             report writes it. The plain load cannot read such a line, and
             the check says where a figure leaves one out (ADR 0072).
+        days_beside: The days beside its balance sheet: those that open or
+            close a period its income or cash-flow statement shows, and that
+            its balance sheet has no column for. A yearly report shows three
+            years of income and cash flows and two balance sheets, so the
+            last day of the oldest year, and the day before it began, are
+            such days. The report states balances for them all the same: its
+            statement of equity opens with the equity of that day, its
+            cash-flow statement with the cash. For a company's first yearly
+            report no other report has them (ADR 0097).
     """
 
     printed: PrintedReport
@@ -74,6 +84,7 @@ class Report:
     path: Path | None = None
     parts: Parts = field(default_factory=dict)
     only_by_part: OnlyByPart = field(default_factory=dict)
+    days_beside: frozenset[date] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,15 +115,30 @@ def as_read(printed: PrintedReport, company: str, path: Path | None = None) -> R
         path: The zip the report was read from; None where there is none.
     """
     view = ReportView(printed.report, company)
+    # The days that open or close a period of the other statements, without
+    # a column of the balance sheet (ADR 0097).
+    days_beside = frozenset(
+        day
+        for first, last in view.flow_periods
+        for day in (first - timedelta(days=1), last)
+        if day not in view.balance_days
+    )
+
+    def read(fact: Fact) -> bool:
+        """Say whether an amount is of a period or day the load reads from this report."""
+        if fact.unit != view.currency:
+            return False
+        return view.shows(fact) or (fact.start is None and fact.end in days_beside)
+
     facts: dict[tuple[str, date | None, date], Fact] = {}
     for fact in view.whole:
-        if fact.unit == view.currency and view.shows(fact):
+        if read(fact):
             # A company that changed its prefix between two tags of one name
             # states the line once; the first in the file is kept.
             facts.setdefault((tag_key(fact.tag), fact.start, fact.end), fact)
     parts: dict[tuple[str, str, date | None, date], Fact] = {}
     for fact in printed.report.instance.facts:
-        if fact.breakdown is not None and fact.unit == view.currency and view.shows(fact):
+        if fact.breakdown is not None and read(fact):
             parts.setdefault(
                 (tag_key(fact.tag), breakdown_key(fact.breakdown), fact.start, fact.end), fact
             )
@@ -122,7 +148,7 @@ def as_read(printed: PrintedReport, company: str, path: Path | None = None) -> R
     for (tag, _, first_day, last_day), fact in parts.items():
         if (tag, first_day, last_day) not in facts:
             only_by_part.setdefault((tag, first_day, last_day), fact.tag)
-    return Report(printed, view, facts, path, parts, only_by_part)
+    return Report(printed, view, facts, path, parts, only_by_part, days_beside)
 
 
 def saved_reports(sources_dir: Path, company: Company) -> tuple[Path, ...]:

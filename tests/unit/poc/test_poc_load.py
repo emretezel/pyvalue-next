@@ -581,6 +581,67 @@ def test_a_years_quarter_rows_add_up_to_the_year_the_report_prints(
     )
 
 
+# --- The newest twelve months from the years to date (ADR 0095) ---------------------------------
+
+
+# Amounts in tens of millions. The made-up facts are rounded to a million, and
+# a year to date one million below the one before it is the rounding, not a
+# fall (ADR 0063): with tens, every fall is a fall.
+_TENS = st.integers(min_value=0, max_value=10**5).map(lambda tens: tens * 10)
+
+
+@settings(max_examples=200, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(
+    to_date_2025=st.lists(_TENS, min_size=4, max_size=4),
+    quarters_2026=st.lists(_TENS, min_size=1, max_size=3),
+)
+def test_the_twelve_months_are_the_year_plus_this_year_to_date_less_last_years(
+    poc_year: PocYear,
+    poc_filings: PocFilings,
+    poc_mapping: PlainMapping,
+    to_date_2025: list[int],
+    quarters_2026: list[int],
+) -> None:
+    """Whatever a company's years to date are, also where one is above a later one.
+
+    Capital expenditure cannot be negative, so a year to date that a later
+    one falls below leaves a quarter without a row, and the four newest
+    quarters cannot be formed. Either way the twelve months are one sum: the
+    fiscal year, plus this year to date, less the same stretch a year before.
+    Where the four quarters can be formed they give the same amount.
+    """
+    newest = len(quarters_2026)
+    to_date_2026 = [sum(quarters_2026[: index + 1]) for index in range(newest)]
+    reports = [
+        *poc_year(2025, {_CAPEX: to_date_2025}),
+        *poc_year(2026, {_CAPEX: [*to_date_2026, 0, 0, 0][:4]})[:newest],
+    ]
+
+    loaded = load(poc_filings(reports), poc_mapping)
+
+    expected = to_date_2025[3] + to_date_2026[-1] - to_date_2025[newest - 1]
+    twelve_months = loaded.trailing(Figure.CAPITAL_EXPENDITURE)
+    if expected < 0:
+        # More was taken back than the year and this year to date hold.
+        assert twelve_months is None
+    else:
+        assert twelve_months is not None
+        assert twelve_months.value == expected * _M
+        by_quarters = loaded.four_quarters(Figure.CAPITAL_EXPENDITURE)
+        assert by_quarters is None or by_quarters.value == expected * _M
+
+
+def test_the_yearly_report_as_the_newest_gives_the_year_and_no_sum_of_stretches(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """With no quarter after the newest fiscal year, the year is the twelve months."""
+    loaded = load(poc_filings(poc_year(2025, {_CAPEX: (5, 15, 12, 20)})), poc_mapping)
+
+    assert loaded.twelve_months == {}
+    twelve_months = loaded.trailing(Figure.CAPITAL_EXPENDITURE)
+    assert twelve_months is not None and twelve_months.value == 20 * _M
+
+
 # --- A line a report gives only by a breakdown (ADR 0070) ---------------------------------------
 
 _PRODUCT: str = "srt:ProductOrServiceAxis=us-gaap:ProductMember"

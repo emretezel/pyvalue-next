@@ -95,10 +95,17 @@ DEFAULT_EFFORT: str = "high"
 
 # The most a reply may be where a run does not say, thinking included. A
 # reply holds a few tool calls or one answer; the room is for the model's
-# thinking. The model never sees it, so a lower cap saves nothing. At high
-# effort the largest reply of 529 requests was 8,487 tokens; at maximum
-# effort nine cases of 21 had a reply cut at it (ADR 0074, ADR 0075).
-DEFAULT_MAX_TOKENS: int = 16_000
+# thinking. The model never sees it, so a lower cap saves nothing. It was
+# 16,000 (ADR 0074, ADR 0075): at high effort the largest reply of 529
+# requests on the trial's first companies was 8,487 tokens. On every US
+# company three cases had a reply cut at it, each about working capital
+# added, where the model weighs twenty lines over ten years in one thought.
+# It is 64,000 since ADR 0101; a reply that long costs three cents.
+DEFAULT_MAX_TOKENS: int = 64_000
+
+# The cap the answers saved before ADR 0101 were given under, without its
+# being named in their files' names.
+_FIRST_DEFAULT_MAX_TOKENS: int = 16_000
 
 # The largest reply the trial's models give. No run may ask for more.
 _MOST_TOKENS: int = 128_000
@@ -387,12 +394,13 @@ class ClaudeModel:
     def settings(self) -> str:
         """The settings that change an answer, as a saved answer's name holds them.
 
-        The effort, and the cap of a reply where it is not the default: the
-        answers saved before the cap was a setting were all given under the
-        default, and keep their names (ADR 0074).
+        The effort, and the cap of a reply where it is not the first
+        default of 16,000: the answers saved before the cap was a setting
+        were all given under that one, and keep their names (ADR 0074). The
+        default of today is named like any other cap (ADR 0101).
         """
         effort = f"effort={self._effort['effort']}"
-        if self._max_tokens == DEFAULT_MAX_TOKENS:
+        if self._max_tokens == _FIRST_DEFAULT_MAX_TOKENS:
             return effort
         return f"{effort},max_tokens={self._max_tokens}"
 
@@ -401,13 +409,15 @@ class ClaudeModel:
         """The name of a run on this model, where the run is given none (ADR 0075).
 
         The model with the effort, and with the cap of a reply where it is
-        not the default: `claude-haiku-5-5-high`. The effort is always
-        named, whichever is the default: a run of the same name goes on in
-        its folder and applies the rows kept there, so a run under the
-        defaults must not take the name of an earlier run under other ones.
+        not the first default of 16,000: `claude-haiku-5-5-high`, and
+        `claude-haiku-5-5-high-64000` under the default of today. The effort
+        is always named, whichever is the default: a run of the same name
+        goes on in its folder and applies the rows kept there, so a run
+        under the defaults must not take the name of an earlier run under
+        other ones.
         """
         name = f"{self._name}-{self._effort['effort']}"
-        if self._max_tokens == DEFAULT_MAX_TOKENS:
+        if self._max_tokens == _FIRST_DEFAULT_MAX_TOKENS:
             return name
         return f"{name}-{self._max_tokens}"
 

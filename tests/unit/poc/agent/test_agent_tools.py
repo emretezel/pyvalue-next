@@ -307,6 +307,30 @@ def test_a_figures_history_says_where_it_has_no_amount_and_what_it_rests_on(desk
     assert "trailing twelve months | - | cannot be formed" in history
 
 
+def test_a_figures_history_says_when_the_twelve_months_are_formed_from_the_years_to_date(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A year below its nine months: no four quarters, and the model is told how else (ADR 0095)."""
+    filings = poc_filings(
+        [
+            *poc_year(2025, {_REVENUE: (100, 200, 300, 400), _CAPEX: (5, 15, 22, 20)}),
+            *poc_year(2026, {_REVENUE: (100, 200, 300, 400), _CAPEX: (6, 12, 18, 24)})[:3],
+        ]
+    )
+    state = checked(filings, poc_mapping)
+    case = cases(filings.company, state.problems)[0]
+    history = reading_tools(Desk(filings, poc_mapping, (), case, state))[SHOW_HISTORY]
+
+    capex = history({"name": "capital_expenditure"}).text
+    revenue = history({"name": "revenue"}).text
+
+    assert (
+        "trailing twelve months to 2026-09-30 | 16 | the fiscal year plus this year to date "
+        "less the year before's | "
+    ) in capex
+    assert "trailing twelve months to 2026-09-30 | 400 | 4 rows | " in revenue
+
+
 def test_a_tags_history_says_in_which_years_the_company_uses_it(desk: Desk) -> None:
     """The own tag appears in 2025: a row for it holds from then."""
     history = reading_tools(desk)[SHOW_HISTORY]
@@ -846,7 +870,25 @@ def test_the_system_prompt_says_what_to_do_about_twelve_months_that_cannot_be_fo
     assert "a year's last quarter as the yearly report's amount less the nine months" in SYSTEM
     assert "a read_all row of the net figure adds the one and takes the other away" in SYSTEM
     assert "Answer not_printed only for periods in which no report prints the line at all" in SYSTEM
-    assert PROMPT_VERSION == "12"
+
+
+def test_the_system_prompt_says_what_the_open_gates_of_the_us_companies_needed() -> None:
+    """Version 13 (ADR 0095 to ADR 0101): what the agent could not know or could not say."""
+    assert PROMPT_VERSION == "13"
+    # The twelve months are formed from the years to date too.
+    assert "plus this year to date, less the same stretch of the year before" in SYSTEM
+    # A quarter two years to date make negative is a doubt it can settle.
+    assert "far_off, line_left_out, negative_quarter" in SYSTEM
+    assert "answer as_loaded for the period of that quarter" in SYSTEM.replace("\n", " ")
+    # A balance of the oldest year, where it is printed and how it is given.
+    assert "A balance of the oldest year" in SYSTEM
+    assert "quote the dash as the cell prints it: it is read as zero" in SYSTEM
+    # The sign of a line a company types both ways.
+    assert "Think about the sign." in SYSTEM
+    assert "Only the newest report that states a period counts" in SYSTEM
+    # Two answers it gave up on: interest income for EBIT, and costs listed by their nature.
+    assert "EBIT is then pretax income plus interest expense" in SYSTEM
+    assert "answer not_printed for gross_profit for every year and the newest period" in SYSTEM
 
 
 def test_a_row_that_says_quarters_are_missing_is_read_with_its_days() -> None:

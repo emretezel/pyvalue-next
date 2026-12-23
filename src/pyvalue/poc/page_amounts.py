@@ -39,6 +39,7 @@ from pathlib import Path
 
 from pyvalue.csv_file import read_csv, write_csv
 from pyvalue.poc.errors import PocError
+from pyvalue.sources.pages import CELL_SEPARATOR
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, STATEMENT_FIGURES, Figure
 
 # The file of the page amounts code kept, under the trial's folder.
@@ -74,6 +75,11 @@ _WRITTEN: re.Pattern[str] = re.compile(r"([+-])([^\s#=]+)#([0-9]+)=(\S+)")
 
 _DIGITS: str = "0123456789"
 
+# What a table prints in a cell for nothing: a dash, long or short. A company
+# with no borrowings at a year's end prints one under that year, and that is
+# its statement that the amount is none (ADR 0097).
+DASHES: frozenset[str] = frozenset({"-", "\u2012", "\u2013", "\u2014", "\u2212"})
+
 
 class Scale(StrEnum):
     """What a page prints its numbers in."""
@@ -96,11 +102,14 @@ def printed_value(text: str) -> Decimal:
     """Read a number as a page prints it: `25,424`, `$1,350`, `(6,804)`, `1,423.5`.
 
     Brackets, or a minus, make it negative. A currency sign is passed over.
+    A dash by itself is nothing: what a table prints for an amount of none.
 
     Raises:
-        PocError: If the text is not one number so printed: a dash, a
-            percentage, a number with a space in it, a bracket left open.
+        PocError: If the text is not one number so printed: a percentage, a
+            number with a space in it, a bracket left open.
     """
+    if text in DASHES:
+        return Decimal(0)
     read = _PRINTED.fullmatch(text)
     if read is None or (read["open"] is None) != (read["close"] is None):
         raise PocError(
@@ -122,10 +131,18 @@ def stands_in(line: str, printed: str) -> str | None:
     carry its brackets: a line that prints `(41)` is not quoted as `41`,
     because the brackets are the number's sign.
 
+    A dash, which is nothing, has to be a cell of a table's row by itself,
+    with or without a currency sign: a hyphen inside a label is no amount.
+
     Args:
         line: The line's text.
         printed: The number as the agent quotes it.
     """
+    if printed in DASHES:
+        cells = [cell.strip().strip("$€£¥").strip() for cell in line.split(CELL_SEPARATOR)[1:]]
+        if printed in cells:
+            return None
+        return f"'{printed}' is not a cell of this line by itself, as a table prints nothing"
     start = line.find(printed)
     in_brackets = False
     while start >= 0:

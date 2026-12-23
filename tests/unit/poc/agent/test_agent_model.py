@@ -128,7 +128,7 @@ def test_a_request_carries_the_prompt_the_tools_and_the_settings(
     assert request["messages"] == [{"role": "user", "content": "the case"}]
     assert request["cache_control"] == {"type": "ephemeral"}
     assert request["output_config"] == {"effort": "low"}
-    assert request["max_tokens"] == DEFAULT_MAX_TOKENS == 16_000
+    assert request["max_tokens"] == DEFAULT_MAX_TOKENS == 64_000
     # Thinking is left to the model, and no other model answers in its place.
     assert "thinking" not in request
     assert "fallbacks" not in request
@@ -222,29 +222,33 @@ def test_a_reply_is_streamed_and_taken_whole_and_the_stream_is_left(
     assert [stream.left for stream in client.streams] == [True, True]
 
 
-def test_the_cap_of_a_reply_is_the_runs_and_is_named_in_the_settings_only_when_not_the_default(
+def test_the_cap_of_a_reply_is_the_runs_and_is_named_in_the_settings_but_for_the_first_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The answers saved before the cap was a setting keep their names (ADR 0074)."""
+    """The answers saved before the cap was a setting keep their names (ADR 0074).
+
+    They were given under 16,000 tokens, which is why that cap, and no
+    other, goes unnamed: the default of today is named (ADR 0101).
+    """
     client = _Client([_response(SimpleNamespace(type="text", text="Looking."))])
     monkeypatch.setattr(anthropic, "Anthropic", lambda timeout, max_retries: client)
 
-    ClaudeModel(HAIKU, "high", 64_000).open("the prompt", [_TOOL]).send("the case")
+    ClaudeModel(HAIKU, "high", 32_000).open("the prompt", [_TOOL]).send("the case")
 
-    assert client.requests[0]["max_tokens"] == 64_000
-    assert ClaudeModel(HAIKU, "high", 64_000).settings == "effort=high,max_tokens=64000"
-    assert ClaudeModel(HAIKU, "medium").settings == "effort=medium"
-    assert ClaudeModel(HAIKU, "low", DEFAULT_MAX_TOKENS).settings == "effort=low"
+    assert client.requests[0]["max_tokens"] == 32_000
+    assert ClaudeModel(HAIKU, "high", 32_000).settings == "effort=high,max_tokens=32000"
+    assert ClaudeModel(HAIKU, "medium", 16_000).settings == "effort=medium"
+    assert ClaudeModel(HAIKU, "low", DEFAULT_MAX_TOKENS).settings == "effort=low,max_tokens=64000"
 
 
 def test_a_run_is_asked_with_haiku_at_high_effort_where_it_does_not_say(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The author's choice of 2026-12-20 (ADR 0075)."""
+    """The author's choice of 2026-12-20 (ADR 0075), with the longer reply of ADR 0101."""
     client = _Client([_response(SimpleNamespace(type="text", text="Looking."))])
     monkeypatch.setattr(anthropic, "Anthropic", lambda timeout, max_retries: client)
 
-    assert (DEFAULT_MODEL, DEFAULT_EFFORT, DEFAULT_MAX_TOKENS) == (HAIKU, "high", 16_000)
+    assert (DEFAULT_MODEL, DEFAULT_EFFORT, DEFAULT_MAX_TOKENS) == (HAIKU, "high", 64_000)
     assert EFFORTS == ("low", "medium", "high", "xhigh", "max")
     model = ClaudeModel(DEFAULT_MODEL)
     model.open("the prompt", [_TOOL]).send("the case")
@@ -252,8 +256,8 @@ def test_a_run_is_asked_with_haiku_at_high_effort_where_it_does_not_say(
     (request,) = client.requests
     assert request["model"] == "claude-haiku-5-5"
     assert request["output_config"] == {"effort": "high"}
-    assert request["max_tokens"] == 16_000
-    assert model.settings == "effort=high"
+    assert request["max_tokens"] == 64_000
+    assert model.settings == "effort=high,max_tokens=64000"
 
 
 def test_a_run_without_a_name_is_named_by_the_model_the_effort_and_a_cap_that_is_not_the_default(
@@ -263,10 +267,11 @@ def test_a_run_without_a_name_is_named_by_the_model_the_effort_and_a_cap_that_is
     an earlier run, such as `claude-haiku-5-5`, the run of 2026-12-17 at medium effort."""
     monkeypatch.setattr(anthropic, "Anthropic", lambda timeout, max_retries: _Client([]))
 
-    assert ClaudeModel(HAIKU).run_name == "claude-haiku-5-5-high"
-    assert ClaudeModel(HAIKU, "medium").run_name == "claude-haiku-5-5-medium"
+    assert ClaudeModel(HAIKU).run_name == "claude-haiku-5-5-high-64000"
+    assert ClaudeModel(HAIKU, "medium", 16_000).run_name == "claude-haiku-5-5-medium"
     assert ClaudeModel(OPUS, "xhigh", 32_000).run_name == "claude-opus-5-5-xhigh-32000"
-    assert ClaudeModel(HAIKU, "high", DEFAULT_MAX_TOKENS).run_name == "claude-haiku-5-5-high"
+    # The first default, under which the runs to 2026-12-23 were made, goes unnamed.
+    assert ClaudeModel(HAIKU, "high", 16_000).run_name == "claude-haiku-5-5-high"
 
 
 def test_a_request_may_be_silent_for_three_minutes_and_not_the_librarys_ten(

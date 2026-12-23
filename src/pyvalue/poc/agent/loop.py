@@ -11,6 +11,10 @@ reached. The bounds are code's, not the model's:
 A model that ends its turn without calling a tool is reminded once that an
 answer goes through the answer tool; a second time ends the case.
 
+The model cannot count its requests against a bound it was never told, so
+the caller may say what it is told as they run out (ADR 0101): the words go
+with the results of the tools it asked for last.
+
 The loop knows nothing about statements. What the tools do, and which tool
 ends a case, is the fixer's (``tools``, ``fixer``). Every turn is kept, so
 that a case can be read again afterwards.
@@ -120,6 +124,7 @@ def talk(
     max_turns: int,
     may_ask: Callable[[], bool],
     asked: Callable[[int, Reply], None],
+    running_out: Callable[[int], str | None] | None = None,
 ) -> Talk:
     """Hold one conversation until a tool ends it or a bound is reached.
 
@@ -132,6 +137,9 @@ def talk(
         may_ask: Asked before every request; False where the money is spent.
         asked: Told after every request its number, from 1, and the reply,
             so that the ledger has the request even if the next step fails.
+        running_out: Given how many requests are left, the one about to be
+            made included, it returns what the model is told about that, or
+            None for nothing. The words are added to the last result sent.
 
     Returns:
         The turns, and why the conversation ended.
@@ -144,6 +152,12 @@ def talk(
             return Talk(tuple(turns), Stopped.TURNS)
         if not may_ask():
             return Talk(tuple(turns), Stopped.MONEY)
+        notice = None if running_out is None else running_out(max_turns - len(turns))
+        if notice and not isinstance(sending, str):
+            # With the results of the tools, not as a turn of its own: the
+            # model reads it where it reads what it asked for.
+            *before, last = sending
+            sending = [*before, ToolResult(last.call, f"{last.text}\n\n{notice}", last.is_error)]
         reply = conversation.send(sending)
         turns.append(Turn(sending if isinstance(sending, str) else tuple(sending), reply))
         asked(len(turns), reply)

@@ -537,6 +537,41 @@ def test_a_page_amount_that_is_not_where_the_answer_says_is_refused(
     assert reason in trial.refusals[0]
 
 
+def test_a_balance_is_quoted_for_a_day_beside_the_balance_sheet(
+    unprinted: CompanyFilings, poc_mapping: PlainMapping
+) -> None:
+    """The last day of a year the report's income statement shows, and its balance sheet not.
+
+    A company's first yearly report prints such a balance among its selected
+    data of five years, or in its statement of equity (ADR 0097).
+    """
+    case = _case(unprinted, poc_mapping, Figure.GROSS_PROFIT)
+    last_day = date(2025, 12, 31)
+    debt = _from_page(
+        PrintedNumber(_OLD_PAGE, 7, "190", 1), figure=Figure.LONG_TERM_DEBT, period=(None, last_day)
+    )
+
+    trial = try_rows(unprinted, poc_mapping, (), case, [], proposed_amounts=[debt])
+
+    # Taken and loaded: nothing refuses the day, and the amount is there.
+    assert trial.after is not None
+    assert Change(Figure.LONG_TERM_DEBT, "fiscal year", last_day, None, 190 * _M) in trial.changes
+    assert not [reason for reason in trial.refusals if "no such day" in reason]
+
+    # A day that neither opens nor closes a period of the report is refused.
+    elsewhere = _from_page(
+        PrintedNumber(_OLD_PAGE, 7, "190", 1),
+        figure=Figure.LONG_TERM_DEBT,
+        period=(None, date(2023, 12, 31)),
+    )
+    refused = try_rows(unprinted, poc_mapping, (), case, [], proposed_amounts=[elsewhere])
+    assert refused.after is None
+    assert refused.refusals == (
+        f"long_term_debt of {_YEARLY} for 2023-12-31: the report's statements show no such day; "
+        "they show: 2024-12-31, 2025-12-31",
+    )
+
+
 def test_one_report_figure_and_period_has_one_page_amount(
     unprinted: CompanyFilings, poc_mapping: PlainMapping
 ) -> None:

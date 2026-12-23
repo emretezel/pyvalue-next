@@ -309,9 +309,18 @@ def figure_history(state: Checked, figure: Figure) -> str:
         out.append(f"{words} | - | cannot be formed | |")
     else:
         tags, filing = rests_on(state, newest.rows)
+        # Where the four quarters cannot be formed, the twelve months are a
+        # sum of three stretches (ADR 0095): the model is told, so that it
+        # looks at those and not for a quarter's row.
+        to_date = newest.rows == (loaded.twelve_months.get(figure),)
+        how = (
+            "the fiscal year plus this year to date less the year before's"
+            if to_date
+            else f"{len(newest.rows)} rows"
+        )
         out.append(
             f"{words} to {newest.rows[-1].last_day} | {millions(newest.value)} | "
-            f"{len(newest.rows)} rows | {tags} | {filing}"
+            f"{how} | {tags} | {filing}"
         )
     out.append("The newest rows:")
     for row in loaded.rows.get(figure, ())[-6:]:

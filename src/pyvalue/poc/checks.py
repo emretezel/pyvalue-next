@@ -18,7 +18,7 @@ Four kinds of problem say that a figure is wrong or cannot be read:
 - ``impossible``: an amount that cannot be true, such as a negative cost.
 - ``does_not_add_up``: the figures of a period contradict each other.
 
-Four kinds are doubts: the figure is there and may be right, and a reader
+Five kinds are doubts: the figure is there and may be right, and a reader
 has to look. They were added when runs on the trial's companies showed
 figures that were there, plausible and wrong:
 
@@ -45,6 +45,15 @@ figures that were there, plausible and wrong:
   too, and the parent's total holds without them. A row that reads the line
   ends the doubt, and so does "right as loaded"; a row that reads other tags
   and leaves the line out does not.
+
+- ``negative_quarter``: a quarter that the company's own years to date
+  make negative, of a figure that cannot be: the year is below its first
+  nine months. No such quarter is stored, and the screen reads no quarter
+  by itself, so the doubt is about the two amounts the quarter lies
+  between: two lines that are not the same line give it, and so does a
+  company that states a year's amount again on another basis. Until
+  ADR 0099 it was an amount that is ``impossible``, which no answer could
+  settle where both reports print what the tags say.
 
 A row of the agent settles a problem without an amount changing, where the
 row says so: "not printed" settles an absent figure, "right as loaded"
@@ -146,6 +155,7 @@ class ProblemKind(StrEnum):
     COMES_AND_GOES = "comes_and_goes"
     OFF_STATEMENT = "off_statement"
     LINE_LEFT_OUT = "line_left_out"
+    NEGATIVE_QUARTER = "negative_quarter"
 
 
 @dataclass(frozen=True, slots=True)
@@ -370,19 +380,28 @@ def _is_read(loaded: Loaded, first_day: date | None, last_day: date) -> bool:
     return trailing_from is not None and last_day >= trailing_from
 
 
-def _impossible(loaded: Loaded) -> list[Problem]:
-    """The amounts that cannot be true: stored ones, and the negative ones no row holds."""
+def _impossible(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
+    """The amounts that cannot be true, and the quarters two years to date make negative.
+
+    A negative amount a report states for a figure that cannot be negative,
+    and a stored amount that is absurd, are impossible. A quarter that is
+    negative as the difference of two years to date is a doubt, which "right
+    as loaded" settles: both amounts can be what the company printed
+    (ADR 0099).
+    """
     found: list[Problem] = []
     for negative in loaded.negatives:
-        detail = (
-            "a report states a negative amount"
-            if negative.stated
-            else "the difference of two years to date is negative"
-        )
+        if negative.stated:
+            kind, detail = ProblemKind.IMPOSSIBLE, "a report states a negative amount"
+        elif says(rows, negative.figure, negative.last_day, RowKind.AS_LOADED):
+            continue
+        else:
+            kind = ProblemKind.NEGATIVE_QUARTER
+            detail = "the difference of two years to date is negative"
         found.append(
             Problem(
                 negative.figure,
-                ProblemKind.IMPOSSIBLE,
+                kind,
                 negative.first_day,
                 negative.last_day,
                 negative.value,
@@ -390,8 +409,8 @@ def _impossible(loaded: Loaded) -> list[Problem]:
                 _is_read(loaded, negative.first_day, negative.last_day),
             )
         )
-    for figure, rows in loaded.rows.items():
-        for row in rows:
+    for figure, figure_rows in loaded.rows.items():
+        for row in figure_rows:
             if is_absurd(row.value) or is_impossible(figure, row.value):
                 detail = (
                     "too large to be a figure" if is_absurd(row.value) else "cannot be negative"
@@ -814,7 +833,7 @@ def check(
     found = [
         *_absent(loaded, rows),
         *_ebit_line_absent(loaded, rows),
-        *_impossible(loaded),
+        *_impossible(loaded, rows),
         *_does_not_add_up(loaded),
         *_far_off(loaded, rows),
         *_comes_and_goes(loaded, rows),

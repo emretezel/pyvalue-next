@@ -132,7 +132,10 @@ _PAGE_AMOUNT: Mapping[str, object] = {
         },
         "last_day": {
             "type": "string",
-            "description": "The last day of the period, or the day of the balance sheet.",
+            "description": (
+                "The last day of the period, or the day of the balance: a day of the report's "
+                "balance sheet, or one that opens or closes a period of its income statement."
+            ),
         },
         "scale": {
             "type": "string",
@@ -154,7 +157,8 @@ _PAGE_AMOUNT: Mapping[str, object] = {
                         "type": "string",
                         "description": (
                             "The number exactly as the line prints it, with its commas and "
-                            "its brackets, such as 35,782 or (41). No space, no currency sign."
+                            "its brackets, such as 35,782 or (41). No space, no currency sign. "
+                            "A dash, as the cell prints it, where the table prints none."
                         ),
                     },
                     "sign": {

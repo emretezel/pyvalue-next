@@ -18,7 +18,14 @@ import pytest
 
 from pyvalue.poc.agent.answers import ANSWERS_FOLDER, answer_file, load_answer, save_answer
 from pyvalue.poc.agent.conversation import Model, Reply, ToolCall, ToolResult, ToolSpec, Usage
-from pyvalue.poc.agent.fixer import Outcome, Verdict, fix
+from pyvalue.poc.agent.fixer import (
+    MAX_TURNS,
+    Outcome,
+    Verdict,
+    budget_words,
+    fix,
+    running_out,
+)
 from pyvalue.poc.agent.ledger import LEDGER_FILE, Ledger
 from pyvalue.poc.agent.model import OPUS, SONNET, cost
 from pyvalue.poc.agent.prompt import SYSTEM, brief
@@ -142,7 +149,8 @@ def test_a_model_that_looks_tries_and_answers_rightly_has_its_rows_kept(
     assert outcome.case == desk.case.key
     # The model was given the prompt, the five tools, and the case.
     assert model.opened == [(SYSTEM, SPECS)]
-    assert model.sent[0] == brief(desk)
+    # ... which ends by saying how many requests it may take (ADR 0101).
+    assert model.sent[0] == f"{brief(desk)}\n\n{budget_words(MAX_TURNS)}"
     # What it tried was judged as its answer is.
     tried = model.sent[2]
     assert isinstance(tried, tuple)
@@ -212,6 +220,31 @@ def test_a_model_that_never_answers_is_stopped_and_the_case_is_not_settled(
     assert outcome.reason == "no answer within the requests a case may take"
     assert outcome.turns == 3
     assert outcome.cost == 3 * cost(OPUS, _USAGE)
+
+
+def test_the_case_says_how_many_requests_it_may_take_and_when_they_run_out(
+    desk: Desk, ledger: Ledger, scripted: Callable[..., _Scripted]
+) -> None:
+    """Thirty-two where a run does not say, told at the start and again near the end (ADR 0101)."""
+    model = scripted(_in_turn(_asks("show_history", {"name": "capital_expenditure"})))
+
+    fix(desk, model, ledger, "trial", max_turns=6)
+
+    opening, *results = model.sent
+    assert isinstance(opening, str)
+    assert opening.endswith(budget_words(6))
+    assert "You may make 6 requests in this case" in opening
+    # What came with the results before the requests 2 to 6, which had 5 to 1 left.
+    told = [
+        each[-1].text.partition("\n\n")[2] if "\n\n" in each[-1].text else None
+        for each in results
+        if not isinstance(each, str)
+    ]
+    assert told == [running_out(left) for left in (5, 4, 3, 2, 1)]
+    assert told[0] is None
+    assert told[1] is not None and told[1].startswith("You have 4 requests left in this case.")
+    assert told[4] is not None and told[4].startswith("This is your last request in this case.")
+    assert MAX_TURNS == 32
 
 
 def test_rows_refused_once_and_never_answered_again_stay_refused(

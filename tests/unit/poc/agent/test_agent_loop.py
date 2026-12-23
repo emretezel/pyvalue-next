@@ -60,6 +60,7 @@ def _talk(
     *,
     max_turns: int = 12,
     may_ask: Callable[[], bool] = lambda: True,
+    running_out: Callable[[int], str | None] | None = None,
 ) -> tuple[_Model, list[int], Stopped, int]:
     """Hold a conversation with a scripted model; return what was sent, asked, and why it ended."""
     model = scripted(play)
@@ -71,6 +72,7 @@ def _talk(
         max_turns=max_turns,
         may_ask=may_ask,
         asked=lambda turn, reply: turns.append(turn),
+        running_out=running_out,
     )
     return model, turns, held.stopped, len(held.turns)
 
@@ -140,6 +142,28 @@ def test_a_case_stops_at_its_number_of_turns(scripted: Scripted) -> None:
 
     assert stopped is Stopped.TURNS
     assert (turns, held) == ([1, 2, 3], 3)
+
+
+def test_the_model_is_told_with_its_last_results_that_its_requests_run_out(
+    scripted: Scripted,
+) -> None:
+    """A model cannot count against a bound it was never told (ADR 0101)."""
+    model, _, stopped, held = _talk(
+        scripted,
+        lambda opening, turn, sent: _calls("look", "look"),
+        max_turns=4,
+        running_out=lambda left: f"{left} left" if left <= 2 else None,
+    )
+
+    assert (stopped, held) == (Stopped.TURNS, 4)
+    # Nothing with the opening words or while there are enough: then with the
+    # last of the results, where the model reads what it asked for.
+    assert model.sent == [
+        "the case",
+        (ToolResult("call-0", "looked at 0"), ToolResult("call-1", "looked at 1")),
+        (ToolResult("call-0", "looked at 0"), ToolResult("call-1", "looked at 1\n\n2 left")),
+        (ToolResult("call-0", "looked at 0"), ToolResult("call-1", "looked at 1\n\n1 left")),
+    ]
 
 
 def test_no_request_is_made_when_the_money_is_spent(scripted: Scripted) -> None:

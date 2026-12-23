@@ -24,7 +24,9 @@ An answer may also hold **page amounts**: figures the agent read from a
 report's page, where the tagged data gives none (``page_amounts``, ADR
 0070). Each is checked before anything is loaded:
 
-- The report is the company's, and its statements show the period.
+- The report is the company's, and its statements show the period: for a
+  balance, a day of its balance sheet, or a day that opens or closes a
+  period of its other statements (ADR 0097).
 - Each number stands in the line of the page the answer names, as quoted.
 - The page gives the number no tag. Where it does, the answer has to name
   the tag: tags first.
@@ -227,8 +229,11 @@ def page_refusals(
             reasons.append(f"{where}: a page amount is already given for it")
         taken.add(amount.place)
         on_a_day = amount.figure in BALANCE_SHEET_FIGURES
+        # A balance may be quoted for a day beside the balance sheet too:
+        # the report prints it in its statement of equity or of cash flows,
+        # or among its selected data of five years (ADR 0097).
         shown: list[tuple[date | None, date]] = (
-            [(None, day) for day in sorted(report.view.balance_days)]
+            [(None, day) for day in sorted({*report.view.balance_days, *report.days_beside})]
             if on_a_day
             else sorted(report.view.flow_periods)
         )

@@ -71,8 +71,8 @@ def test_a_number_is_read_as_a_page_prints_it(text: str, value: str) -> None:
     "text",
     [
         "",
-        "\u2014",
-        "-",
+        "--",
+        "\u2014\u2014",
         "40%",
         "1 000",
         "(41",
@@ -86,9 +86,44 @@ def test_a_number_is_read_as_a_page_prints_it(text: str, value: str) -> None:
     ],
 )
 def test_what_is_no_number_is_refused(text: str) -> None:
-    """A dash, a percentage, a bracket left open, digits a footnote joined with a comma."""
+    """Two dashes, a percentage, a bracket left open, digits a footnote joined with a comma."""
     with pytest.raises(PocError, match="is not a number as a page prints one"):
         printed_value(text)
+
+
+@pytest.mark.parametrize("dash", ["-", "\u2012", "\u2013", "\u2014", "\u2212"])
+def test_a_dash_by_itself_is_nothing(dash: str) -> None:
+    """What a table prints where an amount is none: Fox's borrowings of June 2017 (ADR 0097)."""
+    assert printed_value(dash) == 0
+
+
+@pytest.mark.parametrize(
+    ("line", "dash"),
+    [
+        ("Borrowings | 6,751 | - | - | - | -", "-"),
+        ("Borrowings | 6,751 | \u2014 | \u2014", "\u2014"),
+        ("Cash dividend per share | $0.23 | $- | $-", "-"),
+    ],
+)
+def test_a_dash_stands_in_a_line_where_it_is_a_cell_by_itself(line: str, dash: str) -> None:
+    """A cell of a table's row, with or without the currency sign before it."""
+    assert stands_in(line, dash) is None
+
+
+@pytest.mark.parametrize(
+    ("line", "dash"),
+    [
+        ("Long-term debt | 6,751 | 6,750", "-"),
+        ("Borrowings | 6,751 | 6,750", "-"),
+        ("Total debt was nil at the end of 2017 - see the note.", "-"),
+        ("Borrowings | 6,751 | -", "\u2014"),
+    ],
+)
+def test_a_hyphen_in_a_label_or_in_a_sentence_is_no_amount(line: str, dash: str) -> None:
+    """Only a cell that is the dash and nothing else is a statement of none."""
+    reason = stands_in(line, dash)
+
+    assert reason == f"'{dash}' is not a cell of this line by itself, as a table prints nothing"
 
 
 # --- A quote and the line it is quoted from ----------------------------------------------------
@@ -232,7 +267,7 @@ def test_a_balance_sheet_figure_is_for_a_day() -> None:
         (lambda: _amount(PrintedNumber("r.htm", 1, "5", 2)), "a sign"),
         (lambda: _amount(PrintedNumber("", 1, "5", 1)), "names a page"),
         (
-            lambda: _amount(PrintedNumber("r.htm", 1, "\u2014", 1)),
+            lambda: _amount(PrintedNumber("r.htm", 1, "n/a", 1)),
             "is not a number as a page prints",
         ),
         (
