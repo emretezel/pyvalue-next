@@ -21,7 +21,7 @@ from pyvalue.poc.accept import Change, try_rows, unknown_tags
 from pyvalue.poc.cases import Case, cases
 from pyvalue.poc.checks import ProblemKind
 from pyvalue.poc.filings import CompanyFilings, Report
-from pyvalue.poc.mapping import PlainMapping, Term
+from pyvalue.poc.mapping import PlainMapping, Reading, Term
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
 from pyvalue.poc.pages import Pages
@@ -535,6 +535,60 @@ def test_a_page_amount_that_is_not_where_the_answer_says_is_refused(
     assert trial.after is None
     assert len(trial.refusals) == 1
     assert reason in trial.refusals[0]
+
+
+def test_a_row_of_a_table_called_net_is_not_quoted_as_an_interest_line(
+    unprinted: CompanyFilings, poc_mapping: PlainMapping
+) -> None:
+    """Strategy's 2025: "Total interest expense, net" was quoted as its interest expense.
+
+    The old page prints a row "Other income (expense) - net" with a 12 in
+    it. Quoted as interest income it is refused, whatever else holds; as the
+    non-operating line, which is a net line by its meaning, it is not.
+    """
+    lines = Pages().lines(unprinted.reports[-1], _OLD_PAGE)
+    line = next(
+        number
+        for number, each in enumerate(lines, start=1)
+        if each.text.startswith("Other income (expense)")
+    )
+    case = _case(unprinted, poc_mapping, Figure.GROSS_PROFIT)
+
+    def refusals(figure: Figure) -> tuple[str, ...]:
+        quoted = _from_page(PrintedNumber(_OLD_PAGE, line, "12", 1), figure=figure)
+        return try_rows(unprinted, poc_mapping, (), case, [], proposed_amounts=[quoted]).refusals
+
+    (reason,) = refusals(Figure.INTEREST_INCOME)
+    assert "a net line is not interest_income" in reason
+    assert "it is net_interest_expense, and this figure is not printed" in reason
+    # Quoted as the non-operating line the number is taken: what is refused
+    # then is only that the answer does not mend the case it was given for.
+    assert not [each for each in refusals(Figure.NONOPERATING_INCOME) if "net line" in each]
+
+
+def test_a_row_that_reads_the_net_interest_tag_as_interest_expense_is_refused(
+    unprinted: CompanyFilings, poc_mapping: PlainMapping
+) -> None:
+    """Ferguson: "Interest expense, net" under the net tag, read with a minus as interest expense.
+
+    The plain mapping names the tag for net interest expense, so a row that
+    reads it alone for interest expense or interest income gives a net line
+    as one of its two sides. A row for the net figure itself is not refused
+    for it.
+    """
+    net = "us-gaap:InterestIncomeExpenseNet"
+    mapping = {**poc_mapping, Figure.NET_INTEREST_EXPENSE: (Reading((Term(net, -1),)),)}
+    case = _case(unprinted, mapping, Figure.GROSS_PROFIT)
+
+    def refusals(figure: Figure) -> list[str]:
+        row = AgentRow(figure, RowKind.READ_AS, (Term(net, -1),))
+        trial = try_rows(unprinted, mapping, (), case, [row])
+        return [each for each in trial.refusals if "net interest line" in each]
+
+    (reason,) = refusals(Figure.INTEREST_EXPENSE)
+    assert f"reads {net}, which is the company's net interest line" in reason
+    assert len(refusals(Figure.INTEREST_INCOME)) == 1
+    assert refusals(Figure.NET_INTEREST_EXPENSE) == []
 
 
 def test_a_balance_is_quoted_for_a_day_beside_the_balance_sheet(

@@ -30,13 +30,13 @@ from datetime import date
 from decimal import Decimal
 
 from pyvalue.poc.checks import Problem
-from pyvalue.poc.filings import CompanyFilings, Report
+from pyvalue.poc.filings import CompanyFilings, Report, label_of
 from pyvalue.poc.load import Loaded
 from pyvalue.poc.mapping import tag_key
 from pyvalue.poc.output import Checked, rests_on
 from pyvalue.poc.screen import TEN_YEARS
 from pyvalue.sources.sec import StatementKind
-from pyvalue.sources.xbrl import STANDARD_LABEL, Fact
+from pyvalue.sources.xbrl import Fact
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, Figure
 
 _MILLION: int = 1_000_000
@@ -81,20 +81,6 @@ def _period(start: date | None, end: date) -> str:
         return end.isoformat()
     months = round(((end - start).days + 1) / 30.44)
     return f"{months}m to {end.isoformat()}"
-
-
-def label_of(report: Report, tag: str, kind: str | None = None) -> str:
-    """Return the words a report prints for a tag: the label asked for, else the ordinary one.
-
-    Where the report has no label for the tag, the tag's own name stands in.
-    """
-    labels = report.printed.labels.get(tag, {})
-    return (
-        labels.get(kind or STANDARD_LABEL)
-        or labels.get(STANDARD_LABEL)
-        or labels.get("terseLabel")
-        or tag.partition(":")[2]
-    )
 
 
 def reports_list(filings: CompanyFilings) -> str:

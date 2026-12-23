@@ -65,6 +65,8 @@ def test_the_command_prints_its_counts_once(
         "Problems line_left_out: 0",
         "Problems negative_quarter: 0",
         "Problems small_cost: 0",
+        "Problems interest_without_debt: 0",
+        "Problems net_beside_gross: 0",
         "Problems in older quarters, counted and not asked: 0",
         "Cases for the agent: 0",
         "Gates that can be worked out: 0 of 0",

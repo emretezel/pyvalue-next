@@ -15,7 +15,9 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from pyvalue.poc.checks import (
+    BUILT_COST_HUNDREDTHS,
     FAR_FACTOR,
+    INTEREST_FLOOR,
     SMALL_COST_HUNDREDTHS,
     Problem,
     ProblemKind,
@@ -962,18 +964,48 @@ def test_a_line_the_total_holds_without_is_not_left_out(yearly: Yearly, problems
     assert problems([yearly(balance=whole, parts=nothing, sums=_OWN_SUM)]) == ()
 
 
-def test_a_sum_with_another_line_that_has_no_amount_cannot_be_judged(
+def test_a_line_of_the_sum_with_no_amount_at_all_is_nothing(
     yearly: Yearly, problems: Check
 ) -> None:
-    """What the total lacks cannot be worked out, so nothing is raised."""
+    """A report's sums name every line of every year: one it gives no amount is none (ADR 0104)."""
     sums = {_CURRENT_LIABILITIES: (_SHORT_DEBT, _PAPER, _PAYABLE)}
 
-    assert problems([yearly(parts=_BY_BUSINESS, sums=sums)]) == ()
-    # With the accounts payable stated, the sum is judged: 250 less 100 and 50.
+    assert _kinds(problems([yearly(parts=_BY_BUSINESS, sums=sums)])) == [
+        (Figure.SHORT_TERM_DEBT, ProblemKind.LINE_LEFT_OUT, _DAY)
+    ]
+    # With the accounts payable stated, the sum is judged with them: 250 less 100 and 50.
     stated = {_PAYABLE: 100, _CURRENT_LIABILITIES: 250}
     assert _kinds(problems([yearly(balance=stated, parts=_BY_BUSINESS, sums=sums)])) == [
         (Figure.SHORT_TERM_DEBT, ProblemKind.LINE_LEFT_OUT, _DAY)
     ]
+    # Stated and not accounted for by the total, the sum holds in no way.
+    assert problems([yearly(balance={_PAYABLE: 100}, parts=_BY_BUSINESS, sums=sums)]) == ()
+
+
+def test_another_line_of_the_sum_stated_only_by_a_breakdown_counts_with_its_parts(
+    yearly: Yearly, problems: Check
+) -> None:
+    """Two lines of one sum by business only: each is worked out with the other's parts.
+
+    The current liabilities are 250: the 50 that was read, the commercial
+    paper of 10 and 90, and accounts payable of 30 and 70, stated by
+    business only as well. Until ADR 0104 the sum said nothing, because the
+    payable had no amount for the company.
+    """
+    two: Parts = {
+        (None, _DAY): {
+            _PAPER: {_MACHINES: 10, _FINANCE: 90},
+            _PAYABLE: {_MACHINES: 30, _FINANCE: 70},
+        }
+    }
+    sums = {_CURRENT_LIABILITIES: (_SHORT_DEBT, _PAPER, _PAYABLE)}
+
+    found = problems([yearly(balance={_CURRENT_LIABILITIES: 250}, parts=two, sums=sums)])
+
+    assert _kinds(found) == [(Figure.SHORT_TERM_DEBT, ProblemKind.LINE_LEFT_OUT, _DAY)]
+    # The other line's parts do not make the sum hold where they are not what it lacks.
+    off = {(None, _DAY): {**two[(None, _DAY)], _PAYABLE: {_MACHINES: 30, _FINANCE: 60}}}
+    assert problems([yearly(balance={_CURRENT_LIABILITIES: 250}, parts=off, sums=sums)]) == ()
 
 
 def test_parts_that_do_not_make_up_what_the_total_lacks_are_not_left_out(
@@ -1115,6 +1147,356 @@ def test_a_row_that_leaves_the_line_out_does_not_end_the_doubt(
     found = problems([yearly(parts=_BY_BUSINESS, sums=_OWN_SUM)], [partial])
 
     assert _kinds(found) == [(Figure.SHORT_TERM_DEBT, ProblemKind.LINE_LEFT_OUT, _DAY)]
+
+
+def test_a_line_stated_for_the_company_with_less_than_its_parts_is_left_out_in_part(
+    yearly: Yearly, problems: Check
+) -> None:
+    """Duke Energy's cost of natural gas, in small: one tag for the company and for a part.
+
+    The short-term debt of 50 is stated for the company, and 100 more under
+    the same tag for the finance business. The balance sheet's sum, current
+    liabilities of 150, holds only with the two.
+    """
+    beside: Parts = {(None, _DAY): {_SHORT_DEBT: {_FINANCE: 100}}}
+    sums = {_CURRENT_LIABILITIES: (_SHORT_DEBT,)}
+
+    found = problems([yearly(parts=beside, sums=sums)])
+
+    assert _kinds(found) == [(Figure.SHORT_TERM_DEBT, ProblemKind.LINE_LEFT_OUT, _DAY)]
+    assert found[0].detail == (
+        f"reads {_SHORT_DEBT} as stated for the company, which is less than the line's parts "
+        "together: the balance sheet's own sum holds only with the parts"
+    )
+    # The same where the report gives both parts: 50 and 100 make the 150.
+    both: Parts = {(None, _DAY): {_SHORT_DEBT: {_MACHINES: 50, _FINANCE: 100}}}
+    assert _kinds(problems([yearly(parts=both, sums=sums)])) == [
+        (Figure.SHORT_TERM_DEBT, ProblemKind.LINE_LEFT_OUT, _DAY)
+    ]
+
+
+def test_a_line_whose_parts_make_up_the_amount_for_the_company_is_whole(
+    yearly: Yearly, problems: Check
+) -> None:
+    """An ordinary breakdown: the sum holds with the amount stated for the company."""
+    split: Parts = {(None, _DAY): {_SHORT_DEBT: {_MACHINES: 20, _FINANCE: 30}}}
+    sums = {_CURRENT_LIABILITIES: (_SHORT_DEBT,)}
+
+    assert problems([yearly(balance={_CURRENT_LIABILITIES: 50}, parts=split, sums=sums)]) == ()
+    # A subsidiary's line of a combined report is no part beside the parent's amount.
+    subsidiary: Parts = {(None, _DAY): {_SHORT_DEBT: {"dei:LegalEntityAxis=alph:SubMember": 100}}}
+    assert problems([yearly(parts=subsidiary, sums=sums)]) == ()
+
+
+def test_working_capital_leaves_out_two_lines_its_own_sum_adds_by_part(
+    poc_report: PocReport, problems: Check
+) -> None:
+    """Insulet's 2022: receivables and accrued liabilities for related and other parties only.
+
+    The cash-flow statement's sum is net income 56, depreciation 12, less
+    the inventories' increase of 5, less the receivables' of 10 and 20, plus
+    the accrued liabilities' of 30 and 10: 73. Working capital added was the
+    inventories alone, 5, where the statement says it released 5.
+    """
+    inventories = "us-gaap:IncreaseDecreaseInInventories"
+    receivable = "us-gaap:IncreaseDecreaseInAccountsReceivable"
+    accrued = "alph:IncreaseDecreaseInAccruedLiabilities"
+    related = "us-gaap:RelatedPartyTransactionsByRelatedPartyAxis=us-gaap:RelatedPartyMember"
+    others = "us-gaap:RelatedPartyTransactionsByRelatedPartyAxis=us-gaap:NonrelatedPartyMember"
+    flows = {tag: amounts[3] for tag, amounts in _FLOWS.items() if tag != _WORKING_CAPITAL}
+    report = poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {
+            _YEAR: {**flows, _CASH_FLOW: 73, inventories: 5},
+            (None, _DAY): {tag: amounts[3] for tag, amounts in _BALANCE.items()},
+        },
+        parts={
+            _YEAR: {
+                receivable: {related: 10, others: 20},
+                accrued: {related: 30, others: 10},
+            }
+        },
+        sums={
+            _CASH_FLOW: (_NET, _DEPRECIATION, f"-{inventories}", f"-{receivable}", accrued),
+        },
+    )
+
+    found = problems([report])
+
+    assert _kinds(found) == [(Figure.WORKING_CAPITAL_ADDED, ProblemKind.LINE_LEFT_OUT, _DAY)]
+    assert found[0].amount == 5 * _M
+    # The company's own tag is named too: the report's sum adds it as a change.
+    assert found[0].detail.startswith(f"leaves out {accrued}, {receivable}, stated only for")
+    # A row that names every part ends it.
+    whole = AgentRow(
+        Figure.WORKING_CAPITAL_ADDED,
+        RowKind.READ_ALL,
+        (
+            Term(inventories, 1),
+            Term(receivable, 1, related),
+            Term(receivable, 1, others),
+            Term(accrued, -1, related),
+            Term(accrued, -1, others),
+        ),
+    )
+    assert problems([report], [whole]) == ()
+
+
+# --- a gross profit made from lines that are not the company's cost of sales (ADR 0105) ---------
+
+_UPKEEP: str = "alph:OperationAndMaintenance"
+_STAFF: str = "alph:SalariesAndBenefits"
+
+# Builds Alpha's yearly report of 2025 without a printed gross profit: its
+# cost line, what else its income statement prints, and each line's label.
+type Costs = Callable[..., Report]
+
+
+@pytest.fixture
+def costs(poc_report: PocReport) -> Costs:
+    """Return a function that builds the yearly report of 2025 with labelled cost lines."""
+
+    def build(cost: int, label: str, more: Mapping[str, tuple[int, str]] | None = None) -> Report:
+        flows = {tag: amounts[3] for tag, amounts in _FLOWS.items() if tag != _GROSS}
+        lines = {tag: amount for tag, (amount, _) in (more or {}).items()}
+        return poc_report(
+            "10-K",
+            date(2026, 2, 1),
+            {
+                _YEAR: {**flows, _COST: cost, **lines},
+                (None, _DAY): {tag: amounts[3] for tag, amounts in _BALANCE.items()},
+            },
+            labels={_COST: label, **{tag: words for tag, (_, words) in (more or {}).items()}},
+        )
+
+    return build
+
+
+def test_a_cost_the_company_calls_its_cost_of_sales_is_not_doubted_above_three_tenths(
+    costs: Costs, problems: Check
+) -> None:
+    """150 of the 320 Alpha spends, on a line called cost of sales: the company's own figure."""
+    assert problems([costs(150, "Cost of sales")]) == ()
+    assert problems([costs(150, "Total costs of revenues")]) == ()
+    assert problems([costs(150, "Cost of goods sold, excluding depreciation")]) == ()
+
+
+def test_a_cost_read_from_a_line_called_something_else_is_doubted_below_six_tenths(
+    costs: Costs, problems: Check
+) -> None:
+    """A coffee chain's product and distribution costs, without its stores' running costs."""
+    found = problems([costs(150, "Product and distribution costs")])
+
+    assert _kinds(found) == [(Figure.GROSS_PROFIT, ProblemKind.SMALL_COST, _DAY)]
+    assert found[0].detail == (
+        "made with a cost of 150000000, which is 46% of the operating costs of 320000000, read "
+        "from lines the company does not print as its cost of sales for the whole company"
+    )
+    # At the limit the lines read are the larger part of the costs, whatever they are called.
+    at_the_limit = 320 * BUILT_COST_HUNDREDTHS // 100
+    assert problems([costs(at_the_limit, "Product and distribution costs")]) == ()
+    assert problems([costs(at_the_limit - 1, "Product and distribution costs")]) != ()
+
+
+def test_a_cost_of_sales_read_for_a_part_of_the_company_is_doubted(
+    poc_report: PocReport, problems: Check
+) -> None:
+    """Berkshire Hathaway: the cost of sales of one business, against the revenue of all."""
+    flows = {tag: amounts[3] for tag, amounts in _FLOWS.items() if tag not in (_GROSS, _COST)}
+    report = poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {_YEAR: flows, (None, _DAY): {tag: amounts[3] for tag, amounts in _BALANCE.items()}},
+        parts={_YEAR: {_COST: {_MACHINES: 150}}},
+        labels={_COST: "Cost of sales and services"},
+    )
+    built = AgentRow(
+        Figure.GROSS_PROFIT, RowKind.READ_ALL, (Term(_REVENUE, 1), Term(_COST, -1, _MACHINES))
+    )
+
+    found = problems([report], [built])
+
+    assert _kinds(found) == [(Figure.GROSS_PROFIT, ProblemKind.SMALL_COST, _DAY)]
+    assert "does not print as its cost of sales for the whole company" in found[0].detail
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Other operation and maintenance",
+        "Operation, maintenance and other",
+        "Operating and maintenance",
+        "Maintenance and other operating expenses",
+        "Salaries, wages and benefits",
+        "Personnel costs",
+    ],
+)
+def test_a_line_of_costs_by_their_nature_left_out_is_doubted_whatever_the_cost(
+    costs: Costs, problems: Check, label: str
+) -> None:
+    """A utility's fuel beside its operation and maintenance: 240 of 320, and still in doubt."""
+    found = problems([costs(240, "Cost of sales", {_UPKEEP: (60, label)})])
+
+    assert _kinds(found) == [(Figure.GROSS_PROFIT, ProblemKind.SMALL_COST, _DAY)]
+    assert found[0].detail == (
+        "made with a cost of 240000000, which is 75% of the operating costs of 320000000, from "
+        f"a statement that lists costs by their nature: it prints the line '{label}', which the "
+        "figure leaves out"
+    )
+
+
+def test_a_line_of_pay_in_shares_or_of_costs_by_function_is_no_line_by_nature(
+    costs: Costs, problems: Check
+) -> None:
+    """A software company prints its share-based pay apart; that is not its staff by nature."""
+    assert problems([costs(240, "Cost of sales", {_STAFF: (30, "Stock-based compensation")})]) == ()
+    assert problems([costs(240, "Cost of sales", {_STAFF: (30, "Research and development")})]) == ()
+    # International Paper's line of property taxes names the payroll it leaves out.
+    taxes = {_STAFF: (30, "Taxes other than payroll and income taxes")}
+    assert problems([costs(240, "Cost of products sold", taxes)]) == ()
+
+
+def test_a_cost_that_reads_the_staff_line_leaves_nothing_out(costs: Costs, problems: Check) -> None:
+    """A restaurant chain's labor is part of its cost: the row reads it, and nothing is left out."""
+    report = costs(150, "Food and beverage", {_STAFF: (90, "Restaurant labor")})
+    with_labor = AgentRow(
+        Figure.COST_OF_REVENUE, RowKind.READ_ALL, (Term(_COST, 1), Term(_STAFF, 1))
+    )
+
+    assert _kinds(problems([report])) == [(Figure.GROSS_PROFIT, ProblemKind.SMALL_COST, _DAY)]
+    assert problems([report], [with_labor]) == ()
+
+
+def test_right_as_loaded_and_not_printed_settle_a_cost_by_nature(
+    costs: Costs, problems: Check
+) -> None:
+    """The agent read the statement: the figure stands, or the company has none."""
+    report = costs(240, "Fuel", {_UPKEEP: (60, "Operation and maintenance")})
+
+    assert problems([report], [AgentRow(Figure.GROSS_PROFIT, RowKind.AS_LOADED)]) == ()
+    assert problems([report], [AgentRow(Figure.GROSS_PROFIT, RowKind.NOT_PRINTED)]) == ()
+
+
+# --- debt answered "not printed" in a year with interest (ADR 0106) ----------------------------
+
+_NO_DEBT: Mapping[str, tuple[int, int, int, int] | None] = {_SHORT_DEBT: None, _LONG_DEBT: None}
+_NONE_IN_2023 = AgentRow(Figure.TOTAL_DEBT, RowKind.NOT_PRINTED, (), until=date(2023, 12, 31))
+
+
+def test_debt_answered_not_printed_in_a_year_with_interest_is_doubted(
+    years: Years, problems: Check
+) -> None:
+    """Bloom Energy's 2016: no balance sheet shows the day, and the company paid interest."""
+    reports = years([2023, 2024, 2025], {2023: _NO_DEBT})
+
+    found = problems(reports, [_NONE_IN_2023])
+
+    assert _kinds(found) == [
+        (Figure.TOTAL_DEBT, ProblemKind.INTEREST_WITHOUT_DEBT, date(2023, 12, 31))
+    ]
+    assert found[0].first_day is None
+    assert found[0].detail == (
+        "debt is answered not printed, which the screen reads as no debt, and the period that "
+        "ends on this day has interest of 8000000"
+    )
+
+
+def test_debt_answered_not_printed_without_interest_is_no_debt(
+    years: Years, problems: Check
+) -> None:
+    """A company that paid no interest, or a fee under the floor, had no borrowings."""
+    under = (INTEREST_FLOOR - 1) // _M
+    assert under == 0
+    without: Spoil = {2023: {**_NO_DEBT, _INTEREST: None}}
+
+    assert problems(years([2023, 2024, 2025], without), [_NONE_IN_2023]) == ()
+
+
+def test_right_as_loaded_for_the_debt_total_settles_interest_without_debt(
+    years: Years, problems: Check
+) -> None:
+    """The agent looked: the interest is on a lease, and the company had no borrowings."""
+    reports = years([2023, 2024, 2025], {2023: _NO_DEBT})
+    looked = AgentRow(
+        Figure.TOTAL_DEBT, RowKind.AS_LOADED, (), date(2023, 12, 31), date(2023, 12, 31)
+    )
+
+    assert problems(reports, [_NONE_IN_2023, looked]) == ()
+
+
+# --- a net interest figure beside a statement that prints interest gross (ADR 0107) ------------
+
+_NET_INTEREST: str = "us-gaap:InterestIncomeExpenseNet"
+_READ_NET = AgentRow(Figure.NET_INTEREST_EXPENSE, RowKind.READ_AS, (Term(_NET_INTEREST, 1),))
+
+
+def test_a_net_interest_figure_from_a_note_beside_gross_interest_is_doubted(
+    poc_year: PocYear, problems: Check
+) -> None:
+    """Rockwell Automation: the statement prints interest expense, a note the net figure."""
+    reports = poc_year(2025, _FLOWS, balance=_BALANCE, notes={_NET_INTEREST: (1, 3, 5, 7)})
+
+    found = problems(reports, [_READ_NET])
+
+    assert _kinds(found) == [(Figure.NET_INTEREST_EXPENSE, ProblemKind.NET_BESIDE_GROSS, _DAY)]
+    assert found[0].amount == 7 * _M
+    assert found[0].detail == (
+        f"read from {_NET_INTEREST}, which the income statement does not show, while it "
+        "prints interest expense gross, 8000000"
+    )
+    # Only the figure's absence ends it.
+    looked = AgentRow(Figure.NET_INTEREST_EXPENSE, RowKind.AS_LOADED)
+    assert _kinds(problems(reports, [_READ_NET, looked])) == _kinds(found)
+    none = AgentRow(Figure.NET_INTEREST_EXPENSE, RowKind.NOT_PRINTED)
+    assert problems(reports, [none]) == ()
+
+
+def test_a_net_interest_line_of_the_income_statement_is_the_companys_own(
+    poc_year: PocYear, problems: Check
+) -> None:
+    """A company that prints the net line on its statement has the figure."""
+    flows = {**_FLOWS, _NET_INTEREST: (1, 3, 5, 7)}
+
+    assert problems(poc_year(2025, flows, balance=_BALANCE), [_READ_NET]) == ()
+
+
+def test_each_interest_line_is_held_against_the_statement_of_its_own_report(
+    poc_year: PocYear, problems: Check
+) -> None:
+    """Fiserv: interest expense on the statement to 2022, and only the net line since.
+
+    In 2025 the statement prints the net line and a note the gross one. That
+    the statement of 2024 printed interest expense says nothing about 2025.
+    """
+    later = {tag: amounts for tag, amounts in _FLOWS.items() if tag != _INTEREST}
+    reports = [
+        *poc_year(2024, _FLOWS, balance=_BALANCE),
+        *poc_year(
+            2025,
+            {**later, _NET_INTEREST: (1, 3, 5, 7)},
+            balance=_BALANCE,
+            notes={_INTEREST: _FLOWS[_INTEREST]},
+        ),
+    ]
+    looked = AgentRow(Figure.INTEREST_EXPENSE, RowKind.AS_LOADED)
+
+    found = problems(reports, [_READ_NET, looked])
+
+    assert ProblemKind.NET_BESIDE_GROSS not in {problem.kind for problem in found}
+
+
+def test_a_net_interest_figure_is_not_doubted_where_gross_interest_is_in_a_note_too(
+    poc_year: PocYear, problems: Check
+) -> None:
+    """Neither is the statement's: which of the two is the interest figure is another doubt."""
+    flows = {tag: amounts for tag, amounts in _FLOWS.items() if tag != _INTEREST}
+    in_notes = {_INTEREST: _FLOWS[_INTEREST], _NET_INTEREST: (1, 3, 5, 7)}
+    looked = AgentRow(Figure.INTEREST_EXPENSE, RowKind.AS_LOADED)
+
+    found = problems(poc_year(2025, flows, balance=_BALANCE, notes=in_notes), [_READ_NET, looked])
+
+    assert ProblemKind.NET_BESIDE_GROSS not in {problem.kind for problem in found}
 
 
 # --- the list -----------------------------------------------------------------------------------

@@ -898,11 +898,10 @@ def test_the_system_prompt_says_how_a_small_cost_is_answered() -> None:
     transport lines are most of their cost. A blind reader built a cost for
     each of them.
     """
-    assert PROMPT_VERSION == "15"
     flat = SYSTEM.replace("\n", " ")
     # "Right as loaded" settles it, as every doubt.
     assert "line_left_out, negative_quarter, small_cost" in flat
-    assert "that cost is under 30% of everything the company spends to operate" in flat
+    assert "the cost is under 30% of everything the company spends to operate" in flat
     # A cost of revenue the company prints above costs by function is right, and is not added to.
     assert "Answer as_loaded for gross_profit, with no days" in flat
     assert "The company's own cost of revenue is not added to" in flat
@@ -915,6 +914,43 @@ def test_the_system_prompt_says_how_a_small_cost_is_answered() -> None:
     # One year under the limit is not ten years wrong.
     assert "do not answer not_printed for ten years because one is under the limit" in flat
     assert "makes the same cost line a smaller part of the costs for a year: as_loaded" in flat
+
+
+def test_the_system_prompt_says_what_the_wrong_figures_of_the_samples_needed() -> None:
+    """Version 17 (ADR 0104 to ADR 0107): the doubts added for figures no check had raised.
+
+    Version 16 was the pilot's. Its two answers on a debt of an oldest year
+    were "cannot tell", because the selected data prints only the long-term
+    part: version 17 says that a part of the borrowings is quoted. Version
+    18 follows the sample read against the pages: a line with all the
+    expenses of one business is left out, a cost read by parts adds up to
+    the printed line, a lease obligation is no borrowing, and a net tag is
+    not read as interest expense.
+    """
+    assert PROMPT_VERSION == "18"
+    flat = SYSTEM.replace("\n", " ")
+    # The three things that raise a small cost, and the answers they add.
+    assert "a line of costs by their nature, of the company's staff or of operation" in flat
+    assert "does not print as its cost of sales for the whole company" in flat
+    assert "A utility is read one way, whichever of its lines is the larger" in flat
+    assert "An insurer's losses, loss adjustment expenses and policy benefits" in flat
+    assert "add an as_loaded row for gross_profit with no days beside your rows" in flat
+    # A line with all the costs of a business mixes them, and is left out.
+    assert "A line with all the costs and expenses of a business" in flat
+    # Working capital: the lines the report's own sum adds by part.
+    assert 'a line marked "by part" is named in the row for each of its parts' in flat
+    # Debt answered not printed in a year with interest.
+    assert "small_cost, interest_without_debt)" in flat
+    assert "Give a page amount for total_debt of that report for that day" in flat
+    assert "borrowings a little short or a little wide are far nearer the truth than none" in flat
+    # A net interest figure beside gross interest has one answer.
+    assert "only not_printed for net_interest_expense ends net_beside_gross" in flat
+    assert "Do not mend the sign of such a line" in flat
+    assert 'such as "Interest expense, net", is not quoted as interest_expense' in flat
+    assert "the tag of a net interest line is not named in a row of either" in flat
+    assert "holds all the operating expenses of one business of a group" in flat
+    assert "the parts add up to the amount the income statement prints on that line" in flat
+    assert "A lease financing or build-to-suit obligation is a lease and no borrowing" in flat
 
 
 def test_a_row_that_says_quarters_are_missing_is_read_with_its_days() -> None:

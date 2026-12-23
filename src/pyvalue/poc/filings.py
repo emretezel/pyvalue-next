@@ -18,8 +18,13 @@ from pathlib import Path
 
 from pyvalue.poc.companies import YEARLY_FORMS, Company
 from pyvalue.poc.mapping import breakdown_key, tag_key
-from pyvalue.sources.sec import PrintedReport, read_printed_report, saved_packages
-from pyvalue.sources.xbrl import Fact
+from pyvalue.sources.sec import (
+    PrintedReport,
+    StatementKind,
+    read_printed_report,
+    saved_packages,
+)
+from pyvalue.sources.xbrl import STANDARD_LABEL, Fact
 from pyvalue.statements.load.report_view import ReportView
 
 # The forms read: a US company's yearly and quarterly report, each with its
@@ -103,6 +108,40 @@ class CompanyFilings:
     company: Company
     reports: tuple[Report, ...]
     left_out: int
+
+
+def label_of(report: Report, tag: str, kind: str | None = None) -> str:
+    """Return the words a report prints for a tag: the label asked for, else the ordinary one.
+
+    Where the report has no label for the tag, the tag's own name stands in.
+    """
+    labels = report.printed.labels.get(tag, {})
+    return (
+        labels.get(kind or STANDARD_LABEL)
+        or labels.get(STANDARD_LABEL)
+        or labels.get("terseLabel")
+        or tag.partition(":")[2]
+    )
+
+
+def statement_labels(report: Report, kind: StatementKind) -> dict[str, str]:
+    """Return the words one statement of a report prints for each of its lines, by tag.
+
+    A line is printed with the label the statement asks for at its place,
+    which may differ from the tag's ordinary one: a company keeps the
+    vocabulary's own words for a tag and prints its own on the statement.
+    The check reads a label where only the company's words say what a line
+    is: whether it calls a line its cost of sales (ADR 0105). A tag the
+    statement shows twice is given by the place it stands first.
+    """
+    printed = report.printed
+    found: dict[str, str] = {}
+    for each in printed.report.statements:
+        if each.kind is not kind:
+            continue
+        for line in printed.outlines.get(each.section.role, ()):
+            found.setdefault(line.tag, label_of(report, line.tag, line.label))
+    return found
 
 
 def as_read(printed: PrintedReport, company: str, path: Path | None = None) -> Report:

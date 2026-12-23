@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "15"
+PROMPT_VERSION: str = "18"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071)
@@ -199,7 +199,10 @@ positive figure with the sign -. The period has to be one the report's statement
 the heads of their columns say. A report prints its newest periods only: a figure that no tag \
 gives in any year needs a page amount from the report of each year, and of the newest quarter \
 for the trailing twelve months. Give those the case asks about first. Where a table prints a \
-dash for an amount of none, quote the dash as the cell prints it: it is read as zero.
+dash for an amount of none, quote the dash as the cell prints it: it is read as zero. A line \
+the page calls net, such as "Interest expense, net", is not quoted as interest_expense or as \
+interest_income, and the tag of a net interest line is not named in a row of either: both \
+are refused. Where the company prints only the net figure, that is net_interest_expense.
 
 A balance of the oldest year
 A yearly report shows three years of income and cash flows and two balance sheets. So for a \
@@ -270,9 +273,10 @@ only when all of this holds:
 part, for that part.
 2. The problems of the case are gone. not_printed settles a figure that is absent; as_loaded \
 settles a doubt (off_statement, comes_and_goes, far_off, line_left_out, negative_quarter, \
-small_cost); \
+small_cost, interest_without_debt); \
 quarters_missing settles no_trailing_twelve_months and nothing else; none of them settles an \
-amount that is impossible or does not add up.
+amount that is impossible or does not add up, and only not_printed for net_interest_expense \
+ends net_beside_gross.
 3. No problem is new anywhere in the company.
 4. No amount of a fiscal year or of the newest period is lost, of any figure, unless a row of \
 your answer says not_printed for that figure and period. If taking a figure away also takes \
@@ -331,43 +335,73 @@ the lines that are wholly a cost of what is sold leave the larger part of it out
 a figure from them, and do not answer cannot_tell: answer not_printed for gross_profit for \
 every year and the newest period. That is a true answer, and the screen then reads the \
 company's operating margin in the gross margin's place. A home builder, a retailer or a \
-manufacturer prints its cost of sales, by business where it has several: read that with rows.
+manufacturer prints its cost of sales, by business where it has several: read that with rows, \
+and read the lines that are a cost of what is sold only. A line with all the costs and \
+expenses of a business, such as those of a builder's financial services, holds its selling \
+and its administration too and is left out, as a line that mixes costs is.
 - small_cost is the doubt that a gross profit counts too little as its cost. No line states \
-the gross profit: it is revenue less a cost, and that cost is under 30% of everything the \
-company spends to operate, so the gross margin stands far above the operating margin. Open the \
-income statement of a yearly report and read the lines between revenue and the operating \
-line. The statement says which answer is right.
+the gross profit: it is revenue less a cost. The problem says which of three things raised \
+it: the cost is under 30% of everything the company spends to operate; or the statement \
+prints a line of costs by their nature, of the company's staff or of operation and \
+maintenance, that the cost leaves out; or the cost is under 60% of what the company spends \
+and is read from lines the company does not print as its cost of sales for the whole company. \
+Open the income statement of a yearly report and read the lines between revenue and the \
+operating line. The statement says which answer is right.
   Where it prints a line the company itself calls its cost of revenue, cost of sales or cost \
 of goods sold, for all that it sells, and the lines below are costs by function, such as \
 research and development, selling and marketing, general and administrative, the figure is \
 right: a software company, a drug maker and a marketplace are like this. The company's own \
 cost of revenue is not added to, also where a line below it could be called a cost of the \
 service. Answer as_loaded for gross_profit, with no days, so that the row holds for every \
-period.
+period. Where the line called cost of revenue stands among lines of costs by their nature, \
+such as fees paid to those who make what is sold, infrastructure and personnel, it is one of \
+those lines, and the statement is read as one that lists costs by their nature, below.
   Where the line that was read is the cost of a part of what is sold, and the cost of the \
 rest stands on another line, add that line with rows: a health insurer's medical costs \
-beside its cost of products sold, a cost of equipment beside a cost of services.
+beside its cost of products sold, a cost of equipment beside a cost of services, the cost of \
+leasing beside the cost of sales. An insurer's losses, loss adjustment expenses and policy \
+benefits are the cost of the premiums it earns, also in a group that sells goods beside \
+them; its underwriting expenses are selling and administration. The running costs of the \
+stores or restaurants where the goods are sold, such as store operating expenses and \
+occupancy, are a cost of what is sold where they stand on a line of their own. A line that \
+holds all the operating expenses of one business of a group, such as a railroad's or a \
+utility's beside the cost of sales of the others, mixes that business's cost with its \
+administration and is left out, every such line alike. Where a cost of sales is read by \
+parts, the parts add up to the amount the income statement prints on that line: a part \
+named for exploration, depreciation or administration belongs to another line.
   Where it lists costs by their nature and prints no cost of sales, add up every line that \
 is wholly a cost of what is sold, and hold the sum against the lines left out that hold such \
 costs too: a line with the whole company's staff, a line that mixes operations with \
 administration. Depreciation on a line of its own, exploration and general and \
 administrative costs are not held against it: they are never part of the figure.
   Where the lines that are wholly such a cost are the larger part, the figure is their sum. \
-An oil and gas producer's production or lease operating costs, production taxes, gathering \
-and transportation, and purchased commodities are such lines, and only depreciation, \
-exploration and administration stand beside them. Mend the figure with rows where it reads \
-fewer of the lines, and answer as_loaded where it reads them all.
+An oil and gas producer's production or lease operating costs, production, severance and ad \
+valorem taxes, gathering and transportation, and purchased commodities are such lines, and \
+only depreciation, exploration and administration stand beside them. Mend the figure with \
+rows where it reads fewer of the lines, and answer as_loaded where it reads them all.
   Where the lines left out are the larger part, there is no gross profit: answer \
 not_printed for gross_profit for every year and the newest period, as said above. A \
 carrier's salaries line holds its drivers and its head office, and is larger than its \
 purchased transportation. That holds too where a report's tag for cost of sales stands on \
 one of the lines: the tag does not make purchased transportation a cost of sales.
+  A utility is read one way, whichever of its lines is the larger. An electric, gas or \
+water utility, a pipeline and a power producer list the fuel, the purchased power or the \
+gas they bought, under those names or as a cost of sales or of energy, and beside them a \
+line of operation and maintenance, which holds the running of the plants and the network \
+together with the administration. What it costs to deliver the energy cannot be told from \
+such lines: answer not_printed for gross_profit for every year and the newest period. The \
+screen then reads the operating margin of every utility, and none passes on the price of \
+its fuel.
   Where only some of the years are in doubt, the other years are not wrong for it: do not \
 answer not_printed for ten years because one is under the limit. Look at what else stands on \
 the operating lines in the years in doubt. A large charge of another kind, such as an \
 impairment or research bought in a takeover, makes the same cost line a smaller part of the \
 costs for a year: as_loaded. A year in which the figure is read from another line than in \
 the years beside it is mended with rows.
+  Where your rows give the right figure and try_rows shows the doubt still raised with \
+them, because the cost is still under a limit or a line of staff stays out rightly, add \
+an as_loaded row for gross_profit with no days beside your rows: it records that you have \
+read the statement, and the rows stand.
 - line_left_out is the doubt that a figure is a sum with a line missing. The statement's own \
 sum adds a line beside the lines the figure was read from, the plain list reads that line for \
 this figure, and the report states it only by a breakdown, for each business or product, so \
@@ -375,7 +409,34 @@ code could not count it. Look at the statement in the page. Where the line belon
 figure, answer with a read_all row that names the lines the figure is read from and that line \
 for each of its parts, and compare the sum with what the page prints for the company. A row \
 that reads the figure and leaves the line out is refused. Answer as_loaded only where the line \
-is not part of this company's figure.
+is not part of this company's figure. For working_capital_added the line is a change in an \
+operating asset or liability that the cash-flow statement's own sum adds: show_sum of the \
+total of operating cash flow shows every such line with its sign, and a line marked "by \
+part" is named in the row for each of its parts. Give a row for every period named, and \
+look at what try_rows gives against the sum.
+- interest_without_debt is the doubt that a debt answered not_printed is none. not_printed \
+for total_debt says the company has no borrowings, and the screen counts its debt as zero. A \
+company that paid interest in a year had borrowings in it. For a day no balance sheet shows, \
+look in the oldest yearly reports as said under "A balance of the oldest year": the selected \
+financial data prints the long-term debt of five years, often with its current part, and the \
+debt note and the discussion of liquidity give the borrowings at the end of each year. Give a \
+page amount for total_debt of that report for that day, made of every borrowing line the \
+table prints, the current part and the long-term part, each quoted: it stands in the place \
+of the earlier answer. Where the reports print only a part of the borrowings for that day, \
+such as the long-term part, or one line of long-term obligations that holds the debt with \
+its current maturities, quote that line: borrowings a little short or a little wide are far \
+nearer the truth than none, and cannot_tell leaves the debt at zero. Say in your reason what \
+the line leaves out or holds beside the debt. Answer as_loaded for total_debt, for that day \
+alone, only where the reports show that the company had no borrowings on the day and its \
+interest is on something else, such as a tax or a lease. A lease financing or build-to-suit \
+obligation is a lease and no borrowing, also where the company counts it as indebtedness.
+- net_beside_gross is the doubt that a net interest figure is not the income statement's. \
+Where the income statement prints interest expense gross, that line is the interest figure \
+and net_interest_expense has no amount, also where a note, a segment table or the \
+discussion prints a line called interest expense, net. Answer not_printed for \
+net_interest_expense for the periods named, and for ebit in the same answer where try_rows \
+says that it goes with it. Do not mend the sign of such a line, and do not work a net figure \
+out from a note's interest income. Only the absence of the figure ends this doubt.
 
 The figures and what each means
 {_MEANINGS_TEXT}

@@ -18,7 +18,7 @@ Four kinds of problem say that a figure is wrong or cannot be read:
 - ``impossible``: an amount that cannot be true, such as a negative cost.
 - ``does_not_add_up``: the figures of a period contradict each other.
 
-Six kinds are doubts: the figure is there and may be right, and a reader
+Seven kinds are doubts: the figure is there and may be right, and a reader
 has to look. They were added when runs on the trial's companies showed
 figures that were there, plausible and wrong:
 
@@ -44,7 +44,11 @@ figures that were there, plausible and wrong:
   parent and its subsidiaries the list of sums names a subsidiary's lines
   too, and the parent's total holds without them. A row that reads the line
   ends the doubt, and so does "right as loaded"; a row that reads other tags
-  and leaves the line out does not.
+  and leaves the line out does not. Since ADR 0104 the sum is worked out
+  also where another of its lines is stated only by a breakdown, as
+  Insulet's receivables and accrued liabilities both are, and a line that
+  was read is left out in part where its amount for the company is one of
+  its parts, as Duke Energy's fuel beside its cost of natural gas.
 
 - ``negative_quarter``: a quarter that the company's own years to date
   make negative, of a figure that cannot be: the year is below its first
@@ -64,6 +68,21 @@ figures that were there, plausible and wrong:
   revenue it prints. Only reading the statement tells the two apart. The
   margin is too high where the figure is wrong, and a gate asks for a high
   margin, so this is the doubt that keeps a wrong company off the shortlist.
+  It is raised too, whatever the cost's size, where the statement prints a
+  line of the company's staff or of operation and maintenance that the cost
+  leaves out, and under 60 hundredths where the cost is not read from lines
+  the company calls its cost of sales for the whole company (ADR 0105).
+- ``interest_without_debt``: the debt total is answered "not printed",
+  which the screen reads as no debt (ADR 0079), on a day that ends a period
+  with interest: the company had borrowings, and the answer says only that
+  no balance sheet shows the day (ADR 0106).
+
+One kind is a figure that its meaning rules out, which no row settles as
+right:
+
+- ``net_beside_gross``: net interest expense read from a note, a segment
+  table or a page, in a period whose income statement prints interest
+  expense gross. Only "not printed" for the net figure ends it (ADR 0107).
 
 A row of the agent settles a problem without an amount changing, where the
 row says so: "not printed" settles an absent figure, "right as loaded"
@@ -82,17 +101,19 @@ an answer key.
 Author: Emre Tezel
 """
 
+import re
 from collections.abc import Callable, Collection, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 from functools import partial
 
-from pyvalue.poc.filings import CompanyFilings, Report
+from pyvalue.poc.filings import CompanyFilings, Report, statement_labels
 from pyvalue.poc.load import Amount, Loaded, Source
 from pyvalue.poc.mapping import PlainMapping, tag_key
 from pyvalue.poc.overrides import AgentRow, RowKind, says
 from pyvalue.poc.screen import TEN_YEARS, Need, needs, read_trailing, years_read
+from pyvalue.poc.working_capital import own_sum_reading
 from pyvalue.sources.sec import StatementKind
 from pyvalue.sources.xbrl import Fact
 from pyvalue.statements.checks import (
@@ -157,6 +178,57 @@ _STATEMENT_WORDS: dict[StatementKind, str] = {
 # the agent tells the two apart on the statement.
 SMALL_COST_HUNDREDTHS: int = 30
 
+# A gross profit made from lines the company does not print as its cost of
+# sales is doubted up to this many hundredths (ADR 0105): a cost read for a
+# part of the company, or from lines called something else. Berkshire
+# Hathaway's cost of sales without its insurance losses is 52 hundredths of
+# what it spends to operate, a coffee chain's product costs without its
+# stores' running costs 36, a utility's fuel and purchased power 34 to 57.
+# Above it the lines read are the larger part of the costs whatever they are
+# called, and reading the statement would rarely take the figure away.
+BUILT_COST_HUNDREDTHS: int = 60
+
+# The words by which a company calls a line its cost of sales. A line called
+# so is the company's own statement of what its sales cost; a line called
+# "Fuel" or "Purchased transportation" is one cost among those it lists.
+_COST_OF_SALES_LABEL: re.Pattern[str] = re.compile(
+    r"\bcosts? of (?:net |total )?(?:sales|revenues?|goods|products?|services?|merchandise)\b",
+    re.IGNORECASE,
+)
+
+# The words of a line that holds costs by their nature, of the whole company:
+# its staff, or the operation and maintenance of its plants and network. A
+# statement that prints such a line lists its costs by what was bought and
+# not by what it was bought for, so a gross profit read from its other lines
+# leaves out the people and the upkeep that make what is sold: a utility's
+# fuel beside its operation and maintenance, a carrier's purchased
+# transportation beside its salaries (ADR 0103, ADR 0105).
+_BY_NATURE_LABEL: re.Pattern[str] = re.compile(
+    r"\b(?:salaries|wages|compensation|personnel|payroll|labor)\b"
+    r"|\boperati(?:ons?|ng),? (?:and|&) maintenance\b"
+    r"|\boperation, maintenance\b"
+    r"|\bmaintenance (?:and|&) (?:other )?operati(?:ons?|ng)\b"
+    r"|^(?:other )?operations?$|^maintenance$",
+    re.IGNORECASE,
+)
+# Two lines that hold one of those words and are no such line. Pay in shares:
+# a company that prints its costs by function shows it apart now and then.
+# And "Taxes other than payroll and income taxes", International Paper's line
+# of property taxes, which names the payroll to say what it leaves out.
+_NOT_BY_NATURE: re.Pattern[str] = re.compile(
+    r"\b(?:stock|share|equity)[- ]based\b|\btaxes other than\b", re.IGNORECASE
+)
+
+# The least interest of a period that says a company had borrowings in it
+# (``_interest_without_debt``). Below it the line is a fee on a credit line
+# nobody drew, or the interest on a lease: a quarter of the companies the
+# check found on every US company paid under a million.
+INTEREST_FLOOR: int = 1_000_000
+
+# The breakdown by which a combined report of a parent and its subsidiaries
+# gives a subsidiary's own lines.
+_LEGAL_ENTITY: str = "dei:LegalEntityAxis"
+
 # How far pretax income less income tax may be from net income and still
 # hold: a two-hundredth of pretax income. The amounts are rounded, and small
 # lines stand between the two profits.
@@ -176,6 +248,8 @@ class ProblemKind(StrEnum):
     LINE_LEFT_OUT = "line_left_out"
     NEGATIVE_QUARTER = "negative_quarter"
     SMALL_COST = "small_cost"
+    INTEREST_WITHOUT_DEBT = "interest_without_debt"
+    NET_BESIDE_GROSS = "net_beside_gross"
 
 
 @dataclass(frozen=True, slots=True)
@@ -645,16 +719,110 @@ def _is_one_line(loaded: Loaded, amount: Amount) -> bool:
     return all(len({_line(loaded.sources[fact]) for fact in row.facts}) == 1 for row in amount.rows)
 
 
-def _small_cost(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
-    """The gross profits made with a small part of the company's operating costs (ADR 0103).
+def _cost_sources(loaded: Loaded, revenue: Amount, gross: Amount) -> list[Source]:
+    """The lines a gross profit takes away from revenue: what it rests on beside the revenue's.
+
+    A gross profit worked out from revenue and cost of revenue rests on the
+    lines of both, and one a row of the agent builds on the lines the row
+    names. What is not a line of the revenue figure is its cost.
+    """
+    of_revenue = {_line(loaded.sources[fact]) for row in revenue.rows for fact in row.facts}
+    return [
+        source
+        for row in gross.rows
+        for source in (loaded.sources[fact] for fact in row.facts)
+        if _line(source) not in of_revenue
+    ]
+
+
+def _by_nature_left_out(
+    filings: CompanyFilings, cost: Sequence[Source], labels: dict[int, dict[str, str]]
+) -> str | None:
+    """Return the label of a line of costs by their nature that a cost leaves out; None if none.
+
+    Looked for in each report the cost rests on, among the lines its income
+    statement prints, for the periods the cost was read for: a line of the
+    company's staff, or of operation and maintenance (``_BY_NATURE_LABEL``),
+    with an amount for the company or for parts of it, that is not one of
+    the cost's own lines.
+
+    Args:
+        filings: The company's reports.
+        cost: What the cost rests on.
+        labels: The labels of the income statements read so far, by the
+            report's place: filled as reports are looked at.
+    """
+    read: dict[tuple[int, date | None, date], set[str]] = {}
+    for source in cost:
+        if source.fact is not None:
+            place = (source.report, source.fact.start, source.fact.end)
+            read.setdefault(place, set()).add(tag_key(source.fact.tag))
+    for (rank, first_day, last_day), counted in sorted(
+        read.items(), key=lambda each: (each[0][0], each[0][2])
+    ):
+        report = filings.reports[rank]
+        if rank not in labels:
+            labels[rank] = statement_labels(report, StatementKind.INCOME)
+        for tag, label in labels[rank].items():
+            key = tag_key(tag)
+            if key in counted or not _BY_NATURE_LABEL.search(label):
+                continue
+            if _NOT_BY_NATURE.search(label):
+                continue
+            stated = (key, first_day, last_day)
+            if stated in report.facts or stated in report.only_by_part:
+                return label
+    return None
+
+
+def _is_own_cost_of_sales(
+    filings: CompanyFilings, cost: Sequence[Source], labels: dict[int, dict[str, str]]
+) -> bool:
+    """Say whether a cost is read from lines the company prints as its cost of sales.
+
+    Each line is then stated for the company as a whole, stands on the
+    income statement of its report, and is called a cost of sales, of
+    revenue, of goods, of products or of services there. A number quoted
+    from a page, a line of a note and a line read for a part of the company
+    are not such lines: only reading the statement says what they are.
+    """
+    if not cost:
+        return False
+    for source in cost:
+        if source.fact is None or source.fact.breakdown is not None:
+            return False
+        if source.report not in labels:
+            labels[source.report] = statement_labels(
+                filings.reports[source.report], StatementKind.INCOME
+            )
+        label = labels[source.report].get(source.fact.tag)
+        if label is None or not _COST_OF_SALES_LABEL.search(label):
+            return False
+    return True
+
+
+def _small_cost(filings: CompanyFilings, loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
+    """The gross profits that may count too little as their cost (ADR 0103, ADR 0105).
 
     Judged for every period the gross-margin gates read: the ten newest
     fiscal years, and the trailing twelve months where the newest report is
     a quarterly one. Operating profit is the input the gates read in gross
     profit's place (ADR 0083): the operating line, or EBIT.
 
-    A gross profit the company prints is its own, and is not doubted. "Right
-    as loaded" settles the doubt for the periods the row holds for.
+    A gross profit the company prints is its own, and is not doubted. One
+    that is made from revenue and a cost is doubted in three cases:
+
+    - the cost is under 30 hundredths of the operating costs, whatever it is
+      read from (ADR 0103);
+    - the income statement prints a line of costs by their nature, of the
+      company's staff or of operation and maintenance, that the cost leaves
+      out, whatever the cost's size: a utility's fuel beside its operation
+      and maintenance (ADR 0105);
+    - the cost is under 60 hundredths of the operating costs and is not read
+      from lines the company prints as its cost of sales for the whole
+      company (ADR 0105).
+
+    "Right as loaded" settles the doubt for the periods the row holds for.
 
     Nothing is raised where the agent has answered "not printed" for gross
     profit in a period the gates read: they then read the operating margin
@@ -679,6 +847,8 @@ def _small_cost(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
     ):
         return []
     found: list[Problem] = []
+    # The labels of the income statements looked at, by the report's place.
+    labels: dict[int, dict[str, str]] = {}
     for first_day, last_day, amount_of in periods:
         revenue = amount_of(Figure.REVENUE)
         gross = amount_of(Figure.GROSS_PROFIT)
@@ -690,14 +860,35 @@ def _small_cost(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
             continue
         if len({revenue.currency, gross.currency, operating.currency}) != 1:
             continue
-        if _is_one_line(loaded, gross) or not is_small_cost(
-            revenue.value, gross.value, operating.value
-        ):
+        if _is_one_line(loaded, gross):
             continue
         if says(rows, Figure.GROSS_PROFIT, last_day, RowKind.AS_LOADED):
             continue
         cost = revenue.value - gross.value
         costs = revenue.value - operating.value
+        if revenue.value <= 0 or costs <= 0 or cost < 0:
+            continue
+        read_from = _cost_sources(loaded, revenue, gross)
+        share = (
+            f"a cost of {cost}, which is {cost * 100 // costs}% of the operating costs of {costs}"
+        )
+        left_out = _by_nature_left_out(filings, read_from, labels)
+        if is_small_cost(revenue.value, gross.value, operating.value):
+            detail = f"made with {share}: no line states the gross profit"
+        elif left_out is not None:
+            detail = (
+                f"made with {share}, from a statement that lists costs by their nature: it "
+                f"prints the line '{left_out}', which the figure leaves out"
+            )
+        elif cost * 100 < costs * BUILT_COST_HUNDREDTHS and not _is_own_cost_of_sales(
+            filings, read_from, labels
+        ):
+            detail = (
+                f"made with {share}, read from lines the company does not print as its cost "
+                "of sales for the whole company"
+            )
+        else:
+            continue
         found.append(
             Problem(
                 Figure.GROSS_PROFIT,
@@ -705,8 +896,125 @@ def _small_cost(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
                 first_day,
                 last_day,
                 gross.value,
-                f"made with a cost of {cost}, which is {cost * 100 // costs}% of the operating "
-                f"costs of {costs}: no line states the gross profit",
+                detail,
+                True,
+            )
+        )
+    return found
+
+
+def _interest_without_debt(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
+    """The days debt is answered "not printed" on, in a period that has interest (ADR 0106).
+
+    Debt answered "not printed" is no debt for the screen (ADR 0079): a
+    company without borrowings prints no debt line. A company that paid
+    interest in the year had borrowings, so the answer says only that no
+    balance sheet shows the day: Bloom Energy and Evergy had billions of
+    debt at the end of 2016, which their selected data of five years
+    prints. Judged for the ten newest fiscal years, by the interest of the
+    year that ends on the day, and for the newest balance sheet by the
+    interest of the newest twelve months.
+
+    An amount for the day ends it: a page amount stands where a row says
+    "not printed". So does "right as loaded" for the debt total, where the
+    interest is not on borrowings: on a tax, a lease or a customer's
+    deposit.
+    """
+    found: list[Problem] = []
+    periods: list[tuple[date, Callable[[Figure], Amount | None]]] = []
+    for year in loaded.closed[-TEN_YEARS:]:
+        assert year.last_day is not None
+        periods.append((year.last_day, partial(_in_year, loaded, year)))
+    newest = loaded.balance_day
+    if newest is not None and all(day != newest for day, _ in periods):
+        periods.append((newest, loaded.trailing))
+    for day, amount_of in periods:
+        if loaded.on_day(Figure.TOTAL_DEBT, day) is not None:
+            continue
+        if not says(rows, Figure.TOTAL_DEBT, day, RowKind.NOT_PRINTED):
+            continue
+        if says(rows, Figure.TOTAL_DEBT, day, RowKind.AS_LOADED):
+            continue
+        interest = amount_of(Figure.INTEREST_EXPENSE) or amount_of(Figure.NET_INTEREST_EXPENSE)
+        if interest is None or interest.value < INTEREST_FLOOR:
+            continue
+        found.append(
+            Problem(
+                Figure.TOTAL_DEBT,
+                ProblemKind.INTEREST_WITHOUT_DEBT,
+                None,
+                day,
+                None,
+                "debt is answered not printed, which the screen reads as no debt, and the "
+                f"period that ends on this day has interest of {interest.value}",
+                True,
+            )
+        )
+    return found
+
+
+def _net_beside_gross(filings: CompanyFilings, loaded: Loaded) -> list[Problem]:
+    """The net interest figures read from beside an income statement that prints interest gross.
+
+    Net interest expense is the figure of a company that prints only the net
+    line on its income statement. Where the statement prints interest
+    expense gross, that line is the interest figure, and a net figure made
+    from a note, a segment table or a line of the discussion is not the
+    statement's: Rockwell Automation's "Interest expense, net" of its
+    segment note, and Duke Energy's interest expense less an interest income
+    only a note gives (ADR 0107). Judged for the ten newest fiscal years and
+    the newest period: interest expense rests on lines the income statement
+    of its report shows, and the net figure of the same period rests on a
+    line the income statement of its report does not show, or on a number
+    of a page.
+
+    Each line is held against the statement of the report it is read from,
+    not of any report: Fiserv printed interest expense on its statement to
+    2022 and only "Interest expense, net" since, with the gross figure in a
+    note. A report whose income statement was not told apart says nothing.
+
+    Only the figure's absence ends it: "not printed" for net interest
+    expense in those periods. A row cannot settle it as right, because the
+    figure's meaning rules the amount out.
+    """
+
+    def on_its_statement(source: Source) -> bool | None:
+        # None where the report's income statement was not told apart.
+        lines = filings.reports[source.report].view.lines.get(StatementKind.INCOME)
+        if not lines:
+            return None
+        return source.fact is not None and source.fact.tag in lines
+
+    def sources(amount: Amount) -> list[Source]:
+        return [loaded.sources[fact] for row in amount.rows for fact in row.facts]
+
+    found: list[Problem] = []
+    periods: list[tuple[date | None, date, Callable[[Figure], Amount | None]]] = []
+    for year in loaded.closed[-TEN_YEARS:]:
+        assert year.last_day is not None
+        periods.append((year.first_day, year.last_day, partial(_in_year, loaded, year)))
+    newest = loaded.as_of
+    if newest is not None and all(last_day != newest for _, last_day, _ in periods):
+        periods.append((None, newest, loaded.trailing))
+    for first_day, last_day, amount_of in periods:
+        net = amount_of(Figure.NET_INTEREST_EXPENSE)
+        gross = amount_of(Figure.INTEREST_EXPENSE)
+        if net is None or gross is None or net.worked_out:
+            continue
+        if not all(on_its_statement(source) is True for source in sources(gross)):
+            continue
+        beside = [source.written for source in sources(net) if on_its_statement(source) is False]
+        if not beside:
+            continue
+        found.append(
+            Problem(
+                Figure.NET_INTEREST_EXPENSE,
+                ProblemKind.NET_BESIDE_GROSS,
+                first_day,
+                last_day,
+                net.value,
+                f"read from {', '.join(dict.fromkeys(beside))}, which the income statement "
+                f"does not show, while it prints interest expense gross, {gross.value}",
                 True,
             )
         )
@@ -792,43 +1100,15 @@ def _off_statement(
     return found
 
 
-def _sum_lacks(
-    report: Report,
-    figure: Figure,
-    tag: str,
-    read: Collection[str],
-    first_day: date | None,
-    last_day: date,
-) -> bool:
-    """Say whether a report's own sum holds only with a line it states by a breakdown (ADR 0073).
+def _parts_by_breakdown(
+    report: Report, tag: str, first_day: date | None, last_day: date
+) -> dict[str, list[Fact]]:
+    """The parts a report gives a line for a period, each breakdown by itself.
 
-    The sums are those of the figure's own statement that add the line and a
-    line that was read, with the same sign. Such a sum says what the line's
-    amount for the company has to be: the total less its other lines. The
-    line is left out where that is not nothing, and is what the line's parts
-    add up to on one breakdown.
-
-    A sum whose total, or another line, has no amount for the whole company
-    cannot be worked out, and says nothing. A sum that holds without the
-    line says that the parts are no line of this company: a subsidiary's own
-    line in a combined report, or parts of zero. Every amount is rounded, so
-    a sum holds within the rounding of its amounts, as the statements load
-    judges it (ADR 0058).
-
-    Args:
-        report: The report.
-        figure: The figure, whose statement the sums are of.
-        tag: The line, as the report writes it: stated for parts of the
-            company and not for the company.
-        read: The tags the figure's amount was read from in this report.
-        first_day: The first day of the period; None for a day.
-        last_day: The last day of the period, or the day.
+    A line split by business and again by region is the same money twice, so
+    each breakdown is a way of its own to add the line up. A part stated for
+    two breakdowns at once is a part of a part, and is not counted.
     """
-    view = report.view
-    currency = view.currency or ""
-    # The line's parts, each breakdown by itself: a line split by business
-    # and again by region is the same money twice. A part stated for two
-    # breakdowns at once is a part of a part, and is not counted.
     key = tag_key(tag)
     by_breakdown: dict[str, list[Fact]] = {}
     for (each, _, first, last), part in report.parts.items():
@@ -836,32 +1116,127 @@ def _sum_lacks(
             continue
         if part.breakdown is not None and "|" not in part.breakdown:
             by_breakdown.setdefault(part.breakdown.partition("=")[0], []).append(part)
+    return by_breakdown
+
+
+def _sum_lacks(
+    report: Report,
+    figure: Figure,
+    tag: str,
+    read: Collection[str],
+    first_day: date | None,
+    last_day: date,
+    *,
+    same_sign: bool = True,
+) -> bool:
+    """Say whether a report's own sum holds only with a line it states by a breakdown (ADR 0073).
+
+    The sums are those of the figure's own statement that add the line and a
+    line that was read. Such a sum says what the line's amount for the
+    company has to be: the total less its other lines. The line is left out
+    where that is not nothing, and is what the line's parts add up to on one
+    breakdown.
+
+    Another line of the sum may be stated only by a breakdown too: Insulet's
+    cash-flow statement gives its receivables and its accrued liabilities
+    each for related and for other parties. Such a line counts with what its
+    parts add up to, where it is split one way only, so the sum can be
+    worked out and says of each of the two that it is left out (ADR 0104).
+    One split two ways leaves the sum saying nothing, and a line given only
+    for a subsidiary of a combined report counts as nothing, as does a line
+    the report gives no amount at all for the period: a report's sums name
+    every line of every year.
+
+    The line may have an amount for the company and be short all the same:
+    Duke Energy's yearly reports to 2020 state its fuel and purchased power
+    for the company and its cost of natural gas for a part, both under one
+    tag, and the statement's total of expenses holds only with the two. Such
+    a line is left out in part where the sum does not hold with the amount
+    stated for the company, and holds with the line's parts on one
+    breakdown, alone or added to that amount (ADR 0104).
+
+    A sum whose total has no amount for the whole company cannot be worked
+    out, and says nothing. A sum that holds without the line says that the
+    parts are no line of this company: a subsidiary's own line in a combined
+    report, or parts of zero. Every amount is rounded, so a sum holds within
+    the rounding of its amounts, as the statements load judges it (ADR 0058).
+
+    Args:
+        report: The report.
+        figure: The figure, whose statement the sums are of.
+        tag: The line, as the report writes it: stated for parts of the
+            company, and for the company or not.
+        read: The tags the figure's amount was read from in this report.
+        first_day: The first day of the period; None for a day.
+        last_day: The last day of the period, or the day.
+        same_sign: Whether the sum has to add the line with the sign of a
+            line that was read, which says the two are of one kind: a debt
+            among debts. Not for working capital added, whose lines the
+            report's sum adds with either sign.
+    """
+    view = report.view
+    currency = view.currency or ""
+    by_breakdown = _parts_by_breakdown(report, tag, first_day, last_day)
     for section in view.sections.get(STATEMENT_OF[figure], ()):
         totals: dict[str, dict[str, int]] = {}
         for each_sum in section.sums:
             totals.setdefault(each_sum.total, {})[each_sum.part] = 1 if each_sum.weight > 0 else -1
         for total, signs in totals.items():
             sign = signs.get(tag)
-            if sign is None or not any(signs.get(other) == sign for other in read):
+            if sign is None:
+                continue
+            beside = [signs[other] for other in read if other in signs]
+            if not beside or (same_sign and sign not in beside):
                 continue
             stated = view.by_tag.get((total, first_day, last_day, currency))
-            others = [
-                (weight, view.by_tag.get((line, first_day, last_day, currency)))
-                for line, weight in signs.items()
-                if line != tag
-            ]
-            known = [(weight, fact) for weight, fact in others if fact is not None]
-            if stated is None or len(known) != len(others):
+            if stated is None:
+                continue
+            # What the report states of the line for the company: nothing,
+            # for a line it gives only by a breakdown.
+            whole = view.by_tag.get((tag, first_day, last_day, currency))
+            own = 0 if whole is None else whole.value
+            known: list[tuple[int, Fact]] = []
+            # The sum's other lines that the report states only by a
+            # breakdown count with their parts where there is one way to
+            # add them up; with two ways the sum says nothing.
+            two_ways = False
+            for line, weight in signs.items():
+                if line == tag:
+                    continue
+                fact = view.by_tag.get((line, first_day, last_day, currency))
+                if fact is not None:
+                    known.append((weight, fact))
+                    continue
+                ways = _parts_by_breakdown(report, line, first_day, last_day)
+                # A subsidiary's own line in a combined report is no line
+                # of this company: the parent's total holds without it.
+                ways.pop(_LEGAL_ENTITY, None)
+                if len(ways) > 1:
+                    two_ways = True
+                    break
+                known.extend((weight, part) for parts in ways.values() for part in parts)
+            if two_ways:
                 continue
             lacks = sign * (stated.value - sum(weight * fact.value for weight, fact in known))
-            coarsest = max([rounding(stated), *(rounding(fact) for _, fact in known)])
-            if abs(lacks) <= sum_tolerance(coarsest, len(known)):
+            counted = [stated, *(fact for _, fact in known)]
+            if whole is not None:
+                counted.append(whole)
+            coarsest = max(rounding(fact) for fact in counted)
+            if abs(lacks - own) <= sum_tolerance(coarsest, len(counted) - 1):
                 continue
-            for parts in by_breakdown.values():
+            for axis, parts in by_breakdown.items():
                 tolerance = sum_tolerance(
-                    max([coarsest, *(rounding(part) for part in parts)]), len(known) + len(parts)
+                    max([coarsest, *(rounding(part) for part in parts)]),
+                    len(counted) - 1 + len(parts),
                 )
-                if abs(lacks - sum(part.value for part in parts)) <= tolerance:
+                together = sum(part.value for part in parts)
+                if whole is None and abs(lacks - together) <= tolerance:
+                    return True
+                # A line stated for the company too is short where its
+                # parts, alone or beside that amount, are what the sum
+                # needs. A subsidiary's line is never such a part.
+                short_by = min(abs(lacks - together), abs(lacks - own - together))
+                if whole is not None and axis != _LEGAL_ENTITY and short_by <= tolerance:
                     return True
     return False
 
@@ -876,11 +1251,18 @@ def _line_left_out(
     out where all of this holds for its tag:
 
     - the plain mapping names the tag for the figure, in any of its ways;
+      for working capital added, the report's own sum of operating cash
+      flow adds it as a change in an operating asset or liability too, a
+      company's own tag included (ADR 0086, ADR 0104);
     - the amount was not read from it, in that report and for that period;
     - the report gives it an amount for a part of the company and none for
       the company as a whole;
     - a sum of the figure's own statement that adds it and a line that was
       read holds only with its parts added (``_sum_lacks``, ADR 0073).
+
+    A line that was read is left out in part where the report states it for
+    the company and for parts, and the sum holds only with the parts: the
+    amount for the company is then one part of the line (ADR 0104).
 
     The last is what tells a line of its own from a breakdown of a line that
     was read, and from a line of another company in the same report. A
@@ -892,7 +1274,33 @@ def _line_left_out(
     """
     found: list[Problem] = []
 
-    def left_out(figure: Figure, listed: frozenset[str], amount: Amount) -> list[str]:
+    def named(figure: Figure, report: Report, listed: frozenset[str]) -> frozenset[str]:
+        # The tags a line of the figure may have in this report.
+        if figure is not Figure.WORKING_CAPITAL_ADDED:
+            return listed
+        lines = report.view.lines.get(STATEMENT_OF[figure], frozenset())
+        own = own_sum_reading(report.view.signed, lines)
+        return listed if own is None else listed | {tag_key(term.tag) for term in own.terms}
+
+    # The lines each report states for parts of the company, by tag and
+    # period: filled as reports are looked at.
+    split: dict[int, set[tuple[str, date | None, date]]] = {}
+
+    def by_part(rank: int) -> set[tuple[str, date | None, date]]:
+        if rank not in split:
+            split[rank] = {
+                (key, first_day, last_day)
+                for key, _, first_day, last_day in filings.reports[rank].parts
+            }
+        return split[rank]
+
+    def left_out(
+        figure: Figure,
+        listed: frozenset[str],
+        first_day: date | None,
+        last_day: date,
+        amount: Amount,
+    ) -> tuple[list[str], list[str]]:
         # What the amount was read from, by report and by the period each
         # fact is stated for: a quarter made by subtraction rests on two
         # years to date, often of two reports.
@@ -903,28 +1311,58 @@ def _line_left_out(
                 if source.fact is not None:
                     place = (source.report, source.fact.start, source.fact.end)
                     read.setdefault(place, []).append(source.fact)
+        # A fiscal year made of quarters cut out of years to date is the
+        # yearly report's amount: the shorter periods take each other away,
+        # and what a quarterly report left out of one does not reach it.
+        of_the_year = {
+            place: facts for place, facts in read.items() if place[1:] == (first_day, last_day)
+        }
+        if first_day is not None and of_the_year:
+            read = of_the_year
         tags: dict[str, None] = {}
-        for (rank, first_day, last_day), facts in read.items():
+        short: dict[str, None] = {}
+        same_sign = figure is not Figure.WORKING_CAPITAL_ADDED
+        for (rank, start, end), facts in read.items():
             report = filings.reports[rank]
             counted = {fact.tag for fact in facts}
             # A line read for its parts, by a row of the agent, is not left out.
-            for key in sorted(listed - {tag_key(tag) for tag in counted}):
-                tag = report.only_by_part.get((key, first_day, last_day))
+            lines = named(figure, report, listed) - {tag_key(tag) for tag in counted}
+            for key in sorted(lines):
+                tag = report.only_by_part.get((key, start, end))
                 if tag is not None and _sum_lacks(
-                    report, figure, tag, counted, first_day, last_day
+                    report, figure, tag, counted, start, end, same_sign=same_sign
                 ):
                     tags[tag] = None
-        return list(tags)
+            # A line read for the company that the report states for parts
+            # too, of which no part was read.
+            parted = {fact.tag for fact in facts if fact.breakdown is not None}
+            for tag in sorted(counted - parted):
+                if (tag_key(tag), start, end) in by_part(rank) and _sum_lacks(
+                    report, figure, tag, counted, start, end, same_sign=same_sign
+                ):
+                    short[tag] = None
+        return list(tags), list(short)
 
     listed = {
         figure: frozenset(tag_key(term.tag) for reading in readings for term in reading.terms)
         for figure, readings in mapping.items()
     }
     for figure, first_day, last_day, amount in _stated_amounts(loaded):
-        tags = left_out(figure, listed.get(figure, frozenset()), amount)
-        if not tags or says(rows, figure, last_day, RowKind.AS_LOADED):
+        tags, short = left_out(figure, listed.get(figure, frozenset()), first_day, last_day, amount)
+        if not (tags or short) or says(rows, figure, last_day, RowKind.AS_LOADED):
             continue
         statement = _STATEMENT_WORDS[STATEMENT_OF[figure]]
+        whys: list[str] = []
+        if tags:
+            whys.append(
+                f"leaves out {', '.join(tags)}, stated only for parts of the company: the "
+                f"{statement}'s own sum holds with it and not without"
+            )
+        if short:
+            whys.append(
+                f"reads {', '.join(short)} as stated for the company, which is less than the "
+                f"line's parts together: the {statement}'s own sum holds only with the parts"
+            )
         found.append(
             Problem(
                 figure,
@@ -932,8 +1370,7 @@ def _line_left_out(
                 first_day,
                 last_day,
                 amount.value,
-                f"leaves out {', '.join(tags)}, stated only for parts of the company: the "
-                f"{statement}'s own sum holds with it and not without",
+                "; ".join(whys),
                 True,
             )
         )
@@ -968,7 +1405,9 @@ def check(
         *_does_not_add_up(loaded),
         *_far_off(loaded, rows),
         *_comes_and_goes(loaded, rows),
-        *_small_cost(loaded, rows),
+        *_small_cost(filings, loaded, rows),
+        *_interest_without_debt(loaded, rows),
+        *_net_beside_gross(filings, loaded),
         *_off_statement(filings, loaded, rows),
         *_line_left_out(filings, loaded, mapping, rows),
     ]

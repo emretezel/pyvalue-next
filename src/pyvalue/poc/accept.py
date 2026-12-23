@@ -43,6 +43,7 @@ a problem on the agent's word, and are listed for reading.
 Author: Emre Tezel
 """
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -59,7 +60,16 @@ from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, printed_value, s
 from pyvalue.poc.pages import PageError, Pages
 from pyvalue.poc.pipeline import checked
 from pyvalue.poc.screen import TEN_YEARS
+from pyvalue.sources.pages import CELL_SEPARATOR
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, Figure
+
+# The figures a net line of a page is not: each is one side of it (ADR 0107).
+_GROSS_INTEREST: frozenset[Figure] = frozenset({Figure.INTEREST_EXPENSE, Figure.INTEREST_INCOME})
+
+# A line a page calls net: "Interest expense, net", "Net interest expense".
+# "Net of" names what was taken off a gross line, such as interest net of the
+# amounts capitalised, which is still the interest charged to the period.
+_NET_LINE: re.Pattern[str] = re.compile(r"\bnet\b(?! of\b)", re.IGNORECASE)
 
 # What a period is called where an amount is compared.
 _YEAR: str = "fiscal year"
@@ -152,11 +162,15 @@ def _days(period: tuple[date | None, date]) -> str:
     return f"{last_day}" if first_day is None else f"{first_day} to {last_day}"
 
 
-def _quote_refusals(pages: Pages, report: Report, number: PrintedNumber) -> list[str]:
+def _quote_refusals(
+    pages: Pages, report: Report, number: PrintedNumber, figure: Figure
+) -> list[str]:
     """Say why a number an answer quotes from a page is not taken; nothing where it is.
 
     The number has to stand in the line named, and the page must give it no
-    tag: a number the page tags is read from the tagged data, by a row.
+    tag: a number the page tags is read from the tagged data, by a row. And
+    a row of a table that the page calls a net one is not quoted as interest
+    expense or as interest income: it is the two together (ADR 0107).
     """
     try:
         lines = pages.lines(report, number.page)
@@ -168,6 +182,16 @@ def _quote_refusals(pages: Pages, report: Report, number: PrintedNumber) -> list
     reason = stands_in(line.text, number.printed)
     if reason is not None:
         return [f"line {number.line} of {number.page}: {reason}"]
+    # Only a row of a table has a label: in a sentence of the discussion the
+    # words around a number say what it is, and "net" may be about another.
+    label, cells, _ = line.text.partition(CELL_SEPARATOR)
+    label = label.strip()
+    if cells and figure in _GROSS_INTEREST and _NET_LINE.search(label):
+        return [
+            f"line {number.line} of {number.page} reads '{label}': a net line is not "
+            f"{figure.value}. Where the company prints only the net figure, it is "
+            "net_interest_expense, and this figure is not printed"
+        ]
     size = abs(printed_value(number.printed))
     for tagged in line.tagged:
         try:
@@ -254,7 +278,8 @@ def page_refusals(
             )
         for number in amount.numbers:
             reasons.extend(
-                f"{where}: {reason}" for reason in _quote_refusals(pages, report, number)
+                f"{where}: {reason}"
+                for reason in _quote_refusals(pages, report, number, amount.figure)
             )
     # Two numbers of one page that is not there give the reason once.
     return tuple(dict.fromkeys(reasons))
@@ -308,16 +333,31 @@ def try_rows(
         for row in proposed
         if row.takes_a_tag_away
     )
+    # A gross interest line read from the tag of the net one (ADR 0107).
+    net_tags = {
+        tag_key(term.tag)
+        for reading in mapping.get(Figure.NET_INTEREST_EXPENSE, ())
+        for term in reading.terms
+    }
+    not_gross = tuple(
+        f"the row of {row.figure.value} reads {term.tag}, which is the company's net interest "
+        f"line: a net line is not {row.figure.value}. Where the company prints only the net "
+        "figure, it is net_interest_expense, and this figure is not printed"
+        for row in proposed
+        if row.figure in _GROSS_INTEREST and len(row.terms) == 1
+        for term in row.terms
+        if tag_key(term.tag) in net_tags
+    )
     not_quoted = (
         page_refusals(filings, mapping, rows, kept_amounts, proposed_amounts, pages or Pages())
         if proposed_amounts
         else ()
     )
-    if not_there or not_whole or not_quoted:
+    if not_there or not_whole or not_gross or not_quoted:
         # Refused before anything is loaded: a tag or a number that is not
-        # where the answer says it is, or a row that could give a part of
-        # its sum.
-        before_loading = (*not_there, *not_whole, *not_quoted)
+        # where the answer says it is, a row that could give a part of its
+        # sum, or a net line given as one of its two sides.
+        before_loading = (*not_there, *not_whole, *not_gross, *not_quoted)
         return Trial(False, before_loading, (), Difference((), (), was.problems), None)
 
     now = checked(filings, mapping, rows, (*kept_amounts, *proposed_amounts))
