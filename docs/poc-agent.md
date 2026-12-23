@@ -1154,6 +1154,102 @@ Lennar is in three rows, and Neurocrine and ResMed in two.
 
 **What stays open at the companies that are not young: 72 gates at 25 companies.** Reasons 3 to 11 of the table above, less Lennar's capital expenditure.
 
+## The 72 open gates of the companies that are not young: 2026-12-23
+
+The author asked what was still open on the 407 US companies, by cause, and then set a goal: "we need to fix all the issues 72 gates clear on non-young companies", with what to try in the goal's own words: reasonable assumptions, a line derived from other lines, a figure assumed zero, the prompt, the pages and notes, new tools, the limits of a conversation, fallbacks, the sign, and "if there are still open gates after all this, then report them for a human". ADR 0095 to ADR 0101 record what was decided for it. They were decided by Claude under that goal, without a question to the author, and the author has not read them.
+
+**The 72 gates at 25 companies, by cause, and what took each.** The causes are those of the table above, reasons 3 to 11. The first, "the agent ran out of its limits", was a symptom: read in the seven saved conversations, three of its cases were costs listed one by one, one a quarter the load had no row for, two a reply cut off, one an answer tried on the last request.
+
+| Cause | Companies | Gates | What took it | Requests |
+|---|---|---|---|---|
+| A quarter has no row of its own, so no four quarters: a half year stated again a rounding off (AutoZone, ResMed) | 2 | 10 | The twelve months from the years to date (ADR 0095) | None |
+| A newer report tags a quarter as the whole year (Comfort Systems) | 1 | 10 | The column is not read (ADR 0096); then the agent's answer on depreciation | One case |
+| A balance of the oldest year, printed beside the balance sheet (Bloom Energy, Evergy, Fox) | 3 | 15 | Read from the statement of equity by tag, and quoted from the selected data and the cash-flow statement, a dash as nothing (ADR 0097) | Eight cases |
+| A quarter comes out negative from the company's own years to date (Honeywell, Neurocrine, West Pharmaceutical, MongoDB) | 4 | 6 | The twelve months from the years to date, and the quarter as a doubt the agent settles (ADR 0095, ADR 0099) | Four cases |
+| Gross profit printed in some of the ten years only (Gallagher, Booking, Elevance, Alnylam) | 4 | 4 | The operating margin for every year of the gate (ADR 0100) | None |
+| Costs listed one by one, or by their nature (PulteGroup, Lennar, Charter, Liberty Formula One, Union Pacific) | 5 | 10 | More requests and the prompt (ADR 0101): rows for four, "not printed" for the railroad | Five cases |
+| Interest income where no operating line is printed (Eli Lilly, GE) | 2 | 11 | More requests and the prompt (ADR 0101) | Two cases |
+| The same tag positive in one report and negative in another (Disney, Constellation Brands) | 2 | 2 | Only the newest report's sign is a problem (ADR 0098), and a row for each year typed negative | Three cases |
+| A reply cut off at 16,000 tokens (Take-Two, Insulet) | 2 | 4 | A reply of up to 64,000 tokens (ADR 0101) | Two cases |
+
+**What was changed.**
+
+| Change | Record |
+|---|---|
+| The newest twelve months are also the newest fiscal year plus this year to date less the same stretch of the year before, where four quarters cannot be formed | ADR 0095 |
+| A quarterly report's amounts for a closed fiscal year are not read where they are the amounts it gives a shorter period that begins with the year | ADR 0096 |
+| A report states balances for the days beside its balance sheet too. The plain mapping reads the balance sheet's lines there, a row of the agent any tag, and a page amount may be for such a day. A dash quoted from a table's cell is zero | ADR 0097 |
+| A negative amount a report states is a problem only where that report is the newest that states the period | ADR 0098 |
+| A quarter that two years to date make negative is a doubt of its own kind, `negative_quarter`, which "right as loaded" settles | ADR 0099 |
+| Where gross profit is answered "not printed" for some of the periods a gate reads and is there for the others, the gate reads operating profit for all of them | ADR 0100 |
+| A case may take 32 requests and a reply 64,000 tokens. The model is told the number of requests, and again from four left. The prompt is version 13 | ADR 0101 |
+
+**The run `issue-2-a`.** The open cases of the 25 companies were asked again, starting from the rows of `issue-1-a`, at the defaults of ADR 0075 with the limits of ADR 0101. Six companies had no case left: the changes above settle them with no request.
+
+| | `issue-2-a` |
+|---|---|
+| Cases asked | 25, at 19 companies |
+| Kept | 25 |
+| Cannot tell, not settled, refused | 0 |
+| Rows kept | 66: 25 `read_all`, 22 `read_as`, 14 `as_loaded`, 4 `not_printed`, 1 `quarters_missing` |
+| Amounts read from pages | 15: seven of Lennar's cost of revenue, eight balances of an oldest year |
+| Requests of a case | 3 to 25, the median 8. Above sixteen: Constellation Brands' interest income 25, Eli Lilly's 23, Lennar's gross profit 22 |
+| Replies above 16,000 tokens | 2, both of Take-Two's working capital; the larger 22,015 |
+| Cost | USD 1.18; the dearest case 22 cents. The ledger stands at USD 28.44 of 60 |
+| Time | 9 minutes, eight companies side by side |
+
+**Every US company again, with no request.** The 407 companies were loaded and checked with the rows of `issue-2-a` and the rules above, by a one-off script as before (`data/poc/all-us-adr-0101/`). Every gate and every amount was held against the state before (`data/poc/all-us-adr-0092/`):
+
+| | Before | With ADR 0095 to 0101 and `issue-2-a` |
+|---|---|---|
+| Gates that can be worked out, of 5,291 | 4,847 | 4,960 |
+| Gates of the 367 companies that are not young, of 4,771 | 4,699 | 4,771 |
+| Companies with every gate | 342 | 367, every company that is not young |
+| Companies that are not young with an open gate | 25 | 0 |
+| Gates that were ready and are not | | 0 |
+| Gates of young companies that can now be worked out | | 41 more, at 20 companies |
+
+- **113 gates more, none lost.** The 72, and 41 at young companies whose oldest year's equity or cash is now read from beside the balance sheet (ADR 0097), with no request.
+- **73 amounts moved, at six companies, and each is explained.** Comfort Systems' year 2025 in eight figures, by the rule of ADR 0096, and its depreciation of seven years by the agent's row. The others by the agent's rows: GE's and Constellation Brands' interest income and the EBIT worked out from it, Take-Two's working capital in ten years and Insulet's in four, Disney's interest expense of six years, now positive.
+- **Three amounts went**: Constellation Brands' interest income of fiscal 2020 to 2022, answered "not printed". The load had read its income from unconsolidated investments there, a loss of 2,669 million in 2020.
+- **1,353 amounts are new.** 1,227 are balances on a day beside a balance sheet, at 396 companies; 97 of them are in the ten years the screen reads, at 36 companies. 126 are flows at 27 companies: the gross profit and cost of revenue of Charter, Lennar, PulteGroup and Liberty Formula One, and 41 twelve-month amounts, 25 of them formed from the years to date. Each of those 25 was looked at beside its fiscal year.
+- **Three errors of the first forms of the rules were found by this comparison, and mended before anything was kept.** A rule that read no fiscal year from any quarterly report moved Axon's revised year 2021 back to its first figures. A balance from beside a balance sheet took the place of one that was only worked out, at ten companies. And the narrowed rule of ADR 0096 then counted lines the quarter's column does not have, missed Comfort Systems, and let the new twelve-month sum make its revenue 5,273 million with every gate ready. The last one is why ADR 0095 has a section on what it costs.
+
+**What stays open: nothing at the companies that are not young.** 331 gates are open at the 40 young companies. 294 are their fewer than ten fiscal years. 37 are other things, which the agent was not asked about in this turn: a balance of the oldest year that only a page prints (22 gates at 14 companies), Ferguson's twelve months after it moved its fiscal year (5), the newest interest of four companies (4), and a line of the first year at four companies (6).
+
+**The sample read against the pages.** 40 readings at 22 of the 25 companies, by three blind readers given the figures' meanings and the saved pages, and not the loaded amounts (`docs/readings/poc-open-gates-40.csv`; about half a million tokens). They are the newest fiscal year of each figure the run changed, the eleven balances of an oldest year, and six twelve-month sums formed from the years to date.
+
+| | Readings | Agree |
+|---|---|---|
+| Amounts | 38 | 35 within 5%, each of them to the tenth of a million |
+| "Not printed" (Eli Lilly's interest income of 2025, Union Pacific's cost of sales) | 2 | 2 |
+| Balances of an oldest year (Bloom Energy, Evergy, Fox) | 11 of the 38 | 11 |
+| Twelve months from the years to date (AutoZone, ResMed, West, Neurocrine, MongoDB, Honeywell) | 6 of the 38 | 6 |
+
+The three amounts outside 5%:
+
+| Figure | Gates that read it | What it stands for | Loaded | The reader's | Does a gate turn on it |
+|---|---|---|---|---|---|
+| Insulet's working capital added of 2022 | 12 and 14, through owner earnings | The money tied up in receivables, inventory and payables in the year | 88.3 million | 2.5: the seven lines of the yearly report of 2022 | It may move gate 12's middle value of five years. **Wrong, and nothing raises it**: see below |
+| Lennar's cost of revenue of 2025 | 3 and 4, through gross profit | The cost of the homes and land sold | 28,121.5 million, with the whole expenses of its financial services, multifamily and other segments | 26,606.3: homes and land alone | No. The gross margin is 17.7% or 22.2%, below 35% either way |
+| Charter's cost of revenue of 2025 | 3 and 4 | The cost of the service sold | 15,526: programming and other costs of revenue | 20,691: with field and technology operations; the reader names 15,526 as the other reading, and 23,806 with customer operations | No. The gross margin is 71.7%, 62.2% or 56.5%, above 35% in every reading |
+
+- **Insulet's 2022 was not changed by the run, and the agent said so.** The newest yearly report that prints 2022 gives its receivables and its accrued liabilities only by related and other parties. The load reads what the report gives for the whole company and leaves both lines out. The agent mended 2021 and 2023 to 2025 with rows that name the parts, and wrote of 2022 that "a person should check it". The check of ADR 0072 raises a line left out where the report's own sum holds with it and not without; with two such lines in one sum it cannot tell, and raises nothing.
+- **Lennar's and Charter's are two readings of one meaning** (ADR 0078): which lines are wholly a cost of what is sold. For PulteGroup the agent left the financial services' expenses out; for Lennar it took them in.
+
+**For a person to look at.** No gate is open at a company that is not young. These are kept answers and rules that rest on a judgement:
+
+| What | Why a person |
+|---|---|
+| Insulet's working capital added of 2022 | Wrong by 86 million, as above |
+| Honeywell's twelve months of capital expenditure, 980 million | The year is with the aerospace business and the nine months without (ADR 0099). The fiscal year 2025 is 986 |
+| GE's interest income, read as "Other net interest and investment income" | The wider line, 946 million for 2025 where the note's interest on customer advances is 144. GE prints no operating line, so its EBIT is lower by the difference. The blind reader chose the same line. For 2016 three reports print 167, 167 and 263; the newest is read |
+| Eli Lilly's EBIT of 2025 | Its yearly report of 2025 prints no interest income. EBIT takes off the 153 million its quarterly reports printed for nine months, and nothing for the fourth quarter: about 0.2% of 26,473 |
+| Charter's gross margin before and after 2021 | The company re-cut its cost lines; the agent read "Regulatory, connectivity and produced content" to 2020 and "Other costs of revenue" since |
+| Liberty Formula One's gross profit of 2017 | Not asked about, and left as loaded: the revenue of the whole group less the cost of Formula 1 alone |
+| The debt of Bloom Energy and Evergy on the last day of 2016 | Answered "not printed" before ADR 0097, and so zero for the screen (ADR 0079). Each had debt, and its selected data prints it. Nothing asks again. No gate's verdict turns on that one year at either company |
+| Bloom Energy's total assets and equity of 2016 | Read from its first yearly report. The next one prints them as revised: 1,214.3 for 1,204.0, and a deficit of 1,966.1 for 1,959.9 |
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -1409,6 +1505,21 @@ Since 2026-12-23, what the work on the newest period adds (see "The newest perio
 | 30, new | **Two kept answers are not what their row means.** Strategy's interest of 2025 is quoted from a table headed "Interest expense, net". Lennar's capital expenditure is "not printed" for a quarter whose nine months are printed, because the quarter would be negative. To decide: whether a quote from a page has its label checked, and whether a quarter that comes out negative gets an answer of its own: it is the fourth reason, still open at four companies |
 | 31, new | **A net interest line can be worked out from its two parts by rule**, where one report prints the parts and another the net line: EMCOR, ResMed and Strategy would then have their twelve months in place of the fiscal year. Not built: the prompt now tells the agent how to say it in a row, and the fallback serves the gate. To decide: nothing at once |
 
+Since 2026-12-23, what the work on the 72 open gates adds (see "The 72 open gates of the companies that are not young" above). ADR 0095 to ADR 0101 were decided by Claude under the author's goal of that day, and the author can reverse each:
+
+| # | What changed |
+|---|---|
+| 12 | **Settled for what the reports print** (ADR 0097): a balance of the oldest year is read from beside the balance sheet. 41 gates of young companies can be worked out with no request, and the 15 of Bloom Energy, Evergy and Fox with the agent. 22 gates at 14 young companies still need a page, and the agent was not asked about young companies in this turn |
+| 24 | **The limits are raised** (ADR 0101): 32 requests and 64,000 tokens, and the model is told its requests. Three of 25 cases went above sixteen, and one had a reply above 16,000 tokens. All 25 were kept |
+| 26 | **Settled by ADR 0096**: the quarter's column tagged as the year is not read |
+| 30 | **Half settled by ADR 0099**: a quarter that comes out negative has an answer of its own. Lennar's capital expenditure keeps its "not printed" of the run `issue-1-a`. Strategy's quote from a table headed "net" is as before |
+| 32, new | **A year that contradicts its quarters no longer leaves the twelve months absent**: what ADR 0095 costs. For a figure that cannot be negative the quarter between them is asked about (ADR 0099). For a profit nothing is. To decide: whether a check holds a fiscal year against its own years to date |
+| 33, new | **A line left out is not raised where two lines of one sum are given only by parts.** Insulet's working capital added of 2022 is 88.3 million loaded and 2.5 in the page. To decide: whether the check of ADR 0073 counts the other such lines by their parts, and whether the case is then asked again |
+| 34, new | **"Not printed" for a debt on a day no balance sheet shows is zero for the screen** (ADR 0079): Bloom Energy and Evergy for 2016, where the selected data prints a debt. To decide: whether such answers are asked again now that a page can be quoted for the day, or whether zero needs the year to have no interest either |
+| 35, new | **A gross margin far above the operating margin, at a business that lists its costs by their nature.** Found by a look at every company's two margins, not by the sample: UnitedHealth 88% and 5%, Elevance 89% and 3%, FedEx 75% and 6%, XPO 78% and 10%. Their kept answers read a few cost lines, and gate 3 passes on them. A health insurer's benefit expense and a carrier's wages and purchased transport are left out. The prompt of ADR 0101 now answers "not printed" for costs by nature, so the screen would read their operating margin; these answers were kept before it. To decide: whether they are asked again. It is the one finding here that passes a gate wrongly |
+| 36, new | **Which lines are a cost of what is sold is read two ways.** The agent left PulteGroup's financial services out and took Lennar's in; a blind reader counted Charter's field operations where the agent did not. No gate turns on either. To decide: nothing at once |
+| 37, new | **The first sample at this size is of this turn's answers only**: 38 amounts, 35 within 5%. The run on every US company has still not been read against the pages (`docs/flywheel.md`, rule 1) |
+
 ## Where everything is
 
 | What | Where |
@@ -1436,3 +1547,6 @@ Since 2026-12-23, what the work on the newest period adds (see "The newest perio
 | The run of 2026-12-23 on the 407 US companies with sixteen agents side by side (ADR 0091) | `all-us` |
 | The run of 2026-12-23 on the open cases of seven companies, started from the rows of `all-us`, under prompt 12 (ADR 0092) | `issue-1-a`; its `rows.csv` and `page_amounts.csv` hold the rows of `all-us` and its own |
 | The check on the 407 with those rows and the rules of ADR 0092 to 0094, with no request (2026-12-23) | `data/poc/all-us-adr-0092/`, made by a one-off script |
+| The run of 2026-12-23 on the open cases of 19 of the 25 companies, started from the rows of `issue-1-a`, under prompt 13 and the limits of ADR 0101 | `issue-2-a`; its `rows.csv` and `page_amounts.csv` hold every row before it and its own, so they are the fullest set |
+| The check on the 407 with those rows and the rules of ADR 0095 to 0101, with no request (2026-12-23) | `data/poc/all-us-adr-0101/`, made by a one-off script |
+| The sample of that turn read in the pages | `docs/readings/poc-open-gates-40.csv` |
