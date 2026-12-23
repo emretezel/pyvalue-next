@@ -1046,6 +1046,114 @@ Carlyle's gross-margin steadiness can be worked out now: its gross profit is ans
 - **Comfort Systems: a report tags a quarter as a year.** Its 10-Q for the first quarter of 2026 gives the first quarter of 2025 a second time, tagged as the twelve months of 2025: revenue 1,831.3 million and operating profit 209.1, after a revenue of 7,027.4 in 2024. This was read in the filing's tagged file. The newer report wins, so fiscal 2025 holds the quarter. The agent saw it in five cases and wrote that no row can take the 10-K's amount over the 10-Q's: ten gates.
 - **The 16 cases not settled**: nine of the 14 that ended at 16 requests are interest income, and the two cut off at 16,000 tokens are the working capital of Take-Two and Insulet. The doubled limits are still in reserve (2026-12-22).
 
+## The newest period without its quarters: 2026-12-23
+
+The author asked what the 45 companies that are not young still have open after the run on every US company, from the most common reason to the least, and then set a goal for the first: 15 companies and 26 gates. ADR 0092, ADR 0093 and ADR 0094 record what was decided for it. They were decided by Claude under that goal, without a question to the author, and the author has not read them.
+
+**The 156 open gates of the 45, by reason.** The table of the run above, "By what the gate lacks", counts them by figure. By reason, read in the agent's own words for each unsolved case:
+
+| # | Reason | Companies | Gates |
+|---|---|---|---|
+| 1 | The newest twelve months cannot be formed: a line is missing, or only a net line is printed, in a report they need | 15 | 26 |
+| 2 | No operating line and no interest income line, both answered "not printed" (finding 25) | 8 | 56 |
+| 3 | The agent ran out of its limits: 16 requests, or a reply cut off | 7 | 26 |
+| 4 | A quarter comes out negative from the company's own years to date | 5 | 8 |
+| 5 | Gross profit printed in some of the ten years only | 4 | 4 |
+| 6 | A balance of the first year printed only in a later report's selected data (finding 12) | 3 | 15 |
+| 7 | No cost-of-sales line, and what counts as one is a judgement | 2 | 4 |
+| 8 | The same tag positive in one report and negative in another | 2 | 2 |
+| 9 | A newer report tags a quarter as the whole year (finding 26) | 1 | 10 |
+| 10 | Two candidate lines for interest income, neither a steady series | 1 | 3 |
+| 11 | The load does not form a quarter after a restatement | 1 | 2 |
+
+Lennar is in three rows, and Neurocrine and ResMed in two.
+
+**The first reason, company by company.** What each company's reports print was read in the tagged data and, for the lines in doubt, in the saved pages:
+
+| Company | Gate's input | What the reports print | Gates |
+|---|---|---|---|
+| MasTec | Operating profit | No operating line in the yearly reports, one since the quarterly reports of 2026; "Interest expense, net" and no interest income | 8 |
+| Blackstone | Depreciation and amortisation | Amortisation on the cash-flow statement in every report; depreciation in a note of the yearly report only | 3 |
+| Sempra | Gross profit | Its cost lines by product only, one of them under another name in the yearly report than in the quarterly ones | 2 |
+| Ares | Depreciation and amortisation | On the cash-flow statement of the yearly report; the quarterly one is one line for all adjustments | 2 |
+| Lennar | Interest expense | In a note of the yearly report; the quarterly reports print the interest incurred, part of which goes into inventory | 1 |
+| ResMed | Interest expense | One net line in the yearly report and two quarterly ones; expense and income apart in the September quarters | 1 |
+| Strategy | Interest expense | Apart in the quarterly reports; one net line in the yearly report | 1 |
+| GM | Interest expense | The total with its financing arm in a note of the yearly report; the automotive part alone in the quarterly ones | 1 |
+| Neurocrine | Interest expense | In the quarterly reports; no such line in the yearly report of 2025 | 1 |
+| EMCOR | Interest expense | Expense and income each in the yearly report; "Interest income, net" in the quarterly ones | 1 |
+| Palo Alto Networks | Interest expense | Zero for fiscal 2026, and no line in the first quarter after it | 1 |
+| Lululemon | Interest expense | No interest line in any year; borrowings of zero on the balance sheet | 1 |
+| Delta, United, Hilton | Working capital added | The changes line by line in the yearly report; one combined line, or none, in the quarterly ones | 3 |
+
+**What kept the gates open** was not a figure that nobody can know. The scorecard read the twelve months and nothing else, so a line printed once a year could never serve a gate. And the agent had no true answer for it: "not printed" takes away every amount of its periods, so in eight cases the agent answered "cannot tell", and with that gave up the rows it had found for the fiscal years.
+
+**The limits of a conversation were not the reason.** The 15 cases took 5 to 12 of the 16 requests a case may take, and none had a reply cut off at 16,000 tokens. Neither limit was raised.
+
+**What was changed.**
+
+| Change | Record |
+|---|---|
+| For the newest period a gate reads the twelve months, and the newest fiscal year where they cannot be formed, input by input; `scorecard.csv` says which, in a column `from_fiscal_year` | ADR 0092 |
+| A fifth kind of row, `quarters_missing`: the line is printed, and no report gives it for one of the four quarters. It settles that question alone, changes no amount, and names its last day | ADR 0092 |
+| The prompt, version 12, says how twelve months are made and what to try before that answer: one row for both tags, a row for each report's periods, the net line worked out from its two parts, a page amount. And that the fiscal years are mended in the same answer | ADR 0092 |
+| EBIT is pretax income plus interest expense where interest income is answered "not printed", and only where no net interest line gives EBIT | ADR 0093 |
+| Interest is zero for the screen where the debt total is zero, as where it is answered "not printed" | ADR 0094 |
+
+**The run `issue-1-a`.** Eight of the 15 companies needed no request: the rules above settle them with the rows of the run `all-us`. The open cases of the other seven were asked again, starting from those rows, at the defaults of ADR 0075:
+
+| | `issue-1-a` |
+|---|---|
+| Companies | Blackstone, GM, Lennar, Neurocrine, ResMed, Sempra, Strategy |
+| Cases asked | 11: the seven of the first reason, and four of other reasons at the same companies |
+| Kept | 8: the seven, and Lennar's capital expenditure |
+| Cannot tell | 2: Neurocrine's capital expenditure (reason 4), ResMed's gross profit (reason 11) |
+| Not settled | 1: Lennar's gross profit, at 16 requests (reason 7) |
+| Requests of a kept case | 5 to 10 |
+| Cost | USD 0.34; the ledger stands at USD 27.26 of 60 |
+| Time | 5 minutes |
+
+**The 26 gates can all be worked out.**
+
+| Company | Gates | How |
+|---|---|---|
+| MasTec | 8 | By rule: EBIT without an interest income it does not print (ADR 0093). 444.2 million for 2024, as its pretax income of 251.0 plus its interest of 193.3, each rounded here; 876.5 for the newest twelve months |
+| Blackstone | 3 | The agent reads the cash-flow statement's amortisation alone, which every report prints: the twelve months are formed. The note's depreciation, 98 million a year beside an operating profit of 8,216, is left out, as in the run `side-by-side-8` (finding 27) |
+| Sempra | 2 | The agent gave each stretch of years and each kind of report its own row, and code takes the nine months from the year: the twelve months are formed |
+| Ares | 2 | The fiscal year 2025, on its kept "not printed" for the periods since |
+| Lennar | 1 | The agent reads the note's total for ten years and says the quarters are missing: the fiscal year 2025 |
+| GM | 1 | The same: the note's total interest of 2021 to 2025, and the fiscal year 2025 for the newest period |
+| ResMed | 1 | Quarters missing: the net interest line of fiscal 2026 |
+| Neurocrine | 1 | Quarters missing; no interest in the fiscal year either, so the gate reads the non-operating line (ADR 0076) |
+| Strategy | 1 | The agent read fiscal 2025 from a page: the twelve months are formed. See the first caution below |
+| EMCOR, Palo Alto Networks | 2 | The fiscal year, on their kept "not printed" for the newest period |
+| Lululemon | 1 | By rule: no debt, no interest (ADR 0094) |
+| Delta, United, Hilton | 3 | The fiscal year 2025, on their kept "not printed" for the newest period |
+
+**Every US company again, with no request.** The 407 companies were loaded and checked with the rows of `all-us` and `issue-1-a` and the rules above, by a one-off script as before (`data/poc/all-us-adr-0092/`). Every gate and every amount was held against the run `all-us`:
+
+| | `all-us` | With ADR 0092 to 0094 and `issue-1-a` |
+|---|---|---|
+| Gates that can be worked out, of 5,291 | 4,763 | 4,847 |
+| Gates of the 367 companies that are not young, of 4,771 | 4,615 | 4,699 |
+| Companies with every gate | 322 | 342 |
+| Companies that are not young with an open gate | 45 | 25 |
+| Gates that were ready and are not | | 0 |
+| Gates that read an input from the fiscal year | | 16 at 12 companies |
+
+- **84 gates more, none lost.** 26 are the first reason's. 56 are the second reason's, all of it: seven companies by ADR 0093, and KLA by the fallback of ADR 0092, because its quarterly reports leave out the interest income its yearly notes print. Two are Lennar's, whose capital expenditure the agent settled in the same run.
+- **Two gates read another line than before.** The debt-service gates of Teva and Veeva read the non-operating line, on a kept "not printed" for the newest period's interest. They now read last year's interest line, which comes first (ADR 0092, decision 7).
+- **Every amount that moved is explained.** Of 136,020 amounts by fiscal year and for the newest period, 14 moved and one went, all at the seven companies of the run: Blackstone's depreciation and amortisation in 13 periods, Lennar's interest of 2016, and Lennar's capital expenditure of the newest twelve months. 204 are new: 42 at the seven, and 162 of EBIT at 25 other companies whose interest income is answered "not printed", PepsiCo, Netflix, Gilead and Kroger among them. Most of those print an operating line, and EBIT is the second reading of their operating profit.
+- **The first version of the EBIT rule was wrong, and this comparison found it.** It ran before the net interest line and moved five amounts of EBIT at three companies, Devon's of 2016 from 284 to 55 million. The rule now fills only what is otherwise absent, with a test.
+
+**Cautions.** None of the new answers was read against the pages by a second reader, and three deserve a look:
+
+- **Strategy's interest of fiscal 2025 is a net figure.** The agent quoted 64,968 thousand from a table headed "Interest expense, net", and said so. The fourth quarter then comes to 10.8 million where the quarters beside it print 15 to 19. No gate's verdict turns on it at a company with an operating loss of 19 billion.
+- **Lennar's capital expenditure is "not printed" for a quarter whose nine months are printed.** The nine months are lower than the six before them, so the quarter would be negative. The answer takes the nine months away and reads the fiscal year. It is the fourth reason, settled by the same means, and not what "not printed" is for.
+- **A gate can now mix two bases**: operating profit of the twelve months over last year's interest. The scorecard says where. Whether a metric then takes every input from the year is not decided (ADR 0092).
+
+**What stays open at the companies that are not young: 72 gates at 25 companies.** Reasons 3 to 11 of the table above, less Lennar's capital expenditure.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -1290,6 +1398,17 @@ Since 2026-12-23, what the run on every US company adds (see "The agent on every
 | 27, new | **The same case can end otherwise in a second run.** Three of the 36 companies' 131 cases did, with nothing changed, and Blackstone lost three gates by it: the model read depreciation and amortisation once as the cash-flow statement's line and once with a note's depreciation. To decide: nothing at once. It is a reason not to ask a kept answer again, and to diff every turn (`docs/flywheel.md`, rule 4) |
 | 28, new | **Three US companies of the universe have no yearly report at the SEC under their ticker's number**: Honeywell Aerospace, Space Exploration Technologies and Sysco. The first two have not filed one yet. Sysco has filed yearly reports for decades, so its ticker may lead to a new number, as ExxonMobil's did. To decide: whether Sysco gets a decision row like ExxonMobil's |
 
+Since 2026-12-23, what the work on the newest period adds (see "The newest period without its quarters" above). ADR 0092, ADR 0093 and ADR 0094 were decided by Claude under the author's goal of that day, and the author can reverse each:
+
+| # | What changed |
+|---|---|
+| 5 | **Three kinds of row rest on the model's word now**: "not printed", "right as loaded" and "quarters missing". The third changes no amount, and decides that a gate reads a year-old figure |
+| 24 | **The limits were not what kept the first reason's gates open**: its 15 cases took 5 to 12 of 16 requests, and no reply was cut off. They were not raised. They are still in reserve for the seven companies whose case ended at a limit |
+| 25 | **Settled by ADR 0093 and ADR 0092**: interest income answered "not printed" is none in EBIT, and KLA's gates read the fiscal year. The 56 gates can be worked out. It was the proposal of this finding, taken without the author's word |
+| 29, new | **A gate can mix two bases**: one input of the newest fiscal year beside others of the twelve months. The scorecard says where. To decide: whether a metric then takes every input from the year |
+| 30, new | **Two kept answers are not what their row means.** Strategy's interest of 2025 is quoted from a table headed "Interest expense, net". Lennar's capital expenditure is "not printed" for a quarter whose nine months are printed, because the quarter would be negative. To decide: whether a quote from a page has its label checked, and whether a quarter that comes out negative gets an answer of its own: it is the fourth reason, still open at four companies |
+| 31, new | **A net interest line can be worked out from its two parts by rule**, where one report prints the parts and another the net line: EMCOR, ResMed and Strategy would then have their twelve months in place of the fiscal year. Not built: the prompt now tells the agent how to say it in a row, and the fallback serves the gate. To decide: nothing at once |
+
 ## Where everything is
 
 | What | Where |
@@ -1315,3 +1434,5 @@ Since 2026-12-23, what the run on every US company adds (see "The agent on every
 | The run of 2026-12-22 on the 36 companies with eight agents side by side (ADR 0089) | `side-by-side-8` |
 | The plain check on the 407 with eight companies read under both SEC numbers (ADR 0090, 2026-12-23) | `data/poc/all-us-plain-adr-0090/` |
 | The run of 2026-12-23 on the 407 US companies with sixteen agents side by side (ADR 0091) | `all-us` |
+| The run of 2026-12-23 on the open cases of seven companies, started from the rows of `all-us`, under prompt 12 (ADR 0092) | `issue-1-a`; its `rows.csv` and `page_amounts.csv` hold the rows of `all-us` and its own |
+| The check on the 407 with those rows and the rules of ADR 0092 to 0094, with no request (2026-12-23) | `data/poc/all-us-adr-0092/`, made by a one-off script |
