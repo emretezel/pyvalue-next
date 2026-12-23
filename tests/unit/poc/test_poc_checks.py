@@ -11,13 +11,17 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from pyvalue.poc.checks import (
     FAR_FACTOR,
+    SMALL_COST_HUNDREDTHS,
     Problem,
     ProblemKind,
     check,
     is_far_off,
+    is_small_cost,
 )
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.load import load
@@ -650,6 +654,172 @@ def test_a_figure_printed_now_and_then_does_not_come_and_go(years: Years, proble
     spoil: Spoil = {2022: {_LONG_DEBT: None}, 2023: {_LONG_DEBT: None}}
 
     assert problems(years([2022, 2023, 2024, 2025], spoil)) == ()
+
+
+# --- a gross profit made with a small part of the costs (ADR 0103) ------------------------------
+
+# A carrier that lists its costs one by one. Revenue is 400 and the operating
+# line 80, so it spends 320 to operate; one line of 80, a quarter of that, was
+# read as its cost of revenue, and it prints no gross profit.
+_ONE_LINE_OF_MANY: Mapping[str, tuple[int, int, int, int] | None] = {
+    _COST: (20, 40, 60, 80),
+    _GROSS: None,
+}
+
+
+@pytest.mark.parametrize(
+    ("revenue", "gross", "operating", "expected"),
+    [
+        (100, 75, 6, True),  # A carrier: 25 of 94 spent, 27 hundredths.
+        (100, 80, 30, True),  # A software company: 20 of 70, raised as well.
+        (100, 79, 30, False),  # 21 of 70 is 30 hundredths: at the limit, not under it.
+        (100, 30, 5, False),  # A retailer: 70 of 95.
+        (100, 100, 10, True),  # No cost at all: a margin of 100%.
+        (100, 110, 10, False),  # A negative cost is another check's.
+        (100, 90, 120, False),  # Operating profit above revenue: nothing spent.
+        (0, 0, -50, False),  # No revenue.
+    ],
+)
+def test_a_cost_is_small_under_three_tenths_of_what_the_company_spends_to_operate(
+    revenue: int, gross: int, operating: int, expected: bool
+) -> None:
+    """The cost is revenue less gross profit; the operating costs, revenue less operating profit."""
+    assert is_small_cost(revenue * _M, gross * _M, operating * _M) is expected
+
+
+@given(
+    cost=st.integers(min_value=0, max_value=10**12),
+    other=st.integers(min_value=0, max_value=10**12),
+    profit=st.integers(min_value=-(10**12), max_value=10**12),
+    times=st.integers(min_value=1, max_value=1000),
+)
+def test_a_small_cost_is_told_by_its_share_alone(
+    cost: int, other: int, profit: int, times: int
+) -> None:
+    """Whatever the profit and the unit: the cost against all that is spent, and nothing else."""
+    revenue = cost + other + profit
+    gross = revenue - cost
+    operating = profit
+
+    small = is_small_cost(revenue, gross, operating)
+
+    spent = cost + other
+    assert small is (revenue > 0 and spent > 0 and cost * 100 < spent * SMALL_COST_HUNDREDTHS)
+    # A cost that is everything the company spends is never small.
+    if other == 0:
+        assert not small
+    # The same company in another unit is judged the same.
+    assert is_small_cost(revenue * times, gross * times, operating * times) is small
+
+
+def test_a_gross_profit_made_with_one_line_of_many_is_a_small_cost(
+    years: Years, problems: Check
+) -> None:
+    """FedEx: purchased transportation alone gave a margin of 75% beside an operating 6%."""
+    spoil: Spoil = dict.fromkeys((2023, 2024, 2025), _ONE_LINE_OF_MANY)
+
+    found = problems(years([2023, 2024, 2025], spoil))
+
+    assert _kinds(found) == [
+        (Figure.GROSS_PROFIT, ProblemKind.SMALL_COST, date(2023, 12, 31)),
+        (Figure.GROSS_PROFIT, ProblemKind.SMALL_COST, date(2024, 12, 31)),
+        (Figure.GROSS_PROFIT, ProblemKind.SMALL_COST, date(2025, 12, 31)),
+    ]
+    newest = found[-1]
+    assert (newest.first_day, newest.amount, newest.asked) == (date(2025, 1, 1), 320 * _M, True)
+    assert newest.detail == (
+        "made with a cost of 80000000, which is 25% of the operating costs of 320000000: "
+        "no line states the gross profit"
+    )
+
+
+def test_a_gross_profit_the_company_prints_is_not_doubted(years: Years, problems: Check) -> None:
+    """A software company that prints a gross profit of 320 on a revenue of 400: its own line."""
+    printed = {_COST: (20, 40, 60, 80), _GROSS: (80, 160, 240, 320)}
+
+    assert problems(years([2023, 2024, 2025], dict.fromkeys((2023, 2024, 2025), printed))) == ()
+
+
+def test_a_small_cost_only_in_one_year_is_raised_for_that_year(
+    years: Years, problems: Check
+) -> None:
+    """The years beside it have a cost of 240 of 320, and are not doubted."""
+    found = problems(years([2023, 2024, 2025], {2024: _ONE_LINE_OF_MANY}))
+
+    assert (Figure.GROSS_PROFIT, ProblemKind.SMALL_COST, date(2024, 12, 31)) in _kinds(found)
+    assert not [
+        problem
+        for problem in found
+        if problem.kind is ProblemKind.SMALL_COST and problem.last_day != date(2024, 12, 31)
+    ]
+
+
+def test_right_as_loaded_settles_a_small_cost_for_the_periods_the_row_holds_for(
+    years: Years, problems: Check
+) -> None:
+    """The agent read the statement: the line is the company's own cost of revenue."""
+    reports = years([2023, 2024, 2025], dict.fromkeys((2023, 2024, 2025), _ONE_LINE_OF_MANY))
+
+    assert problems(reports, [AgentRow(Figure.GROSS_PROFIT, RowKind.AS_LOADED)]) == ()
+    # A row for the newest year alone leaves the two years before it in doubt.
+    in_part = [AgentRow(Figure.GROSS_PROFIT, RowKind.AS_LOADED, (), date(2025, 1, 1))]
+    assert _kinds(problems(reports, in_part)) == [
+        (Figure.GROSS_PROFIT, ProblemKind.SMALL_COST, date(2023, 12, 31)),
+        (Figure.GROSS_PROFIT, ProblemKind.SMALL_COST, date(2024, 12, 31)),
+    ]
+
+
+def test_not_printed_for_a_year_ends_the_doubt_about_the_other_years(
+    years: Years, problems: Check
+) -> None:
+    """The gates then read the operating margin for every year (ADR 0100)."""
+    reports = years([2023, 2024, 2025], dict.fromkeys((2023, 2024, 2025), _ONE_LINE_OF_MANY))
+    answered = [AgentRow(Figure.GROSS_PROFIT, RowKind.NOT_PRINTED, (), date(2025, 1, 1))]
+
+    assert problems(reports, answered) == ()
+
+
+def test_a_gross_profit_a_row_builds_from_one_cost_line_is_doubted_like_a_worked_out_one(
+    years: Years, problems: Check
+) -> None:
+    """A row that subtracts one line of many makes the same figure, and the same doubt."""
+    reports = years([2023, 2024, 2025], dict.fromkeys((2023, 2024, 2025), _ONE_LINE_OF_MANY))
+    built = AgentRow(Figure.GROSS_PROFIT, RowKind.READ_ALL, (Term(_REVENUE, 1), Term(_COST, -1)))
+
+    assert _kinds(problems(reports, [built])) == [
+        (Figure.GROSS_PROFIT, ProblemKind.SMALL_COST, date(2023, 12, 31)),
+        (Figure.GROSS_PROFIT, ProblemKind.SMALL_COST, date(2024, 12, 31)),
+        (Figure.GROSS_PROFIT, ProblemKind.SMALL_COST, date(2025, 12, 31)),
+    ]
+
+
+def test_the_newest_twelve_months_are_judged_where_the_newest_report_is_a_quarterly_one(
+    years: Years, problems: Check, poc_report: PocReport
+) -> None:
+    """Gate 3 reads the twelve months: they are a period of their own after a first quarter."""
+    spoiled = {**_FLOWS, **_ONE_LINE_OF_MANY}
+    first_quarter = {tag: amounts[0] for tag, amounts in spoiled.items() if amounts is not None}
+    reports = [
+        *years([2023, 2024, 2025], dict.fromkeys((2023, 2024, 2025), _ONE_LINE_OF_MANY)),
+        poc_report(
+            "10-Q",
+            date(2026, 4, 1),
+            {
+                (date(2026, 1, 1), date(2026, 3, 31)): first_quarter,
+                (None, date(2026, 3, 31)): {tag: amounts[0] for tag, amounts in _BALANCE.items()},
+            },
+        ),
+    ]
+
+    found = problems(reports)
+
+    assert found[-1].key == (
+        Figure.GROSS_PROFIT,
+        ProblemKind.SMALL_COST,
+        None,
+        date(2026, 3, 31),
+    )
+    assert len(found) == 4
 
 
 # --- off statement ------------------------------------------------------------------------------

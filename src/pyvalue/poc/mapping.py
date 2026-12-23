@@ -49,6 +49,17 @@ statements load has none. Since 2026-12-22 the rows are the fallback: the
 load reads the figure first from the lines the report's own sum of
 operating cash flow adds, a company's own tags included (ADR 0086).
 
+Since 2026-12-23 cost of revenue has five ways that add a benefit expense to
+a cost-of-sales line (ADR 0102). A health insurer prints its medical costs
+on one line and the cost of the drugs its pharmacy sells on another, and
+both are wholly a cost of what it sells; the file read the second and
+stopped, which gave UnitedHealth a gross margin of 89%. Each way names one
+cost tag and the benefit tags that stand beside it in some report, and asks
+for every one of them. A way of benefit tags alone would add a note's total
+to the statement's own line, and one wide way would add a cost-of-sales
+total to its part. A benefit expense with no cost line beside it is left to
+the agent, as before.
+
 Still not in the file:
 
 - the two tags that state a debt total. A report states one in its debt

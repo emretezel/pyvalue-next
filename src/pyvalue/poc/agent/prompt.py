@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "13"
+PROMPT_VERSION: str = "15"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071)
@@ -269,7 +269,8 @@ only when all of this holds:
 1. Every tag has an amount in some report: for the company as a whole or, where you name a \
 part, for that part.
 2. The problems of the case are gone. not_printed settles a figure that is absent; as_loaded \
-settles a doubt (off_statement, comes_and_goes, far_off, line_left_out, negative_quarter); \
+settles a doubt (off_statement, comes_and_goes, far_off, line_left_out, negative_quarter, \
+small_cost); \
 quarters_missing settles no_trailing_twelve_months and nothing else; none of them settles an \
 amount that is impossible or does not add up.
 3. No problem is new anywhere in the company.
@@ -331,6 +332,42 @@ a figure from them, and do not answer cannot_tell: answer not_printed for gross_
 every year and the newest period. That is a true answer, and the screen then reads the \
 company's operating margin in the gross margin's place. A home builder, a retailer or a \
 manufacturer prints its cost of sales, by business where it has several: read that with rows.
+- small_cost is the doubt that a gross profit counts too little as its cost. No line states \
+the gross profit: it is revenue less a cost, and that cost is under 30% of everything the \
+company spends to operate, so the gross margin stands far above the operating margin. Open the \
+income statement of a yearly report and read the lines between revenue and the operating \
+line. The statement says which answer is right.
+  Where it prints a line the company itself calls its cost of revenue, cost of sales or cost \
+of goods sold, for all that it sells, and the lines below are costs by function, such as \
+research and development, selling and marketing, general and administrative, the figure is \
+right: a software company, a drug maker and a marketplace are like this. The company's own \
+cost of revenue is not added to, also where a line below it could be called a cost of the \
+service. Answer as_loaded for gross_profit, with no days, so that the row holds for every \
+period.
+  Where the line that was read is the cost of a part of what is sold, and the cost of the \
+rest stands on another line, add that line with rows: a health insurer's medical costs \
+beside its cost of products sold, a cost of equipment beside a cost of services.
+  Where it lists costs by their nature and prints no cost of sales, add up every line that \
+is wholly a cost of what is sold, and hold the sum against the lines left out that hold such \
+costs too: a line with the whole company's staff, a line that mixes operations with \
+administration. Depreciation on a line of its own, exploration and general and \
+administrative costs are not held against it: they are never part of the figure.
+  Where the lines that are wholly such a cost are the larger part, the figure is their sum. \
+An oil and gas producer's production or lease operating costs, production taxes, gathering \
+and transportation, and purchased commodities are such lines, and only depreciation, \
+exploration and administration stand beside them. Mend the figure with rows where it reads \
+fewer of the lines, and answer as_loaded where it reads them all.
+  Where the lines left out are the larger part, there is no gross profit: answer \
+not_printed for gross_profit for every year and the newest period, as said above. A \
+carrier's salaries line holds its drivers and its head office, and is larger than its \
+purchased transportation. That holds too where a report's tag for cost of sales stands on \
+one of the lines: the tag does not make purchased transportation a cost of sales.
+  Where only some of the years are in doubt, the other years are not wrong for it: do not \
+answer not_printed for ten years because one is under the limit. Look at what else stands on \
+the operating lines in the years in doubt. A large charge of another kind, such as an \
+impairment or research bought in a takeover, makes the same cost line a smaller part of the \
+costs for a year: as_loaded. A year in which the figure is read from another line than in \
+the years beside it is mended with rows.
 - line_left_out is the doubt that a figure is a sum with a line missing. The statement's own \
 sum adds a line beside the lines the figure was read from, the plain list reads that line for \
 this figure, and the report states it only by a breakdown, for each business or product, so \

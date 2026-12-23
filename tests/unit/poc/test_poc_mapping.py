@@ -266,3 +266,26 @@ def test_working_capital_added_leaves_out_what_its_meaning_leaves_out() -> None:
     }
     assert [tag for tag in tags if is_left_out(tag)] == []
     assert len(tags) == 133
+
+
+def test_cost_of_revenue_adds_a_benefit_expense_only_beside_a_cost_line() -> None:
+    """ADR 0102: a health insurer's medical costs count with the cost line its statement prints.
+
+    Five ways, each one cost tag with the benefit tags that stand beside it
+    in some report, and each counts only where every tag is stated: benefit
+    tags alone would add a note's total to the statement's line.
+    """
+    ways = packaged_plain_mapping()[Figure.COST_OF_REVENUE]
+    with_benefits = [
+        way for way in ways if any("PolicyholderBenefits" in term.tag for term in way.terms)
+    ]
+
+    assert len(with_benefits) == 5
+    for way in with_benefits:
+        assert way.at_least == len(way.terms)
+        assert sum(1 for term in way.terms if "PolicyholderBenefits" not in term.tag) == 1
+    # After the tag for a total cost of revenue, and before a cost line alone.
+    assert [term.tag for term in ways[0].terms] == ["us-gaap:CostOfRevenue"]
+    assert list(ways[1:6]) == with_benefits
+    # Cigna's three lines are tried before two of them.
+    assert [len(way.terms) for way in with_benefits] == [2, 2, 3, 2, 2]

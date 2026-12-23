@@ -874,7 +874,6 @@ def test_the_system_prompt_says_what_to_do_about_twelve_months_that_cannot_be_fo
 
 def test_the_system_prompt_says_what_the_open_gates_of_the_us_companies_needed() -> None:
     """Version 13 (ADR 0095 to ADR 0101): what the agent could not know or could not say."""
-    assert PROMPT_VERSION == "13"
     # The twelve months are formed from the years to date too.
     assert "plus this year to date, less the same stretch of the year before" in SYSTEM
     # A quarter two years to date make negative is a doubt it can settle.
@@ -889,6 +888,33 @@ def test_the_system_prompt_says_what_the_open_gates_of_the_us_companies_needed()
     # Two answers it gave up on: interest income for EBIT, and costs listed by their nature.
     assert "EBIT is then pretax income plus interest expense" in SYSTEM
     assert "answer not_printed for gross_profit for every year and the newest period" in SYSTEM
+
+
+def test_the_system_prompt_says_how_a_small_cost_is_answered() -> None:
+    """Version 15 (ADR 0103): the doubt, and which statement has which answer.
+
+    Version 14 said "not printed" for any list of costs by their nature, and
+    the agent answered so for oil and gas producers, whose production and
+    transport lines are most of their cost. A blind reader built a cost for
+    each of them.
+    """
+    assert PROMPT_VERSION == "15"
+    flat = SYSTEM.replace("\n", " ")
+    # "Right as loaded" settles it, as every doubt.
+    assert "line_left_out, negative_quarter, small_cost" in flat
+    assert "that cost is under 30% of everything the company spends to operate" in flat
+    # A cost of revenue the company prints above costs by function is right, and is not added to.
+    assert "Answer as_loaded for gross_profit, with no days" in flat
+    assert "The company's own cost of revenue is not added to" in flat
+    # The cost of a part of what is sold, with the rest on another line, is mended.
+    assert "a health insurer's medical costs beside its cost of products sold" in flat
+    # Costs by their nature: the lines wholly a cost against the lines left out.
+    assert "Where the lines that are wholly such a cost are the larger part" in flat
+    assert "Where the lines left out are the larger part, there is no gross profit" in flat
+    assert "the tag does not make purchased transportation a cost of sales" in flat
+    # One year under the limit is not ten years wrong.
+    assert "do not answer not_printed for ten years because one is under the limit" in flat
+    assert "makes the same cost line a smaller part of the costs for a year: as_loaded" in flat
 
 
 def test_a_row_that_says_quarters_are_missing_is_read_with_its_days() -> None:

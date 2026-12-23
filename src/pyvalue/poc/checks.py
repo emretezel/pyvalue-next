@@ -18,7 +18,7 @@ Four kinds of problem say that a figure is wrong or cannot be read:
 - ``impossible``: an amount that cannot be true, such as a negative cost.
 - ``does_not_add_up``: the figures of a period contradict each other.
 
-Five kinds are doubts: the figure is there and may be right, and a reader
+Six kinds are doubts: the figure is there and may be right, and a reader
 has to look. They were added when runs on the trial's companies showed
 figures that were there, plausible and wrong:
 
@@ -54,6 +54,16 @@ figures that were there, plausible and wrong:
   company that states a year's amount again on another basis. Until
   ADR 0099 it was an amount that is ``impossible``, which no answer could
   settle where both reports print what the tags say.
+- ``small_cost``: a gross profit made with a cost that is a small part of
+  what the company spends to operate, where no line states the gross profit
+  (ADR 0103). A company that lists its costs one by one has such a figure
+  when one or two of the lines were read as its cost of revenue: FedEx's
+  purchased transportation is 27 hundredths of its operating costs, and gave
+  a gross margin of 75% beside an operating margin of 6%. A software company
+  has one rightly, with its research and selling costs below a cost of
+  revenue it prints. Only reading the statement tells the two apart. The
+  margin is too high where the figure is wrong, and a gate asks for a high
+  margin, so this is the doubt that keeps a wrong company off the shortlist.
 
 A row of the agent settles a problem without an amount changing, where the
 row says so: "not printed" settles an absent figure, "right as loaded"
@@ -79,7 +89,7 @@ from enum import StrEnum
 from functools import partial
 
 from pyvalue.poc.filings import CompanyFilings, Report
-from pyvalue.poc.load import Amount, Loaded
+from pyvalue.poc.load import Amount, Loaded, Source
 from pyvalue.poc.mapping import PlainMapping, tag_key
 from pyvalue.poc.overrides import AgentRow, RowKind, says
 from pyvalue.poc.screen import TEN_YEARS, Need, needs, read_trailing, years_read
@@ -138,6 +148,15 @@ _STATEMENT_WORDS: dict[StatementKind, str] = {
     StatementKind.BALANCE_SHEET: "balance sheet",
 }
 
+# A gross profit is doubted where the cost it is made with is under this many
+# hundredths of the company's operating costs (ADR 0103). The limit has to
+# catch a carrier whose one or two lines were read as its cost of revenue:
+# FedEx's purchased transportation is 27 hundredths of what it spends to
+# operate, XPO's three lines are 25. It also catches a software company, whose
+# printed cost of revenue is as small beside its research and selling costs;
+# the agent tells the two apart on the statement.
+SMALL_COST_HUNDREDTHS: int = 30
+
 # How far pretax income less income tax may be from net income and still
 # hold: a two-hundredth of pretax income. The amounts are rounded, and small
 # lines stand between the two profits.
@@ -156,6 +175,7 @@ class ProblemKind(StrEnum):
     OFF_STATEMENT = "off_statement"
     LINE_LEFT_OUT = "line_left_out"
     NEGATIVE_QUARTER = "negative_quarter"
+    SMALL_COST = "small_cost"
 
 
 @dataclass(frozen=True, slots=True)
@@ -217,6 +237,26 @@ def is_far_off(before: int | None, value: int | None, after: int | None) -> bool
     if low < FAR_FLOOR or value <= 0 or high > low * NEAR_FACTOR:
         return False
     return value >= high * FAR_FACTOR or value * FAR_FACTOR <= low
+
+
+def is_small_cost(revenue: int, gross: int, operating: int) -> bool:
+    """Say whether a gross profit is made with a small part of the operating costs (ADR 0103).
+
+    The cost is revenue less gross profit, and the operating costs are
+    revenue less operating profit: everything the company spends above its
+    operating line. Nothing is said where revenue or the operating costs are
+    not above zero, or the cost is negative: other checks judge those.
+
+    Args:
+        revenue: Revenue of the period.
+        gross: Gross profit of the period.
+        operating: Operating profit of the period.
+    """
+    cost = revenue - gross
+    costs = revenue - operating
+    if revenue <= 0 or costs <= 0 or cost < 0:
+        return False
+    return cost * 100 < costs * SMALL_COST_HUNDREDTHS
 
 
 def _names(need: Need) -> str:
@@ -582,6 +622,97 @@ def _comes_and_goes(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
     return found
 
 
+def _line(source: Source) -> str:
+    """What line an amount's source is: its tag, with the part it is read for, or a page's line.
+
+    A company's own tag is one line whatever prefix a report gives it
+    (``tag_key``).
+    """
+    if source.fact is None:
+        return source.written
+    key = tag_key(source.fact.tag)
+    return key if source.fact.breakdown is None else f"{key}[{source.fact.breakdown}]"
+
+
+def _is_one_line(loaded: Loaded, amount: Amount) -> bool:
+    """Say whether an amount is a line the company prints, and is not made from several.
+
+    Each of its rows then rests on one line: a quarter cut out of two years
+    to date rests on two facts of the same line. A gross profit worked out
+    as revenue less cost rests on two lines or more, and so does one a row
+    of the agent builds.
+    """
+    return all(len({_line(loaded.sources[fact]) for fact in row.facts}) == 1 for row in amount.rows)
+
+
+def _small_cost(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
+    """The gross profits made with a small part of the company's operating costs (ADR 0103).
+
+    Judged for every period the gross-margin gates read: the ten newest
+    fiscal years, and the trailing twelve months where the newest report is
+    a quarterly one. Operating profit is the input the gates read in gross
+    profit's place (ADR 0083): the operating line, or EBIT.
+
+    A gross profit the company prints is its own, and is not doubted. "Right
+    as loaded" settles the doubt for the periods the row holds for.
+
+    Nothing is raised where the agent has answered "not printed" for gross
+    profit in a period the gates read: they then read the operating margin
+    for every period (ADR 0100), or stay open for a period with neither an
+    amount nor the answer, and a gross profit of another year is read by
+    nothing.
+    """
+    need = next(each for each in needs() if Figure.GROSS_PROFIT in each.any_of)
+    stand_in = need.in_place_where_not_printed
+    assert stand_in is not None
+    periods: list[tuple[date | None, date, Callable[[Figure], Amount | None]]] = []
+    for year in loaded.closed[-TEN_YEARS:]:
+        assert year.last_day is not None
+        periods.append((year.first_day, year.last_day, partial(_in_year, loaded, year)))
+    newest = loaded.as_of
+    # The newest period is the last fiscal year where the newest report is
+    # the yearly one: it is then judged once.
+    if newest is not None and all(last_day != newest for _, last_day, _ in periods):
+        periods.append((None, newest, loaded.trailing))
+    if any(
+        says(rows, Figure.GROSS_PROFIT, last_day, RowKind.NOT_PRINTED) for _, last_day, _ in periods
+    ):
+        return []
+    found: list[Problem] = []
+    for first_day, last_day, amount_of in periods:
+        revenue = amount_of(Figure.REVENUE)
+        gross = amount_of(Figure.GROSS_PROFIT)
+        operating = next(
+            (amount for figure in stand_in.any_of if (amount := amount_of(figure)) is not None),
+            None,
+        )
+        if revenue is None or gross is None or operating is None:
+            continue
+        if len({revenue.currency, gross.currency, operating.currency}) != 1:
+            continue
+        if _is_one_line(loaded, gross) or not is_small_cost(
+            revenue.value, gross.value, operating.value
+        ):
+            continue
+        if says(rows, Figure.GROSS_PROFIT, last_day, RowKind.AS_LOADED):
+            continue
+        cost = revenue.value - gross.value
+        costs = revenue.value - operating.value
+        found.append(
+            Problem(
+                Figure.GROSS_PROFIT,
+                ProblemKind.SMALL_COST,
+                first_day,
+                last_day,
+                gross.value,
+                f"made with a cost of {cost}, which is {cost * 100 // costs}% of the operating "
+                f"costs of {costs}: no line states the gross profit",
+                True,
+            )
+        )
+    return found
+
+
 def _stated_amounts(loaded: Loaded) -> Iterator[tuple[Figure, date | None, date, Amount]]:
     """Give the amounts the screen reads that tags state, each with its figure and its period.
 
@@ -837,6 +968,7 @@ def check(
         *_does_not_add_up(loaded),
         *_far_off(loaded, rows),
         *_comes_and_goes(loaded, rows),
+        *_small_cost(loaded, rows),
         *_off_statement(filings, loaded, rows),
         *_line_left_out(filings, loaded, mapping, rows),
     ]
