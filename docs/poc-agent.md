@@ -1250,6 +1250,124 @@ The three amounts outside 5%:
 | The debt of Bloom Energy and Evergy on the last day of 2016 | Answered "not printed" before ADR 0097, and so zero for the screen (ADR 0079). Each had debt, and its selected data prints it. Nothing asks again. No gate's verdict turns on that one year at either company |
 | Bloom Energy's total assets and equity of 2016 | Read from its first yearly report. The next one prints them as revised: 1,214.3 for 1,204.0, and a deficit of 1,966.1 for 1,959.9 |
 
+## A gross profit made with few of the costs: 2026-12-23
+
+The record of the 72 gates ended with a finding, number 35: four companies pass gate 3 on a gross margin of 75% to 89% beside an operating margin under 10%. The author asked how the 72 gates could clear with that error in place, and then whether the load needs more mappings so that it counts the costs it left out. The answer put to the author was a mapping row for the health insurers, no mapping for the carriers, and a check for what no row names; the author answered yes. ADR 0102 and ADR 0103 record the two. Each says what the author agreed to and what Claude decided beside it.
+
+**Why the 72 gates cleared with it.** A gate that "can be worked out" has every figure it reads, with no problem open on any of them. It says nothing on whether a figure is right. Gate 3 of these four companies was never among the 72: it had a figure, and nothing doubted it.
+
+**The four, and what was read as their cost.** Each lists its costs one by one. Amounts of the newest fiscal year, in billions of USD:
+
+| Company | Revenue | What was counted as cost of revenue | What was left out | Gross margin | Operating margin |
+|---|---|---|---|---|---|
+| UnitedHealth | 448 | Cost of products sold, 51: the plain mapping | Medical costs, 314 | 89% | 4% |
+| Elevance | 199 | Cost of products sold, 21: the plain mapping | Benefit expense, 148 | 89% | 4% |
+| FedEx | 95 | Purchased transportation, 24: the tag its reports of 2017 to 2019 give it, then a row of the agent | Salaries 34, fuel, rentals, maintenance, other | 75% | 6% |
+| XPO | 8.2 | Purchased transportation, insurance, taxes, 1.9: a row of the agent | Salaries 3.4, fuel and supplies 1.6 | 77% | 8% |
+
+**What was changed.**
+
+| Change | Record |
+|---|---|
+| Cost of revenue is a cost-of-sales line plus the benefit expense, where a report states both: five ways more in the plain mapping, eleven rows, each one cost tag with the benefit tags that stand beside it in some report | ADR 0102 |
+| A gross profit that no line states, made with a cost under 30% of revenue less operating profit, is a doubt of its own kind, `small_cost`, for each of the ten fiscal years and the newest twelve months. "Right as loaded" settles it; "not printed" takes the figure away, and the gates read the operating margin. The prompt was version 14 for the first run and is version 15 since the sample | ADR 0103 |
+
+**The mapping rows, with no request.** A census of the income statements of the 407 companies found a benefit line at seven: UnitedHealth, Elevance, CVS, Cigna, Centene, Humana and Berkshire Hathaway. The rows moved 100 amounts at five of them, cost of revenue and gross profit only, and none at any other company:
+
+| Company | Gross margin of the newest twelve months, before | After | Operating margin | Gate 3 |
+|---|---|---|---|---|
+| UnitedHealth | 88% | 20% | 5% | Passed, now fails |
+| Elevance | 89% | 15% | 3% | Passed, now fails |
+| CVS | 44% | 14% | 4% | Passed, now fails |
+| Cigna | 21% | 9% | 3% | Failed before and after |
+
+- **CVS is a fifth company that passed gate 3 wrongly**, and the look at the two margins had not found it: its cost of products sold is 56% of its costs. Its health care costs, 126 billion of 402 in 2025, were left out.
+- **Centene and Humana were right already**, by rows of the agent: each had a year with no amount, so the agent was asked. Two of Centene's years before the ten moved.
+- **One problem came.** A row kept for CVS's gross profit of 2016 and 2017 read revenue less the cost of products alone, and now contradicted the cost of revenue. It was asked again in the run below.
+
+**What the check raised.** 274 doubts at 54 companies, 46 that are not young and 8 that are; gates 3 and 4 waited at 50 of them and at CVS, 102 gates. The author had been told 30 companies and about USD 1. That count was of the newest twelve months alone; the gates read ten fiscal years too, and a company is raised for a single older year.
+
+**The two runs.** `issue-3-a` asked the open cases of the 55 companies, starting from the rows of `issue-2-a`, under prompt 14. The sample below then showed that prompt 14 answered "not printed" too widely, and `issue-3-b` asked twelve of the cases again under prompt 15: it started from the rows of `issue-3-a` without its answers to those twelve. Both ran at the defaults of ADR 0075 and the limits of ADR 0101.
+
+| | `issue-3-a` | `issue-3-b` |
+|---|---|---|
+| Cases asked | 66, at 55 companies: 55 of gross profit, and 11 other cases that were open at the same companies | 12, at 12 companies, all of gross profit |
+| Kept | 66 | 12 |
+| Cannot tell, not settled, refused | 0 | 0 |
+| Rows kept | 95: 39 `as_loaded`, 30 `read_all`, 17 `not_printed`, 7 `read_as`, 2 `quarters_missing` | 41 in place of 17: 29 `read_all`, 6 `as_loaded`, 6 `not_printed` |
+| Amounts read from pages | 4, all in the other cases | 0 |
+| Requests of a case | 3 to 14, the median 4 | 3 to 10, the median 5 |
+| Cost | USD 0.59 | USD 0.20. The ledger stands at USD 29.23 of 60 |
+| Time | 7 minutes, eight companies side by side | 5 minutes |
+
+**What the agent answered at the 54, after both runs.**
+
+| Answer | Companies | Which |
+|---|---|---|
+| Right as loaded: the statement prints a cost of revenue | 33 | Fifteen drug makers and health companies: AbbVie, Biogen, Bristol-Myers Squibb, Gilead, Incyte, Insmed, Eli Lilly, Merck, Natera, Neurocrine, Pfizer, Regeneron, Revolution Medicines, Vertex, Zimmer Biomet. Twelve software companies and platforms: Airbnb, Cadence, Coinbase, CoreWeave, Expedia, Fair Isaac, Intuit, Meta, Oracle, Reddit, Uber, Workday. Cheniere, Expand Energy, Kinder Morgan. Three utilities in the second run: Entergy, NiSource, PG&E |
+| Not printed: the lines left out are the larger part | 8 | FedEx, FedEx Freight, XPO from 2023, NextEra, CenterPoint, Texas Pacific Land. For some years only: Sempra (2020, 2021 and from 2024), Ameren (2018 to 2021) |
+| Rows: an older year read from another line | 5 | C.H. Robinson 2016 and 2017 (a gross margin of 90% and 92%, now 17% and 16%, as since), CBRE 2016 (100%, now 23%), Corpay 2016 and 2017 (95%, now 81%), Liberty Formula One 2017 (84%, now 56%), AT&T 2016 to 2018 (76%, now 53%) |
+| Rows: a cost line added | 4 | EchoStar's cost of equipment (the twelve months 46%, now 32%), Hilton's reimbursed expenses (92%, now 30%), Roblox's developer exchange fees and its infrastructure line (79%, now 27%), EQT's production and operating costs (83%, now 76%) |
+| Rows: every line of an oil and gas producer that is wholly a cost | 3 | Devon (70%, now 48%), Diamondback (75%, now 69%), Occidental (75%, now 70%), in the second run |
+| Rows that give the amounts it had | 1 | Dominion |
+
+**Every US company again, with no request.** The 407 companies were loaded and checked with the rows of `issue-3-b`, by a one-off script as before (`data/poc/all-us-adr-0103/`), and every gate and every amount held against the state before (`data/poc/all-us-adr-0101/`):
+
+| | Before | With ADR 0102, ADR 0103 and the two runs |
+|---|---|---|
+| Gates that can be worked out, of 5,291 | 4,960 | 4,965 |
+| Gates of the 367 companies that are not young, of 4,771 | 4,771 | 4,771 |
+| Gates that were ready and are not | | 0 |
+| Gates of young companies that can now be worked out | | 5 more, at Airbnb, Revolution Medicines and FedEx Freight, by the other cases |
+| Amounts that moved | | 245, at 17 companies: cost of revenue and gross profit, and nothing else |
+| Amounts that went | | 64, at 8 companies: the gross profit of those answered "not printed" |
+| Amounts that are new | | 19, at 7 companies: Occidental's cost of revenue of 2025, and by the other cases the EBIT and interest income of AT&T and CenterPoint, four balances and an income tax of an oldest year |
+
+**Gate 3 turns at 12 companies, each from pass to fail.** This is what the turn was for. The margin is that of the newest twelve months:
+
+| Why | Companies | Was read as | Is read as |
+|---|---|---|---|
+| A benefit expense counted (ADR 0102) | UnitedHealth, Elevance, CVS | A gross margin of 88%, 89%, 44% | 20%, 15%, 14% |
+| A carrier's costs by nature | FedEx, FedEx Freight, XPO | 75%, 91%, 77% | Operating margin 6%, 6%, 10% |
+| A second cost line not counted | EchoStar, Hilton | 46%, 92% | 32%, 30% |
+| A utility whose operations line is larger than its fuel and purchases | CenterPoint, NextEra, Sempra | 100%, 81%, 88% | Operating margin 24%, 30%, 28% |
+| Two more cost lines counted | Roblox | 79% | 27% |
+
+No company turns from fail to pass. Six more changed margin with the same verdict: Devon, Diamondback, EQT and Occidental pass at 48% to 76%, Texas Pacific Land passes by its operating margin of 76%, and Cigna fails as before.
+
+**The sample read against the pages.** 28 readings of cost of revenue at 27 companies, by two blind readers given the figure's meaning and the saved pages, and not the loaded amounts (`docs/readings/poc-small-cost-28.csv`; about 280,000 tokens). They are the four insurers the mapping rows moved, the newest year of each company whose answer changed an amount, eleven of the answers "not printed", and three answers "right as loaded" that rest on a judgement: Coinbase, Kinder Morgan, Expand Energy.
+
+| | Readings | Agree with `issue-3-a` | Agree with `issue-3-b` |
+|---|---|---|---|
+| All | 28 | 19 | 20 |
+| Where an amount is loaded, within 5% | 17, then 22 | 14 | 16, fifteen of them to the tenth of a million |
+| Of them the health insurers, by the mapping rows | 4 | 4 | 4 |
+| Where "not printed" is the answer | 11, then 6 | 5 | 4 |
+
+- **After the first run six of the eleven "not printed" were not the reader's answer.** The reader built a cost for Devon, Diamondback and Occidental from their production, transport and purchase lines, and for Sempra, Ameren and Texas Pacific Land. Prompt 14 said "not printed" for any statement that lists costs by their nature and counts one or two of the lines. An oil and gas producer's lines of that kind are most of its cost; only depreciation, exploration and administration stand beside them.
+- **Prompt 15 holds the lines that are wholly a cost against the lines left out**, as the reader did, and the second run asked the eleven such answers outside the carriers again, and Roblox. Devon, Diamondback and Ameren then agree with the reader to the tenth of a million.
+- **Every one of the eight that still differ is a second reading the reader named**, but Occidental's 2018. None is a number misread:
+
+| Figure | Loaded | The reader's | What differs | Does gate 3 turn on it |
+|---|---|---|---|---|
+| Sempra's cost of revenue of 2025 | Not printed | 2,034: three lines the statement calls "cost of" | The reader calls it borderline, and names "not printed" second: the three lines are 28% of what they make with operation and maintenance | Yes: an operating margin of 28% fails, a gross margin of 85% passes |
+| PG&E's of 2025 | 3,716: "Cost of electricity" and "Cost of natural gas", right as loaded | Not printed: operating and maintenance is three times the two lines | The reader names 3,716 second | Yes: 85% passes, an operating margin of 20% fails |
+| Roblox's of 2025 | 3,729: cost of revenue, developer exchange fees, infrastructure and trust and safety | 1,072: the line the company calls cost of revenue | The reader names 3,729 second, as the fuller cost | Yes: 24% fails, 78% passes. Roblox is young and has an operating loss |
+| Texas Pacific Land's of 2025 | Not printed | 54: water service-related expenses | The reader names "not printed" second | No: 76% by the operating margin, 93% by the gross |
+| Occidental's of 2025 | 7,547, with taxes other than on income | 6,517 | The reader names 7,547 second | No: 65% or 70% |
+| Occidental's of 2018 | 7,007: the lines of the later reports, which state the year again | 6,568: "Cost of sales" as the report of 2018 prints it | The newer report wins | No: 61% or 63% |
+| Corpay's of 2017 | 430: processing expenses | 543: with merchant commissions | The reader names 430 second | No: 81% or 76% |
+| Expand Energy's of 2020 | 3,288 | 3,493: with severance and ad valorem taxes | The reader names 3,344 second, without them | No: one older year |
+
+**For a person to look at.**
+
+| What | Why a person |
+|---|---|
+| Utilities are read two ways, and no wording settles it | Of the seven the check raised, CenterPoint, NextEra and Sempra are read by an operating margin of 24% to 30% and fail gate 3; Entergy, NiSource, PG&E and Ameren by a gross margin of 70% to 85% and pass. At least fifteen others were not raised and pass on a gross margin of 54% to 74%. The blind reader split them too, and wrote that two of its own answers differ "only because of the labels". The business is the same. It is finding 38 |
+| Hilton's gross margin of 30% | Revenue includes 7.6 billion that owners pay back for costs Hilton runs through its books, and the agent now counts those costs, as the blind reader did. Marriott and Hyatt were read so already, at 20% and 21%. On its fees alone Hilton's margin is far higher, and gate 3 fails all three |
+| Roblox's gross margin of 27% | The company prints a cost of revenue of 1.1 billion, mostly payment fees. The agent added what it pays developers and its hosting, 2.7 billion more, in both runs, though prompt 15 says a company's own cost of revenue is not added to |
+| What the check does not see | A gross profit made with 30% of the costs or more is not asked about. 58 companies pass gate 3 so and would fail it on their operating margin; most print a cost of revenue. Berkshire Hathaway's is a row of the agent that reads cost of sales and leaves its insurance losses out: 55% beside 20% |
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -1516,9 +1634,11 @@ Since 2026-12-23, what the work on the 72 open gates adds (see "The 72 open gate
 | 32, new | **A year that contradicts its quarters no longer leaves the twelve months absent**: what ADR 0095 costs. For a figure that cannot be negative the quarter between them is asked about (ADR 0099). For a profit nothing is. To decide: whether a check holds a fiscal year against its own years to date |
 | 33, new | **A line left out is not raised where two lines of one sum are given only by parts.** Insulet's working capital added of 2022 is 88.3 million loaded and 2.5 in the page. To decide: whether the check of ADR 0073 counts the other such lines by their parts, and whether the case is then asked again |
 | 34, new | **"Not printed" for a debt on a day no balance sheet shows is zero for the screen** (ADR 0079): Bloom Energy and Evergy for 2016, where the selected data prints a debt. To decide: whether such answers are asked again now that a page can be quoted for the day, or whether zero needs the year to have no interest either |
-| 35, new | **A gross margin far above the operating margin, at a business that lists its costs by their nature.** Found by a look at every company's two margins, not by the sample: UnitedHealth 88% and 5%, Elevance 89% and 3%, FedEx 75% and 6%, XPO 78% and 10%. Their kept answers read a few cost lines, and gate 3 passes on them. A health insurer's benefit expense and a carrier's wages and purchased transport are left out. The prompt of ADR 0101 now answers "not printed" for costs by nature, so the screen would read their operating margin; these answers were kept before it. To decide: whether they are asked again. It is the one finding here that passes a gate wrongly |
+| 35, answered | **A gross margin far above the operating margin, at a business that lists its costs by their nature.** UnitedHealth 88% and 5%, Elevance 89% and 3%, FedEx 75% and 6%, XPO 78% and 10%, found by a look at every company's two margins. The author asked whether the load needs more mappings and agreed to a mapping row and a check (ADR 0102, ADR 0103; "A gross profit made with few of the costs"). Gate 3 now fails the four, and eight more: CVS, FedEx Freight, EchoStar, Hilton, CenterPoint, NextEra, Sempra, Roblox |
 | 36, new | **Which lines are a cost of what is sold is read two ways.** The agent left PulteGroup's financial services out and took Lennar's in; a blind reader counted Charter's field operations where the agent did not. No gate turns on either. To decide: nothing at once |
-| 37, new | **The first sample at this size is of this turn's answers only**: 38 amounts, 35 within 5%. The run on every US company has still not been read against the pages (`docs/flywheel.md`, rule 1) |
+| 37, new | **The samples at this size are of each turn's answers only**: 38 amounts with 35 within 5%, then 28 readings of cost of revenue with 20 that agree. The run on every US company has still not been read against the pages (`docs/flywheel.md`, rule 1) |
+| 38, new | **A utility's gross margin is read two ways, and the rule does not settle it.** A utility lists fuel and purchased power, then an operations and maintenance line that mixes the running of its plants with administration. Where the first is the larger, the agent reads a gross margin of 54% to 85%, which passes gate 3; where the second is, it answers "not printed" and the operating margin of 20% to 30% fails. CenterPoint, NextEra and Sempra fall on one side, Entergy, NiSource, PG&E, Ameren and at least fifteen others on the other, and a blind reader split them as well. To decide: one reading for the industry. Either every utility is read by its operating margin, or fuel and purchased power are its cost of revenue |
+| 39, new | **The check of ADR 0103 asks only below 30%.** 58 companies pass gate 3 on a gross profit made from their costs, with a cost of 30% to 60% of what they spend, and would fail it on their operating margin. Most print a cost of revenue. Berkshire Hathaway's is a row of the agent without its insurance losses, 55% beside 20%; Roblox's is 27% by the agent and 78% by the line the company prints. To decide: whether the limit is raised for a gross profit the agent built, where no line of the statement is called a cost of revenue |
 
 ## Where everything is
 
@@ -1550,3 +1670,6 @@ Since 2026-12-23, what the work on the 72 open gates adds (see "The 72 open gate
 | The run of 2026-12-23 on the open cases of 19 of the 25 companies, started from the rows of `issue-1-a`, under prompt 13 and the limits of ADR 0101 | `issue-2-a`; its `rows.csv` and `page_amounts.csv` hold every row before it and its own, so they are the fullest set |
 | The check on the 407 with those rows and the rules of ADR 0095 to 0101, with no request (2026-12-23) | `data/poc/all-us-adr-0101/`, made by a one-off script |
 | The sample of that turn read in the pages | `docs/readings/poc-open-gates-40.csv` |
+| The runs of 2026-12-23 on the doubt of ADR 0103: the open cases of 55 companies under prompt 14, started from the rows of `issue-2-a`; then twelve of them asked again under prompt 15 | `issue-3-a`, and `issue-3-b`, which started from the rows of `issue-3-a` without its answers to those twelve cases. The `rows.csv` and `page_amounts.csv` of `issue-3-b` are the fullest set |
+| The check on the 407 with those rows, the mapping of ADR 0102 and the check of ADR 0103, with no request (2026-12-23) | `data/poc/all-us-adr-0103/`, made by a one-off script |
+| The sample of that turn read in the pages | `docs/readings/poc-small-cost-28.csv` |
