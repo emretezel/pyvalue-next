@@ -189,7 +189,8 @@ def test_twelve_months_after_a_spin_off_are_made_from_reports_on_one_basis(
     September gives nine months of 180 against 150: the half that is left.
     The year of 400 plus 180 less 150 was 430, the old company's year and
     the new company's growth, beside September's balance sheet with debt of
-    100. The company is read to June instead: 420 and debt of 250.
+    100. The figures are made to June instead, 420 and debt of 250, and no
+    gate is worked out until the next yearly report (ADR 0114).
     """
 
     def quarterly(
@@ -231,6 +232,7 @@ def test_twelve_months_after_a_spin_off_are_made_from_reports_on_one_basis(
     assert revenue is not None and debt is not None
     assert (revenue.value // _M, revenue.rows[-1].last_day) == (420, date(2026, 6, 30))
     assert debt.value // _M == 250
+    assert not any(gate.ready for gate in state.gates)
 
 
 # --- EQT: long-term debt from a note, past the balance sheet's own lines (ADR 0113) ------------

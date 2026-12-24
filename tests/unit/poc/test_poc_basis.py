@@ -12,6 +12,7 @@ from datetime import date
 import pytest
 
 from pyvalue.poc.basis import on_one_basis
+from pyvalue.poc.cases import ON_TWO_BASES
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import PlainMapping
 from pyvalue.poc.pipeline import checked
@@ -224,10 +225,27 @@ def test_a_report_that_prints_no_year_before_is_taken_to_be_on_the_basis(
     assert on_one_basis(filings, poc_mapping) == (filings, ())
 
 
+def test_no_gate_is_worked_out_for_a_company_on_two_bases(
+    reports: Callable[..., list[Report]], poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """The author's answer of 2026-12-24: such a company is left out (ADR 0114).
+
+    Every gate says why, and a company whose reports agree is not touched.
+    """
+    after_a_spin_off = checked(poc_filings(reports(q3_2026=(180, 150, 60, 50))), poc_mapping)
+    as_it_was = checked(poc_filings(reports()), poc_mapping)
+
+    assert after_a_spin_off.gates
+    assert all(not state.ready and state.why == ON_TWO_BASES for state in after_a_spin_off.gates)
+    assert all(not state.from_fiscal_year for state in after_a_spin_off.gates)
+    assert as_it_was.other_basis == ()
+    assert all(state.why != ON_TWO_BASES for state in as_it_was.gates)
+
+
 def test_the_load_and_the_check_see_the_reports_that_are_kept(
     reports: Callable[..., list[Report]], poc_filings: PocFilings, poc_mapping: PlainMapping
 ) -> None:
-    """The company is read up to June: twelve months of 420 on one basis, not 280 on two.
+    """The figures are made up to June: twelve months of 420 on one basis, not 430 on two.
 
     With the report of September, the twelve months would be the year of
     400, plus nine months of 180, less nine months of 150 on the new basis:

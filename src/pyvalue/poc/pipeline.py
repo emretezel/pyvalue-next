@@ -111,13 +111,16 @@ def checked(
         rows: The agent's rows for the company.
         amounts: The amounts the agent read from the pages of its reports.
     """
-    # A company is read as of its newest report on the basis of its newest
-    # yearly report (ADR 0112). The load, the check and the agent see the
-    # same reports: the ones kept.
+    # A company's figures are made from its reports up to the newest one on
+    # the basis of its newest yearly report (ADR 0112): the load, the check
+    # and the agent see the same reports, the ones kept, and no figure mixes
+    # two bases. Where reports were left out for it, no gate is worked out
+    # until the next yearly report (ADR 0114).
     kept, other_basis = on_one_basis(filings, mapping, rows)
     loaded = load(kept, mapping, rows, amounts)
     problems = check(kept, loaded, mapping, rows)
-    return Checked(kept, loaded, problems, scorecard(loaded, problems, rows), other_basis)
+    gates = scorecard(loaded, problems, rows, on_two_bases=bool(other_basis))
+    return Checked(kept, loaded, problems, gates, other_basis)
 
 
 def reports_saved(sources_dir: Path, companies: Sequence[Company]) -> dict[str, int]:

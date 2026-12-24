@@ -14,7 +14,14 @@ from pathlib import Path
 import pytest
 
 from pyvalue.db import Database
-from pyvalue.poc.companies import COMPANIES, DRAWN, FIRST_SEVEN, Company, us_companies
+from pyvalue.poc.companies import (
+    COMPANIES,
+    DRAWN,
+    FIRST_SEVEN,
+    LEFT_OUT,
+    Company,
+    us_companies,
+)
 from pyvalue.sources.sec import Filing, FoundBy, SavedAtSec, SavedCompany, SavedFiling
 
 _US: frozenset[str] = frozenset({"US00000A0001"})
@@ -146,6 +153,27 @@ def test_a_company_without_a_yearly_report_the_trial_reads_is_not_listed(
     )
 
     assert us_companies(database, Path("sources")) == ()
+
+
+def test_a_company_the_author_left_out_is_not_listed(
+    database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Liberty Media: the universe holds its Formula One tracking share (ADR 0116).
+
+    Its reports are of the whole company, so the trial does not read it,
+    though it is a US company with a yearly report saved.
+    """
+    (liberty_media,) = LEFT_OUT
+    _found(
+        monkeypatch,
+        [
+            _company(1, "TRACKING SHARE CORP", (liberty_media, FoundBy.TICKER)),
+            _company(2, "WHOLE COMPANY INC", ("0000001002", FoundBy.TICKER)),
+        ],
+        [_filing("10-K", liberty_media), _filing("10-K", "0000001002")],
+    )
+
+    assert us_companies(database, Path("sources")) == (Company("WHOLE COMPANY INC", "0000001002"),)
 
 
 def test_a_yearly_report_for_a_changed_fiscal_year_counts(

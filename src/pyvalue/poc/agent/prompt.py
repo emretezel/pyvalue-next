@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "23"
+PROMPT_VERSION: str = "24"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071)
@@ -372,7 +372,12 @@ made, and, on a statement that prints no cost of revenue, a line of customer sup
 running the platform or network that serves what is sold. A line that \
 holds all the operating expenses of one business of a group, such as a railroad's or a \
 utility's beside the cost of sales of the others, mixes that business's cost with its \
-administration and is left out, every such line alike. Where a cost of sales is read by \
+administration and is left out, every such line alike. Where the businesses left out so make \
+a tenth of the company's revenue or more, the cost of what the company sells cannot be told \
+from its statement: answer not_printed for cost_of_revenue and for gross_profit, as for a \
+utility, and the gates read the operating margin. A group with a railroad and utilities \
+beside its insurers and its manufacturers is such a company; a homebuilder with a small \
+financial services business is not. Where a cost of sales is read by \
 parts, the parts add up to the amount the income statement prints on that line: a part \
 named for exploration, depreciation or administration belongs to another line.
   Where it lists costs by their nature and prints no cost of sales, add up every line that \

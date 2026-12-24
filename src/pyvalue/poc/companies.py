@@ -114,6 +114,14 @@ DRAWN: tuple[Company, ...] = (
 # download saves with its pages (ADR 0069, ADR 0077).
 COMPANIES: tuple[Company, ...] = FIRST_SEVEN + DRAWN
 
+# US companies of the universe that the trial does not read, by the SEC's
+# number, each for a reason the author gave. Liberty Media's share in the
+# universe is its Formula One tracking share, and its reports are of the
+# whole company, which held Sirius XM and the Braves in older years: every
+# figure would be read for a share that is a part of it. It is left out
+# until tracking shares are designed (ADR 0116).
+LEFT_OUT: frozenset[str] = frozenset({"0001560385"})
+
 # The yearly forms the trial reads: a US company's yearly report and the one
 # for a changed fiscal year, each with its amended form. A company with none
 # of them saved files another yearly form, a 20-F or a 40-F, and the trial
@@ -143,10 +151,11 @@ def us_companies(
     """List every US company of the universe that the trial can read, with no request (ADR 0091).
 
     A company is on the list when every one of its ISINs begins with ``US``,
-    it is found at the SEC, and a yearly report the trial reads is saved
-    under one of its numbers. A company of the trial has the name the
-    trial's files give it, so that it is called one thing in every run; each
-    other company has the universe's name.
+    it is found at the SEC, a yearly report the trial reads is saved under
+    one of its numbers, and the author has not left it out (``LEFT_OUT``). A
+    company of the trial has the name the trial's files give it, so that it
+    is called one thing in every run; each other company has the universe's
+    name.
 
     Args:
         database: The database the universe is read from.
@@ -179,6 +188,8 @@ def us_companies(
         if not is_us_company(each.isins) or with_yearly.isdisjoint(numbers):
             continue
         named_by = _named_by(each)
+        if named_by in LEFT_OUT:
+            continue
         listed.append(
             Company(
                 trial_names.get(named_by, each.name),

@@ -937,8 +937,10 @@ def test_the_system_prompt_says_what_the_wrong_figures_of_the_samples_needed() -
     Version 22 adds the hole of ADR 0111, a tag stated only by a part.
     Version 23 adds the lines a balance read from a note passes over
     (ADR 0113), and the days a row for debt held for sale holds for.
+    Version 24 adds the author's answer for a group whose large businesses
+    print one line of all their expenses (ADR 0115).
     """
-    assert PROMPT_VERSION == "23"
+    assert PROMPT_VERSION == "24"
     flat = SYSTEM.replace("\n", " ")
     # The three things that raise a small cost, and the answers they add.
     assert "a line of costs by their nature, of the company's staff or of operation" in flat
@@ -957,6 +959,7 @@ def test_the_system_prompt_says_what_the_wrong_figures_of_the_samples_needed() -
     assert "comes_and_goes that names a tag stated only for parts of the company" in flat
     assert "off_statement that names lines the balance sheet of the amount's report prints" in flat
     assert "has the day named as its first and its last day" in flat
+    assert "make a tenth of the company's revenue or more" in flat
     assert "Give a page amount for total_debt of that report for that day" in flat
     assert "borrowings a little short or a little wide are far nearer the truth than none" in flat
     # A net interest figure beside gross interest has one answer.

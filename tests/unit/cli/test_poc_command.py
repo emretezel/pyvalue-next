@@ -71,7 +71,7 @@ def test_the_command_prints_its_counts_once(
         "Problems in older quarters, counted and not asked: 0",
         "Cases for the agent: 0",
         "Gates that can be worked out: 0 of 0",
-        "Companies read without their newest reports: 0",
+        "Companies left out until their next yearly report: 0",
         f"Every row: {DEFAULT_POC_DIR / 'figures.csv'}",
         f"By fiscal year and trailing twelve months: {DEFAULT_POC_DIR / 'years.csv'}",
         f"Every problem: {DEFAULT_POC_DIR / 'problems.csv'}",

@@ -285,9 +285,10 @@ def _poc_check(arguments: argparse.Namespace) -> int:
     print(f"Cases for the agent: {outcome.cases:,}")
     print(f"Gates that can be worked out: {ready:,} of {gates:,}")
     # A company whose newest quarterly reports print it without a business
-    # its yearly report still holds is read up to the report before them
-    # (ADR 0112). Each is named: its figures are older than its neighbours'.
-    print(f"Companies read without their newest reports: {len(outcome.other_basis):,}")
+    # its yearly report still holds has no gate worked out until its next
+    # yearly report, and its figures are made from the reports before them
+    # (ADR 0112, ADR 0114). Each is named.
+    print(f"Companies left out until their next yearly report: {len(outcome.other_basis):,}")
     for each in outcome.other_basis:
         first = each.other_basis[0]
         print(

@@ -275,8 +275,20 @@ def _not_ready(
     return ""
 
 
+# Why no gate of a company is worked out between the report in which a
+# business left its statements and its next yearly report (ADR 0114).
+ON_TWO_BASES: str = (
+    "its newest reports print the company without a business its newest yearly report still "
+    "holds, or with one it does not: not worked out before its next yearly report"
+)
+
+
 def scorecard(
-    loaded: Loaded, problems: Sequence[Problem], rows: Sequence[AgentRow] = ()
+    loaded: Loaded,
+    problems: Sequence[Problem],
+    rows: Sequence[AgentRow] = (),
+    *,
+    on_two_bases: bool = False,
 ) -> tuple[GateState, ...]:
     """Say, for each gate the trial checks, whether it can be worked out for a company.
 
@@ -287,13 +299,19 @@ def scorecard(
             printed, debt and interest are zero (ADR 0079, ADR 0080); where
             gross profit is, the gross-margin gates read operating profit in
             its place (ADR 0083).
+        on_two_bases: Whether the company's newest quarterly reports are on
+            another basis than its newest yearly report, after a business
+            left it or joined it. No gate is then worked out: twelve months
+            on the new basis cannot be made before the next yearly report,
+            and the company as it was is not the one a price is paid for
+            (ADR 0114).
     """
     states: list[GateState] = []
     closed = loaded.closed
     for gate in GATES:
         if not gate.checked:
             continue
-        why = _not_ready(gate, loaded, problems, rows)
+        why = ON_TWO_BASES if on_two_bases else _not_ready(gate, loaded, problems, rows)
         from_year: tuple[str, ...] = ()
         if not why and gate.trailing:
             years = closed[len(closed) - gate.fiscal_years :] if gate.fiscal_years else ()
