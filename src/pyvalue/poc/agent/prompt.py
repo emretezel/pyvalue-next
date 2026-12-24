@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "32"
+PROMPT_VERSION: str = "34"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071)
@@ -109,6 +109,7 @@ MEANINGS: Mapping[Figure, str] = {
         "line the company calls its working capital changes is that total, and the lines beside "
         "it are not added to it. "
         "Not a contribution to a pension or benefit plan, whose cost is in the profit already; "
+        "not income taxes, payable, receivable, accrued or deferred; "
         "not the buying and selling of consolidated funds' investments, not loans held for sale "
         "or other lending, not restricted cash, "
         "and never a line of investing or financing."
@@ -478,8 +479,8 @@ outside it. Where the problem's words name the page of a report and say "by how 
 lines stand", code has read that page's layout itself: the lines it sets in under the \
 section's heading are the section, as_loaded does not settle the doubt, and code keeps only \
 a row that reads those lines. Every line it names as left out is counted, whatever its tag: \
-a provision printed beside the receivables it belongs to, "income taxes, net" under a tag \
-for deferred taxes, a distribution, a mark to market. Open that report's cash-flow statement \
+a provision printed beside the receivables it belongs to, a distribution, a mark to market. \
+Open that report's cash-flow statement \
 to see them. Where the words say "the nearest yearly report whose page shows its layout", \
 the year's own report shows none to code, and another year's page was gone by: open the \
 cash-flow statement of the report that states the year. Where it prints the lines named as \
@@ -493,7 +494,12 @@ a remainder such as "other operating activities, net" printed after the section.
 page prints inside the section is counted, also under a tag that does not begin \
 IncreaseDecrease: the settlement of an obligation, a payable under a tag of the company's \
 own, "other". Never counted, wherever they stand: a contribution to a pension or benefit \
-plan, a deferred tax, a gain or a loss, lending, the cash flow of discontinued operations. \
+plan, income taxes (payable, receivable, accrued or deferred, and "income taxes, net"), \
+lending, the cash flow of discontinued operations. \
+Where the words say the statement "prints no heading over its changes" and names a line \
+only as other, the statement has no section: leave out a line named only "other", "other, \
+net" or "other operating activities", and answer as_loaded only where a note or the line's \
+fuller name says it is a change in an operating asset or liability. \
 Give a read_all row that names the lines of the section, each with the opposite of the sign \
 the statement's own sum adds it with, for the years named: one row for each stretch of \
 years in which the statement prints the same lines. Where the page prints a named \

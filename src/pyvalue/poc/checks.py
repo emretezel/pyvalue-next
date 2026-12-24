@@ -1221,7 +1221,6 @@ _NEVER_WORKING_CAPITAL: tuple[str, ...] = (
 # prints it: Block prints the loans it makes and what it collects on them
 # among its changes.
 _LENDING: tuple[str, ...] = ("originat", "loans")
-_DEFERRED_TAX: str = "deferredincometax"
 
 
 def _is_asked_for(tag: str, printed: PrintedSection | None) -> bool:
@@ -1231,24 +1230,18 @@ def _is_asked_for(tag: str, printed: PrintedSection | None) -> bool:
     or that is no change in working capital: the outline places many such
     lines among the changes that the page prints above them. By the page
     the section is the page's own, so every line of it is asked for but
-    lending, restricted cash and investments. The author's rule counts a
-    line "whatever its tag" (ADR 0119): Consolidated Edison's allowance for
+    what the meaning leaves out by the tag's words: income taxes, lending,
+    restricted cash and investments. The author's rule counts a line
+    "whatever its tag" (ADR 0119): Consolidated Edison's allowance for
     uncollectible accounts, printed beside its receivables under a tag for
-    a provision, and Lumentum's "Income taxes, net" under a tag for
-    deferred income taxes. Under that tag a line is asked for only where
-    the page does not name it a deferred tax: Micron's "Deferred income
-    taxes, net" in its section stays out (ADR 0085). A line the page names
-    as a pension or benefit plan's is not among the page's counted lines at
-    all (``PrintedSection``).
+    a provision. A line the page names as a pension or benefit plan's or
+    as income taxes is not among the page's counted lines at all
+    (``PrintedSection``).
     """
     name = tag.lower()
     if printed is None:
         return not is_left_out(tag) and not any(word in name for word in _NEVER_WORKING_CAPITAL)
-    if any(word in name for word in _LENDING):
-        return False
-    if _DEFERRED_TAX in name:
-        return tag not in printed.deferred
-    return not is_left_out(tag)
+    return not is_left_out(tag) and not any(word in name for word in _LENDING)
 
 
 # How a statement names a change in an asset or a liability where it prints
@@ -1260,7 +1253,7 @@ _CALLED_A_CHANGE: re.Pattern[str] = re.compile(
 # What such a name is a change of where the line is no working capital: a
 # value, a deferred tax, an allowance, an investment, a benefit plan.
 _NOT_AN_ASSET_OR_LIABILITY: re.Pattern[str] = re.compile(
-    r"fair value|deferred (income )?tax|valuation|unrealized|derivative|contingent|earn-?out|"
+    r"fair value|income tax|deferred tax|valuation|unrealized|derivative|contingent|earn-?out|"
     r"warrant|allowance|provision|investment|insurance|pension|retirement|benefit",
     re.IGNORECASE,
 )
@@ -1308,6 +1301,55 @@ def _called_a_change(
             amount.value,
             f"leaves out {', '.join(sorted(left_out))}, which the cash-flow statement, which "
             "prints no heading over its changes in assets and liabilities, calls a change",
+            True,
+        )
+    ]
+
+
+# How a statement names a remainder: "Other operating activities, net",
+# "Other, net", "All other operating activities". A name that goes on to an
+# asset or a liability, "Other current assets", "Other assets and
+# liabilities", is a change in one.
+_OTHER: re.Pattern[str] = re.compile(r"^\W*(all\s+)?other\b", re.IGNORECASE)
+_A_BALANCE: re.Pattern[str] = re.compile(
+    r"asset|liabilit|receivable|payable|accrued|current|working capital", re.IGNORECASE
+)
+
+
+def _named_only_other(
+    report: Report, amount: Amount, facts: Sequence[Fact], period: tuple[date | None, date]
+) -> list[Problem]:
+    """The remainder a statement without a section names only "other", where the figure takes it.
+
+    Home Depot's "Other operating activities" and CBRE's "Other operating
+    activities, net" stand under a tag for other operating capital, so the
+    load reads them: 207 million of CBRE's 553 in 2022. Nothing on such a
+    page says whether the line is a change in working capital. Where a
+    statement does have a section, its closing "other" stood outside it at
+    most of the companies the page's layout was read for (ADR 0121), and
+    CBRE left the line out of its section when it gave its statement one
+    in 2023. So the line is doubted, and "right as loaded" settles the
+    doubt where a note or the line's fuller name says what it is (ADR
+    0125).
+    """
+    labels = statement_labels(report, StatementKind.CASH_FLOW)
+    other = [
+        fact
+        for fact in facts
+        if _OTHER.search(labels.get(fact.tag, "")) is not None
+        and _A_BALANCE.search(labels.get(fact.tag, "")) is None
+    ]
+    if not other or sum(abs(fact.value) for fact in other) * 20 < abs(amount.value):
+        return []
+    return [
+        Problem(
+            Figure.WORKING_CAPITAL_ADDED,
+            ProblemKind.OFF_STATEMENT,
+            *period,
+            amount.value,
+            f"takes {', '.join(sorted({fact.tag for fact in other}))}, which the cash-flow "
+            "statement, which prints no heading over its changes in assets and liabilities, "
+            "names only as other: no change in an asset or a liability by its name",
             True,
         )
     ]
@@ -1410,7 +1452,8 @@ def _by_the_section(
     Where a line stands is read from the page where the page says it: its
     lines of the section stand further in than the section's heading
     (``pyvalue.poc.section``, ADR 0121). A line the page names as a pension
-    or benefit plan's is outside, wherever it stands. Where the page does
+    or benefit plan's or as income taxes is outside, wherever it stands
+    (ADR 0123). Where the page does
     not say, the page of the nearest yearly report that does is gone by,
     for the lines that page prints: a company sets its statement the same
     way from year to year, and the reports from before the tags were in the
@@ -1468,6 +1511,7 @@ def _by_the_section(
         if layout is None and not section:
             # A statement without a section: nothing says where one ends.
             found.extend(_called_a_change(report, amount, read, period))
+            found.extend(_named_only_other(report, amount, facts, period))
             continue
         if not section & read:
             continue
@@ -1492,7 +1536,11 @@ def _by_the_section(
                     *period,
                     amount.value,
                     f"takes {tags}, which {where} outside its changes in assets and liabilities"
-                    + ("" if layout is None else ", or names as a pension or benefit plan's"),
+                    + (
+                        ""
+                        if layout is None
+                        else ", or names as a pension or benefit plan's or as income taxes"
+                    ),
                     True,
                 )
             )

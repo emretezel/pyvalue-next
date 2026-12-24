@@ -69,6 +69,26 @@ def test_a_row_that_reads_a_figure_is_the_sum_of_the_tags_a_report_states() -> N
     assert row.changes_reading
 
 
+def test_a_row_for_working_capital_passes_over_a_line_the_meaning_leaves_out() -> None:
+    """The author took income taxes out of the figure after rows were kept that name them.
+
+    A row is the agent's reading of the page under the meaning of its day
+    (ADR 0123). The tax line is passed over and every other line of the row
+    counts as before; a row of another figure is read as it is written.
+    """
+    receivables = Term("us-gaap:IncreaseDecreaseInAccountsReceivable", 1)
+    taxes = Term("us-gaap:IncreaseDecreaseInAccruedIncomeTaxesPayable", -1)
+    row = AgentRow(Figure.WORKING_CAPITAL_ADDED, RowKind.READ_ALL, (receivables, taxes))
+
+    assert row.counted_terms == (receivables,)
+    assert row.reading == Reading((receivables,), 1)
+    # A row that names nothing else is left for the check to raise.
+    assert AgentRow(Figure.WORKING_CAPITAL_ADDED, RowKind.READ_AS, (taxes,)).counted_terms == (
+        taxes,
+    )
+    assert AgentRow(Figure.INCOME_TAX, RowKind.READ_AS, (taxes,)).counted_terms == (taxes,)
+
+
 def test_the_rows_that_only_settle_a_question_leave_the_reading_alone() -> None:
     """ "Not printed" takes the figure's amount away; the two other kinds change nothing."""
     until = date(2026, 9, 30)

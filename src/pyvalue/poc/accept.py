@@ -50,7 +50,6 @@ from datetime import date, timedelta
 
 from pyvalue.poc.cases import Case, Difference, difference
 from pyvalue.poc.checks import Problem, ProblemKind
-from pyvalue.poc.companies import YEARLY_FORMS
 from pyvalue.poc.errors import PocError
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.load import tagged_amount
@@ -61,7 +60,6 @@ from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, printed_value, s
 from pyvalue.poc.pages import PageError, Pages
 from pyvalue.poc.pipeline import checked
 from pyvalue.poc.screen import TEN_YEARS
-from pyvalue.poc.section import printed_section
 from pyvalue.poc.working_capital import is_left_out
 from pyvalue.sources.pages import CELL_SEPARATOR
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, Figure
@@ -221,10 +219,7 @@ def _working_capital_refusals(filings: CompanyFilings, rows: Sequence[AgentRow])
     Two things code can hold a row against, whatever the page looks like:
 
     - A line that is never working capital: a pension or benefit plan's,
-      lending, a deferred tax, restricted cash (``working_capital.LEFT_OUT``).
-      Not refused: a line under a tag for deferred income taxes that the
-      page of a yearly report sets in its section of changes under another
-      name. Lumentum prints "Income taxes, net" so (ADR 0121).
+      income taxes, lending, restricted cash (``working_capital.LEFT_OUT``).
     - A line named with one it is a part of: the amount would count twice.
 
     A line's sign is not held against the statement's own sum. That was
@@ -247,10 +242,10 @@ def _working_capital_refusals(filings: CompanyFilings, rows: Sequence[AgentRow])
             if term.breakdown is not None:
                 continue
             key = tag_key(term.tag)
-            if is_left_out(term.tag) and not _counted_on_a_page(filings, term.tag):
+            if is_left_out(term.tag):
                 reasons.append(
                     f"the row of working_capital_added names {term.tag}, which is never working "
-                    "capital: a pension or benefit plan's line, lending, a deferred tax, "
+                    "capital: a pension or benefit plan's line, income taxes, lending, "
                     "restricted cash or an investment"
                 )
             inside = sorted(holds.get(key, set()) & named)
@@ -262,33 +257,9 @@ def _working_capital_refusals(filings: CompanyFilings, rows: Sequence[AgentRow])
     return tuple(dict.fromkeys(reasons))
 
 
-def _counted_on_a_page(filings: CompanyFilings, tag: str) -> bool:
-    """Say whether a deferred-income-tax tag is a line of some yearly report's printed section.
-
-    Where the page sets a line in its section of changes under a name
-    that is no deferred tax's, the author's rule counts it whatever its tag
-    (ADR 0119, ADR 0121).
-    """
-    if _DEFERRED_INCOME_TAX not in tag.lower():
-        return False
-    key = tag_key(tag)
-    for report in filings.reports:
-        if report.printed.report.form not in YEARLY_FORMS:
-            continue
-        printed = printed_section(report)
-        if printed is not None and key in {
-            tag_key(each) for each in printed.counted - printed.deferred
-        }:
-            return True
-    return False
-
-
 # A fiscal year is at least this many days long: a year of 52 weeks less a
 # few days, and never a stretch of three quarters.
 _A_YEAR_OF_DAYS: int = 350
-
-# How a tag for deferred income taxes reads, whatever its capitals.
-_DEFERRED_INCOME_TAX: str = "deferredincometax"
 
 
 def _pages_only_refusals(

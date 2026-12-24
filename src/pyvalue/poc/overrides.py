@@ -62,6 +62,7 @@ from pathlib import Path
 from pyvalue.csv_file import read_csv, write_csv
 from pyvalue.poc.errors import PocError
 from pyvalue.poc.mapping import Reading, Term
+from pyvalue.poc.working_capital import is_left_out
 from pyvalue.statements.figures import STATEMENT_FIGURES, Figure
 
 # The file of the rows code kept, under the trial's folder.
@@ -180,7 +181,25 @@ class AgentRow:
         every = self.kind is RowKind.READ_ALL or any(
             term.breakdown is not None for term in self.terms
         )
-        return Reading(self.terms, len(self.terms) if every else 1)
+        terms = self.counted_terms
+        return Reading(terms, len(terms) if every else 1)
+
+    @property
+    def counted_terms(self) -> tuple[Term, ...]:
+        """The terms of the row that the figure's meaning lets count.
+
+        A row for working capital added never counts a line the meaning
+        leaves out (ADR 0123): the author took income taxes out of the
+        figure after hundreds of rows had been kept that name a tax line,
+        and a row is the agent's reading of the page under the meaning of
+        its day. Passing the term over keeps every other line of the row.
+        A row that names nothing else is left as it is, for the check to
+        raise.
+        """
+        if self.figure is not Figure.WORKING_CAPITAL_ADDED:
+            return self.terms
+        kept = tuple(term for term in self.terms if not is_left_out(term.tag))
+        return kept or self.terms
 
     @property
     def takes_a_tag_away(self) -> bool:

@@ -101,7 +101,6 @@ working_capital_added,2,us-gaap:IncreaseDecreaseInPrepaidDeferredExpenseAndOther
 working_capital_added,2,us-gaap:IncreaseDecreaseInOtherOperatingCapitalNet,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInAccountsPayableAndAccruedLiabilities,1
 working_capital_added,2,us-gaap:IncreaseDecreaseInOtherOperatingAssets,1
-working_capital_added,2,-us-gaap:IncreaseDecreaseInAccruedIncomeTaxesPayable,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInContractWithCustomerLiability,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInDeferredRevenue,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInOtherOperatingLiabilities,1
@@ -119,11 +118,8 @@ working_capital_added,2,-us-gaap:IncreaseDecreaseInAccruedTaxesPayable,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInOtherAccruedLiabilities,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInAccruedLiabilitiesAndOtherOperatingLiabilities,1
 working_capital_added,2,us-gaap:IncreaseDecreaseInAccountsAndOtherReceivables,1
-working_capital_added,2,us-gaap:IncreaseDecreaseInIncomeTaxesReceivable,1
 working_capital_added,2,us-gaap:IncreaseDecreaseInOtherNoncurrentAssetsAndLiabilitiesNet,1
-working_capital_added,2,-us-gaap:IncreaseDecreaseInIncomeTaxes,1
 working_capital_added,2,us-gaap:IncreaseDecreaseInAccountsAndNotesReceivable,1
-working_capital_added,2,-us-gaap:IncreaseDecreaseInIncomeTaxesPayableNetOfIncomeTaxesReceivable,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInInterestPayableNet,1
 working_capital_added,2,us-gaap:IncreaseDecreaseInPrepaidExpense,1
 working_capital_added,2,us-gaap:IncreaseDecreaseInDeferredCharges,1

@@ -47,7 +47,13 @@ _CHANGE: str = "increasedecrease"
 # which are not the company's (Carlyle's lines "held at Consolidated
 # Funds").
 LEFT_OUT: tuple[str, ...] = (
-    "DeferredIncomeTaxes",
+    # Income taxes, payable, receivable, accrued or deferred: the author's
+    # rule of 2026-12-24 (ADR 0123). RTX's "Income taxes" of 1,579 million in
+    # 2017 was the tax act's one-time tax, and Abbott's of 8,028 million in
+    # 2024 mostly a deferred tax; either was several times the rest of the
+    # figure. Until then only deferred income taxes were left out (ADR 0085).
+    "IncomeTax",
+    "DeferredTax",
     "AllowanceForEquityFundsUsedDuringConstruction",
     "RestrictedCash",
     "RestrictedInvestments",

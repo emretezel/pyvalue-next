@@ -949,9 +949,11 @@ def test_the_system_prompt_says_what_the_wrong_figures_of_the_samples_needed() -
     of its lines against the tag's meaning. Version 30 tells of the check
     that reads a section off the page's layout (ADR 0121), and 31 that every
     line of such a section is counted whatever its tag. Version 32 tells of
-    a year held against the page of another year's report.
+    a year held against the page of another year's report, and 33 that
+    income taxes are never working capital (ADR 0123). Version 34 tells of a
+    remainder named only "other" in a statement without a section (ADR 0125).
     """
-    assert PROMPT_VERSION == "32"
+    assert PROMPT_VERSION == "34"
     flat = SYSTEM.replace("\n", " ")
     # The three things that raise a small cost, and the answers they add.
     assert "a line of costs by their nature, of the company's staff or of operation" in flat

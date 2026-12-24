@@ -26,7 +26,6 @@ from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
 from pyvalue.poc.pages import Pages
 from pyvalue.poc.pipeline import checked
-from pyvalue.poc.section import PrintedSection
 from pyvalue.statements.figures import Figure
 
 type PocYear = Callable[..., list[Report]]
@@ -749,36 +748,18 @@ def test_a_row_for_working_capital_names_no_line_twice_and_no_pension_line(
     assert never.startswith(f"the row of working_capital_added names {_PENSION}, which is never")
 
 
-def test_a_deferred_tax_tag_is_taken_where_a_page_sets_the_line_in_its_section(
-    poc_report: PocReport, poc_filings: PocFilings, monkeypatch: pytest.MonkeyPatch
+def test_a_row_for_working_capital_names_no_income_tax_line(
+    poc_report: PocReport, poc_filings: PocFilings
 ) -> None:
-    """Lumentum prints "Income taxes, net" in its section under a tag for deferred income taxes.
-
-    The author's rule counts a line of the section whatever its tag (ADR
-    0119), and the page says which lines those are (ADR 0121). Without the
-    page's word the tag is a deferred tax, which is never working capital.
-    """
-    terms = (Term(_INVENTORY, 1), Term(_TAXES, -1))
-    (refused,) = _working_capital_refused(poc_report, poc_filings, *terms)
-    assert refused.startswith(f"the row of working_capital_added names {_TAXES}, which is never")
-
-    monkeypatch.setattr(
-        "pyvalue.poc.accept.printed_section",
-        lambda _: PrintedSection(frozenset({_INVENTORY, _TAXES}), frozenset()),
+    """The author's rule of ADR 0123: income taxes are never working capital added."""
+    (refused,) = _working_capital_refused(
+        poc_report, poc_filings, Term(_INVENTORY, 1), Term(_TAXES, -1)
     )
 
-    assert _working_capital_refused(poc_report, poc_filings, *terms) == []
-    # Micron: where the page itself names the line a deferred tax, it stays refused.
-    monkeypatch.setattr(
-        "pyvalue.poc.accept.printed_section",
-        lambda _: PrintedSection(frozenset({_INVENTORY, _TAXES}), frozenset(), frozenset({_TAXES})),
+    assert refused == (
+        f"the row of working_capital_added names {_TAXES}, which is never working capital: a "
+        "pension or benefit plan's line, income taxes, lending, restricted cash or an investment"
     )
-    assert len(_working_capital_refused(poc_report, poc_filings, *terms)) == 1
-    # A pension line stays refused, whatever a page sets in its section.
-    (never,) = _working_capital_refused(
-        poc_report, poc_filings, Term(_INVENTORY, 1), Term(_PENSION, -1)
-    )
-    assert never.startswith(f"the row of working_capital_added names {_PENSION}, which is never")
 
 
 # --- a yearly report without tagged statements (ADR 0120) --------------------------------------

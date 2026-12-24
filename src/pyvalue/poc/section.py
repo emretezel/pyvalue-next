@@ -54,18 +54,35 @@ _DIGIT: re.Pattern[str] = re.compile(r"\d")
 # working capital wherever it is printed: the author's rule (ADR 0119).
 # Xcel Energy prints "Pension and other employee benefit obligations" in
 # its section under a tag for employee-related liabilities, which no word
-# of the tag gives away. No other name takes a line out of its section: a
-# name that speaks of deferred taxes was tried, and took out Teledyne's
-# "Deferred and income taxes payable, net", which is mostly taxes payable.
-_NEVER: re.Pattern[str] = re.compile(
+# of the tag gives away.
+_PLAN: re.Pattern[str] = re.compile(
     r"pension|post-?retirement|retiree|benefit plan|\bopeb\b", re.IGNORECASE
 )
-# How a page names a deferred tax. A tag for deferred income taxes is left
-# out of working capital (ADR 0085), and where the page's name agrees, it
-# stays out: Micron prints "Deferred income taxes, net" in its section.
-# Where the page names the line otherwise, the name is gone by: Lumentum
-# prints "Income taxes, net" under that tag, and RTX "Income taxes".
-_DEFERRED: re.Pattern[str] = re.compile(r"deferred", re.IGNORECASE)
+# How a page names income taxes, which are never working capital either
+# (ADR 0123), and the words such a name is made of. A name with any other
+# word names another balance beside the taxes, "Accrued expenses and income
+# taxes payable", and that line stays in its section.
+_TAXES: re.Pattern[str] = re.compile(r"income tax|deferred tax", re.IGNORECASE)
+_WORD: re.Pattern[str] = re.compile(r"[a-z]+")
+_WORDS_OF_A_TAX_LINE: frozenset[str] = frozenset(
+    {
+        *("income", "tax", "taxes", "deferred", "accrued", "prepaid", "refundable"),
+        *("payable", "receivable", "current", "noncurrent", "non", "long", "term", "net"),
+        *("other", "and", "of", "in", "the", "change", "changes", "increase", "decrease"),
+        *("federal", "state", "foreign", "us", "u", "s"),
+    }
+)
+
+
+def _is_never(label: str) -> bool:
+    """Say whether a page's name for a line is a pension plan's or income taxes' alone."""
+    if _PLAN.search(label):
+        return True
+    return _TAXES.search(label) is not None and all(
+        word in _WORDS_OF_A_TAX_LINE for word in _WORD.findall(label.lower())
+    )
+
+
 # By how many points a row has to stand further in than a heading to be under
 # it: less is the page's rounding, a padding of `2px` beside one of `1pt`.
 _A_STEP: int = 2
@@ -82,11 +99,8 @@ class PrintedSection:
         inside: The tags of those lines, as ``pyvalue.sources.xbrl`` writes
             a tag.
         never: The tags of those among them that the page names as a pension
-            or benefit plan's. They are no working capital.
-        deferred: The tags of those among them that the page names as a
-            deferred tax. They are counted like any line of the section,
-            but for one under a tag for deferred income taxes, which the
-            figure's meaning leaves out.
+            or benefit plan's, or as income taxes. They are no working
+            capital.
         outside: The tags of the statement's other rows down to the total
             of operating cash flow: the lines the page prints outside the
             section. A tag in neither set is not on this page, or is a row
@@ -97,7 +111,6 @@ class PrintedSection:
 
     inside: frozenset[str]
     never: frozenset[str]
-    deferred: frozenset[str] = frozenset()
     outside: frozenset[str] = frozenset()
     by_words: bool = False
 
@@ -214,7 +227,6 @@ def _section_above(
     table = lines[total].table
     inside: set[str] = set()
     never: set[str] = set()
-    deferred: set[str] = set()
     outside: set[str] = set()
     # How far in the open section's heading stands, and whether a line of
     # the section has come yet.
@@ -243,10 +255,8 @@ def _section_above(
             if tags or has_amount:
                 waiting = False
                 inside |= tags
-                if _NEVER.search(label):
+                if _is_never(label):
                     never |= tags
-                if _DEFERRED.search(label):
-                    deferred |= tags
         elif floor is not None and not is_heading:
             # The first row that stands where the heading does ends the
             # section. Where it is the first row after the heading, the
@@ -262,7 +272,6 @@ def _section_above(
     return True, PrintedSection(
         frozenset(inside),
         frozenset(never),
-        frozenset(deferred),
         frozenset(outside - inside),
         by_words=bool(by_words),
     )
