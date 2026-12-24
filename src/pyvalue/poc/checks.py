@@ -108,6 +108,7 @@ from datetime import date
 from enum import StrEnum
 from functools import partial
 
+from pyvalue.poc.companies import YEARLY_FORMS
 from pyvalue.poc.filings import CompanyFilings, Report, statement_labels
 from pyvalue.poc.load import Amount, Loaded, Source
 from pyvalue.poc.mapping import PlainMapping, tag_key
@@ -1250,6 +1251,87 @@ def _is_asked_for(tag: str, printed: PrintedSection | None) -> bool:
     return not is_left_out(tag)
 
 
+# How a statement names a change in an asset or a liability where it prints
+# no heading over such lines: "Net change in accrued compensation and other
+# accrued liabilities", "(Increase) decrease in receivables".
+_CALLED_A_CHANGE: re.Pattern[str] = re.compile(
+    r"^\W*(net\s+)?(changes?|increase|decrease|\(increase\)|\(decrease\))\b", re.IGNORECASE
+)
+# What such a name is a change of where the line is no working capital: a
+# value, a deferred tax, an allowance, an investment, a benefit plan.
+_NOT_AN_ASSET_OR_LIABILITY: re.Pattern[str] = re.compile(
+    r"fair value|deferred (income )?tax|valuation|unrealized|derivative|contingent|earn-?out|"
+    r"warrant|allowance|provision|investment|insurance|pension|retirement|benefit",
+    re.IGNORECASE,
+)
+
+
+def _called_a_change(
+    report: Report, amount: Amount, read: Set[str], period: tuple[date | None, date]
+) -> list[Problem]:
+    """The lines a statement without a section calls a change that the figure does not read.
+
+    About one statement in twelve prints its changes in assets and
+    liabilities with no heading over them, among the charges without cash.
+    Nothing then says where a section ends, on the page or in the outline,
+    and the figure is the lines whose tags begin ``IncreaseDecrease`` (ADR
+    0086). A line under a tag of the company's own is passed over: Arthur
+    J. Gallagher's "Net change in accrued compensation and other accrued
+    liabilities", 363 million in 2024, beside a working capital added of
+    322 million that is -41 with it (ADR 0122). The statement's own name
+    for the line is what tells it: one that begins as a change does and
+    names no value, tax, allowance, investment or benefit plan.
+    """
+    signed = report.view.signed
+    in_the_sum = _under(signed, OPERATING_TOTALS)
+    inside_read = _under(signed, read)
+    left_out = {
+        tag: stated.value
+        for tag, label in statement_labels(report, StatementKind.CASH_FLOW).items()
+        if tag not in read
+        and tag in in_the_sum
+        and tag not in inside_read
+        and not read & _under(signed, [tag])
+        and _CALLED_A_CHANGE.search(label) is not None
+        and _NOT_AN_ASSET_OR_LIABILITY.search(label) is None
+        and _is_asked_for(tag, None)
+        and (stated := report.facts.get((tag_key(tag), *period))) is not None
+        and stated.value
+    }
+    if not left_out or sum(abs(value) for value in left_out.values()) * 20 < abs(amount.value):
+        return []
+    return [
+        Problem(
+            Figure.WORKING_CAPITAL_ADDED,
+            ProblemKind.LINE_LEFT_OUT,
+            *period,
+            amount.value,
+            f"leaves out {', '.join(sorted(left_out))}, which the cash-flow statement, which "
+            "prints no heading over its changes in assets and liabilities, calls a change",
+            True,
+        )
+    ]
+
+
+def _nearest_layout(filings: CompanyFilings, rank: int) -> tuple[Report, PrintedSection] | None:
+    """The nearest yearly report whose page shows its section, with that section.
+
+    Nearest by its place among the company's reports, a newer one before an
+    older one as far away. None where no yearly report's page says.
+    """
+    others = sorted(
+        (abs(index - rank), -index)
+        for index, report in enumerate(filings.reports)
+        if index != rank and report.printed.report.form in YEARLY_FORMS
+    )
+    for _, index in others:
+        report = filings.reports[-index]
+        printed = printed_section(report)
+        if printed is not None:
+            return report, printed
+    return None
+
+
 def _changes_section(report: Report) -> frozenset[str]:
     """The lines a report's cash-flow statement prints under its own heading of changes.
 
@@ -1329,10 +1411,15 @@ def _by_the_section(
     lines of the section stand further in than the section's heading
     (``pyvalue.poc.section``, ADR 0121). A line the page names as a pension
     or benefit plan's is outside, wherever it stands. Where the page does
-    not say, the statement's outline in the tagged data does; it is not
-    always the page's, so the agent decides with the page, and "right as
-    loaded" settles a doubt raised from the outline. It does not settle one
-    raised from the page: the layout is what the rule goes by.
+    not say, the page of the nearest yearly report that does is gone by,
+    for the lines that page prints: a company sets its statement the same
+    way from year to year, and the reports from before the tags were in the
+    page, which state fiscal 2016, show no layout to code. Where no report's
+    page says, the statement's outline in the tagged data does; it is not
+    always the page's, so the agent decides with the page. "Right as
+    loaded" settles a doubt raised from the outline or from another
+    report's page. It does not settle one raised from the report's own
+    page: the layout is what the rule goes by.
 
     Each is raised where the lines together are a twentieth of the figure
     or more, for the ten newest fiscal years, by the amounts the yearly
@@ -1350,26 +1437,52 @@ def _by_the_section(
             continue
         rank, facts = rests_on
         report = filings.reports[rank]
+        read = {fact.tag for fact in facts}
         printed = printed_section(report)
+        if printed is not None and printed.by_words and not printed.knows(read):
+            # A page without tags that does not know every line the figure
+            # reads says too little: Altria's "Other, net" stands twice on
+            # its statement, and its words tell the two apart by nothing.
+            printed = None
         if printed is None and says(rows, figure, year.last_day, RowKind.AS_LOADED):
             continue
-        section = _changes_section(report) if printed is None else printed.counted
-        # Where the page says it, the words name the report, so that the
-        # agent looks at the page the check went by.
-        where = (
-            "the cash-flow statement prints"
-            if printed is None
-            else f"the page of {report.printed.report.filing} sets, by how far in its lines stand,"
-        )
-        read = {fact.tag for fact in facts}
+        # The layout the year is held against: its own report's page, else
+        # the page of the nearest yearly report that shows one, else none,
+        # and the outline. The words name the report whose page it is, so
+        # that the agent looks at the page the check went by.
+        beside = None if printed is not None else _nearest_layout(filings, rank)
+        layout = printed if beside is None else beside[1]
+        if printed is not None:
+            where = (
+                f"the page of {report.printed.report.filing} sets, by how far in its lines stand,"
+            )
+        elif beside is not None:
+            where = (
+                f"the page of {beside[0].printed.report.filing}, the nearest yearly report "
+                "whose page shows its layout, sets, by how far in its lines stand,"
+            )
+        else:
+            where = "the cash-flow statement prints"
+        section = _changes_section(report) if layout is None else layout.counted
+        period = (year.first_day, year.last_day)
+        if layout is None and not section:
+            # A statement without a section: nothing says where one ends.
+            found.extend(_called_a_change(report, amount, read, period))
+            continue
         if not section & read:
             continue
-        period = (year.first_day, year.last_day)
 
         def is_a_twentieth(values: Iterable[int], of: int = amount.value) -> bool:
             return sum(abs(value) for value in values) * 20 >= abs(of)
 
-        outside = [fact for fact in facts if fact.tag not in section]
+        # By another report's page only a line that page prints is judged:
+        # one it does not print at all was dropped since, or added.
+        known = None if beside is None else beside[1].outside | beside[1].never
+        outside = [
+            fact
+            for fact in facts
+            if fact.tag not in section and (known is None or fact.tag in known)
+        ]
         if outside and is_a_twentieth(fact.value for fact in outside):
             tags = ", ".join(sorted({fact.tag for fact in outside}))
             found.append(
@@ -1379,7 +1492,7 @@ def _by_the_section(
                     *period,
                     amount.value,
                     f"takes {tags}, which {where} outside its changes in assets and liabilities"
-                    + ("" if printed is None else ", or names as a pension or benefit plan's"),
+                    + ("" if layout is None else ", or names as a pension or benefit plan's"),
                     True,
                 )
             )
@@ -1396,7 +1509,7 @@ def _by_the_section(
             if tag in in_the_sum
             and tag not in inside_read
             and not read & _under(signed, [tag])
-            and _is_asked_for(tag, printed)
+            and _is_asked_for(tag, layout)
             and (stated := report.facts.get((tag_key(tag), *period))) is not None
             and stated.value
         }

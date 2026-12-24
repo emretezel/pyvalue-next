@@ -72,6 +72,8 @@ def test_what_the_meaning_leaves_out_stays_out() -> None:
     assert own_sum_reading(signed, lines) == Reading((Term(_RECEIVABLES, 1),), 1)
     assert is_left_out(taxes)
     assert is_left_out("abc:IncreaseDecreaseInRestrictedCASH")
+    # CBRE: what funds the mortgage loans it holds for sale is borrowing.
+    assert is_left_out("us-gaap:IncreaseDecreaseInWarehouseLinesOfCredit")
     assert not is_left_out(_RECEIVABLES)
 
 

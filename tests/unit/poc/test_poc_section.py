@@ -59,7 +59,11 @@ def test_the_lines_set_in_under_the_heading_are_the_section() -> None:
         )
     )
 
-    assert found == PrintedSection(frozenset({_RECEIVABLES, _INVENTORY}), frozenset())
+    assert found == PrintedSection(
+        inside=frozenset({_RECEIVABLES, _INVENTORY}),
+        never=frozenset(),
+        outside=frozenset({_DEPRECIATION, _OTHER}),
+    )
 
 
 def test_a_page_that_sets_no_line_in_does_not_say() -> None:
@@ -133,6 +137,25 @@ def test_the_heading_over_the_whole_reconciliation_is_not_the_sections() -> None
     assert found is not None and found.inside == {_RECEIVABLES}
 
 
+def test_a_sections_own_heading_may_end_with_adjustments() -> None:
+    """Howmet: "Changes in assets and liabilities, excluding ... translation adjustments"."""
+    found = section_of(
+        _page(
+            ("Adjustments to reconcile net income to cash from operations:", 0),
+            ("Depreciation", 8, _DEPRECIATION),
+            (
+                "Changes in assets and liabilities, excluding effects of acquisitions, "
+                "divestitures, and foreign currency translation adjustments:",
+                8,
+            ),
+            ("Receivables", 16, _RECEIVABLES),
+            ("Net cash provided by operating activities", 0, _TOTAL),
+        )
+    )
+
+    assert found is not None and found.inside == {_RECEIVABLES}
+
+
 def test_a_line_the_page_names_as_a_pension_plans_is_no_working_capital() -> None:
     """Xcel Energy: "Pension and other employee benefit obligations" under a tag for employees."""
     found = section_of(
@@ -172,6 +195,87 @@ def test_a_line_the_page_names_as_a_deferred_tax_is_told_apart() -> None:
     assert micron is not None and micron.deferred == {taxes}
     assert lumentum is not None and lumentum.deferred == frozenset()
     assert micron.counted == lumentum.counted == {_RECEIVABLES, taxes}
+
+
+def test_a_table_of_the_discussion_that_holds_the_total_is_passed_by() -> None:
+    """IDEX prints its operating cash flow in a table of its discussion before the statement."""
+    discussion = _page(("Net cash flows provided by operating activities", 0, _TOTAL))
+    statement = [
+        replace(line, number=line.number + 1, table=2)
+        for line in _page(
+            ("Changes in (net of the effect from acquisitions and translation):", 8),
+            ("Receivables - net", 16, _RECEIVABLES),
+            ("Other - net", 8, _OTHER),
+            ("Net cash flows provided by operating activities", 16, _TOTAL),
+        )
+    ]
+
+    found = section_of(discussion + statement)
+
+    assert found is not None
+    assert found.inside == {_RECEIVABLES}
+    assert found.outside == {_OTHER}
+
+
+def test_a_table_after_a_statement_that_sets_nothing_in_is_not_asked() -> None:
+    """Equifax: its note on a change of method prints three lines of the statement again."""
+    statement = _page(
+        ("Changes in assets and liabilities, excluding effects of acquisitions:", 8),
+        ("Accounts receivable, net", 8, _RECEIVABLES),
+        ("Current and long-term liabilities", 8, _PAYABLES),
+        ("Cash provided by operating activities", 0, _TOTAL),
+    )
+    note = [
+        replace(line, number=line.number + 4, table=2)
+        for line in _page(
+            ("Changes in assets and liabilities, excluding effects of acquisitions:", 8),
+            ("Current and long-term liabilities", 16, _PAYABLES),
+            ("Cash provided by operating activities", 0, _TOTAL),
+        )
+    ]
+
+    assert section_of(statement + note) is None
+
+
+def test_a_page_without_tags_is_read_by_the_rows_whose_words_are_a_tagged_lines() -> None:
+    """Altria's report of 2018 states 2016 and carries no tag in its page (ADR 0122).
+
+    Its rows are set in all the same. A row is known where its words are,
+    letter for letter, the label of one line of the tagged statement, and of
+    one only: "Other, net" twice on the statement is told apart by nothing.
+    A row whose words match no label is in neither set.
+    """
+    labels = {
+        _TOTAL: "Net cash provided by operating activities",
+        _RECEIVABLES: "Receivables",
+        _INVENTORY: "Inventories",
+        _PAYABLES: "Accounts payable (Note 5)",
+        _OTHER: "Other, net",
+        _DEPRECIATION: "Other, net",
+        _EMPLOYEES: "Pension contributions",
+    }
+    page = [
+        PageLine(1, "Cash effects of changes:", table=1, indent=8),
+        PageLine(2, "RECEIVABLES | (27) | 10", table=1, indent=16),
+        PageLine(3, "Inventories | (34) | 5", table=1, indent=16),
+        PageLine(4, "Accounts payable | 24 | 3", table=1, indent=16),
+        PageLine(5, "Pension contributions | (531) | (20)", table=1, indent=8),
+        PageLine(6, "Other, net | 125 | 7", table=1, indent=8),
+        PageLine(7, "Net cash provided by operating activities | 3,821 | 5,843", table=1),
+    ]
+
+    found = section_of(page, labels)
+
+    assert found == PrintedSection(
+        inside=frozenset({_RECEIVABLES, _INVENTORY}),
+        never=frozenset(),
+        outside=frozenset({_EMPLOYEES}),
+        by_words=True,
+    )
+    assert found.knows({_RECEIVABLES, _EMPLOYEES})
+    assert not found.knows({_RECEIVABLES, _OTHER})
+    # Without the statement's labels a page without tags says nothing.
+    assert section_of(page) is None
 
 
 def test_the_statement_is_the_company_as_a_whole_and_a_line_for_a_part_counts() -> None:
@@ -245,5 +349,5 @@ def test_a_reports_section_is_read_off_its_saved_page(
 
     assert printed_section(made) is None
     assert printed_section(replace(made, path=path)) == PrintedSection(
-        frozenset({_INVENTORY}), frozenset()
+        inside=frozenset({_INVENTORY}), never=frozenset(), outside=frozenset({_OTHER})
     )

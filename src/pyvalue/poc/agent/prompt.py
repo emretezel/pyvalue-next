@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "31"
+PROMPT_VERSION: str = "32"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071)
@@ -480,7 +480,11 @@ section's heading are the section, as_loaded does not settle the doubt, and code
 a row that reads those lines. Every line it names as left out is counted, whatever its tag: \
 a provision printed beside the receivables it belongs to, "income taxes, net" under a tag \
 for deferred taxes, a distribution, a mark to market. Open that report's cash-flow statement \
-to see them. Otherwise \
+to see them. Where the words say "the nearest yearly report whose page shows its layout", \
+the year's own report shows none to code, and another year's page was gone by: open the \
+cash-flow statement of the report that states the year. Where it prints the lines named as \
+the other page does, give the row; where it prints them otherwise, answer as_loaded and \
+say how it prints them. Otherwise \
 the check goes by the statement's outline in the tagged data, which is not always the \
 page's: open the page of the cash-flow statement and go by where the page prints each line \
 named. A line the page \

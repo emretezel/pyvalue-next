@@ -948,9 +948,10 @@ def test_the_system_prompt_says_what_the_wrong_figures_of_the_samples_needed() -
     Version 29 takes back the refusal of a line's sign: Starbucks tags one
     of its lines against the tag's meaning. Version 30 tells of the check
     that reads a section off the page's layout (ADR 0121), and 31 that every
-    line of such a section is counted whatever its tag.
+    line of such a section is counted whatever its tag. Version 32 tells of
+    a year held against the page of another year's report.
     """
-    assert PROMPT_VERSION == "31"
+    assert PROMPT_VERSION == "32"
     flat = SYSTEM.replace("\n", " ")
     # The three things that raise a small cost, and the answers they add.
     assert "a line of costs by their nature, of the company's staff or of operation" in flat

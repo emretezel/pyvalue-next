@@ -1783,7 +1783,9 @@ def test_where_the_page_says_it_the_section_is_the_pages_and_not_the_outlines(
     assert problems([report]) == ()
     monkeypatch.setattr(
         "pyvalue.poc.checks.printed_section",
-        lambda _: PrintedSection(frozenset({_INVENTORY, _PAYABLES}), frozenset()),
+        lambda _: PrintedSection(
+            inside=frozenset({_INVENTORY, _PAYABLES}), never=frozenset(), outside=frozenset({other})
+        ),
     )
 
     found = problems([report])
@@ -1819,6 +1821,32 @@ def test_a_line_the_page_names_as_a_pension_plans_is_outside_wherever_it_stands(
 
     assert _kinds(found) == [(Figure.WORKING_CAPITAL_ADDED, ProblemKind.OFF_STATEMENT, _DAY)]
     assert found[0].detail.startswith(f"takes {employees}, which the page of ")
+
+
+def test_a_page_without_tags_is_gone_by_only_where_it_knows_every_line_read(
+    poc_report: PocReport, problems: Check, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """EOG's page of 2018 names its line of working capital for investing in words of its own.
+
+    That line is known on the page, which sets it outside the section, and
+    the year is held against its own page (ADR 0122). Altria's "Other, net"
+    stands twice on its statement, so its page of 2018 does not know it:
+    the page says too little, and with no other report's page to go by the
+    outline is asked, which has the line among the changes.
+    """
+    other = "us-gaap:IncreaseDecreaseInOtherOperatingCapitalNet"
+    report = _with_a_line_inside(poc_report, other, 25)
+    lines = frozenset({_INVENTORY, _PAYABLES})
+
+    def by_words(outside: frozenset[str]) -> Callable[[Report], PrintedSection]:
+        return lambda _: PrintedSection(lines, frozenset(), outside=outside, by_words=True)
+
+    monkeypatch.setattr("pyvalue.poc.checks.printed_section", by_words(frozenset({other})))
+    known = problems([report])
+    monkeypatch.setattr("pyvalue.poc.checks.printed_section", by_words(frozenset()))
+
+    assert _kinds(known) == [(Figure.WORKING_CAPITAL_ADDED, ProblemKind.OFF_STATEMENT, _DAY)]
+    assert problems([report]) == ()
 
 
 def test_a_line_the_page_sets_in_the_section_is_asked_for_by_the_page(
@@ -1903,6 +1931,100 @@ def test_by_the_page_a_deferred_tax_tag_is_asked_for_only_under_another_name(
         (Figure.WORKING_CAPITAL_ADDED, ProblemKind.LINE_LEFT_OUT, _DAY)
     ]
     assert problems([report]) == ()
+
+
+def test_a_year_whose_own_page_shows_no_layout_is_held_against_the_nearest_reports_page(
+    poc_report: PocReport, years: Years, problems: Check, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fiscal 2016 is stated by reports from before the tags were in the page (ADR 0121).
+
+    A company sets its statement the same way from year to year. Alpha's
+    report of 2025 shows no layout to code; the page of its report of 2024
+    sets "other" where the heading stands. The year 2025 is held against
+    that page for the lines it prints, and "right as loaded" settles it,
+    for the layout is another report's. A line the other page does not
+    print at all is not judged.
+    """
+    other = "us-gaap:IncreaseDecreaseInOtherOperatingCapitalNet"
+    year_2024 = years([2024])
+    older = next(each for each in year_2024 if each.printed.report.form == "10-K")
+    reports = [*year_2024, _with_a_line_inside(poc_report, other, 25)]
+
+    def page(outside: frozenset[str]) -> Callable[[Report], PrintedSection | None]:
+        said = PrintedSection(
+            inside=frozenset({_INVENTORY, _PAYABLES}), never=frozenset(), outside=outside
+        )
+        return lambda each: (
+            said if each.printed.report.filing == older.printed.report.filing else None
+        )
+
+    def of_2025(found: Sequence[Problem]) -> list[Problem]:
+        return [
+            each
+            for each in found
+            if each.figure is Figure.WORKING_CAPITAL_ADDED and each.last_day == _DAY
+        ]
+
+    monkeypatch.setattr("pyvalue.poc.checks.printed_section", page(frozenset({other})))
+    (found,) = of_2025(problems(reports))
+    as_loaded = AgentRow(Figure.WORKING_CAPITAL_ADDED, RowKind.AS_LOADED)
+    settled = of_2025(problems(reports, [as_loaded]))
+    monkeypatch.setattr("pyvalue.poc.checks.printed_section", page(frozenset()))
+
+    assert found.kind is ProblemKind.OFF_STATEMENT
+    assert found.detail == (
+        f"takes {other}, which the page of {older.printed.report.filing}, the nearest yearly "
+        "report whose page shows its layout, sets, by how far in its lines stand, outside its "
+        "changes in assets and liabilities, or names as a pension or benefit plan's"
+    )
+    assert settled == []
+    assert of_2025(problems(reports)) == []
+
+
+def test_a_statement_without_a_section_is_asked_about_a_line_it_calls_a_change(
+    poc_report: PocReport, problems: Check
+) -> None:
+    """Arthur J. Gallagher: "Net change in accrued compensation and other accrued liabilities".
+
+    Its statement prints no heading over its changes, and the line stands
+    under a tag of the company's own, which the load does not read: 363
+    million beside a working capital added of 322 million (ADR 0122). The
+    statement's own name for a line says it is a change. A name that speaks
+    of a value is no change in an asset or a liability, and "right as
+    loaded" settles the doubt.
+    """
+    accrued = "alph:NetChangeInAccruedCompensationAndOtherAccruedLiabilities"
+    earnout = "alph:ChangeInEstimatedAcquisitionEarnoutPayables"
+    flows = {tag: amounts[3] for tag, amounts in _FLOWS.items() if tag != _WORKING_CAPITAL}
+
+    def report(tag: str, label: str) -> Report:
+        return poc_report(
+            "10-K",
+            date(2026, 2, 1),
+            {
+                _YEAR: {**flows, _INVENTORY: 30, _PAYABLES: 10, tag: 15},
+                (None, _DAY): {name: amounts[3] for name, amounts in _BALANCE.items()},
+            },
+            sums={_CASH_FLOW: (_NET, f"-{_INVENTORY}", _PAYABLES, tag)},
+            on_cash_flow=(tag,),
+            labels={tag: label},
+        )
+
+    passed_over = report(
+        accrued, "Net change in accrued compensation and other accrued liabilities"
+    )
+    a_value = report(earnout, "Change in fair value of estimated acquisition earnout payables")
+
+    found = problems([passed_over])
+
+    assert _kinds(found) == [(Figure.WORKING_CAPITAL_ADDED, ProblemKind.LINE_LEFT_OUT, _DAY)]
+    assert found[0].detail == (
+        f"leaves out {accrued}, which the cash-flow statement, which prints no heading over "
+        "its changes in assets and liabilities, calls a change"
+    )
+    as_loaded = AgentRow(Figure.WORKING_CAPITAL_ADDED, RowKind.AS_LOADED)
+    assert problems([passed_over], [as_loaded]) == ()
+    assert problems([a_value]) == ()
 
 
 # --- debt beside liabilities held for sale (ADR 0110) -------------------------------------------
