@@ -1505,6 +1505,143 @@ def test_right_as_loaded_for_the_debt_total_settles_interest_without_debt(
     assert problems(reports, [_NONE_IN_2023, looked]) == ()
 
 
+# --- a balance read from a note, past the lines of the balance sheet (ADR 0113) -----------------
+
+_SENIOR_NOTES: str = "us-gaap:SeniorNotes"
+_CREDIT_FACILITY: str = "us-gaap:LongTermLineOfCredit"
+
+
+def _debt_in_two_ways(mapping: PlainMapping) -> PlainMapping:
+    """Long-term debt as the shipped mapping reads it: one total first, then its kinds."""
+    return {
+        **mapping,
+        Figure.LONG_TERM_DEBT: (
+            Reading((Term(_LONG_DEBT, 1),)),
+            Reading((Term(_SENIOR_NOTES, 1), Term(_CREDIT_FACILITY, 1)), 1),
+        ),
+    }
+
+
+def _debt_by_kind(poc_report: PocReport, credit_facility: int) -> list[Report]:
+    """Alpha's reports of 2024 and 2025, the second with its long-term debt by kind.
+
+    In 2024 the balance sheet prints one line of long-term debt. In 2025 it
+    prints senior notes of 200 and a credit facility, and a note states the
+    senior notes again as long-term debt, the tag the mapping reads first.
+    A line that any report's balance sheet shows is not doubted for being
+    in a note, so the older check says nothing.
+    """
+    flows = {tag: amounts[3] for tag, amounts in _FLOWS.items()}
+    whole = {tag: amounts[3] for tag, amounts in _BALANCE.items()}
+    by_kind = {tag: amount for tag, amount in whole.items() if tag != _LONG_DEBT}
+    year_before = (date(2024, 1, 1), date(2024, 12, 31))
+    return [
+        poc_report("10-K", date(2025, 2, 1), {year_before: flows, (None, year_before[1]): whole}),
+        poc_report(
+            "10-K",
+            date(2026, 2, 1),
+            {
+                _YEAR: flows,
+                (None, _DAY): {**by_kind, _SENIOR_NOTES: 200, _CREDIT_FACILITY: credit_facility},
+            },
+            notes={(None, _DAY): {_LONG_DEBT: 200}},
+        ),
+    ]
+
+
+def test_a_balance_read_from_a_note_past_the_lines_of_the_balance_sheet_is_doubted(
+    poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """EQT, 2018: long-term debt of 3,993 million from a note, and 800 more on the balance sheet.
+
+    Alpha's note gives 200. Its balance sheet prints senior notes of 200 and
+    a credit facility of 80, which a later way of the mapping names.
+    """
+    mapping = _debt_in_two_ways(poc_mapping)
+    filings = poc_filings(_debt_by_kind(poc_report, 80))
+
+    found = check(filings, load(filings, mapping), mapping)
+
+    assert _kinds(found) == [(Figure.LONG_TERM_DEBT, ProblemKind.OFF_STATEMENT, _DAY)]
+    assert found[0].amount == 200 * _M
+    assert found[0].detail == (
+        f"read from {_LONG_DEBT}, which the balance sheet of its report does not show, where "
+        f"it prints {_CREDIT_FACILITY}, {_SENIOR_NOTES}"
+    )
+    # A row of the agent for the figure and the day ends it: the agent has looked.
+    both = AgentRow(
+        Figure.LONG_TERM_DEBT,
+        RowKind.READ_AS,
+        (Term(_SENIOR_NOTES, 1), Term(_CREDIT_FACILITY, 1)),
+    )
+    assert check(filings, load(filings, mapping, [both]), mapping, [both]) == ()
+
+
+def test_lines_of_the_balance_sheet_that_add_up_to_the_note_are_not_doubted(
+    poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """The note's total is the statement's lines: 200 of senior notes and 8 of a facility.
+
+    Within the trial's tolerance of the 200 that was read, there is nothing
+    for an agent to find.
+    """
+    mapping = _debt_in_two_ways(poc_mapping)
+    filings = poc_filings(_debt_by_kind(poc_report, 8))
+
+    assert check(filings, load(filings, mapping), mapping) == ()
+
+
+# --- debt beside liabilities held for sale (ADR 0110) -------------------------------------------
+
+_HELD: str = "us-gaap:LiabilitiesOfDisposalGroupIncludingDiscontinuedOperationCurrent"
+
+
+def test_a_debt_total_beside_large_liabilities_held_for_sale_is_doubted(
+    yearly: Yearly, problems: Check
+) -> None:
+    """Sempra: 35,021 million on the debt lines, and a business held for sale with 8,155 more.
+
+    Alpha's debt is 250, and its balance sheet prints liabilities held for
+    sale of 60, about a quarter of it: what they hold only the note says.
+    """
+    found = problems([yearly(balance={_HELD: 60})])
+
+    assert _kinds(found) == [(Figure.TOTAL_DEBT, ProblemKind.DEBT_HELD_FOR_SALE, _DAY)]
+    assert found[0].amount == 250 * _M
+    assert found[0].detail == (
+        "the balance sheet prints liabilities held for sale of 60000000, which may hold "
+        "borrowings that the debt lines do not"
+    )
+    # Under a fifth of the debt, what is inside would not move the total by a twentieth.
+    assert problems([yearly(balance={_HELD: 49})]) == ()
+    assert problems([yearly(balance={_HELD: 50})]) != ()
+
+
+def test_the_agent_settles_debt_held_for_sale_as_loaded_or_by_naming_the_lines(
+    yearly: Yearly, problems: Check
+) -> None:
+    """The line holds no borrowings, or the agent's row reads the debt with those inside it."""
+    report = yearly(balance={_HELD: 60})
+    looked = AgentRow(Figure.TOTAL_DEBT, RowKind.AS_LOADED, (), _DAY, _DAY)
+    named = AgentRow(
+        Figure.TOTAL_DEBT,
+        RowKind.READ_ALL,
+        (Term(_SHORT_DEBT, 1), Term(_LONG_DEBT, 1)),
+        _DAY,
+        _DAY,
+    )
+
+    assert problems([report], [looked]) == ()
+    assert problems([report], [named]) == ()
+    # "Right as loaded" for another day leaves this one in doubt.
+    other = AgentRow(
+        Figure.TOTAL_DEBT, RowKind.AS_LOADED, (), date(2024, 12, 31), date(2024, 12, 31)
+    )
+    assert _kinds(problems([report], [other])) == [
+        (Figure.TOTAL_DEBT, ProblemKind.DEBT_HELD_FOR_SALE, _DAY)
+    ]
+
+
 # --- a net interest figure beside a statement that prints interest gross (ADR 0107) ------------
 
 _NET_INTEREST: str = "us-gaap:InterestIncomeExpenseNet"
@@ -1633,5 +1770,73 @@ def test_the_non_operating_line_is_read_by_a_gate_so_it_does_not_come_and_go(
         if year < 2025:
             flows[_NONOPERATING] = (-2, -4, -6, -8)
         reports.extend(poc_year(year, flows, balance=_BALANCE))
+
+    assert problems(reports) == ()
+
+
+# The reconciling items of a segment note: where Edwards Lifesciences' older
+# reports tag the non-operating income they print (ADR 0111).
+_RECONCILING: str = "srt:ConsolidationItemsAxis=us-gaap:MaterialReconcilingItemsMember"
+
+
+def _non_operating_by_part_in_2022(poc_year: PocYear) -> list[Report]:
+    """Four years of Alpha: its non-operating line for the company from 2023, by a part in 2022."""
+    reports: list[Report] = []
+    for year in (2022, 2023, 2024, 2025):
+        if year == 2022:
+            by_part = {(_NONOPERATING, _RECONCILING): (-2, -4, -6, -8)}
+            reports.extend(poc_year(year, _FLOWS, balance=_BALANCE, parts=by_part))
+        else:
+            flows = {**_FLOWS, _NONOPERATING: (-2, -4, -6, -8)}
+            reports.extend(poc_year(year, flows, balance=_BALANCE))
+    return reports
+
+
+def test_a_year_a_report_states_the_non_operating_line_for_only_by_a_part_is_asked_about(
+    poc_year: PocYear, problems: Check
+) -> None:
+    """Edwards Lifesciences: 19.1 million of 2020 in the segment note, and nothing loaded."""
+    found = problems(_non_operating_by_part_in_2022(poc_year))
+
+    assert found == (
+        Problem(
+            Figure.NONOPERATING_INCOME,
+            ProblemKind.COMES_AND_GOES,
+            date(2022, 1, 1),
+            date(2022, 12, 31),
+            None,
+            f"no amount in this year, though a report states {_NONOPERATING} for it, only for "
+            "parts of the company",
+            True,
+        ),
+    )
+
+
+def test_the_agent_settles_the_year_stated_by_a_part_with_an_amount_or_an_answer(
+    poc_year: PocYear, problems: Check
+) -> None:
+    """The part is the company's line and is read, or the company prints no line of its own."""
+    reports = _non_operating_by_part_in_2022(poc_year)
+    year = (date(2022, 1, 1), date(2022, 12, 31))
+    read = AgentRow(
+        Figure.NONOPERATING_INCOME,
+        RowKind.READ_AS,
+        (Term(_NONOPERATING, 1, _RECONCILING),),
+        *year,
+    )
+
+    assert problems(reports, [read]) == ()
+    for kind in (RowKind.NOT_PRINTED, RowKind.AS_LOADED):
+        assert problems(reports, [AgentRow(Figure.NONOPERATING_INCOME, kind, (), *year)]) == ()
+
+
+def test_a_non_operating_line_stated_by_a_part_in_every_year_is_not_asked_about(
+    poc_year: PocYear, problems: Check
+) -> None:
+    """With no year that has the line for the company, there is nothing to hold the hole against."""
+    reports: list[Report] = []
+    for year in (2023, 2024, 2025):
+        by_part = {(_NONOPERATING, _RECONCILING): (-2, -4, -6, -8)}
+        reports.extend(poc_year(year, _FLOWS, balance=_BALANCE, parts=by_part))
 
     assert problems(reports) == ()

@@ -29,7 +29,7 @@ from pyvalue.poc.answer_key import Scored
 from pyvalue.poc.cases import GateState
 from pyvalue.poc.checks import Problem
 from pyvalue.poc.errors import PocError
-from pyvalue.poc.filings import CompanyFilings
+from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.load import Amount, Loaded
 from pyvalue.statements.periods import Row
 
@@ -50,12 +50,17 @@ class Checked:
         loaded: Its figures.
         problems: What the check found.
         gates: Whether each gate can be worked out.
+        other_basis: The quarterly reports left out because they print the
+            company on another basis than its newest yearly report, after a
+            business left it or joined it (ADR 0112). ``filings`` is without
+            them.
     """
 
     filings: CompanyFilings
     loaded: Loaded
     problems: tuple[Problem, ...]
     gates: tuple[GateState, ...]
+    other_basis: tuple[Report, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

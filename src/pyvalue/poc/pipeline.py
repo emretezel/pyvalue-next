@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pyvalue.poc.answer_key import KeyRow, Mark, Scored, packaged_answer_key, score
+from pyvalue.poc.basis import on_one_basis
 from pyvalue.poc.cases import cases, scorecard
 from pyvalue.poc.checks import ProblemKind, check
 from pyvalue.poc.companies import COMPANIES, Company
@@ -82,6 +83,11 @@ class CheckOutcome:
         return sum(len(cases(each.filings.company, each.problems)) for each in self.companies)
 
     @property
+    def other_basis(self) -> tuple[Checked, ...]:
+        """The companies read without their newest reports, which are on another basis."""
+        return tuple(each for each in self.companies if each.other_basis)
+
+    @property
     def gates_ready(self) -> tuple[int, int]:
         """How many gates can be worked out, and how many there are, over the companies."""
         states = [state for each in self.companies for state in each.gates]
@@ -105,9 +111,13 @@ def checked(
         rows: The agent's rows for the company.
         amounts: The amounts the agent read from the pages of its reports.
     """
-    loaded = load(filings, mapping, rows, amounts)
-    problems = check(filings, loaded, mapping, rows)
-    return Checked(filings, loaded, problems, scorecard(loaded, problems, rows))
+    # A company is read as of its newest report on the basis of its newest
+    # yearly report (ADR 0112). The load, the check and the agent see the
+    # same reports: the ones kept.
+    kept, other_basis = on_one_basis(filings, mapping, rows)
+    loaded = load(kept, mapping, rows, amounts)
+    problems = check(kept, loaded, mapping, rows)
+    return Checked(kept, loaded, problems, scorecard(loaded, problems, rows), other_basis)
 
 
 def reports_saved(sources_dir: Path, companies: Sequence[Company]) -> dict[str, int]:

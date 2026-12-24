@@ -591,6 +591,45 @@ def test_a_row_that_reads_the_net_interest_tag_as_interest_expense_is_refused(
     assert refusals(Figure.NET_INTEREST_EXPENSE) == []
 
 
+def test_a_row_for_debt_held_for_sale_holds_for_the_days_named_and_no_other(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """EQT: asked about the end of 2017, the agent also changed the debt "from 2018".
+
+    Its second row added a credit facility that the debt of six later years
+    already held. A row for this doubt is for the day the doubt names: the
+    lines of a note on a business held for sale belong to that day. "Right
+    as loaded" names no day and is not refused for it.
+    """
+    short, long = "us-gaap:DebtCurrent", "us-gaap:LongTermDebtNoncurrent"
+    held = "us-gaap:LiabilitiesOfDisposalGroupIncludingDiscontinuedOperationCurrent"
+    day = date(2025, 12, 31)
+    filings = poc_filings(
+        poc_year(
+            2025,
+            {_REVENUE: (100, 200, 300, 400)},
+            balance={short: (50,) * 4, long: (200,) * 4, held: (60,) * 4},
+        )
+    )
+    case = _case(filings, poc_mapping, Figure.TOTAL_DEBT)
+    assert {problem.kind for problem in case.problems} == {ProblemKind.DEBT_HELD_FOR_SALE}
+    lines = (Term(short, 1), Term(long, 1))
+
+    def refused(row: AgentRow) -> list[str]:
+        trial = try_rows(filings, poc_mapping, (), case, [row])
+        return [each for each in trial.refusals if "days the doubt does not name" in each]
+
+    onwards = AgentRow(Figure.TOTAL_DEBT, RowKind.READ_ALL, lines, day)
+    (reason,) = refused(onwards)
+    assert reason.startswith("the row of total_debt holds for days the doubt does not name")
+    assert len(refused(AgentRow(Figure.TOTAL_DEBT, RowKind.READ_ALL, lines))) == 1
+
+    that_day = AgentRow(Figure.TOTAL_DEBT, RowKind.READ_ALL, lines, day, day)
+    assert refused(that_day) == []
+    assert try_rows(filings, poc_mapping, (), case, [that_day]).kept
+    assert refused(AgentRow(Figure.TOTAL_DEBT, RowKind.AS_LOADED)) == []
+
+
 def test_a_balance_is_quoted_for_a_day_beside_the_balance_sheet(
     unprinted: CompanyFilings, poc_mapping: PlainMapping
 ) -> None:

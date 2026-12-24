@@ -49,7 +49,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from pyvalue.poc.cases import Case, Difference, difference
-from pyvalue.poc.checks import Problem
+from pyvalue.poc.checks import Problem, ProblemKind
 from pyvalue.poc.errors import PocError
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.load import tagged_amount
@@ -348,16 +348,39 @@ def try_rows(
         for term in row.terms
         if tag_key(term.tag) in net_tags
     )
+    # A row for debt beside liabilities held for sale is for the days the
+    # doubt names: the note's lines belong to those days alone (ADR 0110).
+    # EQT's row for the end of 2017 went on "from 2018" with one more tag,
+    # and counted a credit facility twice in six later years.
+    held_for_sale = {
+        problem.last_day
+        for problem in case.problems
+        if problem.kind is ProblemKind.DEBT_HELD_FOR_SALE
+    }
+    only_held_for_sale = bool(held_for_sale) and all(
+        problem.kind is ProblemKind.DEBT_HELD_FOR_SALE for problem in case.problems
+    )
+    beyond = tuple(
+        f"the row of {row.figure.value} holds for days the doubt does not name: for "
+        f"{ProblemKind.DEBT_HELD_FOR_SALE.value} give one row for each day named, with that "
+        "day as its first and its last day, and leave every other day as it is"
+        for row in proposed
+        if only_held_for_sale
+        and row.figure is case.figure
+        and row.kind is not RowKind.AS_LOADED
+        and not (row.since == row.until and row.until in held_for_sale)
+    )
     not_quoted = (
         page_refusals(filings, mapping, rows, kept_amounts, proposed_amounts, pages or Pages())
         if proposed_amounts
         else ()
     )
-    if not_there or not_whole or not_gross or not_quoted:
+    if not_there or not_whole or not_gross or beyond or not_quoted:
         # Refused before anything is loaded: a tag or a number that is not
         # where the answer says it is, a row that could give a part of its
-        # sum, or a net line given as one of its two sides.
-        before_loading = (*not_there, *not_whole, *not_gross, *not_quoted)
+        # sum, a net line given as one of its two sides, or a row for days
+        # nobody asked about.
+        before_loading = (*not_there, *not_whole, *not_gross, *beyond, *not_quoted)
         return Trial(False, before_loading, (), Difference((), (), was.problems), None)
 
     now = checked(filings, mapping, rows, (*kept_amounts, *proposed_amounts))

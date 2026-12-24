@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "20"
+PROMPT_VERSION: str = "23"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071)
@@ -276,7 +276,7 @@ only when all of this holds:
 part, for that part.
 2. The problems of the case are gone. not_printed settles a figure that is absent; as_loaded \
 settles a doubt (off_statement, comes_and_goes, far_off, line_left_out, negative_quarter, \
-small_cost, interest_without_debt); \
+small_cost, interest_without_debt, debt_held_for_sale); \
 quarters_missing settles no_trailing_twelve_months and nothing else; none of them settles an \
 amount that is impossible or does not add up, and only not_printed for net_interest_expense \
 ends net_beside_gross.
@@ -445,6 +445,38 @@ the line leaves out or holds beside the debt. Answer as_loaded for total_debt, f
 alone, only where the reports show that the company had no borrowings on the day and its \
 interest is on something else, such as a tax or a lease. A lease financing or build-to-suit \
 obligation is a lease and no borrowing, also where the company counts it as indebtedness.
+- debt_held_for_sale is the doubt that the debt total leaves out the borrowings of a \
+business the company is selling. Its balance sheet prints liabilities held for sale, and \
+the debt lines do not hold what is inside that line. Read the note on the business held for \
+sale in the report of that day. Where it lists borrowings among those liabilities, such as \
+short-term debt, the current part of long-term debt or long-term debt, give a read_all row \
+for total_debt, for that day alone, that names the balance sheet's own debt lines and the \
+note's debt lines, each by its tag and with its part where the note gives it by a part, and \
+compare the sum with the page. Where the liabilities held for sale hold no borrowings, \
+answer as_loaded for total_debt for that day. A row for this doubt has the day named as its \
+first and its last day: one row for each day named, and every other day left as it is. Code \
+refuses a row that goes on to other days, because a line you add for them may be inside \
+their debt already.
+- off_statement that names lines the balance sheet of the amount's report prints. The amount \
+came from a note, because the tag of the note is the first way the list tries, and the lines \
+the balance sheet itself prints for the figure were passed over. Look at that balance sheet. \
+Where the lines it prints are the figure, as senior notes, a credit facility and a note \
+payable are a company's long-term debt, give a read_as row that names them, for the days \
+named and no others, and compare the sum with the page. Where the note's amount holds those \
+lines and is the larger and right one, answer as_loaded for those days.
+- The years beside a doubt. Where the figure as loaded has an amount in some of the ten \
+years and none in others, look at the years without one before you answer as_loaded for a \
+doubt about it: a line of a note is often printed in the report of each year, and tagged \
+only in the newer ones. Look at the report of a year without an amount and at the two after \
+it, which print the year again, and read the line there by its tag, by a part, or as a page \
+amount where the page gives it no tag. Leave a year without an amount only where no report \
+prints the line for it.
+- comes_and_goes that names a tag stated only for parts of the company. A report prints the \
+figure's line for that year and tags it for a part alone, most often the reconciling items \
+of the segment note. Find the line in the page of that report. Where the part is the \
+company's whole line, give a read_as row for those years that names the tag with that \
+part, and compare the amounts with the page. Where the parts are the lines of several \
+businesses and the company prints no line of its own, answer not_printed for those years.
 - net_beside_gross is the doubt that a net interest figure is not the income statement's. \
 Where the income statement prints interest expense gross, that line is the interest figure \
 and net_interest_expense has no amount, also where a note, a segment table or the \

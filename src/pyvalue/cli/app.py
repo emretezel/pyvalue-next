@@ -284,6 +284,17 @@ def _poc_check(arguments: argparse.Namespace) -> int:
     print(f"Problems in older quarters, counted and not asked: {outcome.not_asked:,}")
     print(f"Cases for the agent: {outcome.cases:,}")
     print(f"Gates that can be worked out: {ready:,} of {gates:,}")
+    # A company whose newest quarterly reports print it without a business
+    # its yearly report still holds is read up to the report before them
+    # (ADR 0112). Each is named: its figures are older than its neighbours'.
+    print(f"Companies read without their newest reports: {len(outcome.other_basis):,}")
+    for each in outcome.other_basis:
+        first = each.other_basis[0]
+        print(
+            f"  {each.filings.company.name}: {len(each.other_basis)} from "
+            f"{first.printed.report.filing} on, the period to "
+            f"{first.view.period_end.isoformat()}, on another basis than the yearly report"
+        )
     print(f"Every row: {outcome.files.figures}")
     print(f"By fiscal year and trailing twelve months: {outcome.files.years}")
     print(f"Every problem: {outcome.files.problems}")

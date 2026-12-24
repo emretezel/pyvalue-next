@@ -225,6 +225,23 @@ _NOT_BY_NATURE: re.Pattern[str] = re.compile(
 # check found on every US company paid under a million.
 INTEREST_FLOOR: int = 1_000_000
 
+# How a balance sheet's line of liabilities held for sale is named, whatever
+# its vocabulary: the liabilities of a disposal group, or liabilities held
+# for sale.
+_HELD_FOR_SALE: re.Pattern[str] = re.compile(
+    r"disposalgroup\w*liabilit|liabilit\w*disposalgroup|liabilit\w*heldforsale|heldforsale\w*liabilit",
+    re.IGNORECASE,
+)
+
+# The debt total is doubted where the liabilities held for sale on its day
+# are one part in this many of it or more. A business's borrowings are
+# seldom more than a quarter of its liabilities, beside its payables, its
+# accruals and its deferred taxes: under a fifth of the debt total, what is
+# inside the line would move the total by less than the trial's tolerance
+# of five hundredths. At a twentieth the check raised 72 of the 407 US
+# companies, at a fifth 34.
+HELD_FOR_SALE_ONE_IN: int = 5
+
 # The breakdown by which a combined report of a parent and its subsidiaries
 # gives a subsidiary's own lines.
 _LEGAL_ENTITY: str = "dei:LegalEntityAxis"
@@ -250,6 +267,7 @@ class ProblemKind(StrEnum):
     SMALL_COST = "small_cost"
     INTEREST_WITHOUT_DEBT = "interest_without_debt"
     NET_BESIDE_GROSS = "net_beside_gross"
+    DEBT_HELD_FOR_SALE = "debt_held_for_sale"
 
 
 @dataclass(frozen=True, slots=True)
@@ -696,6 +714,67 @@ def _comes_and_goes(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
     return found
 
 
+def _last_resort_by_part(
+    filings: CompanyFilings, loaded: Loaded, mapping: PlainMapping, rows: Sequence[AgentRow]
+) -> list[Problem]:
+    """The years a last resort has no amount for, though a report states its tag by a part.
+
+    A last resort is not judged for coming and going: whether it is there
+    shows in its gate, where a company prints nothing better (ADR 0076). One
+    hole is asked about all the same, because the reports themselves fill
+    it: a fiscal year for which a report states a tag of the figure only for
+    a part of the company. Edwards Lifesciences' non-operating income of
+    2020 and 2021 is printed in its segment note and tagged for the
+    reconciling items alone, where its newer reports tag the line for the
+    company (ADR 0111). The plain load reads no part, so the year stayed
+    empty beside years that have the line.
+
+    Raised only where the figure has an amount in another of the ten years:
+    a company that states the tag by part in every year has no line of its
+    own to compare. "Not printed" and "right as loaded" settle it, as does
+    an amount.
+    """
+    found: list[Problem] = []
+    years = loaded.closed[-TEN_YEARS:]
+    last_resorts = sorted({figure for need in needs() for figure in need.last_resort})
+    for figure in last_resorts:
+        keys = {tag_key(term.tag) for reading in mapping.get(figure, ()) for term in reading.terms}
+        amounts = [loaded.in_year(figure, year) for year in years]
+        if not keys or all(amount is None for amount in amounts):
+            continue
+        for year, amount in zip(years, amounts, strict=True):
+            assert year.last_day is not None
+            if amount is not None:
+                continue
+            if says(rows, figure, year.last_day, RowKind.NOT_PRINTED, RowKind.AS_LOADED):
+                continue
+            period = (year.first_day, year.last_day)
+            stated = next(
+                (
+                    tag
+                    for report in filings.reports
+                    for key in sorted(keys)
+                    if (tag := report.only_by_part.get((key, *period))) is not None
+                ),
+                None,
+            )
+            if stated is None:
+                continue
+            found.append(
+                Problem(
+                    figure,
+                    ProblemKind.COMES_AND_GOES,
+                    year.first_day,
+                    year.last_day,
+                    None,
+                    f"no amount in this year, though a report states {stated} for it, only for "
+                    "parts of the company",
+                    True,
+                )
+            )
+    return found
+
+
 def _line(source: Source) -> str:
     """What line an amount's source is: its tag, with the part it is read for, or a page's line.
 
@@ -953,6 +1032,72 @@ def _interest_without_debt(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Pro
     return found
 
 
+def _debt_held_for_sale(
+    filings: CompanyFilings, loaded: Loaded, rows: Sequence[AgentRow]
+) -> list[Problem]:
+    """The debt totals beside liabilities held for sale that may hold borrowings (ADR 0110).
+
+    A company that is selling a business moves that business's liabilities,
+    its borrowings among them, to one line of the balance sheet, liabilities
+    held for sale. The debt total is the debt lines, and so leaves those
+    borrowings out: Sempra's debt lines are 35,021 million at the end of
+    2025, and 8,155 more stand inside its liabilities held for sale. A debt
+    that is too low passes the leverage gate.
+
+    Judged for the ten newest fiscal years and the newest balance sheet,
+    where the balance sheet of a report the debt total rests on prints such
+    a line of a fifth of the total or more. Code cannot see what the
+    line holds: the note on the business does.
+
+    "Right as loaded" for the debt total settles it, where the line holds no
+    borrowings. So does a row of the agent that reads the debt total on the
+    day: the agent has then named the lines.
+    """
+    found: list[Problem] = []
+    days = [year.last_day for year in loaded.closed[-TEN_YEARS:] if year.last_day is not None]
+    if loaded.balance_day is not None and loaded.balance_day not in days:
+        days.append(loaded.balance_day)
+    reading = {RowKind.READ_AS, RowKind.READ_ALL}
+    for day in days:
+        debt = loaded.on_day(Figure.TOTAL_DEBT, day)
+        if debt is None or debt.value <= 0:
+            continue
+        if says(rows, Figure.TOTAL_DEBT, day, RowKind.AS_LOADED):
+            continue
+        if any(
+            row.figure is Figure.TOTAL_DEBT and row.kind in reading and row.covers(day)
+            for row in rows
+        ):
+            continue
+        held = 0
+        for rank in sorted(
+            {loaded.sources[fact].report for row in debt.rows for fact in row.facts}
+        ):
+            report = filings.reports[rank]
+            of_report = 0
+            for tag in report.view.lines.get(StatementKind.BALANCE_SHEET, ()):
+                if _HELD_FOR_SALE.search(tag.rpartition(":")[2]):
+                    fact = report.facts.get((tag_key(tag), None, day))
+                    if fact is not None:
+                        of_report += fact.value
+            held = max(held, of_report)
+        if held * HELD_FOR_SALE_ONE_IN < debt.value:
+            continue
+        found.append(
+            Problem(
+                Figure.TOTAL_DEBT,
+                ProblemKind.DEBT_HELD_FOR_SALE,
+                None,
+                day,
+                debt.value,
+                f"the balance sheet prints liabilities held for sale of {held}, which may hold "
+                "borrowings that the debt lines do not",
+                True,
+            )
+        )
+    return found
+
+
 def _net_beside_gross(filings: CompanyFilings, loaded: Loaded) -> list[Problem]:
     """The net interest figures read from beside an income statement that prints interest gross.
 
@@ -1046,15 +1191,79 @@ def _stated_amounts(loaded: Loaded) -> Iterator[tuple[Figure, date | None, date,
                 yield figure, None, last_day, newest
 
 
+def _passed_over(
+    filings: CompanyFilings,
+    loaded: Loaded,
+    mapping: PlainMapping,
+    figure: Figure,
+    last_day: date,
+    amount: Amount,
+) -> tuple[list[str], list[str]]:
+    """The lines of a report's balance sheet that a balance read from its notes passes over.
+
+    The mapping's ways are tried in their order, and a way counts as soon as
+    a report states one of its tags anywhere. So a total in a note, first in
+    the order, is read before the lines the balance sheet itself prints,
+    which are later ways. EQT's long-term debt at the end of 2018 was 3,993
+    million from a note, its senior notes and a note payable, where the
+    balance sheet prints those two and credit facility borrowings of 800
+    beside them (ADR 0113).
+
+    Told only for a balance, which rests on one report and one day, and only
+    where no tag the amount rests on is a line of that report's balance
+    sheet. The lines passed over are the tags the mapping names for the
+    figure that the balance sheet shows with an amount for the day. They are
+    a doubt where they do not add up to the amount, within the trial's
+    tolerance: where they do, the note's total is the statement's lines.
+
+    Returns:
+        The tags the amount rests on and the lines passed over; two empty
+        lists where there is nothing to doubt.
+    """
+    nothing: tuple[list[str], list[str]] = ([], [])
+    if figure not in BALANCE_SHEET_FIGURES:
+        return nothing
+    sources = [loaded.sources[fact] for row in amount.rows for fact in row.facts]
+    facts = [source.fact for source in sources if source.fact is not None]
+    if len(facts) != len(sources) or len({source.report for source in sources}) != 1:
+        return nothing
+    report = filings.reports[sources[0].report]
+    lines = {tag_key(line) for line in report.view.lines.get(STATEMENT_OF[figure], frozenset())}
+    read = {tag_key(fact.tag) for fact in facts}
+    if not lines or read & lines:
+        return nothing
+    named = {
+        tag_key(term.tag): term.tag
+        for reading in mapping.get(figure, ())
+        for term in reading.terms
+        if term.breakdown is None
+    }
+    passed_over = {
+        tag: stated.value
+        for key, tag in sorted(named.items())
+        if key in lines
+        and key not in read
+        and (stated := report.facts.get((key, None, last_day))) is not None
+        and stated.value
+    }
+    together = sum(passed_over.values())
+    if not passed_over or abs(together - amount.value) * 20 <= abs(amount.value):
+        return nothing
+    return sorted({fact.tag for fact in facts}), list(passed_over)
+
+
 def _off_statement(
-    filings: CompanyFilings, loaded: Loaded, rows: Sequence[AgentRow]
+    filings: CompanyFilings, loaded: Loaded, mapping: PlainMapping, rows: Sequence[AgentRow]
 ) -> list[Problem]:
     """The amounts that rest on a line the figure's own statement does not show.
 
     Judged for the ten newest fiscal years and the newest period, on the
     figures a tag states. A line counts as shown when the statement shows it
-    in any report of the company. A row of the agent for the figure and the
-    period means the agent has looked, and the doubt is not raised again.
+    in any report of the company. A balance is doubted as well where the
+    report it rests on shows none of its tags on the balance sheet and
+    prints other lines of the figure there (``_passed_over``). A row of the
+    agent for the figure and the period means the agent has looked, and the
+    doubt is not raised again.
     """
     found: list[Problem] = []
     # The lines each statement shows in any report of the company. One report
@@ -1079,19 +1288,22 @@ def _off_statement(
         return list(tags)
 
     def doubt(figure: Figure, first_day: date | None, last_day: date, amount: Amount) -> None:
+        if any(row.figure is figure and row.covers(last_day) for row in rows):
+            return
+        statement = _STATEMENT_WORDS[STATEMENT_OF[figure]]
         tags = outside(figure, amount)
-        if not tags or any(row.figure is figure and row.covers(last_day) for row in rows):
+        detail = f"read from {', '.join(tags)}, which the {statement} does not show"
+        if not tags:
+            tags, passed_over = _passed_over(filings, loaded, mapping, figure, last_day, amount)
+            detail = (
+                f"read from {', '.join(tags)}, which the {statement} of its report does not "
+                f"show, where it prints {', '.join(passed_over)}"
+            )
+        if not tags:
             return
         found.append(
             Problem(
-                figure,
-                ProblemKind.OFF_STATEMENT,
-                first_day,
-                last_day,
-                amount.value,
-                f"read from {', '.join(tags)}, which the {_STATEMENT_WORDS[STATEMENT_OF[figure]]} "
-                "does not show",
-                True,
+                figure, ProblemKind.OFF_STATEMENT, first_day, last_day, amount.value, detail, True
             )
         )
 
@@ -1453,10 +1665,12 @@ def check(
         *_does_not_add_up(loaded),
         *_far_off(loaded, rows),
         *_comes_and_goes(loaded, rows),
+        *_last_resort_by_part(filings, loaded, mapping, rows),
         *_small_cost(filings, loaded, rows),
         *_interest_without_debt(loaded, rows),
         *_net_beside_gross(filings, loaded),
-        *_off_statement(filings, loaded, rows),
+        *_debt_held_for_sale(filings, loaded, rows),
+        *_off_statement(filings, loaded, mapping, rows),
         *_line_left_out(filings, loaded, mapping, rows),
     ]
     once = {problem.key: problem for problem in found}
