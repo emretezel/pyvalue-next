@@ -139,3 +139,7 @@ Three things to know about the legacy screen:
 - How many international companies show interest paid under financing activities.
 - The SEC's figures against the European store's, for the 79 European companies in both (the author's worry of 2026-12-07; it has its own plan in part 2).
 - The 391 yearly reports without tagged statements, which shorten some companies' histories until an agent has read them.
+
+## Working capital added leaves income taxes out
+
+Since ADR 0123 (the author's rule of 2026-12-24) working capital added holds no income-tax line: not taxes payable, receivable or accrued, and not deferred taxes. A metric that takes it from cash flow, owner earnings among them, therefore carries no timing of tax payments. Where a metric needs the cash paid for taxes, it has to read it from the tax charge and the statement's own tax lines, which the figure no longer holds. Exchange-rate effects, distributions from investees and one-off settlements that a statement prints in its section are still counted (finding 54 of `docs/poc-agent.md`, which the author left as it is).

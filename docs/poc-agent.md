@@ -1755,6 +1755,35 @@ The ledger stands at USD 45.75 of 60. The one "cannot tell", Equifax, was again 
 
 The one that differs is Home Depot's fiscal 2024: -786 with "Other operating activities", which the company tags as a change in other operating capital, and -679 without it. Its statement has no section to go by.
 
+### The author's third answers: income taxes, and what is read again
+
+Two questions were put to the author on 2026-12-24, each with its figures.
+
+| Question | The author's answer | What was done |
+|---|---|---|
+| Are income-tax lines printed in the section counted? RTX 2017: -1,527 with "Income taxes" of 1,579, 52 without. Abbott 2024: 9,217 with "Income taxes" of 8,028, 1,189 without | "Leave tax lines out" | Income taxes are never working capital added, by the tag's words and by the page's name (ADR 0123). The author did not choose to leave out more kinds: an exchange-rate effect, a distribution or a settlement in the section stays |
+| After a run that moves a figure at many companies, how much is read again? | "What no check holds" | Each moved figure that no check holds against the page is read by a blind reader before the run counts (ADR 0124) |
+
+**The runs.**
+
+| Run | Companies | Prompt | Cases asked | Kept | Cost, USD |
+|---|---|---|---|---|---|
+| `issue-4-u` | The 14 that print income taxes under a tag of another kind | 33 | 14 | 14 | 0.67 |
+| `issue-4-v` | CBRE and Ferguson, for a remainder named only "other" (ADR 0125) | 34 | 4 | 3 | 0.05 |
+
+The ledger stands at USD 46.47 of 60. The one "cannot tell" is Ferguson's debt at the end of fiscal 2020, which no report it filed prints: a young company's oldest year, as before.
+
+**What moved** (`data/poc/all-us-adr-0125/`, the rows of `issue-4-v`, against `all-us-adr-0122/`): 1,841 yearly amounts of working capital at 170 companies, and no gate: 4,941 of 5,278, 56 problems asked, none about working capital.
+
+**Read again, as ADR 0124 asks.** Of the moved years, 1,372 are held against a page by code and 402 are older than the ten years a gate reads. The other 67, at seven companies whose statements show no section, were each read by a blind reader: 59 agreed outright, two with a second reading, six differed. Five of the six were CBRE's "Other operating activities, net", 207 million of its 553 in 2022, counted by its tag for other operating capital. That became a doubt of its own for a statement without a section (ADR 0125, decided by Claude), and the agent took the line out at CBRE and Ferguson.
+
+| The 67 readings (`poc-working-capital-tax-rule-67.csv`) | Agree outright | Second reading | Differ |
+|---|---|---|---|
+| Before ADR 0125 | 59 | 2 | 6 |
+| At the end | 66 | 0 | 1 |
+
+The one that differs is Yum! Brands' 2016: 23 million from the year's own report, where the report of 2018 restates the year to 63 under another count of its weeks, which the load does not take for the same year. It is the oldest of the ten years.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -2064,8 +2093,8 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | 43 | **Answered by the author on 2026-12-24**: left open. Constellation Energy's balance sheet of 2020 is not read from its predecessor entity |
 | 50 | **Answered by the author on 2026-12-24** (ADR 0120): a year-end balance may be quoted from a yearly report without tagged statements. Samsara's gate is worked out |
 | 52 | **Answered by the author on 2026-12-24** (ADR 0119): no pension line, and the lines of the statement's own section. 80 of 86 readings agree at the end; six differ on pages without indentation |
-| 53 | **A run can spoil what it does not mend, and only a reading of every moved figure shows it.** `issue-4-l` mended 32 working-capital figures and spoiled nine. For working capital the check by the page's layout now holds every year against the page where the page says (ADR 0121). To decide for the other figures: whether a run that moves a figure at many companies is always followed by a reading of each |
-| 54, new | **By the section, working capital counts lines that are no change in it by their nature.** RTX prints "Income taxes" of 1,579 million in its section for 2017, the year of the tax act: working capital added is -1,527 with it and 52 without, which is what its own discussion calls working capital. Marsh & McLennan prints the effect of exchange rates there (442 with it, 327 without), American Water a settlement (10 and -30), Duke Energy its mark to market, Consolidated Edison distributions from equity investments. Abbott's statement, which has no section, prints "Income taxes" of 8,028 million for 2024, most of it a deferred tax from a valuation allowance: 9,217 with it and 1,189 without. The author's rule counts them. To decide: whether a tax, an exchange-rate effect or a distribution printed in the section is left out like a pension contribution |
+| 53 | **Answered by the author on 2026-12-24** (ADR 0124): each moved figure that no check holds against the page is read again before a run counts. As it stood: **A run can spoil what it does not mend, and only a reading of every moved figure shows it.** `issue-4-l` mended 32 working-capital figures and spoiled nine. For working capital the check by the page's layout now holds every year against the page where the page says (ADR 0121). To decide for the other figures: whether a run that moves a figure at many companies is always followed by a reading of each |
+| 54 | **Answered by the author on 2026-12-24 for taxes** (ADR 0123): income taxes are never working capital added; the other kinds stay counted. As it stood: **By the section, working capital counts lines that are no change in it by their nature.** RTX prints "Income taxes" of 1,579 million in its section for 2017, the year of the tax act: working capital added is -1,527 with it and 52 without, which is what its own discussion calls working capital. Marsh & McLennan prints the effect of exchange rates there (442 with it, 327 without), American Water a settlement (10 and -30), Duke Energy its mark to market, Consolidated Edison distributions from equity investments. Abbott's statement, which has no section, prints "Income taxes" of 8,028 million for 2024, most of it a deferred tax from a valuation allowance: 9,217 with it and 1,189 without. The author's rule counts them. To decide: whether a tax, an exchange-rate effect or a distribution printed in the section is left out like a pension contribution |
 | 48, new | **A row of the agent can change days nobody asked about.** EQT's did, by 5% to 6% in six years, and only a reading of the pages found it. Code refuses it for one doubt now (ADR 0110). To decide: whether a row may change an amount no problem named at all without a second look |
 
 ## Where everything is
@@ -2118,6 +2147,9 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | The runs of 2026-12-24 under the check by the page's layout (ADR 0121) | `issue-4-p`, `issue-4-q`, `issue-4-r` |
 | The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0121/` |
 | The working capital those runs moved, read in the pages with the layout shown | `docs/readings/poc-working-capital-layout-53.csv` |
-| The runs of 2026-12-24 for the years and statements the page did not hold (ADR 0122) | `issue-4-s`, `issue-4-t`; the `rows.csv` and `page_amounts.csv` of `issue-4-t` are the fullest set |
+| The runs of 2026-12-24 for the years and statements the page did not hold (ADR 0122) | `issue-4-s`, `issue-4-t` |
 | The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0122/` |
 | One year of working capital at each of the 46 companies no page held | `docs/readings/poc-working-capital-no-layout-46.csv` |
+| The runs of 2026-12-24 under the author's rule on income taxes (ADR 0123) and for a remainder named only "other" (ADR 0125) | `issue-4-u`, `issue-4-v`; the `rows.csv` and `page_amounts.csv` of `issue-4-v` are the fullest set |
+| The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0125/` |
+| Every moved year of working capital no page holds, read again (ADR 0124) | `docs/readings/poc-working-capital-tax-rule-67.csv` |

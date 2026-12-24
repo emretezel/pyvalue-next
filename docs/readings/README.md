@@ -93,6 +93,8 @@ With the three samples before, every US company that is not young has had at lea
 
 `poc-working-capital-no-layout-46.csv` holds one year of working capital added at each of the 46 companies that no page's layout held when ADR 0121 was done: 34 whose statements print no heading over their changes or set nothing in, and twelve with a year settled by the agent's word alone. Held against `data/poc/all-us-adr-0122/` (ADR 0122): 41 agree outright, four with the reader's second reading, one differs (Home Depot, a line "Other operating activities" in a statement without a section). Before ADR 0122 it was 33, nine and four.
 
+`poc-working-capital-tax-rule-67.csv` holds every company-year of working capital added that the author's rule on income taxes moved (ADR 0123) and that no check holds against a page: 67 at seven companies whose statements show no section, each read by a blind reader as ADR 0124 asks. Held against `data/poc/all-us-adr-0125/`: 66 agree outright and one differs, Yum! Brands' 2016. **The four files of working capital before this one were read under the meaning before ADR 0123**, with income taxes counted: they record what was found then and are not held against the state now.
+
 Since the author's answers of the same day, Liberty Media is not read by the trial (ADR 0116) and no gate is worked out for the three companies of the third file (ADR 0114). Their readings stay as what the pages print: two rows of the second file and the twelve of the third.
 
 The readers' brief was changed once for these: its sentence on finance leases had said they are never borrowings, where ADR 0048 keeps them in a line that folds them in, and it now says what ADR 0110 says of liabilities held for sale.
