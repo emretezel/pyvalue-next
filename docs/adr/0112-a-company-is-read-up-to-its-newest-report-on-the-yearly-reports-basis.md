@@ -2,6 +2,7 @@
 
 - Status: Accepted. Decided by Claude on 2026-12-24, under the goal the author set on 2026-12-23 and without a question to the author; the author has not read this record.
 - Date: 2026-12-24
+- Its consequence for the gates is replaced by [ADR 0114](0114-no-gate-is-worked-out-for-a-company-on-two-bases.md), the author's choice of the same day: no gate of such a company is worked out. How its figures are made stands.
 - Narrows [ADR 0050](0050-in-period-figures-and-the-newer-report-wins.md) for one case: a quarterly report that prints the company without a business its newest yearly report still holds is not read until a yearly report is on its basis.
 - Answers finding 45 of `docs/poc-agent.md` without the author.
 
