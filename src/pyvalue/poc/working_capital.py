@@ -66,6 +66,18 @@ LEFT_OUT: tuple[str, ...] = (
 )
 
 
+# What the name of a company's own total of its working-capital changes ends
+# with, whatever its vocabulary and its capitals: Marriott prints "Working
+# capital changes" as `mar:IncreaseDecreaseInWorkingCapital`. A line of "other
+# operating capital, net" is a remainder and no total, and ends otherwise.
+_OWN_TOTALS: tuple[str, ...] = ("increasedecreaseinworkingcapital",)
+
+
+def is_own_total(tag: str) -> bool:
+    """Say whether a tag is a company's own total of its working-capital changes (ADR 0108)."""
+    return tag.rpartition(":")[2].lower() in _OWN_TOTALS
+
+
 def is_change_line(tag: str) -> bool:
     """Say whether a tag is a change in an operating asset or liability, by its name."""
     return tag.rpartition(":")[2].lower().startswith(_CHANGE)
@@ -95,8 +107,10 @@ def own_sum_reading(signed: Mapping[str, Set[tuple[str, int]]], lines: Set[str])
         cash flow adds, at any depth, each with the opposite of the sign it
         is added with, and any of them enough. A change line that is itself
         a sum of others is taken whole, so its parts are not added a second
-        time; a line of another kind that is a sum is gone through. None
-        where the report has no such sum, or the sum adds no change line.
+        time; a line of another kind that is a sum is gone through. Where
+        one of the lines is the company's own total of its working-capital
+        changes, that line alone (ADR 0108). None where the report has no
+        such sum, or the sum adds no change line.
     """
     total = next((each for each in OPERATING_TOTALS if each in signed), None)
     if total is None:
@@ -120,6 +134,13 @@ def own_sum_reading(signed: Mapping[str, Set[tuple[str, int]]], lines: Set[str])
                 waiting.append((part, sign * weight))
     if not found:
         return None
+    # Where the company prints a total of its working-capital changes, that
+    # line is the figure, and the lines beside it are what the company
+    # itself keeps out of its working capital: Marriott's loyalty programme
+    # and its contract acquisition costs (ADR 0108).
+    totals = {tag: sign for tag, sign in found.items() if is_own_total(tag)}
+    if totals:
+        found = totals
     # An increase the cash-flow statement takes away is money tied up: the
     # figure takes each line with the opposite of its sign in the sum.
     return Reading(tuple(Term(tag, -sign) for tag, sign in sorted(found.items())), 1)

@@ -1243,6 +1243,86 @@ def test_working_capital_leaves_out_two_lines_its_own_sum_adds_by_part(
     assert problems([report], [whole]) == ()
 
 
+# --- a mapped line beside the one that was read (ADR 0109) --------------------------------------
+
+_BOTH: str = "us-gaap:DepreciationDepletionAndAmortization"
+
+
+def _stops_at_the_first_way(mapping: PlainMapping) -> PlainMapping:
+    """The mapping as the shipped one reads depreciation: one tag first, then two together."""
+    return {
+        **mapping,
+        Figure.DEPRECIATION_AMORTIZATION: (
+            Reading((Term(_BOTH, 1),)),
+            Reading((Term(_DEPRECIATION, 1), Term(_AMORTIZATION, 1)), 2),
+        ),
+    }
+
+
+def _two_add_backs(poc_report: PocReport, sums: Mapping[str, Sequence[str]] | None) -> Report:
+    """Alpha's yearly report with two add-backs on its cash-flow statement: 12 and 4."""
+    flows = {tag: amounts[3] for tag, amounts in _FLOWS.items() if tag not in (_DEPRECIATION,)}
+    return poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {
+            _YEAR: {**flows, _BOTH: 12},
+            (None, _DAY): {tag: amounts[3] for tag, amounts in _BALANCE.items()},
+        },
+        on_cash_flow=[_BOTH],
+        sums=sums,
+    )
+
+
+def test_a_line_of_another_way_that_stands_beside_the_one_read_is_left_out(
+    poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """CME Group: "Depreciation and amortization" was read, the purchased intangibles' not.
+
+    The mapping reads the first tag a report has and stops. The cash-flow
+    statement adds back a second line the mapping names in another way, and
+    its own sum adds the two with one sign: 12 was loaded where the
+    statement adds back 16.
+    """
+    mapping = _stops_at_the_first_way(poc_mapping)
+    report = _two_add_backs(poc_report, {_CASH_FLOW: (_NET, _BOTH, _AMORTIZATION)})
+    filings = poc_filings([report])
+
+    found = check(filings, load(filings, mapping), mapping)
+
+    assert _kinds(found) == [(Figure.DEPRECIATION_AMORTIZATION, ProblemKind.LINE_LEFT_OUT, _DAY)]
+    assert found[0].amount == 12 * _M
+    assert found[0].detail == (
+        f"leaves out {_AMORTIZATION}, which the cash-flow statement states for the company "
+        "beside what was read: its own sum adds the two with one sign"
+    )
+    # A row that reads both ends it, and so does "right as loaded".
+    both = AgentRow(
+        Figure.DEPRECIATION_AMORTIZATION,
+        RowKind.READ_ALL,
+        (Term(_BOTH, 1), Term(_AMORTIZATION, 1)),
+    )
+    assert check(filings, load(filings, mapping, [both]), mapping, [both]) == ()
+    looked = AgentRow(Figure.DEPRECIATION_AMORTIZATION, RowKind.AS_LOADED)
+    assert check(filings, load(filings, mapping, [looked]), mapping, [looked]) == ()
+
+
+def test_a_line_under_the_one_read_or_in_no_sum_does_not_stand_beside_it(
+    poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A part of the total that was read is inside it; without a sum code cannot tell."""
+    mapping = _stops_at_the_first_way(poc_mapping)
+    for sums in (
+        None,
+        # The amortisation is a part of the line that was read.
+        {_CASH_FLOW: (_NET, _BOTH), _BOTH: (_AMORTIZATION,)},
+        # The two are added with opposite signs: not two lines of one kind.
+        {_CASH_FLOW: (_NET, _BOTH, f"-{_AMORTIZATION}")},
+    ):
+        filings = poc_filings([_two_add_backs(poc_report, sums)])
+        assert check(filings, load(filings, mapping), mapping) == ()
+
+
 # --- a gross profit made from lines that are not the company's cost of sales (ADR 0105) ---------
 
 _UPKEEP: str = "alph:OperationAndMaintenance"

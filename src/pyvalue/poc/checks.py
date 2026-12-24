@@ -1241,6 +1241,29 @@ def _sum_lacks(
     return False
 
 
+def _stands_beside(report: Report, figure: Figure, tag: str, read: Collection[str]) -> bool:
+    """Say whether a report's own sum adds a line beside a line that was read, with one sign.
+
+    The sums are those of the figure's own statement. Two lines a sum adds
+    with one sign are two lines of one kind, neither a part of the other:
+    CME Group's cash-flow statement adds back "Depreciation and
+    amortization" and "Amortization of purchased intangibles" (ADR 0109).
+    A line under a total that was read is a part of that total in the
+    report's sums, and does not stand beside it.
+    """
+    for section in report.view.sections.get(STATEMENT_OF[figure], ()):
+        totals: dict[str, dict[str, int]] = {}
+        for each_sum in section.sums:
+            totals.setdefault(each_sum.total, {})[each_sum.part] = 1 if each_sum.weight > 0 else -1
+        for signs in totals.values():
+            sign = signs.get(tag)
+            if sign is not None and any(
+                other != tag and signs.get(other) == sign for other in read
+            ):
+                return True
+    return False
+
+
 def _line_left_out(
     filings: CompanyFilings, loaded: Loaded, mapping: PlainMapping, rows: Sequence[AgentRow]
 ) -> list[Problem]:
@@ -1263,6 +1286,13 @@ def _line_left_out(
     A line that was read is left out in part where the report states it for
     the company and for parts, and the sum holds only with the parts: the
     amount for the company is then one part of the line (ADR 0104).
+
+    And a line is left out where the report states it for the company on the
+    figure's own statement, the plain mapping names it for the figure in
+    another of its ways, and a sum of the statement adds it beside a line
+    that was read (``_stands_beside``, ADR 0109): the mapping stopped at the
+    first way a report had the tags for. Not for working capital added,
+    whose lines the report's own sum chooses.
 
     The last is what tells a line of its own from a breakdown of a line that
     was read, and from a line of another company in the same report. A
@@ -1300,7 +1330,7 @@ def _line_left_out(
         first_day: date | None,
         last_day: date,
         amount: Amount,
-    ) -> tuple[list[str], list[str]]:
+    ) -> tuple[list[str], list[str], list[str]]:
         # What the amount was read from, by report and by the period each
         # fact is stated for: a quarter made by subtraction rests on two
         # years to date, often of two reports.
@@ -1321,6 +1351,7 @@ def _line_left_out(
             read = of_the_year
         tags: dict[str, None] = {}
         short: dict[str, None] = {}
+        beside: dict[str, None] = {}
         same_sign = figure is not Figure.WORKING_CAPITAL_ADDED
         for (rank, start, end), facts in read.items():
             report = filings.reports[rank]
@@ -1333,6 +1364,16 @@ def _line_left_out(
                     report, figure, tag, counted, start, end, same_sign=same_sign
                 ):
                     tags[tag] = None
+                # A line of another way of the mapping, stated for the
+                # company on the figure's own statement beside what was read.
+                whole = report.facts.get((key, start, end))
+                if (
+                    same_sign
+                    and whole is not None
+                    and whole.tag in report.view.lines.get(STATEMENT_OF[figure], frozenset())
+                    and _stands_beside(report, figure, whole.tag, counted)
+                ):
+                    beside[whole.tag] = None
             # A line read for the company that the report states for parts
             # too, of which no part was read.
             parted = {fact.tag for fact in facts if fact.breakdown is not None}
@@ -1341,15 +1382,17 @@ def _line_left_out(
                     report, figure, tag, counted, start, end, same_sign=same_sign
                 ):
                     short[tag] = None
-        return list(tags), list(short)
+        return list(tags), list(short), list(beside)
 
     listed = {
         figure: frozenset(tag_key(term.tag) for reading in readings for term in reading.terms)
         for figure, readings in mapping.items()
     }
     for figure, first_day, last_day, amount in _stated_amounts(loaded):
-        tags, short = left_out(figure, listed.get(figure, frozenset()), first_day, last_day, amount)
-        if not (tags or short) or says(rows, figure, last_day, RowKind.AS_LOADED):
+        tags, short, beside = left_out(
+            figure, listed.get(figure, frozenset()), first_day, last_day, amount
+        )
+        if not (tags or short or beside) or says(rows, figure, last_day, RowKind.AS_LOADED):
             continue
         statement = _STATEMENT_WORDS[STATEMENT_OF[figure]]
         whys: list[str] = []
@@ -1362,6 +1405,11 @@ def _line_left_out(
             whys.append(
                 f"reads {', '.join(short)} as stated for the company, which is less than the "
                 f"line's parts together: the {statement}'s own sum holds only with the parts"
+            )
+        if beside:
+            whys.append(
+                f"leaves out {', '.join(beside)}, which the {statement} states for the company "
+                "beside what was read: its own sum adds the two with one sign"
             )
         found.append(
             Problem(

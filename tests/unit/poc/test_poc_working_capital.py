@@ -8,6 +8,7 @@ from pyvalue.poc.working_capital import (
     OPERATING_TOTALS,
     is_change_line,
     is_left_out,
+    is_own_total,
     own_sum_reading,
 )
 from pyvalue.statements.figures import Figure
@@ -120,3 +121,31 @@ def test_a_change_in_cash_and_a_consolidated_funds_item_stay_out() -> None:
     assert is_left_out("cg:IncreaseDecreaseOtherLiabilitiesHeldAtConsolidatedFunds")
     assert is_left_out("us-gaap:IncreaseDecreaseInBrokerDealerRelatedReceivablesPayablesNet")
     assert not is_left_out("us-gaap:IncreaseDecreaseCashCollateralFromCounterparties")
+
+
+def test_a_companys_own_total_of_working_capital_is_the_figure_alone() -> None:
+    """Marriott: "Working capital changes" of (147), beside its loyalty programme and key money.
+
+    The cash-flow statement adds the liability for the guest loyalty
+    programme, 473, takes the contract acquisition costs away, 434, and
+    prints "Working capital changes" of (147) on a line of its own. The
+    company's total is the figure: 147 tied up, not 108.
+    """
+    total = "mar:IncreaseDecreaseInWorkingCapital"
+    loyalty = "mar:IncreaseDecreaseInContractWithCustomerLiabilityCash"
+    key_money = "mar:IncreaseDecreaseInCapitalizedContractCostsNet"
+    signed = {_OPERATING: {(_NET, 1), (loyalty, 1), (key_money, -1), (total, -1)}}
+    lines = {_OPERATING, _NET, loyalty, key_money, total}
+
+    assert own_sum_reading(signed, lines) == Reading((Term(total, 1),), 1)
+    # Without such a total, every line of the section is taken.
+    without = {_OPERATING: {(_NET, 1), (loyalty, 1), (key_money, -1)}}
+    assert own_sum_reading(without, lines) == Reading((Term(key_money, 1), Term(loyalty, -1)), 1)
+
+
+def test_a_total_of_working_capital_is_told_by_its_name_and_a_remainder_is_not() -> None:
+    """A line of other operating capital, net, is what is left over, and no total."""
+    assert is_own_total("mar:IncreaseDecreaseInWorkingCapital")
+    assert is_own_total("abc:increasedecreaseinworkingcapital")
+    assert not is_own_total("us-gaap:IncreaseDecreaseInOtherOperatingCapitalNet")
+    assert not is_own_total("us-gaap:IncreaseDecreaseInAccountsReceivable")

@@ -21,7 +21,7 @@ QARP means quality at a reasonable price. A company passes when it has earned hi
 | Net debt | Debt less cash and short-term investments |
 | Non-operating line | What a company books between its operating line and its pretax income, as the one net line it prints: interest together with gains and losses on investments, currency effects and the like. Positive where it adds to profit |
 | Owner earnings | What the business earns for its owners after keeping itself going: after-tax operating profit, plus depreciation and amortisation, less the spending that only maintains its plant, less the working capital it had to add |
-| Working capital added | The money a business tied up in its day-to-day operating assets and liabilities in a period, receivables, inventory and payables among them, as the cash-flow statement's changes in operating assets and liabilities give it. Positive where it tied more up, negative where it released some (ADR 0085) |
+| Working capital added | The money a business tied up in its day-to-day operating assets and liabilities in a period, receivables, inventory and payables among them, as the cash-flow statement's changes in operating assets and liabilities give it. Positive where it tied more up, negative where it released some (ADR 0085) Where the company prints a total of its own, such as "Working capital changes", that line is the figure, and the lines beside it are not added (ADR 0108) |
 | Enterprise value | What the whole business costs: the market value of its shares, plus debt, less cash |
 
 ## The gates

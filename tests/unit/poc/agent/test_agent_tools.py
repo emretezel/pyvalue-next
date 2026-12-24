@@ -925,9 +925,15 @@ def test_the_system_prompt_says_what_the_wrong_figures_of_the_samples_needed() -
     18 follows the sample read against the pages: a line with all the
     expenses of one business is left out, a cost read by parts adds up to
     the printed line, a lease obligation is no borrowing, and a net tag is
-    not read as interest expense.
+    not read as interest expense. Version 19 settles the four readings that
+    still differed: a company's own total of working capital, commissions
+    paid to merchants, customer support on a statement without a cost of
+    revenue, and operation and maintenance beside a separate line of
+    administration. Version 20 follows the random sample of the full run:
+    a line the statement states for the company beside the one the plain
+    list read, as CME Group's amortisation of purchased intangibles.
     """
-    assert PROMPT_VERSION == "18"
+    assert PROMPT_VERSION == "20"
     flat = SYSTEM.replace("\n", " ")
     # The three things that raise a small cost, and the answers they add.
     assert "a line of costs by their nature, of the company's staff or of operation" in flat
@@ -951,6 +957,12 @@ def test_the_system_prompt_says_what_the_wrong_figures_of_the_samples_needed() -
     assert "holds all the operating expenses of one business of a group" in flat
     assert "the parts add up to the amount the income statement prints on that line" in flat
     assert "A lease financing or build-to-suit obligation is a lease and no borrowing" in flat
+    assert "a line the company calls its working capital changes is that total" in flat
+    assert "commissions and fees paid to the merchants, partners or creators" in flat
+    assert "a line of customer support and of running the platform or network" in flat
+    assert "a company that liquefies, processes or stores gas" in flat
+    assert "the plain list stopped at one line of two" in flat
+    assert "not loans held for sale or other lending" in flat
 
 
 def test_a_row_that_says_quarters_are_missing_is_read_with_its_days() -> None:

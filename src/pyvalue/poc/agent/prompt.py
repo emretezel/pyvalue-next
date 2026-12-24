@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "18"
+PROMPT_VERSION: str = "20"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071)
@@ -104,8 +104,11 @@ MEANINGS: Mapping[Figure, str] = {
         "it: receivables, inventory, payables, accrued and deferred items. Positive where it "
         "tied more up, negative where it released some: an increase in receivables adds and "
         "an increase in payables takes away, the opposite of the sign the cash-flow statement "
-        "prints. The printed total where there is one, otherwise every line of that section. "
-        "Not the buying and selling of consolidated funds' investments, not restricted cash, "
+        "prints. The printed total where there is one, otherwise every line of that section: a "
+        "line the company calls its working capital changes is that total, and the lines beside "
+        "it are not added to it. "
+        "Not the buying and selling of consolidated funds' investments, not loans held for sale "
+        "or other lending, not restricted cash, "
         "and never a line of investing or financing."
     ),
     Figure.TOTAL_ASSETS: "Total assets.",
@@ -363,7 +366,10 @@ leasing beside the cost of sales. An insurer's losses, loss adjustment expenses 
 benefits are the cost of the premiums it earns, also in a group that sells goods beside \
 them; its underwriting expenses are selling and administration. The running costs of the \
 stores or restaurants where the goods are sold, such as store operating expenses and \
-occupancy, are a cost of what is sold where they stand on a line of their own. A line that \
+occupancy, are a cost of what is sold where they stand on a line of their own. So are the \
+commissions and fees paid to the merchants, partners or creators through whom the sale is \
+made, and, on a statement that prints no cost of revenue, a line of customer support and of \
+running the platform or network that serves what is sold. A line that \
 holds all the operating expenses of one business of a group, such as a railroad's or a \
 utility's beside the cost of sales of the others, mixes that business's cost with its \
 administration and is left out, every such line alike. Where a cost of sales is read by \
@@ -385,13 +391,14 @@ carrier's salaries line holds its drivers and its head office, and is larger tha
 purchased transportation. That holds too where a report's tag for cost of sales stands on \
 one of the lines: the tag does not make purchased transportation a cost of sales.
   A utility is read one way, whichever of its lines is the larger. An electric, gas or \
-water utility, a pipeline and a power producer list the fuel, the purchased power or the \
-gas they bought, under those names or as a cost of sales or of energy, and beside them a \
-line of operation and maintenance, which holds the running of the plants and the network \
-together with the administration. What it costs to deliver the energy cannot be told from \
-such lines: answer not_printed for gross_profit for every year and the newest period. The \
-screen then reads the operating margin of every utility, and none passes on the price of \
-its fuel.
+water utility, a pipeline, a power producer and a company that liquefies, processes or \
+stores gas list the fuel, the purchased power or the gas they bought, under those names or \
+as a cost of sales or of energy, and beside them a line called operation and maintenance, \
+which holds the running of the plants and the network. That holds too where the statement \
+prints general and administrative costs on a line of their own. What it costs to deliver \
+the energy cannot be told from such lines: answer not_printed for gross_profit for every \
+year and the newest period. The screen then reads the operating margin of every utility, \
+and none passes on the price of its fuel.
   Where only some of the years are in doubt, the other years are not wrong for it: do not \
 answer not_printed for ten years because one is under the limit. Look at what else stands on \
 the operating lines in the years in doubt. A large charge of another kind, such as an \
@@ -413,7 +420,15 @@ is not part of this company's figure. For working_capital_added the line is a ch
 operating asset or liability that the cash-flow statement's own sum adds: show_sum of the \
 total of operating cash flow shows every such line with its sign, and a line marked "by \
 part" is named in the row for each of its parts. Give a row for every period named, and \
-look at what try_rows gives against the sum.
+look at what try_rows gives against the sum. Where the problem says that the statement \
+states the line for the company beside what was read, the plain list stopped at one line of \
+two: the figure is both where the second is a part of it by its meaning, such as the \
+amortisation of intangibles added back beside depreciation, or additions to oil and gas \
+properties beside other property and equipment. Give a read_all row that names both, for \
+the periods whose reports print both, and look at an old report and a new one. Answer \
+as_loaded where the second line is not part of the figure by its meaning: the purchase of a \
+business or of an investment beside capital expenditure, an amortisation of debt costs or \
+of content beside depreciation, a line the first one already holds.
 - interest_without_debt is the doubt that a debt answered not_printed is none. not_printed \
 for total_debt says the company has no borrowings, and the screen counts its debt as zero. A \
 company that paid interest in a year had borrowings in it. For a day no balance sheet shows, \
