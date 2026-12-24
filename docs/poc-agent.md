@@ -1554,6 +1554,31 @@ Two things were tried and not kept. Asking about every hole in the years of a la
 | United Airlines' debt holds its finance leases and other financial liabilities | Its balance sheet's lines fold them in: 28,656 at the end of 2024 where the debt note alone gives 24,653. It follows ADR 0048 |
 | Evergy's debt at the end of 2016 is 8% short | 3,699 million is the long-term obligations its own first yearly report prints for that day. Westar Energy, its predecessor under another SEC number, prints short-term debt of 367, current maturities of 125, long-term debt of 3,389 and 138 of its variable interest entities in its yearly report of 2017: 4,018. The trial reads the reports under Evergy's number. Bloom Energy's 773 was held against its prospectus of 2018 the same way: 794, within 3% |
 
+### The author's four answers
+
+Four things the round could not settle by itself were put to the author on 2026-12-24, each with its figures, and the author answered each.
+
+| Question | The author's answer | What was done |
+|---|---|---|
+| How are Honeywell, S&P Global and International Flavors & Fragrances read until their next yearly report? Put with three ways: as before the business left (ADR 0112), left out, or the income statement of the company that is left from the 8-K exhibit | "Leave them out" | No gate of a company on two bases is worked out, and each says why (ADR 0114). Its figures are still made from the reports on the yearly report's basis |
+| Evergy's debt at the end of 2016 is 8% short without its predecessor's report: add Westar Energy's SEC number? | "Add Westar's number" | A 23rd row of `identifier.csv`; Westar's 43 filings since 2016 saved; Evergy's answer and page amount for that day taken out. The plain load reads 3,880 million from Westar's balance sheet, where 3,699 was quoted from a page: short-term debt 367, current maturities 125, long-term debt 3,389. It leaves out 138 of its variable interest entities, 3% |
+| The universe holds Liberty Media's Formula One tracking share, and every figure is the whole company's | "Leave it out for now" | Liberty Media is not read by the trial (ADR 0116): 406 US companies |
+| Berkshire Hathaway passes gate 3 on a gross margin of 37% without the expense lines of its railroad and utilities | "By operating margin" | A group whose businesses with one line of expenses make a tenth of revenue or more prints no gross profit (ADR 0115, prompt 24). Asked again, the agent answered "not printed": Berkshire fails gate 3 on an operating margin of 26% |
+
+The run `issue-4-j` asked Berkshire's one case under prompt 24, USD 0.01; the ledger stands at USD 33.69 of 60.
+
+**Every US company again, with no request** (`data/poc/all-us-adr-0116/`), held against `data/poc/all-us-adr-0113/`:
+
+| | Before | After |
+|---|---|---|
+| Companies | 407 | 406 |
+| Gates that can be worked out | 4,965 of 5,291 | 4,913 of 5,278 |
+| Gates that were ready and are not | | 39: every gate of the three companies on two bases. Liberty Media's 13 are no longer counted |
+| Companies with every gate worked out | | 363 |
+| Problems the agent is asked about | 63 | 63 |
+| Amounts that moved | | 31, all Evergy's: its debt of 2016, and thirty amounts of 2016 and 2017 by less than 0.1 million, which Westar's reports print in thousands |
+| Amounts that went, and that are new | | 352 and 75: Liberty Media's, Berkshire's gross profit of every year, and Evergy's years 2014 and 2015 and its balance sheet of 2016 |
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -1852,6 +1877,10 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | 46 | **Narrowed by ADR 0111**: a year of a last resort is asked about where a report states its tag only for parts of the company. Edwards' six years are filled; no gate reads them |
 | 47, new | **A tracking share is read as the whole company.** Liberty Media's statements are of all its groups, and the universe holds the Formula One share. To decide: whether such a share is in the universe, and read from the group's attributed columns |
 | 49, new | **A predecessor's reports are under another SEC number.** Evergy's first yearly report prints 2016 and 2017 for Westar Energy and no balance sheet of 2016; Westar's own report has it, and Evergy's debt of that day is 8% short without it. To decide: whether a company is given its predecessor's number, as ADR 0090 allows |
+| 40 | **Answered by the author on 2026-12-24** (ADR 0115): Berkshire Hathaway is read by its operating margin, 26%, and fails gate 3 |
+| 45 | **Answered by the author on 2026-12-24** (ADR 0114): no gate of such a company is worked out until its next yearly report. It replaces the consequence of ADR 0112 |
+| 47 | **Answered by the author on 2026-12-24** (ADR 0116): Liberty Media is left out of the trial until tracking shares are designed |
+| 49 | **Answered by the author on 2026-12-24**: Westar Energy's number is added to Evergy, whose debt of 2016 is now read from its predecessor's balance sheet |
 | 48, new | **A row of the agent can change days nobody asked about.** EQT's did, by 5% to 6% in six years, and only a reading of the pages found it. Code refuses it for one doubt now (ADR 0110). To decide: whether a row may change an amount no problem named at all without a second look |
 
 ## Where everything is
@@ -1893,3 +1922,5 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | The runs of 2026-12-24 on the checks of ADR 0110, ADR 0111 and ADR 0113, each started from the rows of the one before, the last without one row of EQT's | `issue-4-g`, `issue-4-h`, `issue-4-i`; the `rows.csv` and `page_amounts.csv` of `issue-4-i` are the fullest set |
 | The check on the 407 with those rows, the checks of ADR 0110, 0111 and 0113 and the rule of ADR 0112, with no request (2026-12-24) | `data/poc/all-us-adr-0113/`, made by a one-off script; `all-us-adr-0111/` is the state after `issue-4-h`, before ADR 0112 and ADR 0113 |
 | The three samples of that round read in the pages | `docs/readings/poc-older-years-100.csv`, `poc-debt-lines-37.csv`, `poc-one-basis-12.csv` |
+| The run of 2026-12-24 on Berkshire Hathaway's gross profit under prompt 24, started from the rows of `issue-4-i` without Berkshire's rows for it and without Evergy's answer for its debt of 2016 | `issue-4-j`; its `rows.csv` and `page_amounts.csv` are the fullest set |
+| The check on the 406 with those rows after the author's four answers (ADR 0114 to ADR 0116), with no request (2026-12-24) | `data/poc/all-us-adr-0116/`, made by a one-off script |

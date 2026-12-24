@@ -79,7 +79,7 @@ The SEC's own name for each of the 566 numbers code found was compared with the 
 
 ### The decision rows
 
-Code finds a company through the ticker of today. It cannot find a company whose ISIN OpenFIGI gives no US ticker, and it cannot find the number a company filed under before it re-registered. The author approved 22 rows of `src/pyvalue/sources/decisions/identifier.csv` on 2026-12-07. Each number was confirmed on the SEC's own company page, and each row states the reports the indexes list under it.
+Code finds a company through the ticker of today. It cannot find a company whose ISIN OpenFIGI gives no US ticker, and it cannot find the number a company filed under before it re-registered. The author approved 22 rows of `src/pyvalue/sources/decisions/identifier.csv` on 2026-12-07. Each number was confirmed on the SEC's own company page, and each row states the reports the indexes list under it. A 23rd row was added on the author's word on 2026-12-24: Westar Energy's number `0000054507` for Evergy, whose first yearly report prints 2016 and 2017 for that predecessor and no balance sheet of 2016. Its 43 filings since 2016 were saved the same day, by a run for Evergy's two numbers alone.
 
 Seven companies that file at the SEC and that code did not find:
 
