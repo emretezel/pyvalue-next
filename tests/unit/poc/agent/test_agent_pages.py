@@ -63,6 +63,36 @@ def _zip(folder: Path, members: Sequence[Member]) -> Path:
     return path
 
 
+def test_a_row_is_shown_as_far_in_as_the_page_sets_it(
+    poc_report: PocReport, tmp_path: Path
+) -> None:
+    """The lines of a section stand in under its heading: two spaces for each 8 points.
+
+    Where a section ends is what the page's layout says and its words do
+    not (ADR 0119). A line set in by 80 points is shown no further in than
+    eight steps.
+    """
+    page = (
+        b"<table><tr><td>Changes in working capital</td></tr>"
+        b'<tr><td style="padding-left:16pt">Receivables</td><td>(10)</td></tr>'
+        b'<tr><td style="padding-left:80pt">Of which trade</td><td>(4)</td></tr>'
+        b"<tr><td>All other items</td><td>3</td></tr></table>"
+    )
+    made = poc_report(
+        "10-K", date(2026, 2, 1), {(date(2025, 1, 1), date(2025, 12, 31)): {"us-gaap:Revenues": 1}}
+    )
+    report = replace(made, path=_zip(tmp_path, [Member("cash.htm", Kind.DOCUMENT, page)]))
+
+    shown = part(Pages(), report, "cash.htm", 1).splitlines()
+
+    assert [line for line in shown if line[:1].isdigit()] == [
+        "1: Changes in working capital",
+        "2:     Receivables | (10)",
+        "3:                 Of which trade | (4)",
+        "4: All other items | 3",
+    ]
+
+
 # --- Finding lines -----------------------------------------------------------------------------
 
 

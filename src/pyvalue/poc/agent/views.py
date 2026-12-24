@@ -88,10 +88,14 @@ def reports_list(filings: CompanyFilings) -> str:
     rows = ["filing | form | period to | filed on"]
     for report in reversed(filings.reports):
         saved = report.printed.report
-        rows.append(
-            f"{saved.filing} | {saved.form} | {report.view.period_end.isoformat()} | "
-            f"{saved.filed_on.isoformat()}"
+        # A report without tagged statements shows no period: its pages say
+        # which year it is for (ADR 0120).
+        period = (
+            "pages only, no tagged statements"
+            if report.pages_only
+            else report.view.period_end.isoformat()
         )
+        rows.append(f"{saved.filing} | {saved.form} | {period} | {saved.filed_on.isoformat()}")
     return "\n".join(rows)
 
 

@@ -20,11 +20,13 @@ from pyvalue.poc.companies import YEARLY_FORMS, Company
 from pyvalue.poc.mapping import breakdown_key, tag_key
 from pyvalue.sources.sec import (
     PrintedReport,
+    SavedReport,
     StatementKind,
     read_printed_report,
     saved_packages,
 )
-from pyvalue.sources.xbrl import STANDARD_LABEL, Fact
+from pyvalue.sources.sec.package import read_manifest
+from pyvalue.sources.xbrl import STANDARD_LABEL, Fact, Instance
 from pyvalue.statements.load.report_view import ReportView
 
 # The forms read: a US company's yearly and quarterly report, each with its
@@ -90,6 +92,17 @@ class Report:
     parts: Parts = field(default_factory=dict)
     only_by_part: OnlyByPart = field(default_factory=dict)
     days_beside: frozenset[date] = frozenset()
+
+    @property
+    def pages_only(self) -> bool:
+        """Whether the report carries no tagged statements: its pages are all there is.
+
+        A company's first yearly report after it went public is often such
+        a one. It states no amount to the load, shows no period and no line;
+        the agent may quote a year-end balance from its pages (ADR 0120).
+        """
+        saved = self.printed.report
+        return not saved.statements and not saved.instance.facts
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,6 +203,45 @@ def as_read(printed: PrintedReport, company: str, path: Path | None = None) -> R
     return Report(printed, view, facts, path, parts, only_by_part, days_beside)
 
 
+# The forms of a yearly report that is read from its pages alone where it
+# carries no tagged statements (ADR 0120). An amended report is left out: it
+# is most often the third part of the form, without statements.
+PAGES_ONLY_FORMS: frozenset[str] = frozenset({"10-K", "10-KT"})
+
+
+def pages_only_report(path: Path, company: str) -> Report | None:
+    """Make the trial's view of a saved yearly report without tagged statements (ADR 0120).
+
+    Args:
+        path: The zip of one filing, which ``read_printed_report`` gave
+            nothing for.
+        company: The company's name.
+
+    Returns:
+        A report with no amount, no period and no line, and the zip its
+        pages are read from; None for a quarterly or an amended report,
+        which the trial does not read from pages.
+
+    Raises:
+        SourceError: If the zip or its description cannot be read.
+    """
+    manifest = read_manifest(path)
+    if manifest.form not in PAGES_ONLY_FORMS:
+        return None
+    saved = SavedReport(
+        filer=manifest.filer,
+        filing=manifest.filing,
+        form=manifest.form,
+        filed_on=manifest.filed_on,
+        fetched_on=manifest.fetched_on,
+        address=manifest.folder,
+        checksum="",
+        instance=Instance((), {}, manifest.filer, {}, 0, 0, ()),
+        statements=(),
+    )
+    return as_read(PrintedReport(saved, outlines={}, labels={}), company, path)
+
+
 def saved_reports(sources_dir: Path, company: Company) -> tuple[Path, ...]:
     """Return the zips saved for a company, under every number it files under (ADR 0090).
 
@@ -218,7 +270,9 @@ def read_filings(
     """Read every saved yearly and quarterly report of one company.
 
     A company that changed its SEC number is read under its former numbers
-    too, so its years are whole (ADR 0090).
+    too, so its years are whole (ADR 0090). A yearly report without tagged
+    statements is among the reports all the same, with no amount: the agent
+    may quote a year-end balance from its pages (ADR 0120).
 
     Args:
         sources_dir: The folder of everything downloaded.
@@ -235,7 +289,10 @@ def read_filings(
     left_out = 0
     for done, path in enumerate(paths, start=1):
         printed = read_printed_report(path)
-        if printed is None or printed.report.form not in FORMS:
+        untagged = pages_only_report(path, company.name) if printed is None else None
+        if untagged is not None:
+            reports.append(untagged)
+        elif printed is None or printed.report.form not in FORMS:
             left_out += 1
         else:
             reports.append(as_read(printed, company.name, path))

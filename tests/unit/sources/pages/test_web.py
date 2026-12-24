@@ -25,6 +25,37 @@ def test_a_row_of_a_table_is_one_line_with_its_cells_joined() -> None:
     assert lines == (PageLine(1, "Other cost of revenues | 25,424 | 26,972", table=1),)
 
 
+def test_a_row_stands_as_far_in_as_the_page_sets_its_first_words() -> None:
+    """A statement sets the lines of a section in under its heading (ADR 0119).
+
+    ExxonMobil's four lines of working capital stand in under "Changes in
+    operational working capital", and "All other items - net" after them
+    stands where the heading does: only that says it is outside the section.
+    A cell's padding, a paragraph's margin and the indent of its first line
+    add up, and a line that hangs is set in by what is left.
+    """
+    lines = web_page_lines(
+        b"<table>"
+        b"<tr><td>Changes in working capital</td></tr>"
+        b'<tr><td style="padding-left:12pt">Receivables</td><td>(10)</td></tr>'
+        b'<tr><td><p style="margin-left: 32px; text-indent: -16px">Inventories</p></td>'
+        b"<td>5</td></tr>"
+        b'<tr><td>&nbsp;&nbsp;&nbsp;&nbsp;Payables</td><td style="padding-left:40pt">7</td></tr>'
+        b"<tr><td>All other items</td><td>3</td></tr>"
+        b'</table><p style="margin-left:30pt">Words outside a table.</p>'
+    )
+
+    assert [(line.text.partition(CELL_SEPARATOR)[0], line.indent) for line in lines] == [
+        ("Changes in working capital", 0),
+        ("Receivables", 12),
+        ("Inventories", 12),
+        # Four spaces that do not break; the padding of a later cell is not the row's.
+        ("Payables", 12),
+        ("All other items", 0),
+        ("Words outside a table.", 0),
+    ]
+
+
 def test_a_sign_and_a_bracket_in_cells_of_their_own_join_their_number() -> None:
     """A page keeps `$`, `(` and `)` apart so that the digits line up; a reader sees one number."""
     assert _texts(

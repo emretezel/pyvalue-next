@@ -940,9 +940,15 @@ def test_the_system_prompt_says_what_the_wrong_figures_of_the_samples_needed() -
     Version 24 adds the author's answer for a group whose large businesses
     print one line of all their expenses (ADR 0115). Version 25 adds the
     lines of working capital printed outside the statement's own section
-    of changes (ADR 0118).
+    of changes (ADR 0118). Version 26 reads working capital by the
+    statement's section, the author's rule of 2026-12-24 (ADR 0119), and
+    names the yearly report without tagged statements (ADR 0120). Version
+    27 tells of the indentation the page tool shows, and 28 asks for a
+    row of working capital as read_all, which a row with both signs must be.
+    Version 29 takes back the refusal of a line's sign: Starbucks tags one
+    of its lines against the tag's meaning.
     """
-    assert PROMPT_VERSION == "25"
+    assert PROMPT_VERSION == "29"
     flat = SYSTEM.replace("\n", " ")
     # The three things that raise a small cost, and the answers they add.
     assert "a line of costs by their nature, of the company's staff or of operation" in flat
@@ -962,7 +968,10 @@ def test_the_system_prompt_says_what_the_wrong_figures_of_the_samples_needed() -
     assert "off_statement that names lines the balance sheet of the amount's report prints" in flat
     assert "has the day named as its first and its last day" in flat
     assert "make a tenth of the company's revenue or more" in flat
-    assert "outside its changes in assets and liabilities" in flat
+    assert "whatever their tags, and no line outside it" in flat
+    assert "Not a contribution to a pension or benefit plan" in flat
+    assert 'marks "pages only" carries no tagged statements' in flat
+    assert "shows how far in a row stands by the spaces before its words" in flat
     assert "Give a page amount for total_debt of that report for that day" in flat
     assert "borrowings a little short or a little wide are far nearer the truth than none" in flat
     # A net interest figure beside gross interest has one answer.

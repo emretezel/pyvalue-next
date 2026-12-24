@@ -46,7 +46,7 @@ Author: Emre Tezel
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from pyvalue.poc.cases import Case, Difference, difference
 from pyvalue.poc.checks import Problem, ProblemKind
@@ -60,6 +60,7 @@ from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, printed_value, s
 from pyvalue.poc.pages import PageError, Pages
 from pyvalue.poc.pipeline import checked
 from pyvalue.poc.screen import TEN_YEARS
+from pyvalue.poc.working_capital import is_left_out
 from pyvalue.sources.pages import CELL_SEPARATOR
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, Figure
 
@@ -212,6 +213,98 @@ def _quote_refusals(
     return []
 
 
+def _working_capital_refusals(filings: CompanyFilings, rows: Sequence[AgentRow]) -> tuple[str, ...]:
+    """Say why a row for working capital added is not taken (ADR 0119).
+
+    Two things code can hold a row against, whatever the page looks like:
+
+    - A line that is never working capital: a pension or benefit plan's,
+      lending, a deferred tax, restricted cash (``working_capital.LEFT_OUT``).
+    - A line named with one it is a part of: the amount would count twice.
+
+    A line's sign is not held against the statement's own sum. That was
+    tried: it refused no wrong row and two right ones. Starbucks tags an
+    increase in its prepaid expenses with a minus, against the tag's
+    meaning, and the row that takes the line with the sum's sign is the one
+    that gives what the page prints.
+    """
+    # Every tag a tag's own sums hold, over all reports.
+    holds: dict[str, set[str]] = {}
+    for report in filings.reports:
+        for total, parts in report.view.signed.items():
+            holds.setdefault(tag_key(total), set()).update(tag_key(part) for part, _ in parts)
+    reasons: list[str] = []
+    for row in rows:
+        if row.figure is not Figure.WORKING_CAPITAL_ADDED:
+            continue
+        named = {tag_key(term.tag) for term in row.terms if term.breakdown is None}
+        for term in row.terms:
+            if term.breakdown is not None:
+                continue
+            key = tag_key(term.tag)
+            if is_left_out(term.tag):
+                reasons.append(
+                    f"the row of working_capital_added names {term.tag}, which is never working "
+                    "capital: a pension or benefit plan's line, lending, a deferred tax, "
+                    "restricted cash or an investment"
+                )
+            inside = sorted(holds.get(key, set()) & named)
+            if inside:
+                reasons.append(
+                    f"the row of working_capital_added names {term.tag} and {inside[0]}, which "
+                    "is a part of it: the amount would count twice"
+                )
+    return tuple(dict.fromkeys(reasons))
+
+
+# A fiscal year is at least this many days long: a year of 52 weeks less a
+# few days, and never a stretch of three quarters.
+_A_YEAR_OF_DAYS: int = 350
+
+
+def _pages_only_refusals(
+    filings: CompanyFilings, mapping: PlainMapping, rows: Sequence[AgentRow], amount: PageAmount
+) -> list[str]:
+    """Say why a number from a report without tagged statements is not taken (ADR 0120).
+
+    Such a report is quoted for a balance on the last day of a fiscal year,
+    which the company's tagged yearly reports tell, and only where no tagged
+    report gives the figure for that day.
+    """
+    if amount.figure not in BALANCE_SHEET_FIGURES or amount.first_day is not None:
+        return [
+            "the report carries no tagged statements, and is quoted only for a balance on the "
+            "last day of a fiscal year"
+        ]
+    tagged = [each for each in filings.reports if not each.pages_only]
+    year_ends = sorted(
+        {
+            day
+            for each in tagged
+            if each.printed.report.yearly
+            for first, last in each.view.flow_periods
+            if (last - first).days >= _A_YEAR_OF_DAYS
+            for day in (first - timedelta(days=1), last)
+        }
+    )
+    if amount.last_day not in year_ends:
+        listed = ", ".join(day.isoformat() for day in year_ends) or "none"
+        return [
+            "the day is not the last day of a fiscal year of the company's tagged yearly "
+            f"reports; those are: {listed}"
+        ]
+    reasons: list[str] = []
+    for each in tagged:
+        given = tagged_amount(each, amount.figure, None, amount.last_day, mapping, rows)
+        if given is not None:
+            reasons.append(
+                f"the tagged data of {each.printed.report.filing} gives {given:,} for it; a "
+                "number from a report without tagged statements is only for a day no tagged "
+                "report gives the figure for"
+            )
+    return reasons
+
+
 def page_refusals(
     filings: CompanyFilings,
     mapping: PlainMapping,
@@ -253,6 +346,20 @@ def page_refusals(
             reasons.append(f"{where}: a page amount is already given for it")
         taken.add(amount.place)
         on_a_day = amount.figure in BALANCE_SHEET_FIGURES
+        if report.pages_only:
+            # A yearly report without tagged statements (ADR 0120).
+            reasons.extend(
+                f"{where}: {reason}"
+                for reason in (
+                    *_pages_only_refusals(filings, mapping, rows, amount),
+                    *(
+                        refusal
+                        for number in amount.numbers
+                        for refusal in _quote_refusals(pages, report, number, amount.figure)
+                    ),
+                )
+            )
+            continue
         # A balance may be quoted for a day beside the balance sheet too:
         # the report prints it in its statement of equity or of cash flows,
         # or among its selected data of five years (ADR 0097).
@@ -370,17 +477,25 @@ def try_rows(
         and row.kind is not RowKind.AS_LOADED
         and not (row.since == row.until and row.until in held_for_sale)
     )
+    not_working_capital = _working_capital_refusals(filings, proposed)
     not_quoted = (
         page_refusals(filings, mapping, rows, kept_amounts, proposed_amounts, pages or Pages())
         if proposed_amounts
         else ()
     )
-    if not_there or not_whole or not_gross or beyond or not_quoted:
+    if not_there or not_whole or not_gross or beyond or not_working_capital or not_quoted:
         # Refused before anything is loaded: a tag or a number that is not
         # where the answer says it is, a row that could give a part of its
         # sum, a net line given as one of its two sides, or a row for days
         # nobody asked about.
-        before_loading = (*not_there, *not_whole, *not_gross, *beyond, *not_quoted)
+        before_loading = (
+            *not_there,
+            *not_whole,
+            *not_gross,
+            *beyond,
+            *not_working_capital,
+            *not_quoted,
+        )
         return Trial(False, before_loading, (), Difference((), (), was.problems), None)
 
     now = checked(filings, mapping, rows, (*kept_amounts, *proposed_amounts))

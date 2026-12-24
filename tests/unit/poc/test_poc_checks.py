@@ -1664,6 +1664,95 @@ def test_a_small_line_or_a_statement_without_a_heading_raises_no_such_doubt(
     assert problems([_with_a_charge(poc_report, 40, headed=False)]) == ()
 
 
+_SETTLEMENT: str = "us-gaap:PaymentsForSettlementOfLegalClaims"
+_PENSION: str = "us-gaap:PensionContributions"
+
+
+def _with_a_line_inside(poc_report: PocReport, tag: str, paid: int) -> Report:
+    """Alpha's report of 2025 with a line in its section of changes under a tag of another kind.
+
+    Inventories took 30 and payables gave 10. The statement prints one line
+    more among them, a payment, which its sum of operating cash flow takes
+    away; its tag does not begin as a change does, so the load does not
+    read it.
+    """
+    flows = {tag_: amounts[3] for tag_, amounts in _FLOWS.items() if tag_ != _WORKING_CAPITAL}
+    return poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {
+            _YEAR: {**flows, _INVENTORY: 30, _PAYABLES: 10, tag: paid},
+            (None, _DAY): {name: amounts[3] for name, amounts in _BALANCE.items()},
+        },
+        sums={_CASH_FLOW: (_NET, f"-{_INVENTORY}", _PAYABLES, f"-{tag}")},
+        under={_CHANGES: (_INVENTORY, _PAYABLES, tag)},
+        on_cash_flow=(tag,),
+    )
+
+
+def test_a_line_of_the_section_under_another_tag_is_left_out_of_working_capital(
+    poc_report: PocReport, problems: Check
+) -> None:
+    """PPG: "Other 195" among its changes, under a tag the load does not read (ADR 0119).
+
+    Alpha settled a claim for 15 and prints the payment in its section of
+    changes: working capital added is 35 by the section and was loaded as 20.
+    """
+    report = _with_a_line_inside(poc_report, _SETTLEMENT, 15)
+
+    found = problems([report])
+
+    assert _kinds(found) == [(Figure.WORKING_CAPITAL_ADDED, ProblemKind.LINE_LEFT_OUT, _DAY)]
+    assert found[0].amount == 20 * _M
+    assert found[0].detail == (
+        f"leaves out {_SETTLEMENT}, which the cash-flow statement prints among its changes in "
+        "assets and liabilities"
+    )
+    # A row that reads the section's three lines ends it, and so does "right as loaded".
+    by_the_section = AgentRow(
+        Figure.WORKING_CAPITAL_ADDED,
+        RowKind.READ_AS,
+        (Term(_INVENTORY, 1), Term(_PAYABLES, -1), Term(_SETTLEMENT, 1)),
+    )
+    assert problems([report], [by_the_section]) == ()
+    assert problems([report], [AgentRow(Figure.WORKING_CAPITAL_ADDED, RowKind.AS_LOADED)]) == ()
+
+
+def test_a_pension_contribution_in_the_section_is_never_working_capital(
+    poc_report: PocReport, problems: Check
+) -> None:
+    """The author's answer of 2026-12-24: Howmet's 290 among its changes is left out.
+
+    The plan's cost is in the profit already. A line of under a twentieth
+    of the figure is not asked about either.
+    """
+    assert problems([_with_a_line_inside(poc_report, _PENSION, 15)]) == ()
+    assert problems([_with_a_line_inside(poc_report, _SETTLEMENT, 0)]) == ()
+
+
+def test_a_remainder_printed_outside_the_section_is_asked_about_too(
+    poc_report: PocReport, problems: Check
+) -> None:
+    """RTX: "other operating activities, net" of 867 after its section, counted by its tag."""
+    other = "us-gaap:IncreaseDecreaseInOtherOperatingCapitalNet"
+    flows = {tag: amounts[3] for tag, amounts in _FLOWS.items() if tag != _WORKING_CAPITAL}
+    report = poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {
+            _YEAR: {**flows, _INVENTORY: 30, _PAYABLES: 10, other: 25},
+            (None, _DAY): {tag: amounts[3] for tag, amounts in _BALANCE.items()},
+        },
+        sums={_CASH_FLOW: (_NET, f"-{_INVENTORY}", _PAYABLES, f"-{other}")},
+        under={_CHANGES: (_INVENTORY, _PAYABLES), _ADJUSTMENTS: (other,)},
+    )
+
+    found = problems([report])
+
+    assert _kinds(found) == [(Figure.WORKING_CAPITAL_ADDED, ProblemKind.OFF_STATEMENT, _DAY)]
+    assert found[0].amount == 45 * _M
+
+
 # --- debt beside liabilities held for sale (ADR 0110) -------------------------------------------
 
 _HELD: str = "us-gaap:LiabilitiesOfDisposalGroupIncludingDiscontinuedOperationCurrent"

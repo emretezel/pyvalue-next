@@ -498,12 +498,40 @@ def load(
         ],
     )
     whole_years = {(year.first_day, year.last_day) for year in years if year.last_day is not None}
+    # The currency of the company's newest tagged report: what a balance
+    # quoted from a report without tags is in (ADR 0120).
+    currencies = [each.view.currency for each in filings.reports if each.view.currency is not None]
 
     for rank, report in enumerate(filings.reports):
         view = report.view
-        if view.currency is None:
-            continue
         filing = report.printed.report.filing
+        if view.currency is None:
+            # A yearly report without tagged statements states nothing but
+            # what the agent quoted from its pages: a balance on the last
+            # day of a fiscal year. It stands like a balance beside a
+            # balance sheet, only on a day no tagged report gives the figure
+            # for (ADR 0120).
+            for place, from_page in from_pages.items():
+                on_a_day = from_page.figure in BALANCE_SHEET_FIGURES and from_page.first_day is None
+                if not (report.pages_only and currencies and place[0] == filing and on_a_day):
+                    continue
+                resting_on = [Source(rank, printed=number) for number in from_page.numbers]
+                ids = tuple(range(len(sources), len(sources) + len(resting_on)))
+                sources.extend(resting_on)
+                found_as = FoundAs.STATED if len(from_page.numbers) == 1 else FoundAs.SUM_OF_PARTS
+                beside.setdefault(from_page.figure, []).append(
+                    Stated(
+                        rank,
+                        None,
+                        from_page.last_day,
+                        from_page.value,
+                        currencies[-1],
+                        FACTORS[from_page.scale],
+                        found_as,
+                        ids,
+                    )
+                )
+            continue
         # A quarter's column tagged as a fiscal year is not read (ADR 0096).
         repeated = _quarters_tagged_as_years(report, whole_years)
         flows = sorted(period for period in view.flow_periods if period not in repeated)

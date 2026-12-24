@@ -177,7 +177,12 @@ def on_one_basis(
         cannot be held against the others is taken to be on their basis.
     """
     reports = filings.reports
-    yearly = [place for place, report in enumerate(reports) if report.printed.report.yearly]
+    # A yearly report without tagged statements states no revenue (ADR 0120).
+    yearly = [
+        place
+        for place, report in enumerate(reports)
+        if report.printed.report.yearly and not report.pages_only
+    ]
     if not yearly:
         return filings, ()
     newest_year = yearly[-1]

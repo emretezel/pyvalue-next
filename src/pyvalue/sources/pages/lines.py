@@ -47,9 +47,16 @@ class PageLine:
             and for every line of a PDF, whose text has no tables.
         tagged: The amounts of the line that the page tags, in the order it
             prints them. Empty for a page without tags.
+        indent: How far in the first words of a table's row stand, in
+            points, as the page's styles say it: a statement prints the
+            lines of a section further in than the section's heading, and
+            that is the only thing that says where the section ends. 0 for
+            a line outside every table, for a line of a PDF, and where the
+            page says nothing.
     """
 
     number: int
     text: str
     table: int | None = None
     tagged: tuple[TaggedAmount, ...] = ()
+    indent: int = 0

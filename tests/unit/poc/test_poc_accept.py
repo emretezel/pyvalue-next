@@ -17,10 +17,10 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from pyvalue.poc.accept import Change, try_rows, unknown_tags
+from pyvalue.poc.accept import Change, page_refusals, try_rows, unknown_tags
 from pyvalue.poc.cases import Case, cases
 from pyvalue.poc.checks import ProblemKind
-from pyvalue.poc.filings import CompanyFilings, Report
+from pyvalue.poc.filings import CompanyFilings, Report, pages_only_report
 from pyvalue.poc.mapping import PlainMapping, Reading, Term
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
@@ -662,6 +662,158 @@ def test_a_balance_is_quoted_for_a_day_beside_the_balance_sheet(
     assert refused.refusals == (
         f"long_term_debt of {_YEARLY} for 2023-12-31: the report's statements show no such day; "
         "they show: 2024-12-31, 2025-12-31",
+    )
+
+
+# --- what code holds a row for working capital against (ADR 0119) ------------------------------
+
+type PocReport = Callable[..., Report]
+
+_OPERATING: str = "us-gaap:NetCashProvidedByUsedInOperatingActivities"
+_INVENTORY: str = "us-gaap:IncreaseDecreaseInInventories"
+_PAYABLES: str = "us-gaap:IncreaseDecreaseInAccountsPayable"
+_WORKING_TOTAL: str = "us-gaap:IncreaseDecreaseInOtherOperatingCapitalNet"
+_PENSION: str = "us-gaap:IncreaseDecreaseInPensionPlanObligations"
+
+
+def _working_capital_refused(
+    poc_report: PocReport, poc_filings: PocFilings, *terms: Term
+) -> list[str]:
+    """Why code refuses a row for working capital with some terms; nothing where it does not.
+
+    Alpha's statement takes an increase in inventories of 30 away and adds
+    an increase in payables of 10. A line of other working capital is the
+    sum of two parts.
+    """
+    part = "us-gaap:IncreaseDecreaseInAccruedLiabilities"
+    year = (date(2025, 1, 1), date(2025, 12, 31))
+    report = poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {
+            year: {
+                _REVENUE: 400,
+                _OPERATING: 60,
+                _INVENTORY: 30,
+                _PAYABLES: 10,
+                _WORKING_TOTAL: 5,
+                part: 5,
+                _PENSION: 4,
+            }
+        },
+        sums={
+            _OPERATING: (f"-{_INVENTORY}", _PAYABLES, _WORKING_TOTAL, _PENSION),
+            _WORKING_TOTAL: (part,),
+        },
+        on_cash_flow=(_OPERATING,),
+    )
+    filings = poc_filings([report])
+    # A row that adds some lines and takes others away counts where every one is stated.
+    row = AgentRow(Figure.WORKING_CAPITAL_ADDED, RowKind.READ_ALL, terms)
+    case = Case(filings.company, Figure.WORKING_CAPITAL_ADDED, (), ())
+    trial = try_rows(filings, {}, (), case, [row])
+    return [each for each in trial.refusals if "working_capital_added" in each]
+
+
+def test_a_row_for_working_capital_is_not_held_to_the_sign_of_the_statements_sum(
+    poc_report: PocReport, poc_filings: PocFilings
+) -> None:
+    """Starbucks tags an increase in prepaid expenses with a minus, against the tag's meaning.
+
+    The row that gives what the page prints takes that line with the sign
+    the statement's own sum adds it with. Code cannot tell a filer's wrong
+    sign from the agent's, so it holds no row to the sum's signs.
+    """
+    as_the_sum_has_it = (Term(_INVENTORY, 1), Term(_PAYABLES, 1))
+
+    assert _working_capital_refused(poc_report, poc_filings, *as_the_sum_has_it) == []
+
+
+def test_a_row_for_working_capital_names_no_line_twice_and_no_pension_line(
+    poc_report: PocReport, poc_filings: PocFilings
+) -> None:
+    """A line with one it is a part of counts twice; a pension line is never working capital."""
+    part = "us-gaap:IncreaseDecreaseInAccruedLiabilities"
+
+    (twice,) = _working_capital_refused(
+        poc_report, poc_filings, Term(_WORKING_TOTAL, -1), Term(part, -1)
+    )
+    (never,) = _working_capital_refused(
+        poc_report, poc_filings, Term(_INVENTORY, 1), Term(_PENSION, -1)
+    )
+
+    assert "is a part of it: the amount would count twice" in twice
+    assert never.startswith(f"the row of working_capital_added names {_PENSION}, which is never")
+
+
+# --- a yearly report without tagged statements (ADR 0120) --------------------------------------
+
+type SavePagesOnly = Callable[[Path, str], Path]
+
+_LONG_DEBT: str = "us-gaap:LongTermDebtNoncurrent"
+
+
+@pytest.fixture
+def first_report_untagged(
+    poc_year: PocYear, poc_filings: PocFilings, save_pages_only: SavePagesOnly, tmp_path: Path
+) -> CompanyFilings:
+    """Alpha with tagged reports of 2025, and its yearly report of 2024 saved as pages alone."""
+    first = pages_only_report(save_pages_only(tmp_path, "10-K"), "Alpha")
+    assert first is not None
+    tagged = poc_year(2025, {_REVENUE: (250, 500, 750, 1000)}, balance={_LONG_DEBT: (200,) * 4})
+    return poc_filings([first, *tagged])
+
+
+def _from_first(figure: Figure, first_day: date | None, last_day: date) -> PageAmount:
+    """A number of line 7 of the untagged report's page, in millions."""
+    numbers = (PrintedNumber(_OLD_PAGE, 7, "190", 1),)
+    return PageAmount(figure, "0001001001-25-000001", first_day, last_day, numbers, Scale.MILLIONS)
+
+
+def test_a_year_end_balance_is_quoted_from_a_report_without_tagged_statements(
+    first_report_untagged: CompanyFilings, poc_mapping: PlainMapping
+) -> None:
+    """Samsara: cash at the end of fiscal 2021 stands only in its first yearly report.
+
+    That report carries no tagged statements, so the load reads nothing from
+    it. Alpha's debt at the end of 2024, the day before its tagged year
+    begins, is quoted from its page and stands on that day.
+    """
+    filings = first_report_untagged
+    day = date(2024, 12, 31)
+    debt = _from_first(Figure.LONG_TERM_DEBT, None, day)
+
+    assert filings.reports[0].pages_only
+    assert page_refusals(filings, poc_mapping, (), (), [debt], Pages()) == ()
+    amount = checked(filings, poc_mapping, (), [debt]).loaded.on_day(Figure.LONG_TERM_DEBT, day)
+    assert amount is not None
+    assert amount.value == 190 * _M
+    # Without the page amount the day has nothing, and the report changes no other figure.
+    assert checked(filings, poc_mapping).loaded.on_day(Figure.LONG_TERM_DEBT, day) is None
+
+
+def test_a_report_without_tagged_statements_is_quoted_for_nothing_else(
+    first_report_untagged: CompanyFilings, poc_mapping: PlainMapping
+) -> None:
+    """Not a flow, not a day that ends no fiscal year, not a day a tagged report has."""
+    filings = first_report_untagged
+
+    def refused(figure: Figure, first_day: date | None, last_day: date) -> str:
+        amount = _from_first(figure, first_day, last_day)
+        (reason,) = page_refusals(filings, poc_mapping, (), (), [amount], Pages())
+        return reason.partition(": ")[2]
+
+    assert refused(Figure.REVENUE, date(2024, 1, 1), date(2024, 12, 31)) == (
+        "the report carries no tagged statements, and is quoted only for a balance on the last "
+        "day of a fiscal year"
+    )
+    assert refused(Figure.LONG_TERM_DEBT, None, date(2024, 6, 30)) == (
+        "the day is not the last day of a fiscal year of the company's tagged yearly reports; "
+        "those are: 2024-12-31, 2025-12-31"
+    )
+    assert refused(Figure.LONG_TERM_DEBT, None, date(2025, 12, 31)) == (
+        "the tagged data of 0001001001-26-010100 gives 200,000,000 for it; a number from a "
+        "report without tagged statements is only for a day no tagged report gives the figure for"
     )
 
 

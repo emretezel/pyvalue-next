@@ -83,9 +83,21 @@ def _tags(line: PageLine) -> str:
     return f"   [{'; '.join(names)}]" if names else ""
 
 
+# How many points of a page make one step of a line's indent as it is shown,
+# and how many steps are shown at the most.
+_POINTS_A_STEP: int = 8
+_MOST_STEPS: int = 8
+
+
 def _shown(line: PageLine, most: int) -> str:
-    """Write one line of a page: its number, its words, the tags of its amounts."""
-    return f"{line.number}: {_cut(line.text, most)}{_tags(line)}"
+    """Write one line of a page: its number, its words, the tags of its amounts.
+
+    A row stands as far in as the page sets it, two spaces a step: the lines
+    of a section stand further in than its heading, and that is what says
+    where a section ends (ADR 0119).
+    """
+    steps = min(line.indent // _POINTS_A_STEP, _MOST_STEPS)
+    return f"{line.number}: {'  ' * steps}{_cut(line.text, most)}{_tags(line)}"
 
 
 def _is_figures(line: PageLine) -> bool:

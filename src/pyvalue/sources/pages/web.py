@@ -40,6 +40,20 @@ CELL_SEPARATOR: str = " | "
 
 _SPACE: re.Pattern[str] = re.compile(r"\s+")
 
+# What a style says of how far in an element's words stand, and what each
+# unit is in points. A filed page sets its statements with these three: a
+# cell's padding, a paragraph's margin, and the indent of its first line,
+# which is negative where the lines after the first hang.
+_INDENT: re.Pattern[str] = re.compile(
+    r"(?:padding-left|margin-left|text-indent)\s*:\s*(-?[\d.]+)\s*(pt|px|em|in)", re.IGNORECASE
+)
+_POINTS: dict[str, float] = {"pt": 1.0, "px": 0.75, "em": 12.0, "in": 72.0}
+
+# An older page sets a line in with spaces that do not break: each is about
+# a quarter of an em.
+_SPACE_THAT_DOES_NOT_BREAK: str = "\xa0"
+_POINTS_OF_SUCH_A_SPACE: float = 3.0
+
 # A cell that only opens a number, and one that only closes it: a currency
 # sign or an opening bracket before the digits, a bracket or a percent sign
 # after them.
@@ -117,6 +131,8 @@ class _Row:
     cells: list[str] = field(default_factory=list)
     cell: list[str] | None = None
     amounts: list[_Seen] = field(default_factory=list)
+    # How far in its first words stand, in points, as far as it is known.
+    indent: float = 0.0
 
 
 @dataclass(slots=True)
@@ -146,8 +162,9 @@ class _Reader(HTMLParser):
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        # Each line: its text, its table, the tagged amounts met in it.
-        self.lines: list[tuple[str, int | None, list[_Seen]]] = []
+        # Each line: its text, its table, the tagged amounts met in it, and
+        # how far in it stands.
+        self.lines: list[tuple[str, int | None, list[_Seen], float]] = []
         # The address each prefix stands for, by the prefix in lower case.
         self.by_prefix: dict[str, str] = {}
         # Each context's members: (axis, member, whether the member is a name).
@@ -182,6 +199,13 @@ class _Reader(HTMLParser):
             self._unseen += 1
         if self._unseen:
             return
+        # Until a row's first words are in, every style on the way to them
+        # moves them: the cell's, and the paragraph's inside it.
+        if self._rows and not self._rows[-1].cells and tag != "tr":
+            self._rows[-1].indent += sum(
+                float(amount) * _POINTS[unit.lower()]
+                for amount, unit in _INDENT.findall(given.get("style", ""))
+            )
         if tag == "table":
             self._flush_text()
             self._table_count += 1
@@ -251,6 +275,10 @@ class _Reader(HTMLParser):
             self._amount.text.append(data)
         row = self._rows[-1] if self._rows else None
         if row is not None and row.cell is not None:
+            if not row.cells and not "".join(row.cell).strip():
+                # The spaces that do not break before a row's first words.
+                opening = data[: len(data) - len(data.lstrip())]
+                row.indent += opening.count(_SPACE_THAT_DOES_NOT_BREAK) * _POINTS_OF_SUCH_A_SPACE
             row.cell.append(data)
         else:
             self._text.append(data)
@@ -287,7 +315,7 @@ class _Reader(HTMLParser):
         """End the line of text that is open outside every table."""
         text = _collapsed(self._text)
         if text:
-            self.lines.append((text, None, self._text_amounts))
+            self.lines.append((text, None, self._text_amounts, 0.0))
         self._text = []
         self._text_amounts = []
 
@@ -307,7 +335,7 @@ class _Reader(HTMLParser):
             self._close_cell(row)
             cells = _joined(row.cells)
             if cells:
-                self.lines.append((CELL_SEPARATOR.join(cells), row.table, row.amounts))
+                self.lines.append((CELL_SEPARATOR.join(cells), row.table, row.amounts, row.indent))
 
 
 def _decoded(body: bytes) -> str:
@@ -363,6 +391,7 @@ def web_page_lines(body: bytes) -> tuple[PageLine, ...]:
                 TaggedAmount(written(seen.name), part(seen.context), _collapsed(seen.text))
                 for seen in amounts
             ),
+            max(round(indent), 0),
         )
-        for number, (text, table, amounts) in enumerate(reader.lines, start=1)
+        for number, (text, table, amounts, indent) in enumerate(reader.lines, start=1)
     )

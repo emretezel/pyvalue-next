@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "25"
+PROMPT_VERSION: str = "29"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071)
@@ -104,10 +104,12 @@ MEANINGS: Mapping[Figure, str] = {
         "it: receivables, inventory, payables, accrued and deferred items. Positive where it "
         "tied more up, negative where it released some: an increase in receivables adds and "
         "an increase in payables takes away, the opposite of the sign the cash-flow statement "
-        "prints. The printed total where there is one, otherwise every line of that section: a "
+        "prints. The printed total where there is one, otherwise every line the statement "
+        "prints in that section, whatever its tag, and no line it prints outside it: a "
         "line the company calls its working capital changes is that total, and the lines beside "
         "it are not added to it. "
-        "Not the buying and selling of consolidated funds' investments, not loans held for sale "
+        "Not a contribution to a pension or benefit plan, whose cost is in the profit already; "
+        "not the buying and selling of consolidated funds' investments, not loans held for sale "
         "or other lending, not restricted cash, "
         "and never a line of investing or financing."
     ),
@@ -288,7 +290,11 @@ away a figure worked out from it, your answer has to say so with a row of its ow
 the page gives that number no tag, and the tagged data, read with your rows, gives the figure \
 nothing for that report and period. Where the page names a tag for the number, name the tag in \
 a row. The period is one the report's statements show; for a balance also a day that opens or \
-closes a year or a quarter of its income statement.
+closes a year or a quarter of its income statement. A yearly report that the list of reports \
+marks "pages only" carries no tagged statements, as a company's first yearly report after it \
+went public often does: from it a page amount is taken for a balance on the last day of a \
+fiscal year, where no tagged report gives the figure for that day. Look there for the balance \
+sheet of a company's oldest year before you answer that it is not printed.
 try_rows shows you exactly this judgement before you answer. If submit is refused you are told \
 why, and may answer once more.
 
@@ -462,18 +468,29 @@ answer as_loaded for total_debt for that day. A row for this doubt has the day n
 first and its last day: one row for each day named, and every other day left as it is. Code \
 refuses a row that goes on to other days, because a line you add for them may be inside \
 their debt already.
-- off_statement on working_capital_added that names lines the cash-flow statement prints \
-outside its changes in assets and liabilities. The figure is every line of the statement's own \
-sum whose tag begins IncreaseDecrease, and a company gives such a tag to lines that are no \
-change in working capital as well. Look at the label of each line named. A charge or an \
-expense of the period that is added back (an expense for a tax receivable agreement, \
-share-based pay, a provision or a reserve taken, a write-down, a change in the value of an \
-investment or of insurance held), and lending (loans or receivables originated, bought or \
-held for sale), is not working capital: give a read_as row that names the other lines the \
-figure reads, each with its sign as loaded, for the years the line stands in. A change in an \
-operating asset or liability that the statement merely prints apart from its heading (other \
-operating assets and liabilities, income taxes payable, pension contributions, film costs) \
-stays: answer as_loaded for those years.
+- off_statement on working_capital_added that names lines printed outside the statement's \
+changes in assets and liabilities, and line_left_out on it that names lines printed among \
+them. The figure is the lines the cash-flow statement prints in its section of changes in \
+operating assets and liabilities, whatever their tags, and no line outside it. The check goes \
+by the statement's outline in the tagged data, which is not always the page's: open the page \
+of the cash-flow statement and go by where the page prints each line named. The page tool \
+shows how far in a row stands by the spaces before its words: the lines of a section stand \
+further in than its heading, and a line that stands where the heading does, after them, is \
+outside it. A line the page \
+prints outside the section is left out: a charge or an expense added back, lending, and also \
+a remainder such as "other operating activities, net" printed after the section. A line the \
+page prints inside the section is counted, also under a tag that does not begin \
+IncreaseDecrease: the settlement of an obligation, a payable under a tag of the company's \
+own, "other". Never counted, wherever they stand: a contribution to a pension or benefit \
+plan, a deferred tax, a gain or a loss, lending, the cash flow of discontinued operations. \
+Give a read_all row that names the lines of the section, each with the opposite of the sign \
+the statement's own sum adds it with, for the years named: one row for each stretch of \
+years in which the statement prints the same lines. Where the page prints a named \
+line the other way than the check says, and the figure as loaded is the section's lines \
+already, answer as_loaded for those years. Code refuses a row that names a line that is \
+never working capital, or that names a line together with one it is a part of. Compare each \
+year's amount with the page: where a company tags a line with the wrong sign, the row takes \
+that line with the sign that gives what the page prints, and its reason says so.
 - off_statement that names lines the balance sheet of the amount's report prints. The amount \
 came from a note, because the tag of the note is the first way the list tries, and the lines \
 the balance sheet itself prints for the figure were passed over. Look at that balance sheet. \

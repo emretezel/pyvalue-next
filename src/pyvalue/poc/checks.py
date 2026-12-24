@@ -102,7 +102,7 @@ Author: Emre Tezel
 """
 
 import re
-from collections.abc import Callable, Collection, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence, Set
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -113,7 +113,7 @@ from pyvalue.poc.load import Amount, Loaded, Source
 from pyvalue.poc.mapping import PlainMapping, tag_key
 from pyvalue.poc.overrides import AgentRow, RowKind, says
 from pyvalue.poc.screen import TEN_YEARS, Need, needs, read_trailing, years_read
-from pyvalue.poc.working_capital import own_sum_reading
+from pyvalue.poc.working_capital import OPERATING_TOTALS, is_left_out, own_sum_reading
 from pyvalue.sources.sec import StatementKind
 from pyvalue.sources.xbrl import Fact
 from pyvalue.statements.checks import (
@@ -1191,59 +1191,109 @@ def _stated_amounts(loaded: Loaded) -> Iterator[tuple[Figure, date | None, date,
                 yield figure, None, last_day, newest
 
 
-def _outside_the_changes(report: Report, facts: Sequence[Fact]) -> list[Fact]:
-    """The lines of working capital a cash-flow statement prints outside its own section of changes.
+# Words of a tag for money paid into a pension or benefit plan. The author
+# left such a line out of working capital on 2026-12-24, wherever a statement
+# prints it: the plan's cost is in the profit already (ADR 0119).
+_BENEFIT_PLAN: tuple[str, ...] = ("pension", "postretirement", "benefitplan", "definedbenefit")
+
+# Words of a tag for a line that is no change in working capital though a
+# statement prints it among its changes: a gain or a loss, a deferred tax, a
+# provision, the earnings of an investee, lending, the cash flow of
+# discontinued operations, the effect of exchange rates. The check does not
+# ask about such a line (ADR 0119).
+_NEVER_WORKING_CAPITAL: tuple[str, ...] = (
+    *_BENEFIT_PLAN,
+    "gainloss",
+    "unrealized",
+    "deferredincometax",
+    "provisionfor",
+    "equitymethod",
+    "originat",
+    "discontinuedoperations",
+    "effectofexchangerate",
+)
+
+
+def _changes_section(report: Report) -> frozenset[str]:
+    """The lines a report's cash-flow statement prints under its own heading of changes.
 
     Most statements print the changes in operating assets and liabilities
     under a heading of their own, and the adjustments for charges without
     cash above it. A heading is told by its tag: one that begins
-    ``IncreaseDecrease`` and ends ``Abstract``. Nothing is outside where the
-    statement has no such heading, or none of the lines stands under one.
-
-    A remainder, "other operating assets and liabilities, net" under a tag
-    that begins ``IncreaseDecreaseInOther``, is a change in working capital
-    by its name wherever the statement prints it, and is not given: General
-    Dynamics, Union Pacific and twenty more print theirs apart.
+    ``IncreaseDecrease`` and ends ``Abstract``. Empty where the statement
+    has no such heading.
     """
     statement = next(
         (each for each in report.printed.report.statements if each.kind is StatementKind.CASH_FLOW),
         None,
     )
     if statement is None:
-        return []
-    heading_of = {line: heading for heading, line in statement.section.tree}
+        return frozenset()
 
-    def is_heading(tag: str | None) -> bool:
-        name = "" if tag is None else tag.rpartition(":")[2].lower()
+    def is_heading(tag: str) -> bool:
+        name = tag.rpartition(":")[2].lower()
         return name.startswith("increasedecrease") and name.endswith("abstract")
 
-    def is_remainder(tag: str) -> bool:
-        return tag.rpartition(":")[2].lower().startswith("increasedecreaseinother")
-
-    inside = [fact for fact in facts if is_heading(heading_of.get(fact.tag))]
-    if not inside:
-        return []
-    return [fact for fact in facts if fact not in inside and not is_remainder(fact.tag)]
+    return frozenset(line for heading, line in statement.section.tree if is_heading(heading))
 
 
-def _beside_the_changes(
+def _whole_year(loaded: Loaded, amount: Amount, year: Year) -> tuple[int, list[Fact]] | None:
+    """The facts a fiscal year's amount rests on that state the whole year, with their report.
+
+    Those of the newest report that states the year: the one the rows rest
+    on. None where no fact of the amount is for the whole year.
+    """
+    sources = [loaded.sources[fact] for row in amount.rows for fact in row.facts]
+    stated = [
+        (source.report, source.fact)
+        for source in sources
+        if source.fact is not None
+        and (source.fact.start, source.fact.end) == (year.first_day, year.last_day)
+    ]
+    if not stated:
+        return None
+    newest = max(report for report, _ in stated)
+    return newest, [fact for report, fact in stated if report == newest]
+
+
+def _under(signed: Mapping[str, Set[tuple[str, int]]], totals: Iterable[str]) -> set[str]:
+    """Every line a report's own sums add into some totals, at any depth."""
+    found: set[str] = set()
+    waiting = list(totals)
+    while waiting:
+        for part, _ in signed.get(waiting.pop(), ()):
+            if part not in found:
+                found.add(part)
+                waiting.append(part)
+    return found
+
+
+def _by_the_section(
     filings: CompanyFilings, loaded: Loaded, rows: Sequence[AgentRow]
 ) -> list[Problem]:
-    """The working capital that takes a line from outside the statement's changes (ADR 0118).
+    """The working capital that is not the lines of the statement's own section (ADR 0119).
 
-    Working capital added is every line of the report's own sum of operating
-    cash flow whose tag begins ``IncreaseDecrease`` (ADR 0086). A company
-    gives such a tag to lines that are no change in working capital too, and
-    prints them among its adjustments: Carvana's expense for its tax
-    receivable agreement, 2,200 million in 2025, made working capital added
-    of 480 into -1,720. Other companies print a true change apart from the
-    heading, as General Dynamics its "other, net". Code cannot tell the two,
-    so the line is a doubt, ``off_statement``, where such lines together are
-    a twentieth of the figure or more.
+    Working capital added is the lines a cash-flow statement prints in its
+    section of changes in operating assets and liabilities, whatever their
+    tags, and no line outside it: the author's rule of 2026-12-24. The load
+    reads every line of the statement's own sum whose tag begins
+    ``IncreaseDecrease`` (ADR 0086), which differs both ways:
 
-    Judged for the ten newest fiscal years, by the amounts the yearly report
-    states for the whole year. A row of the agent for the figure and the
-    year means the agent has looked.
+    - A line outside the section under such a tag is taken. Carvana's
+      expense for its tax receivable agreement, 2,200 million in 2025, made
+      working capital added of 480 into -1,720; RTX's "other operating
+      activities, net" of 867 stands after its section. Raised as
+      ``off_statement``.
+    - A line inside the section under another tag is not. PPG prints
+      "Other 195" there. Raised as ``line_left_out``. A contribution to a
+      pension or benefit plan is no such line, nor a gain, a deferred tax
+      or lending (``_NEVER_WORKING_CAPITAL``).
+
+    The statement's outline in the tagged data says where a line stands; it
+    is not always the page's, so the agent decides with the page. Each is
+    raised where the lines together are a twentieth of the figure or more,
+    for the ten newest fiscal years, by the amounts the yearly report states
+    for the whole year. "Right as loaded" settles either.
     """
     figure = Figure.WORKING_CAPITAL_ADDED
     found: list[Problem] = []
@@ -1252,38 +1302,66 @@ def _beside_the_changes(
         amount = loaded.in_year(figure, year)
         if amount is None or amount.worked_out:
             continue
-        if any(row.figure is figure and row.covers(year.last_day) for row in rows):
+        if says(rows, figure, year.last_day, RowKind.AS_LOADED):
             continue
-        sources = [loaded.sources[fact] for row in amount.rows for fact in row.facts]
-        whole_year = [
-            (source.report, source.fact)
-            for source in sources
-            if source.fact is not None
-            and (source.fact.start, source.fact.end) == (year.first_day, year.last_day)
-        ]
-        if not whole_year:
+        rests_on = _whole_year(loaded, amount, year)
+        if rests_on is None:
             continue
-        # The newest report that states the year: the one the rows rest on.
-        newest = max(report for report, _ in whole_year)
-        facts = [fact for report, fact in whole_year if report == newest]
-        outside = _outside_the_changes(filings.reports[newest], facts)
-        if sum(abs(fact.value) for fact in outside) * 20 < abs(amount.value):
+        rank, facts = rests_on
+        report = filings.reports[rank]
+        section = _changes_section(report)
+        read = {fact.tag for fact in facts}
+        if not section & read:
             continue
-        tags = sorted({fact.tag for fact in outside})
-        if not tags:
-            continue
-        found.append(
-            Problem(
-                figure,
-                ProblemKind.OFF_STATEMENT,
-                year.first_day,
-                year.last_day,
-                amount.value,
-                f"takes {', '.join(tags)}, which the cash-flow statement prints outside its "
-                "changes in assets and liabilities",
-                True,
+        period = (year.first_day, year.last_day)
+
+        def is_a_twentieth(values: Iterable[int], of: int = amount.value) -> bool:
+            return sum(abs(value) for value in values) * 20 >= abs(of)
+
+        outside = [fact for fact in facts if fact.tag not in section]
+        if outside and is_a_twentieth(fact.value for fact in outside):
+            tags = ", ".join(sorted({fact.tag for fact in outside}))
+            found.append(
+                Problem(
+                    figure,
+                    ProblemKind.OFF_STATEMENT,
+                    *period,
+                    amount.value,
+                    f"takes {tags}, which the cash-flow statement prints outside its changes in "
+                    "assets and liabilities",
+                    True,
+                )
             )
-        )
+        # The lines of the section the figure does not read: not a line the
+        # meaning leaves out, not one inside a total that was read or a
+        # total of lines that were, and one the statement's own sum of
+        # operating cash flow adds.
+        signed = report.view.signed
+        in_the_sum = _under(signed, OPERATING_TOTALS)
+        inside_read = _under(signed, read)
+        left_out = {
+            tag: stated.value
+            for tag in sorted(section - read)
+            if tag in in_the_sum
+            and tag not in inside_read
+            and not read & _under(signed, [tag])
+            and not is_left_out(tag)
+            and not any(word in tag.lower() for word in _NEVER_WORKING_CAPITAL)
+            and (stated := report.facts.get((tag_key(tag), *period))) is not None
+            and stated.value
+        }
+        if left_out and is_a_twentieth(left_out.values()):
+            found.append(
+                Problem(
+                    figure,
+                    ProblemKind.LINE_LEFT_OUT,
+                    *period,
+                    amount.value,
+                    f"leaves out {', '.join(left_out)}, which the cash-flow statement prints "
+                    "among its changes in assets and liabilities",
+                    True,
+                )
+            )
     return found
 
 
@@ -1767,7 +1845,7 @@ def check(
         *_net_beside_gross(filings, loaded),
         *_debt_held_for_sale(filings, loaded, rows),
         *_off_statement(filings, loaded, mapping, rows),
-        *_beside_the_changes(filings, loaded, rows),
+        *_by_the_section(filings, loaded, rows),
         *_line_left_out(filings, loaded, mapping, rows),
     ]
     once = {problem.key: problem for problem in found}

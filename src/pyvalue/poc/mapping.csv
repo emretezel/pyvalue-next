@@ -120,7 +120,6 @@ working_capital_added,2,-us-gaap:IncreaseDecreaseInOtherAccruedLiabilities,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInAccruedLiabilitiesAndOtherOperatingLiabilities,1
 working_capital_added,2,us-gaap:IncreaseDecreaseInAccountsAndOtherReceivables,1
 working_capital_added,2,us-gaap:IncreaseDecreaseInIncomeTaxesReceivable,1
-working_capital_added,2,-us-gaap:IncreaseDecreaseInPensionAndPostretirementObligations,1
 working_capital_added,2,us-gaap:IncreaseDecreaseInOtherNoncurrentAssetsAndLiabilitiesNet,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInIncomeTaxes,1
 working_capital_added,2,us-gaap:IncreaseDecreaseInAccountsAndNotesReceivable,1
@@ -133,7 +132,6 @@ working_capital_added,2,us-gaap:IncreaseDecreaseInOtherCurrentAssetsAndLiabiliti
 working_capital_added,2,us-gaap:IncreaseDecreaseInOtherReceivables,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInAccountsPayableAndOtherOperatingLiabilities,1
 working_capital_added,2,us-gaap:IncreaseDecreaseInDerivativeAssetsAndLiabilities,1
-working_capital_added,2,-us-gaap:IncreaseDecreaseInPensionPlanObligations,1
 working_capital_added,2,us-gaap:IncreaseDecreaseInPrepaidTaxes,1
 working_capital_added,2,us-gaap:IncreaseDecreaseInRegulatoryAssetsAndLiabilities,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInAccountsPayableRelatedParties,1
@@ -163,7 +161,6 @@ working_capital_added,2,us-gaap:IncreaseDecreaseInDueFromRelatedParties,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInDueToAffiliates,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInDueToRelatedParties,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInInsuranceLiabilities,1
-working_capital_added,2,-us-gaap:IncreaseDecreaseInPostretirementObligations,1
 working_capital_added,2,us-gaap:IncreaseDecreaseInPrepaidExpensesOther,1
 working_capital_added,2,us-gaap:IncreaseDecreaseInAssetsHeldForSale,1
 working_capital_added,2,us-gaap:IncreaseDecreaseInCommodityContractAssetsAndLiabilities,1

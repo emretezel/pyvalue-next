@@ -199,6 +199,44 @@ def saved_pages(tmp_path: Path, pages_samples: Path, make_pdf: MakePdf) -> Path:
     return path
 
 
+# The filing number of a yearly report saved without tagged statements.
+PAGES_ONLY_FILING: str = "0001001001-25-000001"
+
+# Saves a filing that carries no tagged statements, its pages alone, under a
+# folder: (folder, form) -> the zip.
+type SavePagesOnly = Callable[[Path, str], Path]
+
+
+@pytest.fixture
+def save_pages_only(pages_samples: Path) -> SavePagesOnly:
+    """Return a function that saves a report without tagged statements, as the download does.
+
+    A company's first yearly report after it went public is often such a
+    one (ADR 0120). The zip holds the SEC's page of the filing's documents
+    and the report as a web page without tags, filed on 2025-02-01.
+    """
+
+    def save(folder: Path, form: str = "10-K") -> Path:
+        header = f"{PAGES_ONLY_FILING}-index-headers.html"
+        members = [
+            Member(header, Kind.HEADER, (pages_samples / PAGES_HEADER).read_bytes()),
+            Member(
+                PAGES_ANNUAL_REPORT,
+                Kind.DOCUMENT,
+                (pages_samples / PAGES_ANNUAL_REPORT).read_bytes(),
+            ),
+        ]
+        filing = Filing("0000001001", "ALPHA CORP", form, date(2025, 2, 1), PAGES_ONLY_FILING)
+        path = folder / f"{PAGES_ONLY_FILING}.zip"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(
+            build_package(filing, date(2026, 12, 24), b"{}", members, with_statements=False)
+        )
+        return path
+
+    return save
+
+
 # Packs the sample tagged report into a saved zip: (folder, form, filed on,
 # filing number, replacements in the data file) -> the zip.
 type SaveSample = Callable[[Path, str, date, str, Mapping[bytes, bytes]], Path]

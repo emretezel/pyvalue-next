@@ -63,6 +63,14 @@ LEFT_OUT: tuple[str, ...] = (
     "FinancingReceivable",
     "TaxReceivableAgreement",
     "ShareBasedCompensation",
+    # The author's rule of 2026-12-24 (ADR 0119): a pension or benefit plan's
+    # lines are never working capital, since the plan's cost is in the
+    # profit already; and a maker's financing of its customers is lending.
+    "Pension",
+    "Postretirement",
+    "RetireeBenefit",
+    "DefinedBenefit",
+    "CustomerFinanc",
     "LeasingReceivables",
     "Brokerage",
     "BrokerDealer",
