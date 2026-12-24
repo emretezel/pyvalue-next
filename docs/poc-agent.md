@@ -1627,6 +1627,51 @@ One moved year at each of the 29 was read (`docs/readings/poc-working-capital-29
 
 Both are the author's: they decide what owner earnings take away.
 
+### The author's second answers, and working capital by the section
+
+Four more questions were put to the author on 2026-12-24, each with its figures.
+
+| Question | The author's answer | What was done |
+|---|---|---|
+| Is a pension contribution printed among the changes working capital? Howmet 2016: 1,590 without its 290, 1,880 with it | "Leave it out" | No pension or benefit plan's line is working capital, by the tag's words in the load and by a refusal of a row that names one (ADR 0119) |
+| Does a line "other" count by where the statement prints it or by its tag? RTX 2018: 664 with its 867, printed after the section; PPG 2021: 188 without its 195, printed inside it | "By the section" | Working capital added is the lines of the statement's own section, whatever their tags (ADR 0119). The check asks both ways and the agent decides by the page |
+| May the agent quote a year-end balance from a first yearly report that carries no tagged statements? Six such reports; Samsara's holds the cash its one open gate lacks | "Build it" | Such a report is among the company's reports with no amount, and a balance on a fiscal year's last day may be quoted from its pages (ADR 0120) |
+| May Constellation Energy's balance sheet of 2020, printed for its predecessor entity alone, stand as the company's? | "Leave it open" | Nothing. Its return on added capital stays open |
+
+**The runs.**
+
+| Run | Companies | Prompt | Cases asked | Kept | Cost, USD |
+|---|---|---|---|---|---|
+| `issue-4-l` | The 91 the check of ADR 0119 raises, Carrier among them with two balances of 2018 open, and Samsara and GE HealthCare for a balance in an untagged first yearly report | 26 | 97 | 97 | 4.92 |
+| `issue-4-m` | CenterPoint, which the rows of `issue-4-l` raised | 26 | 1 | 1 | 0.02 |
+| `issue-4-n` | The 33 whose reading differed or whose rows broke a rule, from their rows before `issue-4-l` | 27 | 33 | 32 | 1.87 |
+| `issue-4-o` | Starbucks, Dollar Tree and Alliant | 29 | 2 | 2 | 0.04 |
+
+133 cases for USD 6.85; the ledger stands at USD 41.53 of 60. The first run cost more than twice the USD 1 to 2 put to the author: a case of working capital goes through a statement year by year.
+
+**What the reading of all 86 showed.** One moved year at each company was read by a blind reader in the newest yearly report that states it. After `issue-4-l`, 59 agreed outright, 14 with the reader's second reading and 13 differed. Held against the amounts before the run, 32 figures were mended and nine were spoiled:
+
+| Company and year | Before the run | After it | The page | What went wrong |
+|---|---|---|---|---|
+| ExxonMobil 2024 | 1,826 | -484 | 1,826 | The agent added "All other items - net", which the outline in the tagged data places in the section and the page prints after it |
+| Amphenol 2025 | -77.2 | 32.2 | -77.1 | The reverse: a line the outline places outside and the page prints inside was taken out |
+| AT&T 2023, Duke Energy 2023, 3M 2017, PPL 2025, Grainger 2016 | | | | Lines "other" taken in or out against the page |
+| Boeing 2024, Textron 2020, Northrop Grumman 2018 | | | | Rows that still named a pension line or customer financing |
+
+The agent could not see what a reader of the page sees: the page reader dropped the indentation that sets a section's lines under its heading. Three things followed (ADR 0119, decisions 4 to 6): the page reader keeps how far in each row stands and the agent's tool shows it; the load leaves pension and customer-financing lines out by the tag's words; and code refuses a row that names such a line, or a line together with one it is a part of. A refusal of a line's sign was tried with them and taken back: it refused two right rows and no wrong one, because Starbucks tags one line against the tag's meaning.
+
+The 33 companies were asked again from their rows before the first run, and 30 were read again with the indentation shown. Against the final state (`data/poc/all-us-adr-0120/`, `docs/readings/poc-working-capital-section-86.csv`):
+
+| | Readings |
+|---|---|
+| Agree outright | 72 |
+| Agree with the reader's second reading | 8 |
+| Differ | 6: Marathon Petroleum, Cummins, Xcel Energy, AT&T, Consolidated Edison, Lumentum |
+
+The fourteen that are not outright are on pages that set no line in, where a closing "other" cannot be told from a line of the section, and two readers of one page differ on it.
+
+**Every US company again, with no request**, against the state before (`data/poc/all-us-adr-0118/`): 4,941 of 5,278 gates can be worked out, one more (Samsara's return on added capital); 813 yearly amounts of working capital moved at 105 companies; six balances are new: three of Samsara and GE HealthCare's debt of 2021 from their untagged first yearly reports, and Carrier's total assets and minority interest of 2018; 57 problems are asked where 63 were. The 337 gates that are open are 294 for a company's age, 39 for two bases, and four for an amount no report the trial reads prints: Atlassian's debt of fiscal 2021, Constellation Energy's of 2020, and the shell-company years of AST SpaceMobile and Rocket Lab.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -1933,6 +1978,10 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | 50, new | **Six first yearly reports carry no tagged statements and are not read**, though their pages are saved; Samsara's holds the one balance its return on added capital lacks. To decide: whether the agent may quote a balance from such a report |
 | 51, new | **A shell company's reports before a merger are read as the company's years.** AST SpaceMobile's 2019 and Rocket Lab's 2020 are; the gates that read them are open, which is the right result by accident. To decide: whether such years are left out of a company's history |
 | 52, new | **Working capital added turns on two lines the rule does not settle.** A contribution to a pension plan printed among the changes is not read, and a line "other" is read by its tag and not by where it stands. Eleven of 29 readings differ on one or the other, by 5% to 50% and more. To decide: both |
+| 43 | **Answered by the author on 2026-12-24**: left open. Constellation Energy's balance sheet of 2020 is not read from its predecessor entity |
+| 50 | **Answered by the author on 2026-12-24** (ADR 0120): a year-end balance may be quoted from a yearly report without tagged statements. Samsara's gate is worked out |
+| 52 | **Answered by the author on 2026-12-24** (ADR 0119): no pension line, and the lines of the statement's own section. 80 of 86 readings agree at the end; six differ on pages without indentation |
+| 53, new | **A run can spoil what it does not mend, and only a reading of every moved figure shows it.** `issue-4-l` mended 32 working-capital figures and spoiled nine. To decide: whether a run that moves a figure at many companies is always followed by a reading of each |
 | 48, new | **A row of the agent can change days nobody asked about.** EQT's did, by 5% to 6% in six years, and only a reading of the pages found it. Code refuses it for one doubt now (ADR 0110). To decide: whether a row may change an amount no problem named at all without a second look |
 
 ## Where everything is
@@ -1979,3 +2028,6 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | The same check after ADR 0117, which changes the scorecard alone | `data/poc/all-us-adr-0117/` |
 | The run of 2026-12-24 on the doubt of ADR 0118, started from the rows of `issue-4-j`, and the check on the 406 with its rows | `issue-4-k`, whose `rows.csv` and `page_amounts.csv` are the fullest set, and `data/poc/all-us-adr-0118/` |
 | The third sample, and the working capital that ADR 0118 moved, read in the pages | `docs/readings/poc-third-sample-150.csv`, `poc-working-capital-29.csv` |
+| The runs of 2026-12-24 under the author's rule for working capital (ADR 0119) and on the untagged first yearly reports (ADR 0120) | `issue-4-l`, `issue-4-m`, `issue-4-n`, `issue-4-o`; the `rows.csv` and `page_amounts.csv` of `issue-4-o` are the fullest set |
+| The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0120/` |
+| The working capital those runs moved, read in the pages | `docs/readings/poc-working-capital-section-86.csv` |

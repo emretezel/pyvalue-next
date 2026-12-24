@@ -87,6 +87,8 @@ Two more samples of 2026-12-24 (`docs/poc-agent.md`, "Every company read once"),
 
 With the three samples before, every US company that is not young has had at least one figure read against its pages.
 
+`poc-working-capital-section-86.csv` holds one year of working capital added at each of the 86 companies where the author's rule of ADR 0119 moved it, held against `data/poc/all-us-adr-0120/`. Thirty were read a second time with the page's indentation shown, and those readings are the ones kept. 72 agree outright, eight with the reader's second reading, six differ, all on pages that set no line in. It stands in place of `poc-working-capital-29.csv` for the companies both hold: that file was read under the meaning before ADR 0119.
+
 Since the author's answers of the same day, Liberty Media is not read by the trial (ADR 0116) and no gate is worked out for the three companies of the third file (ADR 0114). Their readings stay as what the pages print: two rows of the second file and the twelve of the third.
 
 The readers' brief was changed once for these: its sentence on finance leases had said they are never borrowings, where ADR 0048 keeps them in a line that folds them in, and it now says what ADR 0110 says of liabilities held for sale.
