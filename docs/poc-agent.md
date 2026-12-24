@@ -1672,6 +1672,51 @@ The fourteen that are not outright are on pages that set no line in, where a clo
 
 **Every US company again, with no request**, against the state before (`data/poc/all-us-adr-0118/`): 4,941 of 5,278 gates can be worked out, one more (Samsara's return on added capital); 813 yearly amounts of working capital moved at 105 companies; six balances are new: three of Samsara and GE HealthCare's debt of 2021 from their untagged first yearly reports, and Carrier's total assets and minority interest of 2018; 57 problems are asked where 63 were. The 337 gates that are open are 294 for a company's age, 39 for two bases, and four for an amount no report the trial reads prints: Atlassian's debt of fiscal 2021, Constellation Energy's of 2020, and the shell-company years of AST SpaceMobile and Rocket Lab.
 
+### The section read off the page
+
+Six of the 86 readings still differed and eight agreed only with a reader's second reading, all on pages said to set no line in. They do. Most filed pages write a cell's padding for all four sides at once, `padding:2px 1pt 2px 19pt`, and the page reader looked for `padding-left` alone. Marathon Petroleum's "All other, net" stands where its heading "Changes in:" does, 11 points left of the section's lines, and looked like one of them to the agent and to the reader alike.
+
+Three things were built (ADR 0121, decided by Claude):
+
+| What | Where |
+|---|---|
+| The page reader reads a padding for all four sides, and an empty cell before a row's words as a step in | `pyvalue.sources.pages.web` |
+| Code reads the section off the page: the rows set in under a heading that speaks of changes, in the table that holds the total of operating cash flow. It answers only where the page says so: at the newest yearly report of 354 of the 406 companies | `pyvalue.poc.section` |
+| The check of ADR 0119 goes by the page where it answers, names the report it went by, and is not settled by "right as loaded". By the page every line of the section is asked for whatever its tag, but lending and a line the page itself names a pension plan's or, under the tag for deferred income taxes, a deferred tax | `pyvalue.poc.checks` |
+
+**The runs.**
+
+| Run | Companies | Prompt | Cases asked | Kept | Cost, USD |
+|---|---|---|---|---|---|
+| `issue-4-p` | The 42 whose rows differed from the page's section | 30 | 42 | 40 | 2.56 |
+| `issue-4-q` | ExxonMobil, PPG, Roper and Carrier, whose sections are set in by an empty cell | 30 | 4 | 4 | 0.31 |
+| `issue-4-r` | Lumentum, Consolidated Edison, Duke Energy, Marsh & McLennan, American Water Works and RTX, for a line of the section under a tag of another kind | 31 | 6 | 6 | 0.45 |
+
+52 cases for USD 3.32; the ledger stands at USD 44.85 of 60. The two answers of "cannot tell" in the first run were faults of the new code and not of the agent: ExxonMobil's lines stand behind an empty cell, which the reader had been made to pass over, and Block's line was lending, which the check should not ask for.
+
+**What moved.** 347 yearly amounts of working capital at 49 companies, and no gate (`data/poc/all-us-adr-0121/` against `all-us-adr-0120/`): 4,941 of 5,278, 57 problems asked, none of them raised from a page.
+
+| Company and year | Before | After | The page's section |
+|---|---|---|---|
+| Marathon Petroleum 2020 | -269 | -269 | -269: the reader's -460 counted "All other, net", which stands outside |
+| Cummins 2017 | -163 | -95 | -95: "Changes in other liabilities" and "Other, net" stand where the heading does |
+| Xcel Energy 2020 | 719 | 430 | 430: without "Pension and other employee benefit obligations" and "Other, net" |
+| Lumentum fiscal 2022 | 69.5 | 90.6 | 90.6: with "Income taxes, net", tagged as deferred income taxes |
+| Consolidated Edison 2020 | 1,244 | 1,127 | 1,127: with the allowance for uncollectible accounts and distributions from equity investments |
+| PPG 2021 | 383 | 188 | 188: "Other" of 195 stands where the heading does. It was the example put to the author as a line printed inside the section, read then without the layout; the author's rule is not touched by it |
+
+**Read again.** One year at each of 53 companies with the layout shown: the 43 the first two runs moved, the fourteen that had not agreed outright, seven of them among the 43, and three of the last run (`docs/readings/poc-working-capital-layout-53.csv`).
+
+| | Readings |
+|---|---|
+| Agree outright | 51 |
+| Agree with the reader's second reading | 2: AT&T, GE Vernova |
+| Differ | 0 |
+
+AT&T's page sets its section in by six points, which the reader did not see; the figure is the page's section. GE Vernova's page sets nothing in.
+
+**What this does not cover.** The page answers for a yearly report with tags in its page, from about fiscal 2019, which states the two years before it too; for 2016 and at 52 companies whose pages do not say, the check goes by the outline and the agent by the page, as before.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -1981,7 +2026,8 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | 43 | **Answered by the author on 2026-12-24**: left open. Constellation Energy's balance sheet of 2020 is not read from its predecessor entity |
 | 50 | **Answered by the author on 2026-12-24** (ADR 0120): a year-end balance may be quoted from a yearly report without tagged statements. Samsara's gate is worked out |
 | 52 | **Answered by the author on 2026-12-24** (ADR 0119): no pension line, and the lines of the statement's own section. 80 of 86 readings agree at the end; six differ on pages without indentation |
-| 53, new | **A run can spoil what it does not mend, and only a reading of every moved figure shows it.** `issue-4-l` mended 32 working-capital figures and spoiled nine. To decide: whether a run that moves a figure at many companies is always followed by a reading of each |
+| 53 | **A run can spoil what it does not mend, and only a reading of every moved figure shows it.** `issue-4-l` mended 32 working-capital figures and spoiled nine. For working capital the check by the page's layout now holds every year against the page where the page says (ADR 0121). To decide for the other figures: whether a run that moves a figure at many companies is always followed by a reading of each |
+| 54, new | **By the section, working capital counts lines that are no change in it by their nature.** RTX prints "Income taxes" of 1,579 million in its section for 2017, the year of the tax act: working capital added is -1,527 with it and 52 without, which is what its own discussion calls working capital. Marsh & McLennan prints the effect of exchange rates there (442 with it, 327 without), American Water a settlement (10 and -30), Duke Energy its mark to market, Consolidated Edison distributions from equity investments. The author's rule counts them. To decide: whether a tax, an exchange-rate effect or a distribution printed in the section is left out like a pension contribution |
 | 48, new | **A row of the agent can change days nobody asked about.** EQT's did, by 5% to 6% in six years, and only a reading of the pages found it. Code refuses it for one doubt now (ADR 0110). To decide: whether a row may change an amount no problem named at all without a second look |
 
 ## Where everything is
@@ -2028,6 +2074,9 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | The same check after ADR 0117, which changes the scorecard alone | `data/poc/all-us-adr-0117/` |
 | The run of 2026-12-24 on the doubt of ADR 0118, started from the rows of `issue-4-j`, and the check on the 406 with its rows | `issue-4-k`, whose `rows.csv` and `page_amounts.csv` are the fullest set, and `data/poc/all-us-adr-0118/` |
 | The third sample, and the working capital that ADR 0118 moved, read in the pages | `docs/readings/poc-third-sample-150.csv`, `poc-working-capital-29.csv` |
-| The runs of 2026-12-24 under the author's rule for working capital (ADR 0119) and on the untagged first yearly reports (ADR 0120) | `issue-4-l`, `issue-4-m`, `issue-4-n`, `issue-4-o`; the `rows.csv` and `page_amounts.csv` of `issue-4-o` are the fullest set |
+| The runs of 2026-12-24 under the author's rule for working capital (ADR 0119) and on the untagged first yearly reports (ADR 0120) | `issue-4-l`, `issue-4-m`, `issue-4-n`, `issue-4-o`; the `rows.csv` and `page_amounts.csv` of `issue-4-o` were the fullest set until `issue-4-r` |
 | The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0120/` |
 | The working capital those runs moved, read in the pages | `docs/readings/poc-working-capital-section-86.csv` |
+| The runs of 2026-12-24 under the check by the page's layout (ADR 0121) | `issue-4-p`, `issue-4-q`, `issue-4-r`; the `rows.csv` and `page_amounts.csv` of `issue-4-r` are the fullest set |
+| The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0121/` |
+| The working capital those runs moved, read in the pages with the layout shown | `docs/readings/poc-working-capital-layout-53.csv` |
