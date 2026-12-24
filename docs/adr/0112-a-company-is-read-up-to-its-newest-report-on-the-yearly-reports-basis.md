@@ -20,7 +20,15 @@ The load made twelve months from both:
 
 The businesses Honeywell kept make about half of that. Beside it stood September's balance sheet, without the business that left: debt of 16,593 where it was 33,988 in June. Net debt was 0.8 times operating profit plus depreciation, and operating profit 31% of debt and equity. Both are flattered, and it is the direction that lets a company through wrongly.
 
-Whether the year exists on the new basis anywhere was looked up. The SEC's index of 2026 lists the 8-K filings of the five companies whose newest quarterly report restates last year's revenue by more than 5%. One carries tagged statements: Honeywell's of April 2026, before its spin-off. So no filing holds the figure, and no tool or mapping row can find it.
+Whether the year exists on the new basis anywhere was looked up, in the 8-K filings of 2026 that the SEC's index lists for these companies. None carries tagged statements of the year without the business. Three carry an untagged exhibit with it, for the income statement alone:
+
+| Company | Exhibit | 2025 as reported | 2025 without the business |
+|---|---|---|---|
+| Honeywell | 8-K of 2026-06-29, exhibits 99.2 and 99.3: pro forma statement of operations, and sales by quarter | Net sales 37,442 | 19,945; the fourth quarter 5,242 |
+| S&P Global | 8-K of 2026-10-23: pro forma statement of income | Revenue 15,336 | 13,589 |
+| International Flavors & Fragrances | 8-K of 2026-08-04: recast segment information by quarter | | Net sales 7,630 |
+
+No filing prints a cash-flow statement of 2025 on the new basis: Honeywell's earnings releases of July and October give capital expenditure for the months to date only. So twelve months of the company that is left can be made for revenue, costs, interest, tax and net income, by a source the trial does not read, and not for capital expenditure, depreciation or operating cash flow before the next yearly report. (The first text of this record, of the same day, said that no filing holds the year; it had looked for tagged statements only.)
 
 ## Decision
 
@@ -34,7 +42,7 @@ Whether the year exists on the new basis anywhere was looked up. The SEC's index
 ## Why
 
 - **Every figure is then one that reports print on one basis.** Honeywell is read to June 2026: revenue of 38,057 million, the year plus six months of 2026 less six months of 2025, all with the aerospace business, beside a balance sheet that still holds it. A blind reader made the same twelve figures from the pages.
-- **The other choices are worse.** The mixed twelve months are no company's figure. The fiscal year alone throws away quarters that are on its basis. Twelve months of the company that is left cannot be made from what is filed.
+- **The other choices are worse.** The mixed twelve months are no company's figure. The fiscal year alone throws away quarters that are on its basis. Twelve months of the company that is left can be made for the income statement only, from an 8-K exhibit: of the five gates that read the newest period, gross margin and debt service could be read so, and leverage, cash conversion and the price could not. A company read half on one basis and half on the other is worse than one read whole as it was.
 - **It ends by itself.** The next yearly report is on the new basis, and from then on every report is read again.
 - **Revenue is the one line every business that leaves takes a part of**, and both stretches a quarterly report is held against are printed in it or in the report before it.
 
