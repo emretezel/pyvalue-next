@@ -26,6 +26,7 @@ from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
 from pyvalue.poc.pages import Pages
 from pyvalue.poc.pipeline import checked
+from pyvalue.poc.section import PrintedSection
 from pyvalue.statements.figures import Figure
 
 type PocYear = Callable[..., list[Report]]
@@ -674,6 +675,7 @@ _INVENTORY: str = "us-gaap:IncreaseDecreaseInInventories"
 _PAYABLES: str = "us-gaap:IncreaseDecreaseInAccountsPayable"
 _WORKING_TOTAL: str = "us-gaap:IncreaseDecreaseInOtherOperatingCapitalNet"
 _PENSION: str = "us-gaap:IncreaseDecreaseInPensionPlanObligations"
+_TAXES: str = "us-gaap:IncreaseDecreaseInDeferredIncomeTaxes"
 
 
 def _working_capital_refused(
@@ -699,10 +701,11 @@ def _working_capital_refused(
                 _WORKING_TOTAL: 5,
                 part: 5,
                 _PENSION: 4,
+                _TAXES: 6,
             }
         },
         sums={
-            _OPERATING: (f"-{_INVENTORY}", _PAYABLES, _WORKING_TOTAL, _PENSION),
+            _OPERATING: (f"-{_INVENTORY}", _PAYABLES, _WORKING_TOTAL, _PENSION, _TAXES),
             _WORKING_TOTAL: (part,),
         },
         on_cash_flow=(_OPERATING,),
@@ -743,6 +746,38 @@ def test_a_row_for_working_capital_names_no_line_twice_and_no_pension_line(
     )
 
     assert "is a part of it: the amount would count twice" in twice
+    assert never.startswith(f"the row of working_capital_added names {_PENSION}, which is never")
+
+
+def test_a_deferred_tax_tag_is_taken_where_a_page_sets_the_line_in_its_section(
+    poc_report: PocReport, poc_filings: PocFilings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Lumentum prints "Income taxes, net" in its section under a tag for deferred income taxes.
+
+    The author's rule counts a line of the section whatever its tag (ADR
+    0119), and the page says which lines those are (ADR 0121). Without the
+    page's word the tag is a deferred tax, which is never working capital.
+    """
+    terms = (Term(_INVENTORY, 1), Term(_TAXES, -1))
+    (refused,) = _working_capital_refused(poc_report, poc_filings, *terms)
+    assert refused.startswith(f"the row of working_capital_added names {_TAXES}, which is never")
+
+    monkeypatch.setattr(
+        "pyvalue.poc.accept.printed_section",
+        lambda _: PrintedSection(frozenset({_INVENTORY, _TAXES}), frozenset()),
+    )
+
+    assert _working_capital_refused(poc_report, poc_filings, *terms) == []
+    # Micron: where the page itself names the line a deferred tax, it stays refused.
+    monkeypatch.setattr(
+        "pyvalue.poc.accept.printed_section",
+        lambda _: PrintedSection(frozenset({_INVENTORY, _TAXES}), frozenset(), frozenset({_TAXES})),
+    )
+    assert len(_working_capital_refused(poc_report, poc_filings, *terms)) == 1
+    # A pension line stays refused, whatever a page sets in its section.
+    (never,) = _working_capital_refused(
+        poc_report, poc_filings, Term(_INVENTORY, 1), Term(_PENSION, -1)
+    )
     assert never.startswith(f"the row of working_capital_added names {_PENSION}, which is never")
 
 

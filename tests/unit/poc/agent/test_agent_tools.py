@@ -946,9 +946,11 @@ def test_the_system_prompt_says_what_the_wrong_figures_of_the_samples_needed() -
     27 tells of the indentation the page tool shows, and 28 asks for a
     row of working capital as read_all, which a row with both signs must be.
     Version 29 takes back the refusal of a line's sign: Starbucks tags one
-    of its lines against the tag's meaning.
+    of its lines against the tag's meaning. Version 30 tells of the check
+    that reads a section off the page's layout (ADR 0121), and 31 that every
+    line of such a section is counted whatever its tag.
     """
-    assert PROMPT_VERSION == "29"
+    assert PROMPT_VERSION == "31"
     flat = SYSTEM.replace("\n", " ")
     # The three things that raise a small cost, and the answers they add.
     assert "a line of costs by their nature, of the company's staff or of operation" in flat

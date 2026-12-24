@@ -29,6 +29,7 @@ from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.load import load
 from pyvalue.poc.mapping import PlainMapping, Reading, Term
 from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.section import PrintedSection
 from pyvalue.statements.figures import Figure
 
 type PocReport = Callable[..., Report]
@@ -1730,6 +1731,19 @@ def test_a_pension_contribution_in_the_section_is_never_working_capital(
     assert problems([_with_a_line_inside(poc_report, _SETTLEMENT, 0)]) == ()
 
 
+def test_lending_printed_in_the_section_is_never_working_capital(
+    poc_report: PocReport, problems: Check
+) -> None:
+    """Block: "Sales, principal payments, and forgiveness of loans" among its changes.
+
+    The loans it makes are left out of the figure, so what it collects on
+    them is too: the check does not ask for the line.
+    """
+    collected = "alph:ProceedsFromSaleCollectionAndForgivenessOfLoans"
+
+    assert problems([_with_a_line_inside(poc_report, collected, 15)]) == ()
+
+
 def test_a_remainder_printed_outside_the_section_is_asked_about_too(
     poc_report: PocReport, problems: Check
 ) -> None:
@@ -1751,6 +1765,144 @@ def test_a_remainder_printed_outside_the_section_is_asked_about_too(
 
     assert _kinds(found) == [(Figure.WORKING_CAPITAL_ADDED, ProblemKind.OFF_STATEMENT, _DAY)]
     assert found[0].amount == 45 * _M
+
+
+def test_where_the_page_says_it_the_section_is_the_pages_and_not_the_outlines(
+    poc_report: PocReport, problems: Check, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ExxonMobil: the outline places "All other items - net" in the section, the page after it.
+
+    Alpha's outline has its "other" of 25 among the changes, and by it
+    nothing is wrong with a working capital of 45. Its page sets inventories
+    and payables in under the heading and "other" where the heading stands
+    (ADR 0121). "Right as loaded" does not settle what the page says; a row
+    that reads the page's two lines does.
+    """
+    other = "us-gaap:IncreaseDecreaseInOtherOperatingCapitalNet"
+    report = _with_a_line_inside(poc_report, other, 25)
+    assert problems([report]) == ()
+    monkeypatch.setattr(
+        "pyvalue.poc.checks.printed_section",
+        lambda _: PrintedSection(frozenset({_INVENTORY, _PAYABLES}), frozenset()),
+    )
+
+    found = problems([report])
+
+    assert _kinds(found) == [(Figure.WORKING_CAPITAL_ADDED, ProblemKind.OFF_STATEMENT, _DAY)]
+    assert found[0].detail == (
+        f"takes {other}, which the page of {report.printed.report.filing} sets, by how far in "
+        "its lines stand, outside its changes in assets and liabilities, or names as a pension "
+        "or benefit plan's"
+    )
+    as_loaded = AgentRow(Figure.WORKING_CAPITAL_ADDED, RowKind.AS_LOADED)
+    assert _kinds(problems([report], [as_loaded])) == _kinds(found)
+    by_the_page = AgentRow(
+        Figure.WORKING_CAPITAL_ADDED, RowKind.READ_AS, (Term(_INVENTORY, 1), Term(_PAYABLES, -1))
+    )
+    assert problems([report], [by_the_page]) == ()
+
+
+def test_a_line_the_page_names_as_a_pension_plans_is_outside_wherever_it_stands(
+    poc_report: PocReport, problems: Check, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Xcel Energy: 125 of "pension and other employee benefit obligations" in the section."""
+    employees = "us-gaap:IncreaseDecreaseInEmployeeRelatedLiabilities"
+    report = _with_a_line_inside(poc_report, employees, 25)
+    monkeypatch.setattr(
+        "pyvalue.poc.checks.printed_section",
+        lambda _: PrintedSection(
+            frozenset({_INVENTORY, _PAYABLES, employees}), frozenset({employees})
+        ),
+    )
+
+    found = problems([report])
+
+    assert _kinds(found) == [(Figure.WORKING_CAPITAL_ADDED, ProblemKind.OFF_STATEMENT, _DAY)]
+    assert found[0].detail.startswith(f"takes {employees}, which the page of ")
+
+
+def test_a_line_the_page_sets_in_the_section_is_asked_for_by_the_page(
+    poc_report: PocReport, problems: Check, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Casey's: "Other, net" stands in under its heading, and the outline has it outside."""
+    flows = {tag: amounts[3] for tag, amounts in _FLOWS.items() if tag != _WORKING_CAPITAL}
+    report = poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {
+            _YEAR: {**flows, _INVENTORY: 30, _PAYABLES: 10, _SETTLEMENT: 15},
+            (None, _DAY): {tag: amounts[3] for tag, amounts in _BALANCE.items()},
+        },
+        sums={_CASH_FLOW: (_NET, f"-{_INVENTORY}", _PAYABLES, f"-{_SETTLEMENT}")},
+        under={_CHANGES: (_INVENTORY, _PAYABLES), _ADJUSTMENTS: (_SETTLEMENT,)},
+        on_cash_flow=(_SETTLEMENT,),
+    )
+    assert problems([report]) == ()
+    monkeypatch.setattr(
+        "pyvalue.poc.checks.printed_section",
+        lambda _: PrintedSection(frozenset({_INVENTORY, _PAYABLES, _SETTLEMENT}), frozenset()),
+    )
+
+    found = problems([report])
+
+    assert _kinds(found) == [(Figure.WORKING_CAPITAL_ADDED, ProblemKind.LINE_LEFT_OUT, _DAY)]
+    assert found[0].detail == (
+        f"leaves out {_SETTLEMENT}, which the page of {report.printed.report.filing} sets, by "
+        "how far in its lines stand, among its changes in assets and liabilities"
+    )
+
+
+def test_by_the_page_a_line_of_the_section_is_asked_for_whatever_its_tag(
+    poc_report: PocReport, problems: Check, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Consolidated Edison: the allowance for uncollectible accounts beside its receivables.
+
+    Its tag is a provision's. By the outline such a line is not asked
+    about: the outline places charges without cash among the changes that
+    the page prints above them. On the page the section is the page's own,
+    and the author's rule counts its lines whatever their tags (ADR 0121).
+    Lending is the exception: Block prints what it collects on its loans
+    among its changes.
+    """
+    provision = "us-gaap:ProvisionForDoubtfulAccounts"
+    collected = "alph:ProceedsFromSaleCollectionAndForgivenessOfLoans"
+    report = _with_a_line_inside(poc_report, provision, 15)
+    lending = _with_a_line_inside(poc_report, collected, 15)
+    assert problems([report]) == ()
+
+    def page(*lines: str) -> Callable[[Report], PrintedSection]:
+        return lambda _: PrintedSection(frozenset({_INVENTORY, _PAYABLES, *lines}), frozenset())
+
+    monkeypatch.setattr("pyvalue.poc.checks.printed_section", page(provision))
+    found = problems([report])
+    monkeypatch.setattr("pyvalue.poc.checks.printed_section", page(collected))
+
+    assert _kinds(found) == [(Figure.WORKING_CAPITAL_ADDED, ProblemKind.LINE_LEFT_OUT, _DAY)]
+    assert found[0].detail.startswith(f"leaves out {provision}, which the page of ")
+    assert problems([lending]) == ()
+
+
+def test_by_the_page_a_deferred_tax_tag_is_asked_for_only_under_another_name(
+    poc_report: PocReport, problems: Check, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Lumentum's "Income taxes, net" is asked for; Micron's "Deferred income taxes, net" not."""
+    taxes = "us-gaap:IncreaseDecreaseInDeferredIncomeTaxes"
+    report = _with_a_line_inside(poc_report, taxes, 15)
+    lines = frozenset({_INVENTORY, _PAYABLES, taxes})
+
+    monkeypatch.setattr(
+        "pyvalue.poc.checks.printed_section", lambda _: PrintedSection(lines, frozenset())
+    )
+    named_otherwise = problems([report])
+    monkeypatch.setattr(
+        "pyvalue.poc.checks.printed_section",
+        lambda _: PrintedSection(lines, frozenset(), frozenset({taxes})),
+    )
+
+    assert _kinds(named_otherwise) == [
+        (Figure.WORKING_CAPITAL_ADDED, ProblemKind.LINE_LEFT_OUT, _DAY)
+    ]
+    assert problems([report]) == ()
 
 
 # --- debt beside liabilities held for sale (ADR 0110) -------------------------------------------

@@ -66,16 +66,17 @@ def _zip(folder: Path, members: Sequence[Member]) -> Path:
 def test_a_row_is_shown_as_far_in_as_the_page_sets_it(
     poc_report: PocReport, tmp_path: Path
 ) -> None:
-    """The lines of a section stand in under its heading: two spaces for each 8 points.
+    """The lines of a section stand in under its heading: a space for each four points.
 
     Where a section ends is what the page's layout says and its words do
     not (ADR 0119). A line set in by 80 points is shown no further in than
-    eight steps.
+    sixteen spaces, and one set in by six points is still seen to be.
     """
     page = (
         b"<table><tr><td>Changes in working capital</td></tr>"
         b'<tr><td style="padding-left:16pt">Receivables</td><td>(10)</td></tr>'
         b'<tr><td style="padding-left:80pt">Of which trade</td><td>(4)</td></tr>'
+        b'<tr><td style="padding:2px 1pt 2px 6pt">Payables</td><td>7</td></tr>'
         b"<tr><td>All other items</td><td>3</td></tr></table>"
     )
     made = poc_report(
@@ -89,7 +90,8 @@ def test_a_row_is_shown_as_far_in_as_the_page_sets_it(
         "1: Changes in working capital",
         "2:     Receivables | (10)",
         "3:                 Of which trade | (4)",
-        "4: All other items | 3",
+        "4:   Payables | 7",
+        "5: All other items | 3",
     ]
 
 
@@ -114,7 +116,7 @@ def test_lines_are_found_in_the_report_and_in_the_annual_report_beside_it(report
         "   (its table) 2: Consolidated Statements of Income",
         "   (its table) 3: Dollars in millions except per share amounts",
         "   (its table) 4: 2015 | 2014",
-        "8: Other cost of services | 350 | 340",
+        "8:   Other cost of services | 350 | 340",
     ]
 
 

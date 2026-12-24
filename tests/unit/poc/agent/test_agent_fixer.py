@@ -500,7 +500,7 @@ def test_an_answer_that_quotes_a_page_is_kept_when_the_numbers_stand_there(
     # The search showed the lines the answer quotes.
     searched = model.sent[1]
     assert isinstance(searched, tuple)
-    assert "8: Other cost of services | 350 | 340" in searched[0].text
+    assert "8:   Other cost of services | 350 | 340" in searched[0].text
 
 
 def test_a_quote_that_does_not_stand_in_the_page_goes_back_and_can_be_mended(

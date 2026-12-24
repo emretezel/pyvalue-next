@@ -44,15 +44,55 @@ _SPACE: re.Pattern[str] = re.compile(r"\s+")
 # unit is in points. A filed page sets its statements with these three: a
 # cell's padding, a paragraph's margin, and the indent of its first line,
 # which is negative where the lines after the first hang.
-_INDENT: re.Pattern[str] = re.compile(
-    r"(?:padding-left|margin-left|text-indent)\s*:\s*(-?[\d.]+)\s*(pt|px|em|in)", re.IGNORECASE
-)
+_LENGTH: re.Pattern[str] = re.compile(r"(-?[\d.]+)(pt|px|em|in)?", re.IGNORECASE)
 _POINTS: dict[str, float] = {"pt": 1.0, "px": 0.75, "em": 12.0, "in": 72.0}
+_LEFT_ALONE: frozenset[str] = frozenset({"padding-left", "margin-left", "text-indent"})
+_ALL_SIDES: frozenset[str] = frozenset({"padding", "margin"})
+
+
+def _length(text: str) -> float:
+    """A length of a style in points; nothing for a word that is no length (`auto`)."""
+    match = _LENGTH.fullmatch(text.strip())
+    if match is None:
+        return 0.0
+    return float(match.group(1)) * _POINTS[(match.group(2) or "pt").lower()]
+
+
+def _indent_of(style: str) -> float:
+    """How far in a style sets an element's first words, in points.
+
+    Most filed pages give a cell's padding for all four sides at once,
+    `padding:2px 1pt 2px 19pt`, and only the last of the four says how far
+    in the line stands. Read for the left side alone, such a page looked as
+    if it set no line in, and where a statement's section ends could not be
+    told on it (ADR 0119). A later word on one side takes the place of an
+    earlier one, as a browser has it.
+    """
+    left: dict[str, float] = {}
+    for declaration in style.split(";"):
+        name, _, value = declaration.partition(":")
+        name = name.strip().lower()
+        lengths = [_length(each) for each in value.split()]
+        if not lengths:
+            continue
+        if name in _LEFT_ALONE:
+            left[name.removesuffix("-left")] = lengths[0]
+        elif name in _ALL_SIDES:
+            # Top, right, bottom, left. With fewer than four the left side
+            # is as the right one, and with one, as every side.
+            left[name] = lengths[3] if len(lengths) >= 4 else lengths[min(1, len(lengths) - 1)]
+    return sum(left.values())
+
 
 # An older page sets a line in with spaces that do not break: each is about
 # a quarter of an em.
 _SPACE_THAT_DOES_NOT_BREAK: str = "\xa0"
 _POINTS_OF_SUCH_A_SPACE: float = 3.0
+
+# What an empty cell before a row's first words sets them in by, besides its
+# own padding. Its width is the table's to give and is not known here; a
+# narrow column is about this many points.
+_POINTS_OF_AN_EMPTY_CELL: float = 12.0
 
 # A cell that only opens a number, and one that only closes it: a currency
 # sign or an opening bracket before the digits, a bracket or a percent sign
@@ -202,10 +242,7 @@ class _Reader(HTMLParser):
         # Until a row's first words are in, every style on the way to them
         # moves them: the cell's, and the paragraph's inside it.
         if self._rows and not self._rows[-1].cells and tag != "tr":
-            self._rows[-1].indent += sum(
-                float(amount) * _POINTS[unit.lower()]
-                for amount, unit in _INDENT.findall(given.get("style", ""))
-            )
+            self._rows[-1].indent += _indent_of(given.get("style") or "")
         if tag == "table":
             self._flush_text()
             self._table_count += 1
@@ -326,6 +363,14 @@ class _Reader(HTMLParser):
         text = _collapsed(row.cell)
         if text:
             row.cells.append(text)
+        elif not row.cells:
+            # An empty cell before a row's first words moves them, and what
+            # its padding set them in by stays. ExxonMobil prints
+            # "Reduction/(increase)" in a first cell and "- Notes and
+            # accounts receivable" in a second; on the row of "- Inventories"
+            # the first cell is empty. PPG sets the lines of its section in
+            # by an empty cell alone, with a padding like every other cell's.
+            row.indent += _POINTS_OF_AN_EMPTY_CELL
         row.cell = None
 
     def _close_rows(self, depth: int) -> None:

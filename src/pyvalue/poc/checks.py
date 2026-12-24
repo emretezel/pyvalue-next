@@ -113,6 +113,7 @@ from pyvalue.poc.load import Amount, Loaded, Source
 from pyvalue.poc.mapping import PlainMapping, tag_key
 from pyvalue.poc.overrides import AgentRow, RowKind, says
 from pyvalue.poc.screen import TEN_YEARS, Need, needs, read_trailing, years_read
+from pyvalue.poc.section import PrintedSection, printed_section
 from pyvalue.poc.working_capital import OPERATING_TOTALS, is_left_out, own_sum_reading
 from pyvalue.sources.sec import StatementKind
 from pyvalue.sources.xbrl import Fact
@@ -1209,9 +1210,44 @@ _NEVER_WORKING_CAPITAL: tuple[str, ...] = (
     "provisionfor",
     "equitymethod",
     "originat",
+    "loans",
     "discontinuedoperations",
     "effectofexchangerate",
 )
+
+
+# Words of a tag for lending, which is no working capital wherever a page
+# prints it: Block prints the loans it makes and what it collects on them
+# among its changes.
+_LENDING: tuple[str, ...] = ("originat", "loans")
+_DEFERRED_TAX: str = "deferredincometax"
+
+
+def _is_asked_for(tag: str, printed: PrintedSection | None) -> bool:
+    """Say whether a line of the section that the figure does not read is asked about.
+
+    By the outline, no line whose tag is of a kind the meaning leaves out
+    or that is no change in working capital: the outline places many such
+    lines among the changes that the page prints above them. By the page
+    the section is the page's own, so every line of it is asked for but
+    lending, restricted cash and investments. The author's rule counts a
+    line "whatever its tag" (ADR 0119): Consolidated Edison's allowance for
+    uncollectible accounts, printed beside its receivables under a tag for
+    a provision, and Lumentum's "Income taxes, net" under a tag for
+    deferred income taxes. Under that tag a line is asked for only where
+    the page does not name it a deferred tax: Micron's "Deferred income
+    taxes, net" in its section stays out (ADR 0085). A line the page names
+    as a pension or benefit plan's is not among the page's counted lines at
+    all (``PrintedSection``).
+    """
+    name = tag.lower()
+    if printed is None:
+        return not is_left_out(tag) and not any(word in name for word in _NEVER_WORKING_CAPITAL)
+    if any(word in name for word in _LENDING):
+        return False
+    if _DEFERRED_TAX in name:
+        return tag not in printed.deferred
+    return not is_left_out(tag)
 
 
 def _changes_section(report: Report) -> frozenset[str]:
@@ -1289,11 +1325,18 @@ def _by_the_section(
       pension or benefit plan is no such line, nor a gain, a deferred tax
       or lending (``_NEVER_WORKING_CAPITAL``).
 
-    The statement's outline in the tagged data says where a line stands; it
-    is not always the page's, so the agent decides with the page. Each is
-    raised where the lines together are a twentieth of the figure or more,
-    for the ten newest fiscal years, by the amounts the yearly report states
-    for the whole year. "Right as loaded" settles either.
+    Where a line stands is read from the page where the page says it: its
+    lines of the section stand further in than the section's heading
+    (``pyvalue.poc.section``, ADR 0121). A line the page names as a pension
+    or benefit plan's is outside, wherever it stands. Where the page does
+    not say, the statement's outline in the tagged data does; it is not
+    always the page's, so the agent decides with the page, and "right as
+    loaded" settles a doubt raised from the outline. It does not settle one
+    raised from the page: the layout is what the rule goes by.
+
+    Each is raised where the lines together are a twentieth of the figure
+    or more, for the ten newest fiscal years, by the amounts the yearly
+    report states for the whole year.
     """
     figure = Figure.WORKING_CAPITAL_ADDED
     found: list[Problem] = []
@@ -1302,14 +1345,22 @@ def _by_the_section(
         amount = loaded.in_year(figure, year)
         if amount is None or amount.worked_out:
             continue
-        if says(rows, figure, year.last_day, RowKind.AS_LOADED):
-            continue
         rests_on = _whole_year(loaded, amount, year)
         if rests_on is None:
             continue
         rank, facts = rests_on
         report = filings.reports[rank]
-        section = _changes_section(report)
+        printed = printed_section(report)
+        if printed is None and says(rows, figure, year.last_day, RowKind.AS_LOADED):
+            continue
+        section = _changes_section(report) if printed is None else printed.counted
+        # Where the page says it, the words name the report, so that the
+        # agent looks at the page the check went by.
+        where = (
+            "the cash-flow statement prints"
+            if printed is None
+            else f"the page of {report.printed.report.filing} sets, by how far in its lines stand,"
+        )
         read = {fact.tag for fact in facts}
         if not section & read:
             continue
@@ -1327,8 +1378,8 @@ def _by_the_section(
                     ProblemKind.OFF_STATEMENT,
                     *period,
                     amount.value,
-                    f"takes {tags}, which the cash-flow statement prints outside its changes in "
-                    "assets and liabilities",
+                    f"takes {tags}, which {where} outside its changes in assets and liabilities"
+                    + ("" if printed is None else ", or names as a pension or benefit plan's"),
                     True,
                 )
             )
@@ -1345,8 +1396,7 @@ def _by_the_section(
             if tag in in_the_sum
             and tag not in inside_read
             and not read & _under(signed, [tag])
-            and not is_left_out(tag)
-            and not any(word in tag.lower() for word in _NEVER_WORKING_CAPITAL)
+            and _is_asked_for(tag, printed)
             and (stated := report.facts.get((tag_key(tag), *period))) is not None
             and stated.value
         }
@@ -1357,8 +1407,8 @@ def _by_the_section(
                     ProblemKind.LINE_LEFT_OUT,
                     *period,
                     amount.value,
-                    f"leaves out {', '.join(left_out)}, which the cash-flow statement prints "
-                    "among its changes in assets and liabilities",
+                    f"leaves out {', '.join(left_out)}, which {where} among its changes in "
+                    "assets and liabilities",
                     True,
                 )
             )

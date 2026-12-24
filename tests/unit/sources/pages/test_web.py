@@ -41,6 +41,13 @@ def test_a_row_stands_as_far_in_as_the_page_sets_its_first_words() -> None:
         b'<tr><td><p style="margin-left: 32px; text-indent: -16px">Inventories</p></td>'
         b"<td>5</td></tr>"
         b'<tr><td>&nbsp;&nbsp;&nbsp;&nbsp;Payables</td><td style="padding-left:40pt">7</td></tr>'
+        # All four sides at once, as most filed pages have it: the left is the last.
+        b'<tr><td style="padding:2px 1pt 2px 19pt">Accruals</td><td>2</td></tr>'
+        b'<tr><td style="padding:2px 6pt">Leases</td><td>1</td></tr>'
+        b'<tr><td style="padding:2px 1pt 2px 19pt;padding-left:0">Taxes</td><td>4</td></tr>'
+        b'<tr><td style="margin:0 auto">Deposits</td><td>6</td></tr>'
+        # An empty first cell leaves no words, and what it sets the row in by stays.
+        b'<tr><td style="padding:2px 1pt 2px 26pt">&nbsp;</td><td>- Inventories</td><td>9</td></tr>'
         b"<tr><td>All other items</td><td>3</td></tr>"
         b'</table><p style="margin-left:30pt">Words outside a table.</p>'
     )
@@ -51,6 +58,14 @@ def test_a_row_stands_as_far_in_as_the_page_sets_its_first_words() -> None:
         ("Inventories", 12),
         # Four spaces that do not break; the padding of a later cell is not the row's.
         ("Payables", 12),
+        ("Accruals", 19),
+        # Two lengths are top and bottom, then right and left.
+        ("Leases", 6),
+        # A later word on the left side takes the earlier one's place.
+        ("Taxes", 0),
+        ("Deposits", 0),
+        # 26 points of padding, a space that does not break, and the empty cell itself.
+        ("- Inventories", 41),
         ("All other items", 0),
         ("Words outside a table.", 0),
     ]

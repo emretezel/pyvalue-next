@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "29"
+PROMPT_VERSION: str = "31"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071)
@@ -471,12 +471,19 @@ their debt already.
 - off_statement on working_capital_added that names lines printed outside the statement's \
 changes in assets and liabilities, and line_left_out on it that names lines printed among \
 them. The figure is the lines the cash-flow statement prints in its section of changes in \
-operating assets and liabilities, whatever their tags, and no line outside it. The check goes \
-by the statement's outline in the tagged data, which is not always the page's: open the page \
-of the cash-flow statement and go by where the page prints each line named. The page tool \
+operating assets and liabilities, whatever their tags, and no line outside it. The page tool \
 shows how far in a row stands by the spaces before its words: the lines of a section stand \
 further in than its heading, and a line that stands where the heading does, after them, is \
-outside it. A line the page \
+outside it. Where the problem's words name the page of a report and say "by how far in its \
+lines stand", code has read that page's layout itself: the lines it sets in under the \
+section's heading are the section, as_loaded does not settle the doubt, and code keeps only \
+a row that reads those lines. Every line it names as left out is counted, whatever its tag: \
+a provision printed beside the receivables it belongs to, "income taxes, net" under a tag \
+for deferred taxes, a distribution, a mark to market. Open that report's cash-flow statement \
+to see them. Otherwise \
+the check goes by the statement's outline in the tagged data, which is not always the \
+page's: open the page of the cash-flow statement and go by where the page prints each line \
+named. A line the page \
 prints outside the section is left out: a charge or an expense added back, lending, and also \
 a remainder such as "other operating activities, net" printed after the section. A line the \
 page prints inside the section is counted, also under a tag that does not begin \
@@ -486,9 +493,10 @@ plan, a deferred tax, a gain or a loss, lending, the cash flow of discontinued o
 Give a read_all row that names the lines of the section, each with the opposite of the sign \
 the statement's own sum adds it with, for the years named: one row for each stretch of \
 years in which the statement prints the same lines. Where the page prints a named \
-line the other way than the check says, and the figure as loaded is the section's lines \
-already, answer as_loaded for those years. Code refuses a row that names a line that is \
-never working capital, or that names a line together with one it is a part of. Compare each \
+line the other way than a check by the outline says, and the figure as loaded is the \
+section's lines already, answer as_loaded for those years. Code refuses a row that names a \
+line that is never working capital, or that names a line together with one it is a part of. \
+Compare each \
 year's amount with the page: where a company tags a line with the wrong sign, the row takes \
 that line with the sign that gives what the page prints, and its reason says so.
 - off_statement that names lines the balance sheet of the amount's report prints. The amount \
