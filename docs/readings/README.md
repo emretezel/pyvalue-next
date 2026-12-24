@@ -76,6 +76,17 @@ The three samples of 2026-12-24 for the second round of that turn (ADR 0110 to A
 | `poc-debt-lines-37.csv` | Every year-end at which the run `issue-4-g` moved a debt total, 35 at 22 companies, and United Airlines' two year-ends that `issue-4-i` moved | 37. 31 of the 35 agreed with the state after `issue-4-g`; the four that did not were EQT's years from 2019, which a row of the agent had counted a credit facility into twice. Liberty Media's reading of 2023 is the reader's second: the first is the column of the Formula One tracking group |
 | `poc-one-basis-12.csv` | The newest period of the three companies read up to an older report by ADR 0112: revenue, capital expenditure and operating income for the twelve months, each worked out by the reader from the yearly report's year, plus this year to date, less last year's to date, and the debt total on the day. `amount` is the result, `label` and `note` hold the three amounts | 12: eleven amounts, and Honeywell's operating income, which it does not print |
 
+## `poc-third-sample-150.csv`, `poc-working-capital-29.csv`
+
+Two more samples of 2026-12-24 (`docs/poc-agent.md`, "Every company read once"), by blind readers as above, held against the state of `data/poc/all-us-adr-0118/`. The columns are those of `poc-sample-30.csv`.
+
+| File | What it holds | Agree |
+|---|---|---|
+| `poc-third-sample-150.csv` | The 150 US companies that are not young and that no earlier sample had read: one figure each, drawn with the seed 20261226, the figures taken in turn from the fourteen the gates read, the newest fiscal year for every second company and a random older one for the others. Each was read in the yearly report of that fiscal year | 146 outright. Two are the same amount by the net line's name or the reader's second reading (Cardinal Health, Carlisle). Two are a year a newer report states again, which is what is loaded: Masco's cost of 2017 is 3,794 million in its report of 2019, without the businesses it sold, and 5,033 in its own; Live Nation's income tax of 2022 is 115.9 in its report of 2024 and 96.3 in its own. One was wrong when read, Carvana's working capital, and agrees since ADR 0118 |
+| `poc-working-capital-29.csv` | One year of working capital added at each of the 29 companies where ADR 0118 moved it. Fourteen were read a second time in the report the loaded amount rests on, and those readings are the ones kept | 18 outright, six with the reader's second reading, five differ: all eleven on whether a pension contribution or a line "other" belongs to the figure |
+
+With the three samples before, every US company that is not young has had at least one figure read against its pages.
+
 Since the author's answers of the same day, Liberty Media is not read by the trial (ADR 0116) and no gate is worked out for the three companies of the third file (ADR 0114). Their readings stay as what the pages print: two rows of the second file and the twelve of the third.
 
 The readers' brief was changed once for these: its sentence on finance leases had said they are never borrowings, where ADR 0048 keeps them in a line that folds them in, and it now says what ADR 0110 says of liabilities held for sale.

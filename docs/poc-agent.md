@@ -1602,6 +1602,31 @@ No amount moved and no question was added or taken away. The check of the 406 (`
 
 Six first yearly reports of US companies carry no tagged statements and are not read, though their pages are saved: Airbnb's of 2020, Block's of 2015, GE HealthCare's of 2022, HP's of 2017, Revolution Medicines' of 2019 and Samsara's of 2022.
 
+### Every company read once
+
+Of the 363 US companies that are not young and are read, 150 had never had a figure read against their pages. A third sample took one figure at each (`docs/readings/poc-third-sample-150.csv`, seed 20261226), read by fifteen blind readers in the yearly report of the fiscal year asked.
+
+| Result | Readings |
+|---|---|
+| Agree outright | 145 |
+| The same amount under the net line's name, or the reader's second reading: Cardinal Health's and Carlisle's interest | 2 |
+| A year a newer report states again, which is what is loaded: Masco's cost of 2017 and Live Nation's income tax of 2022 | 2 |
+| Wrong: Carvana's working capital added of 2025, -1,720 million where the page has 480 | 1 |
+
+Carvana gives its "Tax receivable agreement expense", 2,200 million, a tag of its own that begins `IncreaseDecrease`, and working capital added is every such line of the statement's own sum (ADR 0086). The same shape was then looked for at every company: 47 take a line from outside their statement's own heading of changes, and at 33 it moves the figure by more than 5%. PayPal's loans originated for sale, 36,730 million, made its working capital added of 2025 37,794 where the section gives 1,064.
+
+ADR 0118, decided without the author, leaves three kinds more out by the tag's words and makes the rest a doubt. The run `issue-4-k` asked 41 companies under prompt 25 for USD 0.99 (ledger USD 34.67 of 60): 16 ended "right as loaded", 25 gave rows. With the words, 134 yearly amounts of working capital moved at 29 companies (`data/poc/all-us-adr-0118/`: 4,940 of 5,278 gates, as before).
+
+One moved year at each of the 29 was read (`docs/readings/poc-working-capital-29.csv`): 18 agree outright, six with the reader's second reading, five differ. Fourteen had to be read twice, in the report the loaded amount rests on: ADP's fiscal 2018 is 92.5 million in its own report and 1,041.5 in the report of 2020, which states it again under new accounting rules. What divides the readers and the load in all eleven is one of two questions:
+
+| Question | Example | As loaded | The other reading |
+|---|---|---|---|
+| Is a contribution to a pension plan, printed among the changes, working capital? | Howmet 2016: "Pension contributions (290)" | 1,590, without it | 1,880 |
+| Does a line "other" count by where the statement prints it, or by its tag? | RTX 2018: "Other operating activities, net (867)", printed after the section, under a tag that begins as a change does | 664, with it | -203 |
+| | PPG 2021: "Other 195", printed inside the section, under a tag the load does not read | 188, without it | 383 |
+
+Both are the author's: they decide what owner earnings take away.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -1907,6 +1932,7 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | 42 | **Answered without the author, by ADR 0117**: no gate that can be worked out reads such a day, so the doubt no longer holds the leverage of today. 27 gates of young companies are worked out again |
 | 50, new | **Six first yearly reports carry no tagged statements and are not read**, though their pages are saved; Samsara's holds the one balance its return on added capital lacks. To decide: whether the agent may quote a balance from such a report |
 | 51, new | **A shell company's reports before a merger are read as the company's years.** AST SpaceMobile's 2019 and Rocket Lab's 2020 are; the gates that read them are open, which is the right result by accident. To decide: whether such years are left out of a company's history |
+| 52, new | **Working capital added turns on two lines the rule does not settle.** A contribution to a pension plan printed among the changes is not read, and a line "other" is read by its tag and not by where it stands. Eleven of 29 readings differ on one or the other, by 5% to 50% and more. To decide: both |
 | 48, new | **A row of the agent can change days nobody asked about.** EQT's did, by 5% to 6% in six years, and only a reading of the pages found it. Code refuses it for one doubt now (ADR 0110). To decide: whether a row may change an amount no problem named at all without a second look |
 
 ## Where everything is
@@ -1951,3 +1977,5 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | The run of 2026-12-24 on Berkshire Hathaway's gross profit under prompt 24, started from the rows of `issue-4-i` without Berkshire's rows for it and without Evergy's answer for its debt of 2016 | `issue-4-j`; its `rows.csv` and `page_amounts.csv` are the fullest set |
 | The check on the 406 with those rows after the author's four answers (ADR 0114 to ADR 0116), with no request (2026-12-24) | `data/poc/all-us-adr-0116/`, made by a one-off script |
 | The same check after ADR 0117, which changes the scorecard alone | `data/poc/all-us-adr-0117/` |
+| The run of 2026-12-24 on the doubt of ADR 0118, started from the rows of `issue-4-j`, and the check on the 406 with its rows | `issue-4-k`, whose `rows.csv` and `page_amounts.csv` are the fullest set, and `data/poc/all-us-adr-0118/` |
+| The third sample, and the working capital that ADR 0118 moved, read in the pages | `docs/readings/poc-third-sample-150.csv`, `poc-working-capital-29.csv` |
