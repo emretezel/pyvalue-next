@@ -1481,6 +1481,78 @@ A fifth check was built, measured and taken out again: the years before a row of
 | Constellation Energy's balance sheet of 2020 | Its first yearly report prints it for its predecessor, tagged only for that legal entity, and code refused the page amounts. Seven cases ended "cannot tell" |
 | Bloom Energy's and Evergy's debt of 2016 are parts | 773 million is the long-term portion without the current one; 3,699 million holds capital leases and leaves commercial paper out. Each row's reason says so |
 
+## What the samples still found: 2026-12-24
+
+The goal of the turn before was not met: Honeywell's twelve months and Edwards' non-operating line were left as they were, Sempra's debt was a difference a reader had found, and the whole run had been sampled at 60 figures of the newest year. This round took those four up. ADR 0110 to ADR 0113 record what was decided; none was put to the author.
+
+**Where each figure stands now.** Amounts in millions of USD.
+
+| Figure | Was | Is | What took it |
+|---|---|---|---|
+| Sempra, debt at the end of 2025 | 35,021, the balance sheet's debt lines | 43,176, with the 8,155 inside liabilities held for sale | A debt total beside large liabilities held for sale is asked about (ADR 0110); a row that adds the note's three debt lines |
+| Edwards Lifesciences, non-operating income of 2020 | None | 19.1, as its segment note prints it; 2016 to 2021 are filled | A year a last resort is stated for only by a part is asked about (ADR 0111) |
+| Honeywell, the newest twelve months | To September 2026 on two bases: revenue 37,743, capital expenditure 980, debt 16,593 | To June 2026 on one: revenue 38,057, capital expenditure 1,108, debt 33,988 | A company is read up to its newest report on the yearly report's basis (ADR 0112) |
+| EQT, debt at the end of 2018 | 4,697 | 5,497, with the credit facility of 800 | Found by the reading of the debt totals; a balance read from a note past the balance sheet's lines is asked about (ADR 0113) |
+
+**What was changed.**
+
+| Change | Record |
+|---|---|
+| A new doubt, `debt_held_for_sale`: the balance sheet prints liabilities held for sale of a fifth of the debt total or more. A row for it holds for the day named, and code refuses one that goes on | ADR 0110 |
+| `comes_and_goes` is raised for a year in which a last resort has no amount and a report states its tag only for parts of the company | ADR 0111 |
+| A company is read up to its newest report that is on the basis of its newest yearly report: `pyvalue.poc.basis`, in front of the load, the check and the agent. `pyvalue poc check` names the companies | ADR 0112 |
+| `off_statement` is raised also for a balance read from a note where the balance sheet of its report prints other lines of the figure that do not add up to it | ADR 0113 |
+| The prompt is version 23: 21 for debt held for sale and the years beside a doubt, 22 for a tag stated only by a part, 23 for the lines passed over and the days a row for debt held for sale holds for | ADR 0110 to ADR 0113 |
+
+Two things were tried and not kept. Asking about every hole in the years of a last resort raised 29 companies and lost two gates, as the turn before had found; the case of ADR 0111 is the four companies where a report itself states the tag. And the debt doubt was first set at a twentieth of the debt total: 72 companies, against 36 at a fifth, below which what the line holds could not move the total by 5%.
+
+**Is the year on the new basis filed anywhere?** The goal's third step asks whether the data is in the filings. The SEC's quarterly index of 2026 lists every 8-K of the five companies whose newest quarterly report restates last year's revenue by more than 5%. One of them carries tagged statements, Honeywell's of April 2026, which is before its spin-off. So no filing gives the year without the business that left, and no tool or mapping row can find it before the next yearly report.
+
+**The runs.** At the defaults of ADR 0075 and the limits of ADR 0101, eight companies side by side, each started from the rows of the one before.
+
+| Run | Companies | Prompt | Cases asked | Kept | Cost, USD |
+|---|---|---|---|---|---|
+| `issue-4-g` | The 36 with debt beside liabilities held for sale, and Edwards | 21 | 38 | 38 | 0.50 |
+| `issue-4-h` | The four with a year stated only by a part | 22 | 4 | 4 | 0.06 |
+| `issue-4-i` | The five with a balance read past the balance sheet's lines, EQT's debt asked again, and one case the older reports of International Flavors & Fragrances brought back | 23 | 6 | 6 | 0.14 |
+
+48 cases for USD 0.70; the ledger stands at USD 33.68 of 60. Of the 36 debt cases, 13 ended "right as loaded" and 23 gave rows.
+
+**Every US company again, with no request** (`data/poc/all-us-adr-0113/`), held against the state before (`data/poc/all-us-adr-0109/`):
+
+| | Before | After |
+|---|---|---|
+| Gates that can be worked out, of 5,291 | 4,965 | 4,965 |
+| Gates that were ready and are not, or the other way | | None |
+| Problems the agent is asked about | 75 | 63 |
+| Amounts that moved | | 49: the debt total on 31 days at 22 companies, EQT's and United Airlines' long-term debt, and balances of the three companies read to an older day |
+| Amounts that went, and that are new | | 79 and 111: the three companies' twelve months to September and to their older day, and the non-operating line of 19 years at four companies |
+
+- **Debt was short where a business was held for sale.** PPL's is 24,789 at the end of 2020 where it was 15,857; Dell's 47,979 at the end of its fiscal 2021 where it was 39,222; DuPont's 40,464 at the end of 2018 where it was 12,639, with the two divisions it then still owned. All but Sempra's are older year-ends, which the gates of return on capital over the years read.
+- **Three companies are read to an older day.** Honeywell and S&P Global to June 2026, International Flavors & Fragrances to March 2026. On the two bases Honeywell's net debt was 0.8 times its operating profit plus depreciation and its operating profit 31% of debt and equity; on one they are 1.9 and 22%. S&P Global's operating profit over debt and equity is 15% where it was 23%. International Flavors & Fragrances' operating profit of the twelve months is 794 where it was -322.
+- **No verdict of the leverage gate turns** at the four companies whose newest debt moved: Honeywell and S&P Global pass either way, Sempra and International Flavors & Fragrances fail either way.
+
+**Three samples read against the pages**, by blind readers as before: about 1.6 million tokens, not on the ledger.
+
+| Sample | Readings | Agree with the final state |
+|---|---|---|
+| A second random sample of the whole run: 100 of the 367 companies that are not young, drawn by a fixed seed, one figure each for a fiscal year that is not the newest (`docs/readings/poc-older-years-100.csv`) | 100 | 97 outright; the other three are the same amount under the reader's second reading or the net line's name |
+| Every year-end at which a debt total moved (`docs/readings/poc-debt-lines-37.csv`) | 37 | 37 |
+| The newest period of the three companies read on one basis (`docs/readings/poc-one-basis-12.csv`) | 12 | 12 |
+
+- **The older years hold.** No reading of the 100 found an amount that is wrong. Kroger's debt of 13,413 is its balance sheet's two lines, which fold finance leases in, as ADR 0048 reads debt; the reader's 12,410 is the debt note without them, and the readers' brief had said so wrongly. Freeport-McMoRan's 602 and Tractor Supply's 19.8 are each company's line "Interest expense, net", loaded under one name and read under the other; the gate reads either.
+- **The reading of the debt totals found the round's one mistake of the agent.** Asked about EQT's debt at the end of 2017, the agent also wrote a row "from 2018" with one more tag, a credit facility. That was right for 2018, where the plain load had been 800 short, and wrong from 2019, where the tag the load reads holds the facility already: four of the 35 readings differed, by 5% to 6%. Code now refuses a row for this doubt that goes beyond its day, and what the row had mended by chance is a check of its own (ADR 0113), which found four more companies. With EQT asked again all 35 agree.
+- **A reader's first reading was a tracking group's.** Liberty Media's debt at the end of 2023 is 15,360 for the company, with Sirius XM's 11,137 then held as discontinued, and 2,906 in the column of its Formula One group, which is the share the universe holds.
+
+**For a person to look at**, beside what the turn before left:
+
+| What | Why a person |
+|---|---|
+| Three companies are read as they were before a business left | ADR 0112 answers finding 45 without the author. Their figures are up to three quarters old and of a company about twice the size of the one that is left, at Honeywell. The other answer is to leave such a company out until its next yearly report |
+| Debt inside liabilities held for sale is now counted | ADR 0110 answers finding 44 for the figure: the debt total is all the company owes on the day. Whether leverage counts it where the business's profit has moved to discontinued operations is still the metric's |
+| Liberty Media is read as the whole company | Its statements are the company's, and the universe holds the Formula One tracking share. Every figure of it is of all three groups |
+| United Airlines' debt holds its finance leases and other financial liabilities | Its balance sheet's lines fold them in: 28,656 at the end of 2024 where the debt note alone gives 24,653. It follows ADR 0048 |
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -1774,6 +1846,11 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | 44, new | **Debt inside liabilities held for sale is on no debt line.** Sempra's is 8,155 million beside 35,021. To decide, with the metrics: whether net debt counts it |
 | 45, new | **After a spin-off the twelve months mix two bases** until the next yearly report: Honeywell's are the year with its aerospace business plus the change of nine months without it. To decide: whether a gate then reads the fiscal year |
 | 46, new | **A figure no gate reads at a company stays as it is.** Edwards' non-operating line of 2020 is absent, and the gates read it only where a company prints no interest line. To decide: nothing; it follows the author's rule of 2026-12-21 |
+| 44 | **Answered for the figure without the author, by ADR 0110**: the debt total counts the borrowings inside liabilities held for sale, 31 days at 22 companies. Still to decide, with the metrics: whether leverage counts them where the business's profit is in discontinued operations |
+| 45 | **Answered without the author, by ADR 0112**: such a company is read up to its newest report on the yearly report's basis, three companies today. The author can reverse it: the other answers are the fiscal year alone, or leaving the company out until its next yearly report |
+| 46 | **Narrowed by ADR 0111**: a year of a last resort is asked about where a report states its tag only for parts of the company. Edwards' six years are filled; no gate reads them |
+| 47, new | **A tracking share is read as the whole company.** Liberty Media's statements are of all its groups, and the universe holds the Formula One share. To decide: whether such a share is in the universe, and read from the group's attributed columns |
+| 48, new | **A row of the agent can change days nobody asked about.** EQT's did, by 5% to 6% in six years, and only a reading of the pages found it. Code refuses it for one doubt now (ADR 0110). To decide: whether a row may change an amount no problem named at all without a second look |
 
 ## Where everything is
 
@@ -1811,3 +1888,6 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | The runs of 2026-12-23 and 2026-12-24 on the checks of ADR 0104 to ADR 0109, each started from the rows of the one before without the answers that were to be asked again, the first from those of `issue-3-b` | `issue-4-pilot`, `issue-4-a`, `issue-4-b`, `issue-4-c`, `issue-4-d`, `issue-4-e`, `issue-4-f`; the `rows.csv` and `page_amounts.csv` of `issue-4-f` are the fullest set |
 | The check on the 407 with those rows and the checks of ADR 0104 to ADR 0109, with no request (2026-12-24) | `data/poc/all-us-adr-0109/`, made by a one-off script; `all-us-adr-0107/` and `all-us-adr-0108/` are the states after `issue-4-d` and `issue-4-e` |
 | The three samples of that turn read in the pages | `docs/readings/poc-wrong-figures-46.csv`, `poc-full-run-60.csv`, `poc-beside-line-16.csv` |
+| The runs of 2026-12-24 on the checks of ADR 0110, ADR 0111 and ADR 0113, each started from the rows of the one before, the last without one row of EQT's | `issue-4-g`, `issue-4-h`, `issue-4-i`; the `rows.csv` and `page_amounts.csv` of `issue-4-i` are the fullest set |
+| The check on the 407 with those rows, the checks of ADR 0110, 0111 and 0113 and the rule of ADR 0112, with no request (2026-12-24) | `data/poc/all-us-adr-0113/`, made by a one-off script; `all-us-adr-0111/` is the state after `issue-4-h`, before ADR 0112 and ADR 0113 |
+| The three samples of that round read in the pages | `docs/readings/poc-older-years-100.csv`, `poc-debt-lines-37.csv`, `poc-one-basis-12.csv` |
