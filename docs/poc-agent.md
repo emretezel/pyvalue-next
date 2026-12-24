@@ -1717,6 +1717,44 @@ AT&T's page sets its section in by six points, which the reader did not see; the
 
 **What this does not cover.** The page answers for a yearly report with tags in its page, from about fiscal 2019, which states the two years before it too; for 2016 and at 52 companies whose pages do not say, the check goes by the outline and the agent by the page, as before.
 
+### The years and statements the page did not hold
+
+After ADR 0121 the page held 3,164 of the 3,918 company-years of working capital. One year was read by a blind reader at each of the 46 companies no page held: 33 agreed outright, nine with a second reading, four differed. The causes, and what was built for each (ADR 0122, decided by Claude):
+
+| Cause | Example | What was built |
+|---|---|---|
+| Fiscal 2016 is stated by reports without tags in the page, whose layout code could not read | Altria 2016: 145 for 270, with "Other, net" that stands outside the section | The year is held against the page of the nearest yearly report that shows a layout; and a page without tags is read by the rows whose words are, letter for letter, one tagged line's label |
+| "Right as loaded" given before the layout could be seen went on settling | 3M 2016, Humana 2016 | The 29 such rows at 19 companies were dropped, and the years asked about again |
+| The total of operating cash flow stands in a table of the discussion before the statement | IDEX, Humana | The statement is the first table with the total and a heading of changes |
+| A section's own heading ends with "adjustments" | Howmet | Only a heading that begins with the adjustments, or speaks of reconciling, is the one over the whole reconciliation |
+| A statement prints no heading over its changes, and a line under the company's own tag is passed over | Arthur J. Gallagher 2024: 322 for -41, without "Net change in accrued compensation and other accrued liabilities" of 363 | Such a statement is asked about a line it calls a change |
+| Borrowing against loans held for sale was counted while the loans were left out | CBRE 2024: 21 for -93 | The tag's words leave it out |
+
+**The runs.**
+
+| Run | Companies | Prompt | Cases asked | Kept | Cost, USD |
+|---|---|---|---|---|---|
+| `issue-4-s` | The 21 with a year held against a neighbouring report's page | 32 | 21 | 21 | 0.32 |
+| `issue-4-t` | The 15 the rest of ADR 0122 raised | 32 | 15 | 14 | 0.57 |
+
+The ledger stands at USD 45.75 of 60. The one "cannot tell", Equifax, was again a fault of the new code: it had read a note's table for the statement.
+
+**Where it stands** (`data/poc/all-us-adr-0122/`, the rows of `issue-4-t`): 4,941 of 5,278 gates, 57 problems asked, none of them about working capital.
+
+| Working capital added is held against | Company-years |
+|---|---|
+| The page of the report that states the year | 3,474 |
+| The page of the nearest yearly report that shows a layout | 153 |
+| The tagged outline, at 30 companies whose statements show no section | 286 |
+| The agent's word, given with the layout shown | 5 |
+
+| Read by a blind reader | Agree outright | Second reading | Differ |
+|---|---|---|---|
+| 53 figures the check by the layout moved (`poc-working-capital-layout-53.csv`) | 51 | 2 | 0 |
+| 46 figures at the companies no page held (`poc-working-capital-no-layout-46.csv`) | 41 | 4 | 1 |
+
+The one that differs is Home Depot's fiscal 2024: -786 with "Other operating activities", which the company tags as a change in other operating capital, and -679 without it. Its statement has no section to go by.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -2027,7 +2065,7 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | 50 | **Answered by the author on 2026-12-24** (ADR 0120): a year-end balance may be quoted from a yearly report without tagged statements. Samsara's gate is worked out |
 | 52 | **Answered by the author on 2026-12-24** (ADR 0119): no pension line, and the lines of the statement's own section. 80 of 86 readings agree at the end; six differ on pages without indentation |
 | 53 | **A run can spoil what it does not mend, and only a reading of every moved figure shows it.** `issue-4-l` mended 32 working-capital figures and spoiled nine. For working capital the check by the page's layout now holds every year against the page where the page says (ADR 0121). To decide for the other figures: whether a run that moves a figure at many companies is always followed by a reading of each |
-| 54, new | **By the section, working capital counts lines that are no change in it by their nature.** RTX prints "Income taxes" of 1,579 million in its section for 2017, the year of the tax act: working capital added is -1,527 with it and 52 without, which is what its own discussion calls working capital. Marsh & McLennan prints the effect of exchange rates there (442 with it, 327 without), American Water a settlement (10 and -30), Duke Energy its mark to market, Consolidated Edison distributions from equity investments. The author's rule counts them. To decide: whether a tax, an exchange-rate effect or a distribution printed in the section is left out like a pension contribution |
+| 54, new | **By the section, working capital counts lines that are no change in it by their nature.** RTX prints "Income taxes" of 1,579 million in its section for 2017, the year of the tax act: working capital added is -1,527 with it and 52 without, which is what its own discussion calls working capital. Marsh & McLennan prints the effect of exchange rates there (442 with it, 327 without), American Water a settlement (10 and -30), Duke Energy its mark to market, Consolidated Edison distributions from equity investments. Abbott's statement, which has no section, prints "Income taxes" of 8,028 million for 2024, most of it a deferred tax from a valuation allowance: 9,217 with it and 1,189 without. The author's rule counts them. To decide: whether a tax, an exchange-rate effect or a distribution printed in the section is left out like a pension contribution |
 | 48, new | **A row of the agent can change days nobody asked about.** EQT's did, by 5% to 6% in six years, and only a reading of the pages found it. Code refuses it for one doubt now (ADR 0110). To decide: whether a row may change an amount no problem named at all without a second look |
 
 ## Where everything is
@@ -2077,6 +2115,9 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | The runs of 2026-12-24 under the author's rule for working capital (ADR 0119) and on the untagged first yearly reports (ADR 0120) | `issue-4-l`, `issue-4-m`, `issue-4-n`, `issue-4-o`; the `rows.csv` and `page_amounts.csv` of `issue-4-o` were the fullest set until `issue-4-r` |
 | The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0120/` |
 | The working capital those runs moved, read in the pages | `docs/readings/poc-working-capital-section-86.csv` |
-| The runs of 2026-12-24 under the check by the page's layout (ADR 0121) | `issue-4-p`, `issue-4-q`, `issue-4-r`; the `rows.csv` and `page_amounts.csv` of `issue-4-r` are the fullest set |
+| The runs of 2026-12-24 under the check by the page's layout (ADR 0121) | `issue-4-p`, `issue-4-q`, `issue-4-r` |
 | The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0121/` |
 | The working capital those runs moved, read in the pages with the layout shown | `docs/readings/poc-working-capital-layout-53.csv` |
+| The runs of 2026-12-24 for the years and statements the page did not hold (ADR 0122) | `issue-4-s`, `issue-4-t`; the `rows.csv` and `page_amounts.csv` of `issue-4-t` are the fullest set |
+| The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0122/` |
+| One year of working capital at each of the 46 companies no page held | `docs/readings/poc-working-capital-no-layout-46.csv` |
