@@ -55,6 +55,14 @@ LEFT_OUT: tuple[str, ...] = (
     "FinancialInstruments",
     "LoansHeldForSale",
     "FinanceReceivables",
+    # Three more that a company tags with a name that begins
+    # ``IncreaseDecrease`` among its adjustments (ADR 0118): the loans PayPal
+    # originates for sale, 36.7 billion in 2025 beside working capital of
+    # one; Carvana's expense for its tax receivable agreement; Howmet's
+    # share-based compensation.
+    "FinancingReceivable",
+    "TaxReceivableAgreement",
+    "ShareBasedCompensation",
     "LeasingReceivables",
     "Brokerage",
     "BrokerDealer",

@@ -938,9 +938,11 @@ def test_the_system_prompt_says_what_the_wrong_figures_of_the_samples_needed() -
     Version 23 adds the lines a balance read from a note passes over
     (ADR 0113), and the days a row for debt held for sale holds for.
     Version 24 adds the author's answer for a group whose large businesses
-    print one line of all their expenses (ADR 0115).
+    print one line of all their expenses (ADR 0115). Version 25 adds the
+    lines of working capital printed outside the statement's own section
+    of changes (ADR 0118).
     """
-    assert PROMPT_VERSION == "24"
+    assert PROMPT_VERSION == "25"
     flat = SYSTEM.replace("\n", " ")
     # The three things that raise a small cost, and the answers they add.
     assert "a line of costs by their nature, of the company's staff or of operation" in flat
@@ -960,6 +962,7 @@ def test_the_system_prompt_says_what_the_wrong_figures_of_the_samples_needed() -
     assert "off_statement that names lines the balance sheet of the amount's report prints" in flat
     assert "has the day named as its first and its last day" in flat
     assert "make a tenth of the company's revenue or more" in flat
+    assert "outside its changes in assets and liabilities" in flat
     assert "Give a page amount for total_debt of that report for that day" in flat
     assert "borrowings a little short or a little wide are far nearer the truth than none" in flat
     # A net interest figure beside gross interest has one answer.

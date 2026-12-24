@@ -1591,6 +1591,79 @@ def test_lines_of_the_balance_sheet_that_add_up_to_the_note_are_not_doubted(
     assert check(filings, load(filings, mapping), mapping) == ()
 
 
+# --- working capital that takes a line from outside the statement's changes (ADR 0118) ---------
+
+_CHANGES: str = "us-gaap:IncreaseDecreaseInOperatingCapitalAbstract"
+_ADJUSTMENTS: str = "us-gaap:AdjustmentsToReconcileNetIncomeLossAbstract"
+_INVENTORY: str = "us-gaap:IncreaseDecreaseInInventories"
+_PAYABLES: str = "us-gaap:IncreaseDecreaseInAccountsPayable"
+# A charge of the period under a tag that reads like a change: Carvana's
+# "Tax receivable agreement expense" is one of its own.
+_CHARGE: str = "alph:IncreaseDecreaseInLegalReserve"
+
+
+def _with_a_charge(
+    poc_report: PocReport, charge: int, *, inventory: int = 30, headed: bool = True
+) -> Report:
+    """Alpha's report of 2025 with its working capital by line and a charge among its adjustments.
+
+    Inventories took 30 and payables gave 10: working capital added of 20.
+    The statement's own sum of operating cash flow adds the charge back as
+    well, under a tag that begins as a change does.
+    """
+    flows = {tag: amounts[3] for tag, amounts in _FLOWS.items() if tag != _WORKING_CAPITAL}
+    lines = {_INVENTORY: inventory, _PAYABLES: 10, _CHARGE: charge}
+    outline = {_CHANGES: (_INVENTORY, _PAYABLES), _ADJUSTMENTS: (_CHARGE, _DEPRECIATION)}
+    return poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {
+            _YEAR: {**flows, **lines},
+            (None, _DAY): {tag: amounts[3] for tag, amounts in _BALANCE.items()},
+        },
+        sums={_CASH_FLOW: (_NET, f"-{_INVENTORY}", _PAYABLES, _CHARGE)},
+        under=outline if headed else None,
+    )
+
+
+def test_working_capital_that_takes_a_line_from_among_the_adjustments_is_doubted(
+    poc_report: PocReport, problems: Check
+) -> None:
+    """Carvana: 2,200 million of an expense, under such a tag, made 480 into -1,720.
+
+    Alpha's working capital added is 20 by its two lines. With the charge of
+    40 that its statement adds back it was loaded as -20.
+    """
+    found = problems([_with_a_charge(poc_report, 40)])
+
+    assert _kinds(found) == [(Figure.WORKING_CAPITAL_ADDED, ProblemKind.OFF_STATEMENT, _DAY)]
+    assert found[0].amount == -20 * _M
+    assert found[0].detail == (
+        f"takes {_CHARGE}, which the cash-flow statement prints outside its changes in assets "
+        "and liabilities"
+    )
+    # A row of the agent for the figure and the year ends it: it has looked.
+    without = AgentRow(
+        Figure.WORKING_CAPITAL_ADDED,
+        RowKind.READ_AS,
+        (Term(_INVENTORY, 1), Term(_PAYABLES, -1)),
+    )
+    assert problems([_with_a_charge(poc_report, 40)], [without]) == ()
+    looked = AgentRow(Figure.WORKING_CAPITAL_ADDED, RowKind.AS_LOADED)
+    assert problems([_with_a_charge(poc_report, 40)], [looked]) == ()
+
+
+def test_a_small_line_or_a_statement_without_a_heading_raises_no_such_doubt(
+    poc_report: PocReport, problems: Check
+) -> None:
+    """Under a twentieth of the figure the line moves nothing; without a heading none is outside.
+
+    A charge of 5 beside working capital added of 120 leaves 115.
+    """
+    assert problems([_with_a_charge(poc_report, 5, inventory=130)]) == ()
+    assert problems([_with_a_charge(poc_report, 40, headed=False)]) == ()
+
+
 # --- debt beside liabilities held for sale (ADR 0110) -------------------------------------------
 
 _HELD: str = "us-gaap:LiabilitiesOfDisposalGroupIncludingDiscontinuedOperationCurrent"

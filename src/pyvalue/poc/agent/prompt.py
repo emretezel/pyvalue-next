@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "24"
+PROMPT_VERSION: str = "25"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071)
@@ -462,6 +462,18 @@ answer as_loaded for total_debt for that day. A row for this doubt has the day n
 first and its last day: one row for each day named, and every other day left as it is. Code \
 refuses a row that goes on to other days, because a line you add for them may be inside \
 their debt already.
+- off_statement on working_capital_added that names lines the cash-flow statement prints \
+outside its changes in assets and liabilities. The figure is every line of the statement's own \
+sum whose tag begins IncreaseDecrease, and a company gives such a tag to lines that are no \
+change in working capital as well. Look at the label of each line named. A charge or an \
+expense of the period that is added back (an expense for a tax receivable agreement, \
+share-based pay, a provision or a reserve taken, a write-down, a change in the value of an \
+investment or of insurance held), and lending (loans or receivables originated, bought or \
+held for sale), is not working capital: give a read_as row that names the other lines the \
+figure reads, each with its sign as loaded, for the years the line stands in. A change in an \
+operating asset or liability that the statement merely prints apart from its heading (other \
+operating assets and liabilities, income taxes payable, pension contributions, film costs) \
+stays: answer as_loaded for those years.
 - off_statement that names lines the balance sheet of the amount's report prints. The amount \
 came from a note, because the tag of the note is the first way the list tries, and the lines \
 the balance sheet itself prints for the figure were passed over. Look at that balance sheet. \

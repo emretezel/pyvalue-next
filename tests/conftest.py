@@ -450,7 +450,8 @@ def poc_report() -> PocReport:
     part of the company (ADR 0070). What ``sums`` states is the report's own
     sums: for each total, the lines its statement adds up to it, a line
     written with a minus before it taken away. A sum stands in the statement
-    that shows its total.
+    that shows its total. What ``under`` states is the outline of the
+    cash-flow statement: for each heading, the lines printed under it.
     """
 
     def build(
@@ -463,6 +464,7 @@ def poc_report() -> PocReport:
         on_cash_flow: Collection[str] = (),
         parts: PartColumns | None = None,
         sums: Mapping[str, Sequence[str]] | None = None,
+        under: Mapping[str, Sequence[str]] | None = None,
     ) -> Report:
         shown = _facts(columns)
         split = [
@@ -481,7 +483,14 @@ def poc_report() -> PocReport:
                     role=f"http://www.alpha.example/role/{kind.value}",
                     definition=f"000000{number} - Statement - {kind.value.upper()}",
                     lines=frozenset(tags[kind]),
-                    tree=(),
+                    # The outline a test gives is the cash-flow statement's:
+                    # each heading with the lines printed under it.
+                    tree=tuple(
+                        (heading, line)
+                        for heading, lines in (under or {}).items()
+                        for line in lines
+                        if kind is StatementKind.CASH_FLOW and line in tags[kind]
+                    ),
                     sums=tuple(
                         Sum(total, part.removeprefix("-"), -1 if part.startswith("-") else 1)
                         for total, added in (sums or {}).items()
