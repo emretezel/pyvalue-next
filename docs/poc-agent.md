@@ -1579,6 +1579,29 @@ The run `issue-4-j` asked Berkshire's one case under prompt 24, USD 0.01; the le
 | Amounts that moved | | 31, all Evergy's: its debt of 2016, and thirty amounts of 2016 and 2017 by less than 0.1 million, which Westar's reports print in thousands |
 | Amounts that went, and that are new | | 352 and 75: Liberty Media's, Berkshire's gross profit of every year, and Evergy's years 2014 and 2015 and its balance sheet of 2016 |
 
+### What holds a gate
+
+After the four answers 365 gates were open: 294 for a company's age, 39 for two bases, and 32 for something else, all at young companies. Those 32 were looked at one by one (ADR 0117, decided without the author):
+
+| Why the gate was open | Gates | What was done |
+|---|---|---|
+| A doubt about a period the gate does not read. AppLovin's leverage, which is made from the newest balance sheet, waited for its debt at the end of 2019 | 23 | A doubt holds a gate only where the gate reads the period it is about |
+| The price gate read debt and cash for each of its eight years: Vertiv's debt at the end of 2018 | 1 | Debt and cash are read on the newest day, for the enterprise value |
+| No interest line at a company with more cash than debt: Airbnb, DoorDash, GE Vernova | 3 | Debt service is worked out without interest where leverage can be worked out and is at most 1.5, as gate 9 says |
+| An amount no report the trial reads prints, in a year the gate reads | 5 | Left open |
+
+No amount moved and no question was added or taken away. The check of the 406 (`data/poc/all-us-adr-0117/`) has 4,940 of 5,278 gates worked out, where it was 4,913, and the 338 that are open are 294 for a company's age, 39 for two bases (the author's choice) and these five:
+
+| Company | Gate | What is missing | Where it is |
+|---|---|---|---|
+| Samsara | Return on added capital | Cash at the end of fiscal 2021 | On the balance sheet of its first yearly report, of March 2022, which carries no tagged statements. The trial saves its pages and does not read it |
+| Atlassian | Return on added capital | Debt at the end of fiscal 2021 | It reported that year under international standards on another form; its first yearly report here prints the balance sheets of 2023 and 2022 |
+| Constellation Energy | Return on added capital | Debt at the end of 2020 | Printed, 6,603 million, for its predecessor entity alone in its first yearly report |
+| AST SpaceMobile | Operating margin floor | Revenue of 2019 | That year's report is the shell company's it later merged into |
+| Rocket Lab | Return on added capital | Income tax of 2020 | The same: a five-month report of the shell company |
+
+Six first yearly reports of US companies carry no tagged statements and are not read, though their pages are saved: Airbnb's of 2020, Block's of 2015, GE HealthCare's of 2022, HP's of 2017, Revolution Medicines' of 2019 and Samsara's of 2022.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -1881,6 +1904,9 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | 45 | **Answered by the author on 2026-12-24** (ADR 0114): no gate of such a company is worked out until its next yearly report. It replaces the consequence of ADR 0112 |
 | 47 | **Answered by the author on 2026-12-24** (ADR 0116): Liberty Media is left out of the trial until tracking shares are designed |
 | 49 | **Answered by the author on 2026-12-24**: Westar Energy's number is added to Evergy, whose debt of 2016 is now read from its predecessor's balance sheet |
+| 42 | **Answered without the author, by ADR 0117**: no gate that can be worked out reads such a day, so the doubt no longer holds the leverage of today. 27 gates of young companies are worked out again |
+| 50, new | **Six first yearly reports carry no tagged statements and are not read**, though their pages are saved; Samsara's holds the one balance its return on added capital lacks. To decide: whether the agent may quote a balance from such a report |
+| 51, new | **A shell company's reports before a merger are read as the company's years.** AST SpaceMobile's 2019 and Rocket Lab's 2020 are; the gates that read them are open, which is the right result by accident. To decide: whether such years are left out of a company's history |
 | 48, new | **A row of the agent can change days nobody asked about.** EQT's did, by 5% to 6% in six years, and only a reading of the pages found it. Code refuses it for one doubt now (ADR 0110). To decide: whether a row may change an amount no problem named at all without a second look |
 
 ## Where everything is
@@ -1924,3 +1950,4 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | The three samples of that round read in the pages | `docs/readings/poc-older-years-100.csv`, `poc-debt-lines-37.csv`, `poc-one-basis-12.csv` |
 | The run of 2026-12-24 on Berkshire Hathaway's gross profit under prompt 24, started from the rows of `issue-4-i` without Berkshire's rows for it and without Evergy's answer for its debt of 2016 | `issue-4-j`; its `rows.csv` and `page_amounts.csv` are the fullest set |
 | The check on the 406 with those rows after the author's four answers (ADR 0114 to ADR 0116), with no request (2026-12-24) | `data/poc/all-us-adr-0116/`, made by a one-off script |
+| The same check after ADR 0117, which changes the scorecard alone | `data/poc/all-us-adr-0117/` |
