@@ -19,8 +19,8 @@ from pyvalue.poc.checks import Problem
 from pyvalue.poc.companies import Company
 from pyvalue.poc.load import Loaded
 from pyvalue.poc.overrides import AgentRow, RowKind, says
-from pyvalue.poc.screen import GATES, Gate, Need
-from pyvalue.statements.figures import Figure
+from pyvalue.poc.screen import GATES, SPARING_LEVERAGE, Gate, Need
+from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, Figure
 from pyvalue.statements.load.years import Year
 
 
@@ -238,6 +238,51 @@ def _read_by(
     return read
 
 
+def _reads(gate: Gate, loaded: Loaded, years: Sequence[Year], problem: Problem) -> bool:
+    """Say whether a gate reads the period a problem is about (ADR 0117).
+
+    A balance is read on the last day of each fiscal year the gate reads,
+    and on the newest balance sheet where the gate reads the newest period.
+    A flow is read in each of those fiscal years, and from the first day of
+    the newest twelve months on: a doubt about the fiscal year that holds
+    their first quarter is a doubt about them.
+    """
+    day = problem.last_day
+    if problem.figure in BALANCE_SHEET_FIGURES:
+        on_a_year_end = any(day == year.last_day for year in years)
+        return on_a_year_end or (gate.trailing and day == loaded.balance_day)
+    if any(
+        year.first_day <= day and (year.last_day is None or day <= year.last_day) for year in years
+    ):
+        return True
+    newest_from = loaded.trailing_first_day()
+    return gate.trailing and (newest_from is None or day >= newest_from)
+
+
+def _leverage_spares(loaded: Loaded, problems: Sequence[Problem], rows: Sequence[AgentRow]) -> bool:
+    """Say whether a company's leverage is low enough to pass debt service without its interest.
+
+    Gate 9 passes a company whose gate 8 is at most one and a half without
+    reading its interest (``docs/qarp-screen.md``). So where the leverage
+    gate can be worked out and gives that, a company that prints no interest
+    line, as Airbnb with its notes without a coupon, has its debt-service
+    gate all the same (ADR 0117). A profit of zero or less spares nothing.
+    """
+    leverage = next(gate for gate in GATES if gate.key == "leverage")
+    if _not_ready(leverage, loaded, problems, rows):
+        return False
+    debt, cash = loaded.newest(Figure.TOTAL_DEBT), loaded.newest(Figure.CASH)
+    profits = (loaded.newest(Figure.OPERATING_INCOME), loaded.newest(Figure.EBIT))
+    profit = next((each for each in profits if each is not None), None)
+    depreciation = loaded.newest(Figure.DEPRECIATION_AMORTIZATION)
+    if cash is None or profit is None or depreciation is None:
+        return False
+    # The gate is ready, so a debt without an amount is one answered as none.
+    owed = 0 if debt is None else debt.value
+    earned = profit.value + depreciation.value
+    return earned > 0 and owed - cash.value <= SPARING_LEVERAGE * earned
+
+
 def _not_ready(
     gate: Gate, loaded: Loaded, problems: Sequence[Problem], rows: Sequence[AgentRow]
 ) -> str:
@@ -245,9 +290,16 @@ def _not_ready(
     closed = loaded.closed
     if len(closed) < gate.fiscal_years:
         return f"{len(closed)} closed fiscal years where {gate.fiscal_years} are read"
-    years = closed[len(closed) - gate.fiscal_years :] if gate.fiscal_years else ()
-    doubted = {problem.figure: problem for problem in problems if problem.asked}
-    for need, name in _read_by(gate, loaded, years, rows):
+    every_year = closed[len(closed) - gate.fiscal_years :] if gate.fiscal_years else ()
+    asked: dict[Figure, list[Problem]] = {}
+    for problem in problems:
+        if problem.asked:
+            asked.setdefault(problem.figure, []).append(problem)
+    for need, name in _read_by(gate, loaded, every_year, rows):
+        if need in gate.spared_by_leverage and _leverage_spares(loaded, problems, rows):
+            continue
+        # Debt and cash in an enterprise value are those of today (ADR 0117).
+        years = () if need in gate.newest_only else every_year
         for year in years:
             if all(loaded.in_year(figure, year) is None for figure in need.served_by) and not (
                 _zero(need, year.last_day, loaded, rows)
@@ -267,8 +319,14 @@ def _not_ready(
         # resort counts only where the gate reads it.
         read = need.served_by if _falls_back(need, gate, loaded, years) else need.any_of
         for figure in read:
-            if figure in doubted:
-                problem = doubted[figure]
+            # A doubt holds a gate where the gate reads the period it is
+            # about, and no other: the debt of a young company's oldest
+            # year, which no report it filed prints, is not what its
+            # leverage of today is made from (ADR 0117).
+            held = [each for each in asked.get(figure, ()) if _reads(gate, loaded, years, each)]
+            if held:
+                # The newest of them, as before: the one a reader meets first.
+                problem = held[-1]
                 return (
                     f"{figure.value} is {problem.kind.value} for the period to {problem.last_day}"
                 )

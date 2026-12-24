@@ -246,6 +246,158 @@ def test_a_doubt_about_the_printed_interest_line_holds_the_gate_whatever_else_is
 # --- debt answered not printed (ADR 0079) ----------------------------------------
 
 
+# --- a doubt holds a gate only for a period the gate reads (ADR 0117) ---------------------------
+
+_TAX: str = "us-gaap:IncomeTaxExpenseBenefit"
+_PRETAX: str = "us-gaap:PretaxIncome"
+_SHORT_DEBT: str = "us-gaap:DebtCurrent"
+_LONG_DEBT: str = "us-gaap:LongTermDebtNoncurrent"
+_EQUITY: str = "us-gaap:StockholdersEquity"
+
+
+def _seven_years(
+    poc_year: PocYear,
+    poc_filings: PocFilings,
+    mapping: PlainMapping,
+    doubt: Problem,
+    *,
+    since: int = 2019,
+) -> dict[str, str]:
+    """A young company with one doubt: why each gate is open, nothing where it is not.
+
+    Alpha has closed 2019 to 2025, or the years from ``since``. Its leverage
+    reads the newest balance sheet, its return on added capital the six
+    years from 2020, and its price gate eight years of owner earnings.
+    """
+    flows = {
+        _OPERATING: _PROFIT,
+        _PRETAX: (18, 36, 54, 72),
+        _TAX: (4, 8, 12, 16),
+        _DEPRECIATION: (3, 6, 9, 12),
+        _AMORTIZATION: (1, 2, 3, 4),
+        _CASH_FLOW: (15, 30, 45, 60),
+        "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment": (5, 10, 15, 20),
+        "us-gaap:IncreaseDecreaseInOperatingCapital": (2, 4, 6, 8),
+    }
+    balance = {
+        _CASH: (50,) * 4,
+        _SHORT_DEBT: (10,) * 4,
+        _LONG_DEBT: (90,) * 4,
+        _EQUITY: (400,) * 4,
+    }
+    filings = poc_filings(
+        [report for year in range(since, 2026) for report in poc_year(year, flows, balance=balance)]
+    )
+    states = scorecard(load(filings, mapping), [doubt])
+    return {state.gate.key: state.why for state in states}
+
+
+def _debt_on(year: int) -> Problem:
+    """A doubt about the debt total on the last day of a year."""
+    kind = ProblemKind.INTEREST_WITHOUT_DEBT
+    return Problem(Figure.TOTAL_DEBT, kind, None, date(year, 12, 31), None, "", True)
+
+
+def test_a_doubt_about_a_day_a_gate_does_not_read_does_not_hold_it(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """AppLovin: no report prints its debt at the end of 2019, its oldest year.
+
+    The doubt held its leverage, which is made from the newest balance
+    sheet, and its return on added capital, which reads the years from 2020.
+    """
+    why = _seven_years(poc_year, poc_filings, poc_mapping, _debt_on(2019))
+
+    assert why["leverage"] == ""
+    assert why["return_on_added_capital"] == ""
+    # The gates that would read 2019 need more years than the company has.
+    assert why["return_on_capital_years"] == "7 closed fiscal years where 10 are read"
+
+
+def test_a_doubt_about_a_day_a_gate_reads_holds_it(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """A year-end inside the six years holds the six-year gate; the newest day holds both."""
+    in_the_six = _seven_years(poc_year, poc_filings, poc_mapping, _debt_on(2020))
+    newest = _seven_years(poc_year, poc_filings, poc_mapping, _debt_on(2025))
+    said = "total_debt is interest_without_debt for the period to"
+
+    assert in_the_six["leverage"] == ""
+    assert in_the_six["return_on_added_capital"] == f"{said} 2020-12-31"
+    assert newest["leverage"] == f"{said} 2025-12-31"
+    assert newest["return_on_added_capital"] == f"{said} 2025-12-31"
+
+
+def test_a_doubt_about_a_flow_holds_the_newest_period_from_the_year_its_twelve_months_begin_in(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Operating profit of 2019 is not what the newest twelve months are made from; 2025 is."""
+    kind = ProblemKind.FAR_OFF
+    old = _seven_years(
+        poc_year, poc_filings, poc_mapping, _problem(Figure.OPERATING_INCOME, kind, 2019)
+    )
+    new = _seven_years(
+        poc_year, poc_filings, poc_mapping, _problem(Figure.OPERATING_INCOME, kind, 2025)
+    )
+
+    assert old["leverage"] == ""
+    assert old["return_on_added_capital"] == ""
+    assert new["leverage"] == "operating_income is far_off for the period to 2025-12-31"
+    # The seven-year gate reads 2019 too.
+    assert old["operating_margin_floor"].startswith("operating_income is far_off")
+
+
+def test_the_price_gate_reads_debt_and_cash_on_the_newest_day_alone(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Vertiv: no report prints its debt at the end of 2018, the first of the price gate's years.
+
+    An enterprise value is made from the debt and the cash of today. The
+    eight years are those of the owner earnings beside it.
+    """
+    oldest = _seven_years(poc_year, poc_filings, poc_mapping, _debt_on(2018), since=2018)
+    newest = _seven_years(poc_year, poc_filings, poc_mapping, _debt_on(2025), since=2018)
+
+    assert oldest["reasonable_price"] == ""
+    assert newest["reasonable_price"] == (
+        "total_debt is interest_without_debt for the period to 2025-12-31"
+    )
+
+
+def _no_interest_line(
+    poc_year: PocYear, poc_filings: PocFilings, mapping: PlainMapping, debt: int
+) -> str:
+    """Why debt service is open at a company with a debt and no interest line of any kind."""
+    filings = poc_filings(
+        poc_year(
+            2025,
+            {_OPERATING: _PROFIT, _DEPRECIATION: (3, 6, 9, 12), _AMORTIZATION: (1, 2, 3, 4)},
+            balance={_CASH: (50,) * 4, _LONG_DEBT: (debt,) * 4},
+        )
+    )
+    rows = [_NO_INTEREST_LINE]
+    loaded = load(filings, mapping, rows)
+    states = scorecard(loaded, check(filings, loaded, mapping, rows), rows)
+    return {state.gate.key: state.why for state in states}["debt_service"]
+
+
+def test_debt_service_is_worked_out_without_interest_where_leverage_is_low(
+    poc_year: PocYear, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Airbnb: notes without a coupon, more cash than debt, and no interest line.
+
+    Gate 9 passes a company whose gate 8 is at most one and a half without
+    reading its interest. Alpha earns 80 and 16 of depreciation: with debt
+    of 194 and cash of 50 its leverage is exactly one and a half, and with
+    195 it is above.
+    """
+    assert _no_interest_line(poc_year, poc_filings, poc_mapping, 40) == ""
+    assert _no_interest_line(poc_year, poc_filings, poc_mapping, 194) == ""
+    assert _no_interest_line(poc_year, poc_filings, poc_mapping, 195) == (
+        "no interest expense for the newest period"
+    )
+
+
 def _without_debt(poc_year: PocYear, poc_filings: PocFilings) -> CompanyFilings:
     """Alpha with an operating profit, depreciation and amortisation, cash and no debt line."""
     return poc_filings(
@@ -358,8 +510,6 @@ def test_a_company_without_debt_that_prints_an_interest_line_is_read_as_printed(
 
 
 # --- interest where the debt total is zero (ADR 0094) ----------------------------
-
-_SHORT_DEBT: str = "us-gaap:DebtCurrent"
 
 
 def test_interest_is_zero_where_the_debt_total_is_zero(

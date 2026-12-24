@@ -14,6 +14,7 @@ Author: Emre Tezel
 """
 
 from dataclasses import dataclass
+from fractions import Fraction
 
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, Figure
 
@@ -81,6 +82,14 @@ class Gate:
             newest balance sheet for an input that is a balance.
         checked: Whether the trial checks it. The share count is not read
             (splits and classes are not designed), so its gate is not.
+        newest_only: The inputs it reads for the newest period alone,
+            whatever its fiscal years: debt and cash in an enterprise value,
+            which is a state of today beside five years of earnings
+            (ADR 0117).
+        spared_by_leverage: The inputs it does not read where the company's
+            leverage, gate 8, is at most ``SPARING_LEVERAGE``: the gate then
+            passes without them. Only debt service names one, its interest
+            (ADR 0117).
     """
 
     key: str
@@ -88,6 +97,14 @@ class Gate:
     fiscal_years: int
     trailing: bool
     checked: bool = True
+    newest_only: tuple[Need, ...] = ()
+    spared_by_leverage: tuple[Need, ...] = ()
+
+
+# The leverage at or below which a company passes the debt-service gate
+# without it: net debt of at most one and a half times operating profit plus
+# depreciation and amortisation (``docs/qarp-screen.md``, gate 9).
+SPARING_LEVERAGE: Fraction = Fraction(3, 2)
 
 
 # The inputs, each once. An input that can be read two ways names both: the
@@ -162,7 +179,7 @@ GATES: tuple[Gate, ...] = (
     Gate("cash_conversion", (_OPERATING_CASH_FLOW, _NET_INCOME), 0, True),
     Gate("cash_conversion_ten_years", (_OPERATING_CASH_FLOW, _NET_INCOME), TEN_YEARS, False),
     Gate("leverage", (_DEBT, _CASH, _OPERATING_PROFIT, _DEPRECIATION), 0, True),
-    Gate("debt_service", (_OPERATING_PROFIT, _INTEREST), 0, True),
+    Gate("debt_service", (_OPERATING_PROFIT, _INTEREST), 0, True, spared_by_leverage=(_INTEREST,)),
     Gate("no_loss_year", (_NET_INCOME,), TEN_YEARS, False),
     # Read from the share counts, which the trial leaves out.
     Gate("share_count_growth", (), 5, False, checked=False),
@@ -170,7 +187,13 @@ GATES: tuple[Gate, ...] = (
     # statements are checked. Five years of owner earnings each subtract the
     # working capital added of three years, so eight years are read; cash is
     # read for enterprise value.
-    Gate("reasonable_price", (*_OWNER_EARNINGS, _OPERATING_CASH_FLOW, _DEBT, _CASH), 8, True),
+    Gate(
+        "reasonable_price",
+        (*_OWNER_EARNINGS, _OPERATING_CASH_FLOW, _DEBT, _CASH),
+        8,
+        True,
+        newest_only=(_DEBT, _CASH),
+    ),
     # A change over five years needs both ends: six years.
     Gate("return_on_added_capital", _RETURN_ON_CAPITAL, 6, False),
     Gate("owner_earnings_growth", _OWNER_EARNINGS, TEN_YEARS, False),
