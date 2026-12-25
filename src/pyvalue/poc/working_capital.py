@@ -56,6 +56,16 @@ LEFT_OUT: tuple[str, ...] = (
     # figure. Until then only deferred income taxes were left out (ADR 0085).
     "IncomeTax",
     "DeferredTax",
+    # Income taxes under a name without the word (ADR 0134): the tax act's
+    # one-time tax on earnings held abroad, owed over eight years, and the
+    # taxes a company may yet owe on positions it took in its returns. Amgen
+    # prints "Long-term tax liabilities", 7.4 billion of them in 2017;
+    # Booking "Long-term U.S. transition tax liability"; Moody's
+    # "Unrecognized tax positions and other non-current tax liabilities".
+    "TransitionTax",
+    "UnrecognizedTax",
+    "UncertainTax",
+    "NoncurrentTaxLiabilit",
     "AllowanceForEquityFundsUsedDuringConstruction",
     "RestrictedCash",
     "RestrictedInvestments",
@@ -151,7 +161,11 @@ def names_own_total(label: str) -> bool:
 # names another balance beside the income taxes, "Accrued expenses and
 # income taxes payable", or other taxes with them, Chevron's "income and
 # other taxes payable", and that line stays.
-_TAXES: re.Pattern[str] = re.compile(r"income tax|deferred tax", re.IGNORECASE)
+_TAXES: re.Pattern[str] = re.compile(
+    r"income tax|deferred tax|transition tax|unrecognized tax|uncertain tax|tax positions?"
+    r"|(?:long[- ]term|non-?current) tax(?:es)? (?:liabilit|payable)",
+    re.IGNORECASE,
+)
 _WORD: re.Pattern[str] = re.compile(r"[a-z]+")
 _WORDS_OF_A_TAX_LINE: frozenset[str] = frozenset(
     {
@@ -159,6 +173,8 @@ _WORDS_OF_A_TAX_LINE: frozenset[str] = frozenset(
         *("payable", "receivable", "current", "noncurrent", "non", "long", "term", "net"),
         *("and", "of", "in", "the", "change", "changes", "increase", "decrease"),
         *("federal", "state", "foreign", "us", "u", "s"),
+        *("transition", "unrecognized", "uncertain", "position", "positions"),
+        *("benefit", "benefits", "asset", "assets", "liability", "liabilities"),
     }
 )
 

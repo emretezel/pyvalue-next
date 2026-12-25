@@ -97,6 +97,24 @@ def test_what_the_meaning_leaves_out_stays_out() -> None:
     assert is_left_out("ibm:IncreaseDecreaseInRetirementRelatedAssetsAndLiabilities")
     assert is_left_out("de:IncreaseDecreaseInRetirementBenefits")
     assert not is_left_out("us-gaap:IncreaseDecreaseInAssetRetirementObligations")
+    # Income taxes under a name without the word (ADR 0134).
+    assert is_left_out("amgn:IncreaseDecreaseInNoncurrentTaxLiability")
+    assert is_left_out("bkng:IncreaseDecreaseinLongtermU.S.transitiontaxliability")
+    assert is_left_out("ppl:IncreaseDecreaseInUnrecognizedTaxPositions")
+    assert is_left_out(
+        "mco:UnrecognizedTaxBenefitsAndOtherNonCurrentTaxLiabilitiesPeriodIncreaseDecrease"
+    )
+    for label, alone in (
+        ("Long-term tax liabilities", True),
+        ("Long-term U.S. transition tax liability", True),
+        ("Uncertain tax positions", True),
+        ("Income tax assets and liabilities, net", True),
+        ("Accrued taxes", False),
+        ("Taxes payable", False),
+        ("Income and other taxes payable", False),
+        ("Accrued expenses and income taxes payable", False),
+    ):
+        assert names_income_taxes(label) is alone, label
     # One balance of income taxes, however it is named, stays out.
     assert is_left_out("us-gaap:IncreaseDecreaseInIncomeTaxesPayableAndReceivable")
     assert is_left_out("cboe:IncreaseDecreaseLiabilityForUncertaintyInIncomeTaxes")
