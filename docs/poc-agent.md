@@ -1934,6 +1934,17 @@ A second 60 company-years were drawn the same way at 30 more companies (`docs/re
 
 Held against the newest state, 108 of the 120 agree outright, eight by the second reading and four differ, each for a line its reader counted against a rule. Four of 120 were wrong when read, one in 30, and each kind found is closed for every company. A third sample would say whether other kinds remain; none was drawn.
 
+### A random sample of the other figures
+
+The changes since 2026-12-24 were to working capital, and the samples before them read the other figures. To hold those against the newest state, 60 amounts of the eighteen other figures a reader's brief defines were drawn at random, two at each of 30 companies, among the ten years a gate reads (`docs/readings/poc-other-figures-random-60.csv`). 58 agree outright and two by the second reading; none is wrong.
+
+| The two by the second reading | Loaded | Reader | Why no gate turns on it |
+|---|---|---|---|
+| Marathon Petroleum's interest expense of 2019 | 1,229 | 1,389 | The income statement prints one line, "Net interest and other financial costs", which the company files under a tag for interest expense; the gross amount stands in a note. The debt-service gate reads the net line where it is all a statement prints, whichever figure holds it |
+| Comcast's non-operating line of 2019 | 438 | -4,129 | The reader took everything between the operating line and pretax income, interest included. The line is read only where a company prints no interest line, and Comcast prints one |
+
+Seven of the 60 are balances that were first given to their readers in the report that states the year's flows, which prints no balance sheet for that day; each was read again in the report the amount rests on, and agrees to the dollar.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -2326,3 +2337,4 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | The run on the doubts ADR 0134 raised | `issue-4-ah`; its `rows.csv` and `page_amounts.csv` are the fullest set |
 | The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0134/` |
 | Five of the years ADR 0134 moved, read | `docs/readings/poc-working-capital-tax-names-5.csv` |
+| A random sample of 60 amounts of the other figures, read | `docs/readings/poc-other-figures-random-60.csv` |
