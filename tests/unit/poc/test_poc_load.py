@@ -1096,6 +1096,21 @@ def test_income_taxes_inside_one_line_of_working_capital_are_taken_out(
     assert year_of({one_line: (1, 2, 3, 4)}, in_a_note, None) == 4 * _M
     # Printed on the statement, the tax line is beside the one line.
     assert year_of({one_line: (1, 2, 3, 4), taxes: (0, 1, 2, 3)}, {}) == 4 * _M
+    # Unless the report's own sums make it a part of the line: Darden prints
+    # the parts of its total under the statement.
+    with_parts = load(
+        poc_filings(
+            poc_year(
+                2025,
+                {one_line: (1, 2, 3, 4), taxes: (0, 1, 2, 3)},
+                sums={one_line: [taxes]},
+            )
+        ),
+        packaged_plain_mapping(),
+    )
+    part_taken_out = with_parts.in_year(Figure.WORKING_CAPITAL_ADDED, with_parts.closed[0])
+    assert part_taken_out is not None
+    assert part_taken_out.value == 7 * _M
     # Several lines: nothing to take a tax line out of.
     assert year_of({receivables: (2, 4, 6, 8)}, in_a_note) == 8 * _M
 

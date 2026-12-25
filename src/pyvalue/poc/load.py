@@ -67,6 +67,7 @@ from pyvalue.poc.working_capital import (
     is_one_line,
     names_income_taxes,
     own_sum_reading,
+    parts_under,
 )
 from pyvalue.sources.xbrl import Fact
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, NEVER_NEGATIVE, Figure
@@ -497,8 +498,9 @@ def _without_taxes_inside(
     report itself states for the same period.
 
     Only where the figure rests on that one line alone, and only a tax line
-    the cash-flow statement does not print: one it prints stands beside the
-    line and is no part of it. The note's name for the line has to be
+    the cash-flow statement does not print, or one the report's own sums
+    make a part of the line: any other the statement prints stands beside
+    the line and is no part of it. The note's name for the line has to be
     income taxes and nothing else: Chevron's "income and other taxes
     payable" under the same tag holds its excise taxes too, and stays. A
     report whose statement was not told apart shows no lines to tell that
@@ -516,10 +518,15 @@ def _without_taxes_inside(
     whole = [fact for fact in facts if not is_lending(fact.tag)]
     if len(whole) != 1 or not is_one_line(whole[0].tag):
         return found
+    # A tax line is inside the one line where a note states it, or where
+    # the report's own sums make it a part of the line: Darden prints the
+    # parts of its "Change in current assets and liabilities" under the
+    # statement, as lines of it.
+    parts = parts_under(report.view.signed, whole[0].tag)
     inside = [
         (weight, fact)
         for tag, weight in TAXES_INSIDE_ONE_LINE.items()
-        if tag not in lines
+        if (tag not in lines or tag in parts)
         and (fact := report.facts.get((tag_key(tag), first_day, last_day))) is not None
         and fact.value
     ]

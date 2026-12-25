@@ -184,6 +184,18 @@ TAXES_INSIDE_ONE_LINE: Mapping[str, int] = {
 }
 
 
+def parts_under(signed: Mapping[str, Set[tuple[str, int]]], total: str) -> set[str]:
+    """Every line a report's own sums add into a total, at any depth."""
+    found: set[str] = set()
+    waiting = [total]
+    while waiting:
+        for part, _ in signed.get(waiting.pop(), ()):
+            if part not in found:
+                found.add(part)
+                waiting.append(part)
+    return found
+
+
 def is_one_line(tag: str) -> bool:
     """Say whether a tag is one line that stands for all changes in working capital.
 
