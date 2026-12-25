@@ -1873,6 +1873,23 @@ Rocket Lab's three were of another kind: no revenue, cost of revenue or capital 
 | Honeywell, S&P Global and IFF, read on two bases until their next yearly report: the author left them out | 39 |
 | An amount no report prints: Atlassian's and Constellation Energy's debt above, and AST SpaceMobile's 2019, which is its shell's | 3 |
 
+### The joined and shell years read, and what one difference led to
+
+The years ADR 0127 and ADR 0130 made, at Expand Energy, Corteva, Tradeweb, Rocket Lab and IonQ, had been read by no one: 59 figures, each given to a blind reader. 55 agreed outright. One led on: Corteva's working capital of 2017, 845 million where the page gives 1,105. Four faults stood behind it, and each was closed (ADR 0132, decided by Claude).
+
+| Fault | What it did | Now |
+|---|---|---|
+| A tag that names income taxes was left out whatever else it names | Take-Two's "Accounts payable, accrued expenses, income taxes payable and other liabilities" was in no figure: 642 million for fiscal 2026 where the page gives 1,007. So at AMETEK, Cencora and Vulcan Materials | A tag that joins income taxes with another balance counts, as a page's name of that kind does; taxes other than income taxes count |
+| A report that states no sum of operating cash flow was never asked about a line of its section | Rollins' "Accrued insurance", under its own tag, was 2.9 million of a figure of 4.2 in 2016 | Every line of the section is asked about there |
+| A year one report prints in two parts was not held against the page | Corteva's predecessor column alone prints "Accrued interest and income taxes" of 260 million | Each part is held against the page |
+| The agent's page tool showed sixteen spaces of indent at the most | AMETEK's section, set in from 62 to 74 points, was shown flat, and the agent counted the "Other, net" that stands after it in three years | Forty spaces |
+
+58 yearly amounts moved at seven companies. The check raised six doubts, at Corteva, Rollins and Texas Pacific Land, and the agent settled each (run `issue-4-af`: three cases, three kept, USD 0.06; the ledger stands at USD 47.25 of 60). Sixteen of the moved years were then read by blind readers: 14 agree outright, and AMETEK's two by the second reading, the reader having counted "Other, net" from a copy of the page with the same sixteen spaces.
+
+**Where it stands** (`data/poc/all-us-adr-0132/`, the rows of `issue-4-af`): 4,942 of 5,278 gates and 18 doubts asked, as before; the two tables above hold.
+
+What the readings leave, neither of which changes a gate: Tradeweb's 2018 differs from its reader by a broker's receivables and payables, 3.4 million, which ADR 0086 leaves out and the reader's brief did not name; and Rollins' "Financing receivables", about 6 million a year, are counted under a standard tag for other receivables, where lending is left out (ADR 0119).
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -2253,3 +2270,7 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | The years ADR 0129 moved, read | `docs/readings/poc-working-capital-tax-part-22.csv` |
 | The last runs of 2026-12-25, on what was still asked and on a shell's first year (ADR 0130) | `issue-4-ac`, `issue-4-ad`, `issue-4-ae`; the `rows.csv` and `page_amounts.csv` of `issue-4-ae` are the fullest set |
 | The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0130/`, and `all-us-adr-0131/` with ADR 0131: the same gates and doubts |
+| The joined and shell years, read | `docs/readings/poc-joined-and-shell-years-59.csv` |
+| The run on the six doubts ADR 0132 raised | `issue-4-af`; its `rows.csv` and `page_amounts.csv` are the fullest set |
+| The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0132/` |
+| Sixteen of the years ADR 0132 moved, read | `docs/readings/poc-working-capital-mixed-tax-lines-16.csv` |

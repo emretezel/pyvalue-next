@@ -99,6 +99,10 @@ With the three samples before, every US company that is not young has had at lea
 
 **Darden, Cigna and Coca-Cola were then read a second time**, by readers whose brief held the author's answers of 2026-12-25, and the file holds those readings in place of the first: held against `data/poc/all-us-adr-0129/`, all 225 agree outright. Darden's second reading took the income taxes out of its own total, which the figure did not do until ADR 0129.
 
+`poc-joined-and-shell-years-59.csv` holds the 59 figures of the five company-years ADR 0127 and ADR 0130 made, at Expand Energy, Corteva, Tradeweb, Rocket Lab and IonQ, each read by a blind reader and held against `data/poc/all-us-adr-0132/`: 56 agree outright, two by the second reading, and Tradeweb's working capital of 2018 differs by a broker's receivables and payables, which ADR 0086 leaves out and the brief did not name. Corteva's working capital of 2017 differed when it was read, which led to ADR 0132.
+
+`poc-working-capital-mixed-tax-lines-16.csv` holds sixteen of the 58 company-years ADR 0132 moved, two or three at each of AMETEK, Cencora, Rollins, Take-Two, Texas Pacific Land and Vulcan Materials: 14 agree outright, and AMETEK's 2017 and 2025 by the second reading. The readers' copies of the pages showed sixteen spaces of indent at the most, as the agent's tool did until that record, so AMETEK's "Other, net" looked a line of the section.
+
 `poc-working-capital-tax-part-22.csv` holds the 22 company-years ADR 0129 moved at Intuit, Vertiv, Church & Dwight and W.W. Grainger that a gate reads, each read by a blind reader: 22 agree outright.
 
 Since the author's answers of the same day, Liberty Media is not read by the trial (ADR 0116) and no gate is worked out for the three companies of the third file (ADR 0114). Their readings stay as what the pages print: two rows of the second file and the twelve of the third.
