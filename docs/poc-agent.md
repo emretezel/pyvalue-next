@@ -1850,6 +1850,27 @@ The 16 are Coca-Cola (seven: the reader kept the income taxes inside the one lin
 
 4,941 of 5,278 gates can be worked out and 47 problems are asked, none about working capital.
 
+### What was still asked, and a shell's first year
+
+47 doubts were still asked at 21 companies, none of them about working capital. They were asked once more under the newest prompt (run `issue-4-ac`: 37 cases, 16 kept, USD 0.40), which settled the balances a statement of equity or of cash flows prints for a day before a young company's first balance sheet.
+
+Rocket Lab's three were of another kind: no revenue, cost of revenue or capital expenditure for 2020. The year the trial took for 2020 was the five months of the blank-check shell the company merged into, whose number it files under; the report for 2021 prints the operating company's 2020 whole. Where a company's first yearly report covers less than a year and a newer one prints the year whole, the whole year is the year (ADR 0130, decided by Claude). The rows given for the shells' months at Rocket Lab and IonQ were dropped, and the cases that left were asked again (`issue-4-ad`, `issue-4-ae`: four cases kept, USD 0.04). The ledger stands at USD 47.20 of 60.
+
+**Where it stands** (`data/poc/all-us-adr-0130/`, the rows of `issue-4-ae`): 4,942 of 5,278 gates, one more, and 18 doubts asked at 11 companies where 47 were.
+
+| The 18 doubts still asked | Doubts | Why they stay |
+|---|---|---|
+| Debt on the last day before a young company's first balance sheet, in a year it paid interest | 8 | No report the trial reads prints the balance: AppLovin, CoreWeave, CrowdStrike, Ferguson, Medline, Rivian, Sunbelt Rentals, Vertiv |
+| Constellation Energy's balance sheet of 2020 | 6 | Printed for its predecessor alone; the author left it open |
+| Atlassian's debt and short-term investments at the end of fiscal 2021 | 2 | Its first yearly report on US forms shows the balance sheets of 2023 and 2022 |
+| Medline's cash at the end of 2023, Yum! Brands' interest income of 2016 | 2 | Not printed apart |
+
+| The 336 gates that cannot be worked out | Gates |
+|---|---|
+| Too few closed fiscal years at 40 young companies | 294 |
+| Honeywell, S&P Global and IFF, read on two bases until their next yearly report: the author left them out | 39 |
+| An amount no report prints: Atlassian's and Constellation Energy's debt above, and AST SpaceMobile's 2019, which is its shell's | 3 |
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -2225,6 +2246,8 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | The runs of 2026-12-25 for what the reading of every year found (ADR 0126) | `issue-4-x`, `issue-4-y`, `issue-4-z` |
 | The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0126/` |
 | Every other company-year of working capital no page holds, read | `docs/readings/poc-working-capital-outline-years-225.csv` |
-| The runs of 2026-12-25 under the author's fourth answers (ADR 0127, ADR 0128) | `issue-4-aa`, `issue-4-ab`; the `rows.csv` and `page_amounts.csv` of `issue-4-ab` are the fullest set |
+| The runs of 2026-12-25 under the author's fourth answers (ADR 0127, ADR 0128) | `issue-4-aa`, `issue-4-ab` |
 | The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0128/`, and `all-us-adr-0129/` with ADR 0129 |
 | The years ADR 0129 moved, read | `docs/readings/poc-working-capital-tax-part-22.csv` |
+| The last runs of 2026-12-25, on what was still asked and on a shell's first year (ADR 0130) | `issue-4-ac`, `issue-4-ad`, `issue-4-ae`; the `rows.csv` and `page_amounts.csv` of `issue-4-ae` are the fullest set |
+| The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0130/` |
