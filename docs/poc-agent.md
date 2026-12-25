@@ -1840,6 +1840,16 @@ Four questions the reading of every year had left were put to the author on 2026
 
 The 16 are Coca-Cola (seven: the reader kept the income taxes inside the one line, and the author took them out) and Cigna (nine: "Other, net", which the company's own reports set in the section). The seven are Darden, whose reader added the lines beside the company's own total, and the author chose the total alone.
 
+**Read again with the author's answers.** Darden, Cigna and Coca-Cola were read a second time by readers whose brief held those answers. Cigna's and Coca-Cola's readings agreed with the figures. Darden's reader took "Prepaid/accrued income taxes" out of the company's own total, whose parts Darden prints under the statement: -263 million for fiscal 2021 where the figure was 26. ADR 0126 had taken only a tax line the statement does not print. A tax line the report's own sums put under the one line is inside it too (ADR 0129, decided by Claude), which moved 42 yearly amounts at Darden, Intuit, Vertiv, Church & Dwight and W.W. Grainger; the 22 of them a gate reads outside Darden were read as well.
+
+| Read by a blind reader, held against `data/poc/all-us-adr-0129/` | Agree outright | Differ |
+|---|---|---|
+| The 224 no page holds, and Yum! Brands' 2016 in its own report | 225 | 0 |
+| The 67 the tax rule moved | 66 | 1: Yum! Brands' 2016 read in the recast report of 2018 |
+| The 22 ADR 0129 moved | 22 | 0 |
+
+4,941 of 5,278 gates can be worked out and 47 problems are asked, none about working capital.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -2216,4 +2226,5 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0126/` |
 | Every other company-year of working capital no page holds, read | `docs/readings/poc-working-capital-outline-years-225.csv` |
 | The runs of 2026-12-25 under the author's fourth answers (ADR 0127, ADR 0128) | `issue-4-aa`, `issue-4-ab`; the `rows.csv` and `page_amounts.csv` of `issue-4-ab` are the fullest set |
-| The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0128/` |
+| The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0128/`, and `all-us-adr-0129/` with ADR 0129 |
+| The years ADR 0129 moved, read | `docs/readings/poc-working-capital-tax-part-22.csv` |

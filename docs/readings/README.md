@@ -97,6 +97,10 @@ With the three samples before, every US company that is not young has had at lea
 
 `poc-working-capital-outline-years-225.csv` holds every other company-year of working capital added that no page's layout holds: 224 at 24 companies, each read by a blind reader in the report its amount rests on, and Yum! Brands' 2016 read in the year's own report. With the 67 of the file before, every company-year that code does not hold against a page has been read. Held against `data/poc/all-us-adr-0128/` (ADR 0126 to 0128): 202 agree outright, 16 with the reader's second reading, seven differ. The 16 are Coca-Cola, whose reader kept the income taxes inside its one line, and Cigna, whose "Other, net" its own reports set in the section; the seven are Darden, whose reader added the lines beside the company's own total. The author decided both of the first and the last on 2026-12-25: taxes out, the total alone. Before ADR 0126 it was 183, 27 and 15.
 
+**Darden, Cigna and Coca-Cola were then read a second time**, by readers whose brief held the author's answers of 2026-12-25, and the file holds those readings in place of the first: held against `data/poc/all-us-adr-0129/`, all 225 agree outright. Darden's second reading took the income taxes out of its own total, which the figure did not do until ADR 0129.
+
+`poc-working-capital-tax-part-22.csv` holds the 22 company-years ADR 0129 moved at Intuit, Vertiv, Church & Dwight and W.W. Grainger that a gate reads, each read by a blind reader: 22 agree outright.
+
 Since the author's answers of the same day, Liberty Media is not read by the trial (ADR 0116) and no gate is worked out for the three companies of the third file (ADR 0114). Their readings stay as what the pages print: two rows of the second file and the twelve of the third.
 
 The readers' brief was changed once for these: its sentence on finance leases had said they are never borrowings, where ADR 0048 keeps them in a line that folds them in, and it now says what ADR 0110 says of liabilities held for sale.
