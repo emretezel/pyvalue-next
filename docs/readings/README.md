@@ -119,6 +119,8 @@ With the three samples before, every US company that is not young has had at lea
 
 `poc-working-capital-random-third-60.csv` holds a third 60 company-years of working capital added drawn at random, two at each of 30 more companies, read under the rules of ADR 0133 to ADR 0137 and held against `data/poc/all-us-adr-0137/`: 59 agree outright and one by the second reading, a tax line Marsh & McLennan files as income taxes. The reader of Kraft Heinz said the amounts of 2017 had reached it with its task.
 
+`poc-newest-period-random-60.csv` holds 60 amounts of the newest period drawn at random, three at each of 20 companies whose newest quarter is not a year end: two flows of the trailing twelve months and one of cash or debt on the newest balance sheet, held against `data/poc/all-us-adr-0137/`. Each reader had the newest quarterly report and the last yearly report, and worked a flow out as the year, plus the year to date, less the same months a year before. 58 agree outright and two by the second reading: MasTec's and S&P Global's interest expense, a line the statement prints net.
+
 `poc-working-capital-tax-part-22.csv` holds the 22 company-years ADR 0129 moved at Intuit, Vertiv, Church & Dwight and W.W. Grainger that a gate reads, each read by a blind reader: 22 agree outright.
 
 Since the author's answers of the same day, Liberty Media is not read by the trial (ADR 0116) and no gate is worked out for the three companies of the third file (ADR 0114). Their readings stay as what the pages print: two rows of the second file and the twelve of the third.

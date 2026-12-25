@@ -2004,6 +2004,20 @@ T-Mobile's smaller figure brought three of its years under the check, and the ag
 
 **Where it stands** (`data/poc/all-us-adr-0137/`, the rows of `issue-4-ak`): 4,942 of 5,278 gates and 18 doubts asked, as before.
 
+### The newest period sampled, and the worked-out operating profit looked through
+
+Four gates read the newest period: the twelve months to the newest quarter for a flow, and the newest balance sheet for debt and cash. Every sample so far read fiscal years. So 60 amounts of the newest period were drawn at random, three at each of 20 companies whose newest quarter is not a year end: two flows and one of cash or debt (`docs/readings/poc-newest-period-random-60.csv`). Each reader was given the newest quarterly report and the last yearly report, and worked a flow out as the year, plus the year to date, less the same months a year before.
+
+58 agree outright and two by the second reading; none is wrong. The two are MasTec's and S&P Global's interest expense, where the income statement prints one line, "Interest expense, net": the reader answered that no gross line is printed and gave the net line, which is the amount loaded and the one the debt-service gate reads.
+
+The operating profit of 67 companies is worked out in some year, from pretax income, interest expense and interest income, because they print no operating line. A line named "net" could be net of the interest income that is then taken off a second time. The 588 such years were listed with the page's name for the interest line: where it says net, it is net of capitalized interest and the company prints its interest income apart (Johnson & Johnson, Zoetis, Occidental), or no interest income is loaded at all (MasTec, Genuine Parts, Casey's). None is counted twice.
+
+| The random samples read on 2026-12-25 | Amounts | Agree outright | Wrong when read |
+|---|---|---|---|
+| Working capital added, fiscal years: three samples | 180 | 164 | 4, all in the first two samples |
+| The eighteen other figures, fiscal years | 60 | 58 | 0 |
+| The newest period: flows of twelve months, debt and cash | 60 | 58 | 0 |
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -2405,3 +2419,4 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | The run on the doubts ADR 0137 raised | `issue-4-ak`; its `rows.csv` and `page_amounts.csv` are the fullest set |
 | The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0137/` |
 | A third random sample of 60 years of working capital, read | `docs/readings/poc-working-capital-random-third-60.csv` |
+| A random sample of 60 amounts of the newest period, read | `docs/readings/poc-newest-period-random-60.csv` |
