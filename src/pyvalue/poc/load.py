@@ -589,9 +589,10 @@ def load(
     # The negative amounts reports state, each with its report's place.
     stated_negative: list[tuple[int, Negative]] = []
 
+    own_years = _own_years(filings)
     years, _ = fiscal_years(
         [
-            YearlyPeriods(rank, report.own_year, report.flow_periods)
+            YearlyPeriods(rank, own_years[rank], report.flow_periods)
             for rank, report in enumerate(filings.reports)
             if report.printed.report.yearly
         ],
@@ -733,6 +734,51 @@ def load(
         negatives=_told_once(negatives),
     )
     return replace(loaded, twelve_months=_by_years_to_date(loaded, stated, rows))
+
+
+# How many days a fiscal year has, counting both ends: 52 or 53 weeks, or a
+# calendar year.
+_DAYS_OF_A_YEAR: range = range(350, 381)
+
+
+def _own_years(filings: CompanyFilings) -> dict[int, tuple[date, date] | None]:
+    """Each yearly report's own year, by the report's place among the company's reports.
+
+    A company's first yearly report may cover less than a year: a
+    blank-check shell's months from its founding to the year's end. Where a
+    newer yearly report prints a period of a year's length that ends on the
+    same day, that period is the year (ADR 0130): Rocket Lab's report for
+    2021 prints the whole of 2020, the operating company's, where the
+    shell's report for 2020 begins on 28 July. Only the first report is so
+    treated; a later short year is a change of the fiscal year's end.
+    """
+    yearly = [
+        (rank, report)
+        for rank, report in enumerate(filings.reports)
+        if report.printed.report.yearly
+    ]
+    own = {rank: report.own_year for rank, report in yearly}
+    first = next(((rank, year) for rank, year in own.items() if year is not None), None)
+    if first is None:
+        return own
+    rank, stub = first
+    if (stub[1] - stub[0]).days + 1 >= _DAYS_OF_A_YEAR.start:
+        return own
+    for newer, report in yearly:
+        if newer <= rank:
+            continue
+        whole = next(
+            (
+                period
+                for period in sorted(report.flow_periods)
+                if period[1] == stub[1] and (period[1] - period[0]).days + 1 in _DAYS_OF_A_YEAR
+            ),
+            None,
+        )
+        if whole is not None:
+            # The shell's amended report states the same months again.
+            return {each: whole if year == stub else year for each, year in own.items()}
+    return own
 
 
 def _quarters_tagged_as_years(

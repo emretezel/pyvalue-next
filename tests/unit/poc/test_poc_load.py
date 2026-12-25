@@ -1188,6 +1188,37 @@ def test_the_year_of_a_fresh_start_is_its_two_periods_together(
     assert amount.value == 400 * _M
 
 
+def test_a_first_stub_year_gives_way_to_the_year_a_newer_report_prints(
+    poc_report: PocReport, poc_filings: PocFilings
+) -> None:
+    """Rocket Lab files under the number of the shell it merged into (ADR 0130).
+
+    The shell's first report covers its months from its founding to the end
+    of 2024 and has no revenue. The report for 2025 is the operating
+    company's and prints 2024 whole: that is the year, and its revenue of
+    35 is the year's. A company whose first report covers a whole year is
+    left as it is.
+    """
+    revenue = "us-gaap:Revenues"
+    costs = "us-gaap:OperatingExpenses"
+    stub = (date(2024, 7, 28), date(2024, 12, 31))
+    year_2024 = (date(2024, 1, 1), date(2024, 12, 31))
+    year_2025 = (date(2025, 1, 1), date(2025, 12, 31))
+    shell = poc_report("10-K", date(2025, 3, 1), {stub: {costs: 2}})
+    # The shell amended its report, which states the same months again.
+    amended = poc_report("10-K/A", date(2025, 5, 1), {stub: {costs: 3}})
+    operating = poc_report(
+        "10-K", date(2026, 3, 1), {year_2025: {revenue: 62}, year_2024: {revenue: 35}}
+    )
+
+    loaded = load(poc_filings([shell, amended, operating]), packaged_plain_mapping())
+
+    assert [(year.first_day, year.last_day) for year in loaded.closed] == [year_2024, year_2025]
+    amount = loaded.in_year(Figure.REVENUE, loaded.closed[0])
+    assert amount is not None
+    assert amount.value == 35 * _M
+
+
 def test_working_capital_added_is_read_from_the_reports_own_sum_before_the_rows(
     poc_year: PocYear, poc_filings: PocFilings
 ) -> None:
