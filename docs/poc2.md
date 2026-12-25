@@ -1,6 +1,6 @@
 # The second proof of concept
 
-- Status: phase 1 is built and has not been run on a model. Nothing here is a result yet. The decisions are in [ADR 0138](adr/0138-a-second-trial-the-agent-derives-every-figure.md) and [ADR 0139](adr/0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md); the phases and their status are kept in ADR 0139.
+- Status: phase 1 is built, the blind readings are made, and the conversations were tried live on one company outside the sample. The runs on the sample are not recorded here yet. The decisions are in [ADR 0138](adr/0138-a-second-trial-the-agent-derives-every-figure.md) and [ADR 0139](adr/0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md); the phases and their status are kept in ADR 0139.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -76,8 +76,22 @@ What the readers found that a run will be held against:
 | Northern Trust | A bank: federal funds purchased, repurchase agreements and other borrowings |
 | Airbnb | No debt on the day only its report in pages states, the end of 2019 |
 
+## The first live try
+
+On 2026-12-25, on Apple, which is not in the sample (run `try-apple`, Claude Haiku 5.5 at high effort).
+
+| What | Result |
+|---|---|
+| The first request of the conversation on short-term debt | Refused by the API with status 400: "The compiled grammar is too large". Both `try_lines` and `submit` held the model to the whole form of an answer, and two strict copies of it are more than the API compiles |
+| What was changed | `submit` alone is strict. What is tried is read as strictly by code (`form.parse_answer`), which tells the model what is wrong. Pinned by `tests/regression/test_poc2_one_strict_answer_form.py` |
+| The kind | Ordinary, kept at the first answer: one request, USD 0.0012 |
+| Short-term debt | Kept: four requests (a look and a search, two tries, the answer), USD 0.0071, 41 of 41 days read |
+| The lines | Commercial paper plus the current part of term debt. For the two quarter ends of March and June 2020 the company printed its commercial paper as "Commercial paper and repurchase agreements" under another tag, and the agent named that tag for those two days |
+| The opening words | About 32,000 tokens with the system words and the tools: the list of every line is most of it |
+
+About half a cent was spent outside the ledger, on two requests made from throwaway scripts to read the API's reason for the refusal.
+
 ## What is not built
 
-- No run on a model, and so no figure, no kind and no cost.
 - A blind reading of Charles Schwab.
 - A line stated only for a part of the company is found by the search, and is not in the list of every line.

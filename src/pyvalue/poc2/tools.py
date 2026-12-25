@@ -158,7 +158,12 @@ _TRY_LINES: ToolSpec = ToolSpec(
         "required": list(ANSWER_PROPERTIES),
         "additionalProperties": False,
     },
-    strict=True,
+    # Not held to its form by the API, as the answer itself is: the form is
+    # large, and the API refuses a request that carries it twice as a strict
+    # tool ("the compiled grammar is too large"; the first live try,
+    # 2026-12-25). Nothing is lost by it: what is tried is read as strictly
+    # by code (``form.parse_answer``), which tells the model what is wrong,
+    # and trying keeps nothing.
 )
 
 _SUBMIT: ToolSpec = ToolSpec(
