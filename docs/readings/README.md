@@ -103,9 +103,13 @@ With the three samples before, every US company that is not young has had at lea
 
 `poc-working-capital-mixed-tax-lines-16.csv` holds sixteen of the 53 company-years ADR 0132 moved, two or three at each of AMETEK, Cencora, Rollins, Take-Two, Texas Pacific Land and Vulcan Materials: 14 agree outright, and AMETEK's 2017 and 2025 by the second reading. The readers' copies of the pages showed sixteen spaces of indent at the most, as the agent's tool did until that record, so AMETEK's "Other, net" looked a line of the section.
 
-`poc-working-capital-random-60.csv` holds 60 company-years of working capital added drawn at random, two at each of 30 companies no reader had read, held against `data/poc/all-us-adr-0133/`: 53 agree outright, four by the second reading and three differ. Each of the seven is a pension or benefit plan's line the reader counted, which the author's rule leaves out (FedEx, NiSource, Dominion Energy, IBM's 2020). When they were read, Exelon's 2020 and IBM's years were wrong by the rules, which led to ADR 0133.
+`poc-working-capital-random-60.csv` holds 60 company-years of working capital added drawn at random, two at each of 30 companies no reader had read, held against `data/poc/all-us-adr-0134/`: 53 agree outright, four by the second reading and three differ. Each of the seven is a pension or benefit plan's line the reader counted, which the author's rule leaves out (FedEx, NiSource, Dominion Energy, IBM's 2020). When they were read, Exelon's 2020 and IBM's years were wrong by the rules, which led to ADR 0133.
 
 `poc-working-capital-plan-lines-4.csv` holds four of the years ADR 0133 moved, IBM's 2018, 2022 and 2024 and Avery Dennison's 2016, read with a brief that names any line of a retirement plan: four agree outright.
+
+`poc-working-capital-random-second-60.csv` holds a second 60 company-years of working capital added drawn at random, two at each of 30 more companies, held against `data/poc/all-us-adr-0134/`: 55 agree outright, four by the second reading and one differs. Moody's two are the line ADR 0134 takes out, which their reader counted; Bloom Energy's is lending its reader counted; Expedia's 2016 and Public Service Enterprise Group's 2025 are tax lines the company files as income taxes and the page names more widely. When they were read, 57 agreed outright with the figures as they stood.
+
+`poc-working-capital-tax-names-5.csv` holds five of the years ADR 0134 moved, Amgen's 2017 and 2024, Booking's 2017 and Mastercard's 2017 and 2024: five agree outright.
 
 `poc-working-capital-tax-part-22.csv` holds the 22 company-years ADR 0129 moved at Intuit, Vertiv, Church & Dwight and W.W. Grainger that a gate reads, each read by a blind reader: 22 agree outright.
 

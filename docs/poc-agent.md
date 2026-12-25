@@ -1909,6 +1909,31 @@ What the sample says of the whole: two of 60 years a page holds were wrong befor
 
 One doubt of a reader stays: IBM's "Receivables (including financing receivables)" is counted whole, with the lending inside it, 4.3 billion in 2020 by the report's discussion. No tagged line states the lending, so no row can take it out as at General Motors (ADR 0128).
 
+### A second random sample, and income taxes under other names
+
+A second 60 company-years were drawn the same way at 30 more companies (`docs/readings/poc-working-capital-random-second-60.csv`). None was wrong by the rules as they stood: 57 agreed outright, and the three others were a lending line and two tax lines their readers counted. One reader's doubt showed a kind the rules' words missed: income taxes printed without the word. The author's rule was chosen on the tax act's one-time tax at RTX (ADR 0123), and the same tax stood in four companies' figures under other names (ADR 0134, decided by Claude):
+
+| Company | The line | Year | Was | Is |
+|---|---|---|---|---|
+| Amgen | "Long-term tax liabilities" | 2017 | -7,387 | -706 |
+| Booking | "Long-term U.S. transition tax liability" | 2017 | -1,578 | -328 |
+| Mastercard | "Long-term taxes payable" | 2017 | 169 | 746 |
+| Moody's | "Unrecognized tax positions and other non-current tax liabilities" | 2021 | 413 | 229 |
+
+36 amounts moved at five companies, 30 of them years a gate reads. Mastercard's line stood under a standard tag, so the check raised it and the agent took it out (run `issue-4-ah`: one case, kept, USD 0.05; the ledger stands at USD 47.33 of 60). Five of the moved years were read again and agree (`docs/readings/poc-working-capital-tax-names-5.csv`).
+
+**Where it stands** (`data/poc/all-us-adr-0134/`, the rows of `issue-4-ah`): 4,942 of 5,278 gates and 18 doubts asked, as before.
+
+| The two random samples of working capital, 120 years at 60 companies | Years |
+|---|---|
+| Agreed with the figure as it stood when read | 110 |
+| Wrong by the rules as they stood: Exelon's 2020 and IBM's 2020 (ADR 0133) | 2 |
+| Right by the rules' words and wrong by their meaning: Moody's 2021 and 2025 (ADR 0134) | 2 |
+| The reader counted a line the rules leave out: a pension plan's at FedEx, NiSource and Dominion Energy, lending at Bloom Energy | 7 |
+| A tax line the company files as income taxes and the page names more widely: Expedia's 2016, Public Service Enterprise Group's 2025 | 2 |
+
+Held against the newest state, 108 of the 120 agree outright, eight by the second reading and four differ, each for a line its reader counted against a rule. Four of 120 were wrong when read, one in 30, and each kind found is closed for every company. A third sample would say whether other kinds remain; none was drawn.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -2297,3 +2322,7 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | The run on the doubt ADR 0133 raised | `issue-4-ag`; its `rows.csv` and `page_amounts.csv` are the fullest set |
 | The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0133/` |
 | Four of the years ADR 0133 moved, read | `docs/readings/poc-working-capital-plan-lines-4.csv` |
+| A second random sample of 60 years of working capital, read | `docs/readings/poc-working-capital-random-second-60.csv` |
+| The run on the doubts ADR 0134 raised | `issue-4-ah`; its `rows.csv` and `page_amounts.csv` are the fullest set |
+| The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0134/` |
+| Five of the years ADR 0134 moved, read | `docs/readings/poc-working-capital-tax-names-5.csv` |
