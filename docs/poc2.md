@@ -52,8 +52,32 @@ Read from the saved reports on 2026-12-25, with no model asked:
 | Deere | A balance sheet without a current part: all its liabilities in one list. Its short-term borrowings change their tag, 26 days under `us-gaap:DebtCurrent` and 20 under a tag of its own. The year-end of 2016 is dated 31 October in one report and 30 October in the next: one wanted day |
 | Airbnb | Its first yearly report is in pages only. The year-end of 2019 is wanted, and no tagged report shows its balance sheet |
 
+## The blind readings
+
+Read on 2026-12-25, before any run (`docs/readings/poc2-short-term-debt-75.csv`, `docs/readings/poc2-kinds-15.csv`; `docs/readings/README.md` says how). 15 blind readers, one a company, about 1.6 million tokens in all, not on the ledger.
+
+| What | Count |
+|---|---|
+| Readings of short-term debt | 75: 60 amounts, 13 "none", 2 "not stated" |
+| Kinds | 15: 12 ordinary, 2 with a lending arm (Deere, Ford) and 1 bank (Northern Trust), the three left out |
+| Companies without a reading | Charles Schwab: no page of its reports is saved |
+
+What the readers found that a run will be held against:
+
+| Company | What the page shows |
+|---|---|
+| Amazon | No debt line under current liabilities. The current portion is in the debt note, and since 2025 a sentence adds borrowings under other short-term credit facilities, 455 and 380 million, inside "Accrued expenses and other" |
+| PayPal | The same until 2026: the current portion and 200 million of commercial paper stand inside accrued expenses, by a note. The newest balance sheet prints "Short-term debt" as a line |
+| McDonald's | At its year-ends the balance sheet prints no current debt: commercial paper and maturities within a year are classified as long-term, because a line of credit backs them. The note states the amounts. Two quarterly reports state nothing: "not stated" |
+| ADP | The current portion is one to fifteen million, in a note. The larger amount is its obligations under reverse repurchase agreements, which the reader counted as a borrowing and named the other reading |
+| Deere, Ford | Balance sheets without a current part. Deere: short-term borrowings and short-term securitization borrowings. Ford: debt payable within one year, the company's and Ford Credit's |
+| Kroger, HP, Coeur Mining | The current line joins debt with finance leases and is read whole; at Coeur the whole line is finance leases in four of five days |
+| PulteGroup | No current part, and no line of debt due within a year: read from the table of maturities by calendar year, so the quarter-end amounts are a range |
+| Northern Trust | A bank: federal funds purchased, repurchase agreements and other borrowings |
+| Airbnb | No debt on the day only its report in pages states, the end of 2019 |
+
 ## What is not built
 
 - No run on a model, and so no figure, no kind and no cost.
-- The blind readings of the sample (step 5 of ADR 0139).
+- A blind reading of Charles Schwab.
 - A line stated only for a part of the company is found by the search, and is not in the list of every line.

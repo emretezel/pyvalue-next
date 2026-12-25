@@ -428,8 +428,8 @@ def _poc_fix(arguments: argparse.Namespace) -> int:
 
 
 # Where the blind readings of the second trial's sample are kept (ADR 0139).
-POC2_READINGS: Path = Path("docs/readings/poc2-short-term-debt-80.csv")
-POC2_KIND_READINGS: Path = Path("docs/readings/poc2-kinds-16.csv")
+POC2_READINGS: Path = Path("docs/readings/poc2-short-term-debt-75.csv")
+POC2_KIND_READINGS: Path = Path("docs/readings/poc2-kinds-15.csv")
 
 
 def _poc2_run(arguments: argparse.Namespace) -> int:

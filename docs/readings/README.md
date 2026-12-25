@@ -126,3 +126,15 @@ With the three samples before, every US company that is not young has had at lea
 Since the author's answers of the same day, Liberty Media is not read by the trial (ADR 0116) and no gate is worked out for the three companies of the third file (ADR 0114). Their readings stay as what the pages print: two rows of the second file and the twelve of the third.
 
 The readers' brief was changed once for these: its sentence on finance leases had said they are never borrowings, where ADR 0048 keeps them in a line that folds them in, and it now says what ADR 0110 says of liabilities held for sale.
+
+## `poc2-short-term-debt-75.csv`, `poc2-kinds-15.csv`
+
+The blind readings of the second trial's sample (ADR 0139), read on 2026-12-25 before any run of its agent, so that no reading can lean on a run. Each company was read by its own blind reader, a subagent of the session given the meaning of short-term debt, the kinds of company, and the printed pages of five reports written out as numbered lines of text, with no tag and no amount of a run.
+
+`poc2-short-term-debt-75.csv` holds short-term debt on five days at each of 15 companies: the newest quarter end, the newest and the oldest fiscal year-end of the ten years, and two quarter ends drawn at random (seed 20261225 plus the company's SEC number); at HP the year-end of its report in pages only, fiscal 2017, in place of the oldest. The columns are those of `poc-sample-30.csv`; `period` is `day`, and `expected` is `amount`, `none` (the company has no borrowing due within a year, which is zero) or `not_stated` (the report states nowhere how much is due within a year). 60 are amounts, 13 `none` and two `not_stated`. Where two readings can be defended the note gives the second with its amount: a line that joins debt with finance leases, a securitisation or a repurchase borrowing, a current portion printed before or after issuance costs.
+
+`poc2-kinds-15.csv` holds the kind of each of the 15 and whether it is left out: `company`, `number`, `kind`, `left_out` (`yes` or `no`), `reason` with what the reader measured, `read_on`. Three are left out: Deere and Ford for their lending arms, Northern Trust as a bank.
+
+Charles Schwab, the sixteenth company of the sample, has no reading: its reports were saved before the pages were, so there is no page to read.
+
+`pyvalue poc2 score --run NAME` holds a run against the two files.

@@ -131,7 +131,7 @@ Each phase gets its own plan when the author asks for it. This table is kept up 
 
 | # | Phase | Ends with | Status |
 |---|---|---|---|
-| 1 | Short-term debt and the kind of company on the 16 | The figures against the blind readings, the kinds, the doubts, the cost, and what differs between two runs | Planned on 2026-12-25. Steps 1 to 4 of 6 done that day; no model asked yet |
+| 1 | Short-term debt and the kind of company on the 16 | The figures against the blind readings, the kinds, the doubts, the cost, and what differs between two runs | Planned on 2026-12-25. Steps 1 to 5 of 6 done that day, the fifth without Charles Schwab; no model asked yet |
 | 2 | A figure of the income or the cash-flow statement, where a quarter is worked out from the year to date | To be planned | Not planned |
 | 3 | Tagged reports shown as pages only, the page reading measured against the hidden tags | To be planned | Not planned |
 | 4 | Every figure of a company, and the gates | To be planned | Not planned |
@@ -145,7 +145,7 @@ Each phase gets its own plan when the author asks for it. This table is kept up 
 | 2 | A seam in the first trial's tools, so that the tools that only look need no case of the first trial. No change of behaviour | Done: `looking_tools` in `pyvalue.poc.agent.tools` |
 | 3 | A reader of the SEC's industry code from the saved header page | Done: `filer_industry` in `pyvalue.sources.sec`; it finds a code for 517 of the 589 saved filers |
 | 4 | The package `pyvalue.poc2` and its two commands, tested on a scripted model with no request | Done: 97 tests, no request made yet |
-| 5 | The blind readings of the sample, finished before the first run | Not started |
+| 5 | The blind readings of the sample, finished before the first run | Read on 2026-12-25, before any run: 75 readings of short-term debt and 15 kinds at 15 companies, in `docs/readings/`. Charles Schwab has none: no page of its reports is saved |
 | 6 | The runs and what they found | Not started |
 
 ## How it is measured

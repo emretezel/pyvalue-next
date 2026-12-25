@@ -227,9 +227,9 @@ def test_the_score_command_holds_a_run_against_the_blind_readings(
 
     assert status == 0
     assert seen == {
-        "readings": Path("docs/readings/poc2-short-term-debt-80.csv"),
+        "readings": Path("docs/readings/poc2-short-term-debt-75.csv"),
         "folder": run_dir,
-        "kinds": Path("docs/readings/poc2-kinds-16.csv"),
+        "kinds": Path("docs/readings/poc2-kinds-15.csv"),
     }
     assert capsys.readouterr().out.splitlines() == [
         "Run: first",
