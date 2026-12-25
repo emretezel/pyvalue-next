@@ -109,6 +109,9 @@ def test_a_row_takes_lending_out_of_the_one_line_that_holds_it() -> None:
     assert row(one_line, lending).counted_terms == (one_line, lending)
     assert row(one_line, lending, taxes).counted_terms == (one_line, lending)
     assert row(receivables, lending).counted_terms == (receivables,)
+    # HP's row: lines of the section, a remainder under the tag of one line
+    # among them, and lending printed as a line of its own (ADR 0135).
+    assert row(receivables, one_line, lending).counted_terms == (receivables, one_line)
 
 
 def test_the_rows_that_only_settle_a_question_leave_the_reading_alone() -> None:

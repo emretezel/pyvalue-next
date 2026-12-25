@@ -96,6 +96,16 @@ LEFT_OUT: tuple[str, ...] = (
     "RetirementBenefit",
     "CustomerFinanc",
     "LeasingReceivables",
+    # The same lending under other words (ADR 0135): HP's "Net investment in
+    # leases", the equipment it leases to its customers; PACCAR's "Sales-type
+    # finance leases and dealer direct loans on new trucks"; the cash
+    # advances Gen Digital and Toast make; Lennar's loans held for
+    # investment.
+    "NetInvestmentInLeases",
+    "DealerDirectLoan",
+    "AdvancesHeldForSale",
+    "MerchantCashAdvance",
+    "LoansHeldForInvestment",
     "Brokerage",
     "BrokerDealer",
     "RepurchaseAgreements",
@@ -243,7 +253,41 @@ _LENDING: tuple[str, ...] = (
     "LeasingReceivables",
     "WholesaleReceivable",
     "WarehouseLine",
+    "NetInvestmentInLeases",
+    "DealerDirectLoan",
+    "AdvancesHeldForSale",
+    "MerchantCashAdvance",
+    "LoansHeldForInvestment",
 )
+
+# How a page names a line of lending under a tag that does not say so, and
+# the words such a name is made of. Rollins prints "Financing receivables",
+# what its customers owe on the plans it finances, under a standard tag for
+# other receivables (ADR 0135). A name that joins lending with another
+# balance is not such a line: IBM's "Receivables (including financing
+# receivables)", Deere's "Trade, notes and financing receivables related to
+# sales".
+_LENDING_NAME: re.Pattern[str] = re.compile(
+    r"financ(?:e|ed|ing) receivable|net investment in leases|loans held for|dealer direct loans"
+    r"|cash advances",
+    re.IGNORECASE,
+)
+_WORDS_OF_A_LENDING_LINE: frozenset[str] = frozenset(
+    {
+        *("financing", "finance", "financed", "receivable", "receivables", "net", "investment"),
+        *("leases",),
+        *("loans", "held", "for", "sale", "dealer", "direct", "cash", "advances", "customer"),
+        *("sales", "type", "on", "new", "trucks", "from", "related", "to", "integrated"),
+        *("and", "of", "in", "the", "change", "changes", "increase", "decrease"),
+    }
+)
+
+
+def names_lending(label: str) -> bool:
+    """Say whether a page's name for a line is lending and nothing else (ADR 0135)."""
+    return _LENDING_NAME.search(label) is not None and all(
+        word in _WORDS_OF_A_LENDING_LINE for word in _WORD.findall(label.lower())
+    )
 
 
 def is_lending(tag: str) -> bool:

@@ -1928,7 +1928,7 @@ def test_where_the_page_says_it_the_section_is_the_pages_and_not_the_outlines(
     assert found[0].detail == (
         f"takes {other}, which the page of {report.printed.report.filing} sets, by how far in "
         "its lines stand, outside its changes in assets and liabilities, or names as a pension "
-        "or benefit plan's or as income taxes"
+        "or benefit plan's, as income taxes or as lending"
     )
     as_loaded = AgentRow(Figure.WORKING_CAPITAL_ADDED, RowKind.AS_LOADED)
     assert _kinds(problems([report], [as_loaded])) == _kinds(found)
@@ -2118,8 +2118,8 @@ def test_a_year_whose_own_page_shows_no_layout_is_held_against_the_nearest_repor
     assert found.detail == (
         f"takes {other}, which the page of {older.printed.report.filing}, the nearest yearly "
         "report whose page shows its layout, sets, by how far in its lines stand, outside its "
-        "changes in assets and liabilities, or names as a pension or benefit plan's or as "
-        "income taxes"
+        "changes in assets and liabilities, or names as a pension or benefit plan's, as "
+        "income taxes or as lending"
     )
     assert settled == []
     assert of_2025(problems(reports)) == []

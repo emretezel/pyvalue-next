@@ -1707,7 +1707,8 @@ def _by_the_section(
                         + (
                             ""
                             if layout is None
-                            else ", or names as a pension or benefit plan's or as income taxes"
+                            else ", or names as a pension or benefit plan's, as income taxes "
+                            "or as lending"
                         ),
                         True,
                     )

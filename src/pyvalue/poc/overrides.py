@@ -212,8 +212,16 @@ class AgentRow:
         beside it reads the line less the lending: there the lending's term
         is kept, where everywhere else a line the meaning leaves out is
         passed over.
+
+        The row has to read the one line and nothing else that counts. HP's
+        row names seven lines of its section, a remainder under the tag of
+        such a line among them, and "Net investment in leases": that is
+        lending printed as a line of its own, and is passed over (ADR 0135).
         """
-        return is_lending(term.tag) and any(is_one_line(each.tag) for each in self.terms)
+        if not is_lending(term.tag):
+            return False
+        counted = [each for each in self.terms if not is_left_out(each.tag)]
+        return bool(counted) and all(is_one_line(each.tag) for each in counted)
 
     @property
     def takes_a_tag_away(self) -> bool:

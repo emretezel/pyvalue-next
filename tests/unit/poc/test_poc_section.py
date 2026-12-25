@@ -187,6 +187,23 @@ def test_a_line_the_page_names_as_a_pension_plans_is_no_working_capital() -> Non
         )
         assert other is not None
         assert (other.never == {_EMPLOYEES}) is is_a_plans
+    # Rollins' "Financing receivables" under a tag for other receivables is
+    # lending, and a name that joins lending with another balance is not
+    # (ADR 0135).
+    for label, is_lending in (
+        ("Financing receivables", True),
+        ("Receivables (including financing receivables)", False),
+    ):
+        other = section_of(
+            _page(
+                ("Changes in operating assets and liabilities:", 0),
+                ("Accounts receivable", 8, _RECEIVABLES),
+                (label, 8, _EMPLOYEES),
+                ("Net cash provided by operating activities", 0, _TOTAL),
+            )
+        )
+        assert other is not None
+        assert (other.never == {_EMPLOYEES}) is is_lending
 
 
 def test_a_line_the_page_names_income_taxes_is_no_working_capital() -> None:

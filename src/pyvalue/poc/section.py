@@ -25,7 +25,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from pyvalue.poc.filings import Report, statement_labels
-from pyvalue.poc.working_capital import OPERATING_TOTALS, names_income_taxes
+from pyvalue.poc.working_capital import OPERATING_TOTALS, names_income_taxes, names_lending
 from pyvalue.sources import PageNotReadableError
 from pyvalue.sources.pages import CELL_SEPARATOR, PageLine
 from pyvalue.sources.sec import (
@@ -64,8 +64,8 @@ _PLAN: re.Pattern[str] = re.compile(
 
 
 def _is_never(label: str) -> bool:
-    """Say whether a page's name for a line is a pension plan's or income taxes' alone."""
-    return _PLAN.search(label) is not None or names_income_taxes(label)
+    """Say whether a page names a line a pension plan's, or income taxes or lending alone."""
+    return _PLAN.search(label) is not None or names_income_taxes(label) or names_lending(label)
 
 
 # By how many points a row has to stand further in than a heading to be under

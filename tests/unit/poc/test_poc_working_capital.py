@@ -12,6 +12,7 @@ from pyvalue.poc.working_capital import (
     is_one_line,
     is_own_total,
     names_income_taxes,
+    names_lending,
     names_own_total,
     own_sum_reading,
 )
@@ -104,6 +105,23 @@ def test_what_the_meaning_leaves_out_stays_out() -> None:
     assert is_left_out(
         "mco:UnrecognizedTaxBenefitsAndOtherNonCurrentTaxLiabilitiesPeriodIncreaseDecrease"
     )
+    # Lending under other words, by the tag and by the page (ADR 0135).
+    assert is_left_out("hpq:IncreaseDecreaseInNetInvestmentInLeases")
+    assert is_left_out("pcar:IncreaseDecreaseInSalesTypeFinanceLeaseAndDealerDirectLoanReceivables")
+    assert is_left_out("gen:IncreaseDecreaseInReceivablesPurchaseAgreementAdvancesHeldForSale")
+    assert is_left_out("tost:IncreaseDecreaseInMerchantCashAdvancesRepaid")
+    assert is_lending("hpq:IncreaseDecreaseInNetInvestmentInLeases")
+    for label, lending in (
+        ("Financing receivables", True),
+        ("Financed receivables", True),
+        ("Net investment in leases from integrated financing", True),
+        ("Sales-type finance leases and dealer direct loans on new trucks", True),
+        ("Receivables (including financing receivables)", False),
+        ("Trade, notes and financing receivables related to sales", False),
+        ("Accounts and loans receivable", False),
+        ("Accounts receivable", False),
+    ):
+        assert names_lending(label) is lending, label
     for label, alone in (
         ("Long-term tax liabilities", True),
         ("Long-term U.S. transition tax liability", True),
