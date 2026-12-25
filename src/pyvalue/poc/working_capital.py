@@ -78,6 +78,12 @@ LEFT_OUT: tuple[str, ...] = (
     "Postretirement",
     "RetireeBenefit",
     "DefinedBenefit",
+    # The same plans under another word (ADR 0133): IBM prints "Retirement
+    # related" in its section under a tag of its own, 936 million of a
+    # figure of -8,249 in 2020, and Deere "Retirement benefits". A change in
+    # asset retirement obligations is no such line and matches neither.
+    "RetirementRelated",
+    "RetirementBenefit",
     "CustomerFinanc",
     "LeasingReceivables",
     "Brokerage",

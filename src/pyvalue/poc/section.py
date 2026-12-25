@@ -54,9 +54,12 @@ _DIGIT: re.Pattern[str] = re.compile(r"\d")
 # working capital wherever it is printed: the author's rule (ADR 0119).
 # Xcel Energy prints "Pension and other employee benefit obligations" in
 # its section under a tag for employee-related liabilities, which no word
-# of the tag gives away.
+# of the tag gives away. "Retirement related" and "Retirement benefits" are
+# the same plans (ADR 0133); asset retirement obligations are not.
 _PLAN: re.Pattern[str] = re.compile(
-    r"pension|post-?retirement|retiree|benefit plan|\bopeb\b", re.IGNORECASE
+    r"pension|post-?retirement|retiree|benefit plan|\bopeb\b"
+    r"|retirement[- ]related|retirement benefits?",
+    re.IGNORECASE,
 )
 
 

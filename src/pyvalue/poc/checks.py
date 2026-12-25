@@ -107,6 +107,7 @@ from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 from functools import partial
+from itertools import product
 
 from pyvalue.poc.companies import YEARLY_FORMS
 from pyvalue.poc.filings import CompanyFilings, Report, statement_labels
@@ -1521,6 +1522,44 @@ def _held_against_a_page(
     return parts if form in YEARLY_FORMS else []
 
 
+def _the_sum_lacks(report: Report, period: tuple[date | None, date]) -> int:
+    """What a report's sum of operating cash flow lacks of its total in a period (ADR 0133).
+
+    The stated total less the lines the sum adds to it, each with its sign.
+    Nothing where the sum adds up, where the report states no such sum, or
+    where it states no total for the period.
+    """
+    signed = report.view.signed
+    total = next((each for each in OPERATING_TOTALS if each in signed), None)
+    stated = None if total is None else report.facts.get((tag_key(total), *period))
+    if total is None or stated is None:
+        return 0
+    added = sum(
+        weight * fact.value
+        for part, weight in signed[total]
+        if (fact := report.facts.get((tag_key(part), *period))) is not None
+    )
+    return stated.value - added
+
+
+# The most lines that are tried, each added or taken away, against what a
+# sum lacks: two to the power of them are the ways.
+_MOST_LINES_TRIED: int = 8
+
+
+def _make_up(values: Sequence[int], lacking: int) -> bool:
+    """Say whether some lines, each added or taken away, make up what a sum lacks.
+
+    The sum gives no sign to a line it does not add, so both are tried.
+    """
+    if not values or not lacking or len(values) > _MOST_LINES_TRIED:
+        return False
+    return any(
+        sum(sign * value for sign, value in zip(signs, values, strict=True)) == lacking
+        for signs in product((1, -1), repeat=len(values))
+    )
+
+
 def _under(signed: Mapping[str, Set[tuple[str, int]]], totals: Iterable[str]) -> set[str]:
     """Every line a report's own sums add into some totals, at any depth."""
     found: set[str] = set()
@@ -1675,26 +1714,34 @@ def _by_the_section(
                 )
             # The lines of the section the figure does not read: not a line the
             # meaning leaves out, not one inside a total that was read or a
-            # total of lines that were, and one the statement's own sum of
-            # operating cash flow adds. A report that states no such sum says
-            # nothing about what the cash flow adds, and the mapping reads its
-            # figure from the standard tags alone: there every line of the
-            # section is judged (ADR 0132). Rollins' "Accrued insurance", under
-            # its own tag, was 2.9 million of a figure of 4.2 in 2016.
+            # total of lines that were.
             signed = report.view.signed
             in_the_sum = _under(signed, OPERATING_TOTALS)
-            states_a_sum = any(total in signed for total in OPERATING_TOTALS)
             inside_read = _under(signed, read)
             left_out = {
                 tag: stated.value
                 for tag in sorted(section - read)
-                if (tag in in_the_sum or not states_a_sum)
-                and tag not in inside_read
+                if tag not in inside_read
                 and not read & _under(signed, [tag])
                 and _is_asked_for(tag, layout)
                 and (stated := report.facts.get((tag_key(tag), *period))) is not None
                 and stated.value
             }
+            # A line the statement's own sum of operating cash flow does not
+            # add is most often no line of its own: Super Micro prints its
+            # balances with related parties as parts of the lines above them.
+            # It is one where the sum does not add up without it: Exelon's
+            # "Regulatory assets and liabilities, net" of 649 million in 2020
+            # is what its sum lacks (ADR 0133). A report that states no such
+            # sum says nothing about what the cash flow adds, and the mapping
+            # reads its figure from the standard tags alone: there every line
+            # of the section is judged (ADR 0132). Rollins' "Accrued
+            # insurance", under its own tag, was 2.9 million of a figure of
+            # 4.2 in 2016.
+            not_added = [value for tag, value in left_out.items() if tag not in in_the_sum]
+            states_a_sum = any(total in signed for total in OPERATING_TOTALS)
+            if states_a_sum and not _make_up(not_added, _the_sum_lacks(report, period)):
+                left_out = {tag: value for tag, value in left_out.items() if tag in in_the_sum}
             if left_out and is_a_twentieth(left_out.values()):
                 found.append(
                     Problem(

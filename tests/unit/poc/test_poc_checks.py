@@ -1805,6 +1805,54 @@ def test_a_year_one_report_prints_in_two_parts_is_held_against_the_page_part_by_
     assert found[0].detail.startswith(f"leaves out {_OWN_CHANGE}, which")
 
 
+_REGULATORY: str = "us-gaap:IncreaseDecreaseInRegulatoryAssetsAndLiabilities"
+_RELATED: str = "us-gaap:IncreaseDecreaseInAccountsPayableRelatedParties"
+
+
+def _with_a_line_beside_the_sum(poc_report: PocReport, tag: str, amount: int, total: int) -> Report:
+    """Alpha's report of 2025 with a line in its section that its own sum does not add.
+
+    Net income of 56, inventories that took 30 and payables that gave 10
+    add up to an operating cash flow of 36.
+    """
+    flows = {
+        tag_: amounts[3]
+        for tag_, amounts in _FLOWS.items()
+        if tag_ not in (_WORKING_CAPITAL, _CASH_FLOW)
+    }
+    return poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {
+            _YEAR: {**flows, _CASH_FLOW: total, _INVENTORY: 30, _PAYABLES: 10, tag: amount},
+            (None, _DAY): {name: amounts[3] for name, amounts in _BALANCE.items()},
+        },
+        sums={_CASH_FLOW: (_NET, f"-{_INVENTORY}", _PAYABLES)},
+        under={_CHANGES: (_INVENTORY, _PAYABLES, tag)},
+    )
+
+
+def test_a_line_the_sum_does_not_add_is_asked_for_where_the_sum_lacks_it(
+    poc_report: PocReport, problems: Check
+) -> None:
+    """Exelon's 2020: "Regulatory assets and liabilities, net" is what its sum lacks (ADR 0133).
+
+    Alpha's sum adds up to 36 and its statement prints an operating cash
+    flow of 12: the 24 between them is the line the section prints and the
+    sum leaves out. Where the sum adds up without the line, as with a
+    balance with related parties that is a part of the line above it,
+    nothing is asked.
+    """
+    lacking = _with_a_line_beside_the_sum(poc_report, _REGULATORY, 24, total=12)
+    a_part = _with_a_line_beside_the_sum(poc_report, _RELATED, 4, total=36)
+
+    found = problems([lacking])
+
+    assert _kinds(found) == [(Figure.WORKING_CAPITAL_ADDED, ProblemKind.LINE_LEFT_OUT, _DAY)]
+    assert found[0].detail.startswith(f"leaves out {_REGULATORY}, which")
+    assert problems([a_part]) == ()
+
+
 def test_a_pension_contribution_in_the_section_is_never_working_capital(
     poc_report: PocReport, problems: Check
 ) -> None:

@@ -92,6 +92,11 @@ def test_what_the_meaning_leaves_out_stays_out() -> None:
     assert not is_left_out("cor:IncreaseDecreaseInIncomeTaxesPayableAndOtherLiabilities")
     # Taxes other than income taxes are no income taxes.
     assert not is_left_out("tpl:IncreaseDecreaseInAccruedTaxesOtherThanIncomeTaxes")
+    # A retirement plan's line under another word than pension (ADR 0133), and
+    # the obligation to retire an asset, which is none.
+    assert is_left_out("ibm:IncreaseDecreaseInRetirementRelatedAssetsAndLiabilities")
+    assert is_left_out("de:IncreaseDecreaseInRetirementBenefits")
+    assert not is_left_out("us-gaap:IncreaseDecreaseInAssetRetirementObligations")
     # One balance of income taxes, however it is named, stays out.
     assert is_left_out("us-gaap:IncreaseDecreaseInIncomeTaxesPayableAndReceivable")
     assert is_left_out("cboe:IncreaseDecreaseLiabilityForUncertaintyInIncomeTaxes")
