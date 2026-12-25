@@ -16,8 +16,10 @@ from pyvalue.sources.sec.companies import (
     report_of_a_us_company,
 )
 from pyvalue.sources.sec.documents import (
+    Industry,
     SavedDocument,
     document_lines,
+    filer_industry,
     report_documents,
     saved_documents,
 )
@@ -46,6 +48,7 @@ __all__ = [
     "FilingStatus",
     "Finding",
     "FoundBy",
+    "Industry",
     "PrintedReport",
     "ReportFiles",
     "SavedAtSec",
@@ -59,6 +62,7 @@ __all__ = [
     "StatementKind",
     "document_lines",
     "download_sec",
+    "filer_industry",
     "is_us_company",
     "read_printed_report",
     "read_saved_report",

@@ -18,6 +18,10 @@ is their reader, as ``reading`` is the reader of the tagged files:
   download wrote before anything is read from it (ADR 0069: a page is
   checked by whoever reads it), and given as lines of text
   (``pyvalue.sources.pages``).
+- **The filer's industry.** The same page of the SEC states the industry it
+  assigns the filer, as a code of four digits with a few words. It is the
+  first evidence of what kind of business a company is (ADR 0082), and the
+  second trial shows it to the agent that decides that (ADR 0139).
 
 Author: Emre Tezel
 """
@@ -41,6 +45,17 @@ _ENTRY: re.Pattern[str] = re.compile(
     r"<DOCUMENT>\s*<TYPE>([^\n<]*)\s*<SEQUENCE>([0-9]+)\s*<FILENAME>([^\n<]*)"
     r"(?:\s*<DESCRIPTION>([^\n<]*))?"
 )
+
+# The industry the SEC assigns a filer, as the header writes it for a person:
+# `STANDARD INDUSTRIAL CLASSIFICATION:	CONSTRUCTION MACHINERY & EQUIP [3531]`.
+# A filing of several filers has one such line each; the first is the filer
+# the report is of. The words are missing where the SEC gave the code alone.
+_INDUSTRY: re.Pattern[str] = re.compile(
+    r"STANDARD INDUSTRIAL CLASSIFICATION:[ \t]*([^\[\n]*)\[([0-9]{4})\]"
+)
+
+# The same code as the header writes it for a program, with no words.
+_INDUSTRY_CODE: re.Pattern[str] = re.compile(r"<ASSIGNED-SIC>[ \t]*([0-9]{4})")
 
 # The exhibit a company files its annual report to shareholders as.
 _ANNUAL_REPORT: str = "EX-13"
@@ -144,6 +159,50 @@ def saved_documents(path: Path) -> tuple[SavedDocument, ...]:
             key=lambda each: (each.sequence is None, each.sequence or 0, each.name),
         )
     )
+
+
+@dataclass(frozen=True, slots=True)
+class Industry:
+    """The industry the SEC assigns a filer.
+
+    Attributes:
+        code: The SEC's code of four digits, such as `3531`. It is kept as
+            text: a code is a name, and some begin with a zero.
+        words: The SEC's few words for the code, as it writes them, such as
+            `CONSTRUCTION MACHINERY & EQUIP`; empty where the header gives
+            the code alone.
+    """
+
+    code: str
+    words: str
+
+
+def filer_industry(path: Path) -> Industry | None:
+    """Read the industry the SEC states for the filer of one saved filing.
+
+    Args:
+        path: The zip of the filing.
+
+    Returns:
+        The code and its words, from the SEC's page of the filing's
+        documents. None where that page is not saved with the filing, or
+        states no industry: a filing saved as tagged data alone has none
+        (ADR 0069), and the SEC assigns some filers no code.
+
+    Raises:
+        SavedFileChangedError: If the SEC's page is not the one the download
+            saved.
+        SourceError: If the zip or its description cannot be read.
+    """
+    for header in (each for each in read_manifest(path).files if each.kind is Kind.HEADER):
+        text = html.unescape(read_document(path, header.name).decode("utf-8", errors="replace"))
+        stated = _INDUSTRY.search(text)
+        if stated is not None:
+            return Industry(stated.group(2), stated.group(1).strip())
+        code = _INDUSTRY_CODE.search(text)
+        if code is not None:
+            return Industry(code.group(1), "")
+    return None
 
 
 def report_documents(documents: Sequence[SavedDocument], form: str) -> tuple[SavedDocument, ...]:

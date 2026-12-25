@@ -12,7 +12,14 @@ import pytest
 
 from pyvalue.sources import PageNotReadableError, SourceError
 from pyvalue.sources.errors import SavedFileChangedError
-from pyvalue.sources.sec import SavedDocument, document_lines, report_documents, saved_documents
+from pyvalue.sources.sec import (
+    Industry,
+    SavedDocument,
+    document_lines,
+    filer_industry,
+    report_documents,
+    saved_documents,
+)
 from pyvalue.sources.sec.documents import read_document
 from pyvalue.sources.sec.folder import Kind
 from pyvalue.sources.sec.index import Filing
@@ -90,6 +97,66 @@ def test_a_filing_saved_without_its_pages_has_none(tmp_path: Path) -> None:
     path = _save(tmp_path, [Member("alph.xml", Kind.INSTANCE, b"<xbrl/>")])
 
     assert saved_documents(path) == ()
+
+
+def _with_header(folder: Path, header: bytes) -> Path:
+    """Save a filing whose only page is the SEC's page of its documents."""
+    folder.mkdir(parents=True, exist_ok=True)
+    return _save(folder, [Member(_HEADER, Kind.HEADER, header)])
+
+
+def test_the_filers_industry_is_read_with_its_code_and_its_words(tmp_path: Path) -> None:
+    """As the SEC's page writes it for a person, an ampersand written out (ADR 0139)."""
+    path = _with_header(
+        tmp_path,
+        b"<pre>FILER:\n\n\tCOMPANY DATA:\t\n\t\tCOMPANY CONFORMED NAME:\t\t\tALPHA CORP\n"
+        b"\t\tSTANDARD INDUSTRIAL CLASSIFICATION:\tCONSTRUCTION MACHINERY &amp; EQUIP [3531]\n"
+        b"\t\tFISCAL YEAR END:\t\t\t1231\n</pre>",
+    )
+
+    assert filer_industry(path) == Industry("3531", "CONSTRUCTION MACHINERY & EQUIP")
+
+
+def test_the_first_filers_industry_is_the_reports(tmp_path: Path) -> None:
+    """A filing of several filers states one industry each; the report is the first one's."""
+    path = _with_header(
+        tmp_path,
+        b"<pre>\t\tSTANDARD INDUSTRIAL CLASSIFICATION:\tFARM MACHINERY &amp; EQUIPMENT [3523]\n"
+        b"\t\tSTANDARD INDUSTRIAL CLASSIFICATION:\tFINANCE LESSORS [6172]\n</pre>",
+    )
+
+    assert filer_industry(path) == Industry("3523", "FARM MACHINERY & EQUIPMENT")
+
+
+def test_a_code_that_begins_with_a_zero_keeps_it(tmp_path: Path) -> None:
+    """A code is a name, not a number: agriculture's begin with a zero."""
+    path = _with_header(
+        tmp_path,
+        b"<pre>STANDARD INDUSTRIAL CLASSIFICATION:\tAGRICULTURAL PRODUCTION-CROPS [0100]</pre>",
+    )
+
+    assert filer_industry(path) == Industry("0100", "AGRICULTURAL PRODUCTION-CROPS")
+
+
+def test_an_industry_stated_as_a_code_alone_has_no_words(tmp_path: Path) -> None:
+    """The header's line for a program gives the code where the line for a person is missing."""
+    alone = _with_header(
+        tmp_path / "a", b"<pre>&lt;ASSIGNED-SIC&gt;6022\n&lt;IRS-NUMBER&gt;1</pre>"
+    )
+    no_words = _with_header(
+        tmp_path / "b", b"<pre>STANDARD INDUSTRIAL CLASSIFICATION:\t[6770]\n</pre>"
+    )
+
+    assert filer_industry(alone) == Industry("6022", "")
+    assert filer_industry(no_words) == Industry("6770", "")
+
+
+def test_a_filing_that_states_no_industry_has_none(saved: Path, tmp_path: Path) -> None:
+    """A page of documents without the line, and a filing saved without its pages."""
+    tagged_alone = _save(tmp_path, [Member("alph.xml", Kind.INSTANCE, b"<xbrl/>")])
+
+    assert filer_industry(saved) is None
+    assert filer_industry(tagged_alone) is None
 
 
 def test_the_report_is_the_page_filed_as_the_form_and_exhibit_13(saved: Path) -> None:
