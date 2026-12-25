@@ -89,6 +89,28 @@ def test_a_row_for_working_capital_passes_over_a_line_the_meaning_leaves_out() -
     assert AgentRow(Figure.INCOME_TAX, RowKind.READ_AS, (taxes,)).counted_terms == (taxes,)
 
 
+def test_a_row_takes_lending_out_of_the_one_line_that_holds_it() -> None:
+    """General Motors: wholesale receivables inside its one line of working capital (ADR 0128).
+
+    The author's choice: lending inside one line is taken out. A row that
+    names the one line and the lending beside it keeps the lending's term,
+    which reads the line less the lending. Beside lines of any other kind
+    the lending is passed over, as everywhere, and an income-tax line is
+    never kept: code takes it out of the line itself.
+    """
+    one_line = Term("us-gaap:IncreaseDecreaseInOtherOperatingCapitalNet", 1)
+    lending = Term("gm:Increasedecreaseinpurchasesofwholesalereceivablesnet", -1)
+    receivables = Term("us-gaap:IncreaseDecreaseInAccountsReceivable", 1)
+    taxes = Term("us-gaap:IncreaseDecreaseInAccruedIncomeTaxesPayable", 1)
+
+    def row(*terms: Term) -> AgentRow:
+        return AgentRow(Figure.WORKING_CAPITAL_ADDED, RowKind.READ_ALL, terms)
+
+    assert row(one_line, lending).counted_terms == (one_line, lending)
+    assert row(one_line, lending, taxes).counted_terms == (one_line, lending)
+    assert row(receivables, lending).counted_terms == (receivables,)
+
+
 def test_the_rows_that_only_settle_a_question_leave_the_reading_alone() -> None:
     """ "Not printed" takes the figure's amount away; the two other kinds change nothing."""
     until = date(2026, 9, 30)

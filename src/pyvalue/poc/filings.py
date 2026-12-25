@@ -83,6 +83,10 @@ class Report:
             statement of equity opens with the equity of that day, its
             cash-flow statement with the cash. For a company's first yearly
             report no other report has them (ADR 0097).
+        joined: The years the report prints as two periods, an old
+            company's and a new one's after a fresh start, each as one
+            period from the first day of the first to the last of the
+            second. ``facts`` holds the sums of the two for it (ADR 0127).
     """
 
     printed: PrintedReport
@@ -92,6 +96,24 @@ class Report:
     parts: Parts = field(default_factory=dict)
     only_by_part: OnlyByPart = field(default_factory=dict)
     days_beside: frozenset[date] = frozenset()
+    joined: frozenset[tuple[date, date]] = frozenset()
+
+    @property
+    def flow_periods(self) -> frozenset[tuple[date, date]]:
+        """The periods its statements show, and each year it prints as two periods (ADR 0127)."""
+        return self.view.flow_periods | self.joined
+
+    @property
+    def own_year(self) -> tuple[date, date] | None:
+        """For a yearly report, the period its statements cover.
+
+        Where the report prints its year as two periods, an old company's
+        and a new one's, the two together (ADR 0127).
+        """
+        own = self.view.own_year
+        if own is None:
+            return None
+        return next((each for each in self.joined if each[1] == own[1]), own)
 
     @property
     def pages_only(self) -> bool:
@@ -200,7 +222,57 @@ def as_read(printed: PrintedReport, company: str, path: Path | None = None) -> R
     for (tag, _, first_day, last_day), fact in parts.items():
         if (tag, first_day, last_day) not in facts:
             only_by_part.setdefault((tag, first_day, last_day), fact.tag)
-    return Report(printed, view, facts, path, parts, only_by_part, days_beside)
+    joined = _join_the_years(view, facts) if printed.report.yearly else frozenset()
+    return Report(printed, view, facts, path, parts, only_by_part, days_beside, joined)
+
+
+# How many days a fiscal year has, counting both ends: 52 or 53 weeks, or a
+# calendar year.
+_A_YEAR: range = range(350, 381)
+
+
+def _join_the_years(
+    view: ReportView, facts: dict[tuple[str, date | None, date], Fact]
+) -> frozenset[tuple[date, date]]:
+    """Add up the two periods a yearly report prints one year as (ADR 0127).
+
+    A company that came out of bankruptcy with new books prints the year as
+    its predecessor's period and its successor's. Expand Energy's 2021 runs
+    to 9 February and from 10 February, and the year's flows are the two
+    together: the author's choice. Two periods are one year where the
+    second begins the day after the first ends, the two together are a
+    year long, and the report shows no period over both.
+
+    The sums are written into ``facts`` under the joined period, a line
+    printed for one of the two only with that amount.
+
+    Returns:
+        The joined periods.
+    """
+    periods = view.flow_periods
+    pairs = [
+        (first, second)
+        for second in periods
+        for first in periods
+        if first[1] + timedelta(days=1) == second[0]
+        and (second[1] - first[0]).days + 1 in _A_YEAR
+        and (first[0], second[1]) not in periods
+    ]
+    for first, second in pairs:
+        whole = (first[0], second[1])
+        for (tag, start, end), fact in list(facts.items()):
+            if start is None or (start, end) not in (first, second):
+                continue
+            so_far = facts.get((tag, *whole))
+            facts[(tag, *whole)] = Fact(
+                fact.tag,
+                *whole,
+                fact.unit,
+                fact.value + (0 if so_far is None else so_far.value),
+                max(fact.rounded_to or 1, 1 if so_far is None else so_far.rounded_to or 1),
+                None,
+            )
+    return frozenset((first[0], second[1]) for first, second in pairs)
 
 
 # The forms of a yearly report that is read from its pages alone where it

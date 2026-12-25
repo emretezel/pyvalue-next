@@ -1100,6 +1100,79 @@ def test_income_taxes_inside_one_line_of_working_capital_are_taken_out(
     assert year_of({receivables: (2, 4, 6, 8)}, in_a_note) == 8 * _M
 
 
+def test_a_row_takes_lending_out_of_one_line_and_the_taxes_go_too(
+    poc_year: PocYear, poc_filings: PocFilings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """General Motors 2024: 1,529 as printed, 1,241 without taxes, -5,100 without lending too.
+
+    Alpha's one line ties up 4 by the year. Its note gives taxes payable
+    that rose by 3 and lending to dealers that rose by 9 inside it. The row
+    names the line and the lending (ADR 0128); code takes the taxes out
+    (ADR 0126): 4 + 3 - 9 = -2.
+    """
+    one_line = "us-gaap:IncreaseDecreaseInOperatingCapital"
+    taxes = "us-gaap:IncreaseDecreaseInAccruedIncomeTaxesPayable"
+    lending = "alph:IncreaseDecreaseInWholesaleReceivablesFundedByFinance"
+    monkeypatch.setattr(
+        "pyvalue.poc.load.printed_name",
+        lambda _, tag: "Income taxes payable" if tag == taxes else None,
+    )
+    reports = poc_year(
+        2025, {one_line: (1, 2, 3, 4)}, notes={taxes: (0, 1, 2, 3), lending: (2, 4, 6, 9)}
+    )
+    row = AgentRow(
+        Figure.WORKING_CAPITAL_ADDED,
+        RowKind.READ_ALL,
+        (Term(one_line, 1), Term(lending, -1)),
+        since=date(2025, 12, 31),
+        until=date(2025, 12, 31),
+    )
+
+    loaded = load(poc_filings(reports), packaged_plain_mapping(), [row])
+
+    amount = loaded.in_year(Figure.WORKING_CAPITAL_ADDED, loaded.closed[0])
+    assert amount is not None
+    assert amount.value == -2 * _M
+
+
+def test_the_year_of_a_fresh_start_is_its_two_periods_together(
+    poc_report: PocReport, poc_filings: PocFilings
+) -> None:
+    """Expand Energy's 2021 runs to 9 February and from 10 February (ADR 0127).
+
+    The author's choice: the year's flows are the old company's and the new
+    company's periods together. Alpha's revenue of 40 and of 360 make a
+    year of 400; a line printed for one period only counts with that
+    amount. A report that prints the whole year beside its parts, and a
+    quarterly report, are left as they are.
+    """
+    revenue = "us-gaap:Revenues"
+    capex = "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment"
+    before = (date(2025, 1, 1), date(2025, 2, 9))
+    after = (date(2025, 2, 10), date(2025, 12, 31))
+    year = (date(2025, 1, 1), date(2025, 12, 31))
+    two_periods = {before: {revenue: 40}, after: {revenue: 360, capex: 30}}
+
+    fresh_start = poc_report("10-K", date(2026, 2, 1), two_periods)
+    whole_too = poc_report("10-K", date(2026, 2, 1), {**two_periods, year: {revenue: 400}})
+    quarterly = poc_report("10-Q", date(2025, 11, 1), two_periods)
+
+    assert fresh_start.joined == {year}
+    assert fresh_start.own_year == year
+    assert year in fresh_start.flow_periods
+    assert fresh_start.facts[(revenue, *year)].value == 400 * _M
+    assert fresh_start.facts[(capex, *year)].value == 30 * _M
+    assert whole_too.joined == frozenset()
+    assert quarterly.joined == frozenset()
+
+    loaded = load(poc_filings([fresh_start]), packaged_plain_mapping())
+    (closed,) = loaded.closed
+    assert (closed.first_day, closed.last_day) == year
+    amount = loaded.in_year(Figure.REVENUE, closed)
+    assert amount is not None
+    assert amount.value == 400 * _M
+
+
 def test_working_capital_added_is_read_from_the_reports_own_sum_before_the_rows(
     poc_year: PocYear, poc_filings: PocFilings
 ) -> None:

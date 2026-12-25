@@ -2108,6 +2108,45 @@ def test_a_remainder_named_only_other_is_doubted_wherever_no_page_holds_the_year
     assert found[0].detail.startswith(f"takes {other}, which the cash-flow statement names only")
 
 
+def test_lending_a_note_states_beside_one_line_of_working_capital_is_asked_about(
+    poc_report: PocReport, problems: Check
+) -> None:
+    """General Motors: "Wholesale receivables funded by GM Financial" in the note of its one line.
+
+    The author's choice of 2026-12-25 (ADR 0128): lending inside one line
+    of working capital is taken out. The line's own tag says nothing of its
+    sign inside the line, so the agent reads the note. Alpha's one line
+    ties up 40, and its note states lending to dealers of 25 for the year.
+    "Right as loaded" settles it, and a figure of several lines holds no
+    such part.
+    """
+    one_line = "us-gaap:IncreaseDecreaseInOperatingCapital"
+    lending = "alph:IncreaseDecreaseInWholesaleReceivablesFundedByFinance"
+    flows = {tag: amounts[3] for tag, amounts in _FLOWS.items() if tag != _WORKING_CAPITAL}
+    balance = {(None, _DAY): {name: amounts[3] for name, amounts in _BALANCE.items()}}
+
+    def report(lines: Mapping[str, int]) -> Report:
+        return poc_report(
+            "10-K",
+            date(2026, 2, 1),
+            {_YEAR: {**flows, **lines}, **balance},
+            notes={_YEAR: {lending: 25}},
+        )
+
+    found = problems([report({one_line: 40})])
+
+    assert _kinds(found) == [(Figure.WORKING_CAPITAL_ADDED, ProblemKind.OFF_STATEMENT, _DAY)]
+    assert found[0].detail == (
+        f"rests on {one_line}, one line for every change in working capital, while the report "
+        f"states {lending} for the same period outside its cash-flow statement: lending, which "
+        "is never working capital and which the one line may hold"
+    )
+    as_loaded = AgentRow(Figure.WORKING_CAPITAL_ADDED, RowKind.AS_LOADED)
+    assert problems([report({one_line: 40})], [as_loaded]) == ()
+    several = problems([report({_INVENTORY: 30, _PAYABLES: 10})])
+    assert [each for each in several if each.kind is ProblemKind.OFF_STATEMENT] == []
+
+
 # --- debt beside liabilities held for sale (ADR 0110) -------------------------------------------
 
 _HELD: str = "us-gaap:LiabilitiesOfDisposalGroupIncludingDiscontinuedOperationCurrent"

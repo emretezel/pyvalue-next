@@ -220,6 +220,8 @@ def _working_capital_refusals(filings: CompanyFilings, rows: Sequence[AgentRow])
 
     - A line that is never working capital: a pension or benefit plan's,
       income taxes, lending, restricted cash (``working_capital.LEFT_OUT``).
+      Not refused: lending named beside the one line that holds it, which
+      the row takes out of that line (ADR 0128).
     - A line named with one it is a part of: the amount would count twice.
 
     A line's sign is not held against the statement's own sum. That was
@@ -242,7 +244,7 @@ def _working_capital_refusals(filings: CompanyFilings, rows: Sequence[AgentRow])
             if term.breakdown is not None:
                 continue
             key = tag_key(term.tag)
-            if is_left_out(term.tag):
+            if is_left_out(term.tag) and not row.takes_out(term):
                 reasons.append(
                     f"the row of working_capital_added names {term.tag}, which is never working "
                     "capital: a pension or benefit plan's line, income taxes, lending, "

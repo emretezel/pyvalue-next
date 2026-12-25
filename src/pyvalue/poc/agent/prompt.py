@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "36"
+PROMPT_VERSION: str = "38"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071)
@@ -506,6 +506,16 @@ heading says nothing, and is no ground for as_loaded. A page that sets no line i
 nothing either: where \
 the year's own page is so, go by the other page the problem names, and do not answer \
 as_loaded for it. \
+Where the words say the figure "rests on" one line "for every change in working capital", \
+the statement prints that line alone and a note gives its parts: search the report's pages \
+for the line's name to find the note. Where the note lists the lending named as a part of \
+the line, give for each fiscal year raised one read_all row, with since and until both that \
+year's last day, that names the one line as it is read now and the lending line beside it, \
+the lending with the sign that takes it out of the line: check the year's amount against \
+the note, the line less the lending and less its income taxes, which code takes out itself. \
+Name nothing else in the row, and give no row for other days: the quarterly reports do not \
+give the note, and are read as they are. Where the note does not give the lending as a part \
+of the line, answer as_loaded. \
 Give a read_all row that names the lines of the section, each with the opposite of the sign \
 the statement's own sum adds it with, for the years named: one row for each stretch of \
 years in which the statement prints the same lines. Where the page prints a named \

@@ -199,6 +199,24 @@ def is_change_line(tag: str) -> bool:
     return tag.rpartition(":")[2].lower().startswith(_CHANGE)
 
 
+# The words among them that name lending, and what funds it.
+_LENDING: tuple[str, ...] = (
+    "LoansHeldForSale",
+    "FinanceReceivables",
+    "FinancingReceivable",
+    "CustomerFinanc",
+    "LeasingReceivables",
+    "WholesaleReceivable",
+    "WarehouseLine",
+)
+
+
+def is_lending(tag: str) -> bool:
+    """Say whether a tag names lending, which is never working capital (ADR 0085, ADR 0128)."""
+    name = tag.lower()
+    return any(word.lower() in name for word in _LENDING)
+
+
 def is_left_out(tag: str) -> bool:
     """Say whether the figure's meaning leaves a tag out (ADR 0085)."""
     name = tag.lower()

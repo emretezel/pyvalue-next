@@ -62,7 +62,7 @@ from pathlib import Path
 from pyvalue.csv_file import read_csv, write_csv
 from pyvalue.poc.errors import PocError
 from pyvalue.poc.mapping import Reading, Term
-from pyvalue.poc.working_capital import is_left_out
+from pyvalue.poc.working_capital import is_left_out, is_lending, is_one_line
 from pyvalue.statements.figures import STATEMENT_FIGURES, Figure
 
 # The file of the rows code kept, under the trial's folder.
@@ -198,8 +198,22 @@ class AgentRow:
         """
         if self.figure is not Figure.WORKING_CAPITAL_ADDED:
             return self.terms
-        kept = tuple(term for term in self.terms if not is_left_out(term.tag))
+        kept = tuple(
+            term for term in self.terms if not is_left_out(term.tag) or self.takes_out(term)
+        )
         return kept or self.terms
+
+    def takes_out(self, term: Term) -> bool:
+        """Say whether a term of the row takes lending out of one line that holds it (ADR 0128).
+
+        General Motors prints one line for every change in its working
+        capital, and its note gives the wholesale receivables it lends its
+        dealers as a part. A row that names such a line and the lending
+        beside it reads the line less the lending: there the lending's term
+        is kept, where everywhere else a line the meaning leaves out is
+        passed over.
+        """
+        return is_lending(term.tag) and any(is_one_line(each.tag) for each in self.terms)
 
     @property
     def takes_a_tag_away(self) -> bool:

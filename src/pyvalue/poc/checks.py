@@ -117,7 +117,10 @@ from pyvalue.poc.screen import TEN_YEARS, Need, needs, read_trailing, years_read
 from pyvalue.poc.section import PrintedSection, printed_section
 from pyvalue.poc.working_capital import (
     OPERATING_TOTALS,
+    is_change_line,
     is_left_out,
+    is_lending,
+    is_one_line,
     is_own_total,
     names_own_total,
     own_sum_reading,
@@ -1361,6 +1364,65 @@ def _named_only_other(
     ]
 
 
+def _inside_one_line(
+    report: Report, amount: Amount, facts: Sequence[Fact], taken_out: Set[str], year: Year
+) -> list[Problem]:
+    """What the meaning leaves out, where the figure is one line that may hold it (ADR 0128).
+
+    General Motors prints one line for all its changes in operating assets
+    and liabilities and gives the parts in a note. One is "Wholesale
+    receivables funded by GM Financial", lending to its dealers: 1,241
+    million tied up in 2024 with it and -5,100 without. The author's
+    choice is to take it out, as lending is left out where a statement
+    prints it. A company's own tag says nothing of its sign inside the
+    line, so code cannot, as it does with income taxes (ADR 0126): the
+    agent reads the note's lines in the one line's place.
+
+    Told where the figure rests on one line that stands for every change,
+    and the report states for the same period a change in lending that its
+    cash-flow statement does not print and that the figure has not taken
+    out of the line already. Other kinds the meaning leaves out
+    are not asked about: a tag that begins as a change does and names
+    income taxes stands in notes that have nothing to do with the line, an
+    oil company's measure of its reserves among them.
+    """
+    assert year.last_day is not None
+    names = statement_labels(report, StatementKind.CASH_FLOW)
+    if len(facts) != 1:
+        return []
+    line = facts[0].tag
+    if not (is_one_line(line) or names_own_total(names.get(line, ""))):
+        return []
+    lines = report.view.lines.get(StatementKind.CASH_FLOW, frozenset())
+    inside = {
+        fact.tag: fact.value
+        for (_, first_day, last_day), fact in report.facts.items()
+        if (first_day, last_day) == (year.first_day, year.last_day)
+        and fact.value
+        and fact.tag not in lines
+        and fact.tag not in taken_out
+        and is_change_line(fact.tag)
+        and is_lending(fact.tag)
+    }
+    if not lines or not inside:
+        return []
+    if sum(abs(value) for value in inside.values()) * 20 < abs(amount.value):
+        return []
+    return [
+        Problem(
+            Figure.WORKING_CAPITAL_ADDED,
+            ProblemKind.OFF_STATEMENT,
+            year.first_day,
+            year.last_day,
+            amount.value,
+            f"rests on {line}, one line for every change in working capital, while the report "
+            f"states {', '.join(sorted(inside))} for the same period outside its cash-flow "
+            "statement: lending, which is never working capital and which the one line may hold",
+            True,
+        )
+    ]
+
+
 def _nearest_layout(filings: CompanyFilings, rank: int) -> tuple[Report, PrintedSection] | None:
     """The nearest yearly report whose page shows its section, with that section.
 
@@ -1489,8 +1551,11 @@ def _by_the_section(
         # A line the meaning leaves out is among the facts only where the
         # load took it out of one line that holds it (ADR 0126): it is not
         # a line the figure takes.
-        facts = [fact for fact in facts if not is_left_out(fact.tag)]
+        taken_out = {fact.tag for fact in facts if is_left_out(fact.tag)}
+        facts = [fact for fact in facts if fact.tag not in taken_out]
         read = {fact.tag for fact in facts}
+        if not says(rows, figure, year.last_day, RowKind.AS_LOADED):
+            found.extend(_inside_one_line(report, amount, facts, taken_out, year))
         printed = printed_section(report)
         if printed is not None and printed.by_words and not printed.knows(read):
             # A page without tags that does not know every line the figure

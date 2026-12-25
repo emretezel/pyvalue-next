@@ -953,9 +953,11 @@ def test_the_system_prompt_says_what_the_wrong_figures_of_the_samples_needed() -
     income taxes are never working capital (ADR 0123). Version 34 tells of a
     remainder named only "other" in a statement without a section (ADR 0125),
     and 35 that a page which sets no line in says nothing (ADR 0126); 36
-    adds that the tagged outline is no ground for "right as loaded".
+    adds that the tagged outline is no ground for "right as loaded", and 37
+    tells of lending inside one line of working capital (ADR 0128), and 38
+    of the row that takes it out of the line.
     """
-    assert PROMPT_VERSION == "36"
+    assert PROMPT_VERSION == "38"
     flat = SYSTEM.replace("\n", " ")
     # The three things that raise a small cost, and the answers they add.
     assert "a line of costs by their nature, of the company's staff or of operation" in flat

@@ -8,6 +8,7 @@ from pyvalue.poc.working_capital import (
     OPERATING_TOTALS,
     is_change_line,
     is_left_out,
+    is_lending,
     is_one_line,
     is_own_total,
     names_income_taxes,
@@ -86,6 +87,9 @@ def test_what_the_meaning_leaves_out_stays_out() -> None:
     assert not names_income_taxes("Accrued expenses and income taxes payable")
     assert not names_income_taxes("Increase (decrease) in income and other taxes payable")
     assert not names_income_taxes("Taxes accrued")
+    # Lending is told apart from the other kinds left out (ADR 0128).
+    assert is_lending("gm:Increasedecreaseinpurchasesofwholesalereceivablesnet")
+    assert not is_lending("us-gaap:IncreaseDecreaseInDeferredIncomeTaxes")
     # Ford's lending to its dealers and Darden's life insurance (ADR 0126).
     assert is_left_out("f:NetIncreaseDecreaseInWholesaleReceivables")
     assert is_left_out("dri:IncreaseDecreaseInTrustOwnedLifeInsuranceValue")

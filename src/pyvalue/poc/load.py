@@ -63,6 +63,7 @@ from pyvalue.poc.page_amounts import FACTORS, PageAmount, PrintedNumber
 from pyvalue.poc.section import printed_name
 from pyvalue.poc.working_capital import (
     TAXES_INSIDE_ONE_LINE,
+    is_lending,
     is_one_line,
     names_income_taxes,
     own_sum_reading,
@@ -511,7 +512,9 @@ def _without_taxes_inside(
     if found is None or not lines:
         return found
     amount, facts, _ = found
-    if len(facts) != 1 or not is_one_line(facts[0].tag):
+    # Lending a row takes out of the line stands beside it (ADR 0128).
+    whole = [fact for fact in facts if not is_lending(fact.tag)]
+    if len(whole) != 1 or not is_one_line(whole[0].tag):
         return found
     inside = [
         (weight, fact)
@@ -581,7 +584,7 @@ def load(
 
     years, _ = fiscal_years(
         [
-            YearlyPeriods(rank, report.view.own_year, report.view.flow_periods)
+            YearlyPeriods(rank, report.own_year, report.flow_periods)
             for rank, report in enumerate(filings.reports)
             if report.printed.report.yearly
         ],
@@ -589,7 +592,7 @@ def load(
             end
             for report in filings.reports
             if not report.printed.report.yearly
-            for _, end in report.view.flow_periods
+            for _, end in report.flow_periods
         ],
     )
     whole_years = {(year.first_day, year.last_day) for year in years if year.last_day is not None}
@@ -629,7 +632,7 @@ def load(
             continue
         # A quarter's column tagged as a fiscal year is not read (ADR 0096).
         repeated = _quarters_tagged_as_years(report, whole_years)
-        flows = sorted(period for period in view.flow_periods if period not in repeated)
+        flows = sorted(period for period in report.flow_periods if period not in repeated)
         days = sorted({*view.balance_days, *report.days_beside})
         for figure in figures:
             periods: list[tuple[date | None, date]] = (
