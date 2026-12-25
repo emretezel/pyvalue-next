@@ -219,6 +219,7 @@ Of the statements only the download of the first source is built (see above). Th
 | Lending inside one line of working capital | The check asks where a report states a change in lending beside a figure of one line; the agent's row names the line and the lending, which the row then takes out (`AgentRow.takes_out`) | ADR 0128 |
 | A year printed as two periods | `pyvalue.poc.filings` joins a yearly report's two periods that follow each other and make a year, and holds the sums as the report's own year (`Report.joined`, `own_year`, `flow_periods`) | ADR 0127 |
 | A shell's first stub year | Where a company's first yearly report covers less than a year and a newer one prints the year whole, the whole year is the fiscal year (`load._own_years`) | ADR 0130 |
+| Twelve months on another basis than the year | Where the newest closed fiscal year is read by a row that takes a part out of one line, the figure has no trailing twelve months (`Loaded.by_year_only`) and the screen reads the year in their place | ADR 0131 |
 | What is read again after a run | Each figure a run of the agent moves that no check holds against the page is read by a blind reader before the run counts | ADR 0124 |
 | A balance read from a note past the balance sheet's lines | In the trial's check, `off_statement` is raised also for a balance whose report shows none of its tags on the balance sheet, where that balance sheet prints other lines the mapping names for the figure that do not add up to it within 5% | ADR 0113 |
 
