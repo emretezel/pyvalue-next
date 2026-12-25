@@ -1865,6 +1865,8 @@ Rocket Lab's three were of another kind: no revenue, cost of revenue or capital 
 | Atlassian's debt and short-term investments at the end of fiscal 2021 | 2 | Its first yearly report on US forms shows the balance sheets of 2023 and 2022 |
 | Medline's cash at the end of 2023, Yum! Brands' interest income of 2016 | 2 | Not printed apart |
 
+**The author's answer on the balances no report prints.** Asked on 2026-12-25 whether the listing prospectuses of the young companies should be downloaded, so that the agent can read a balance of the day before their first balance sheet, the author chose "Leave them". The ten doubts of the first, third and fourth lines above stay recorded as what no report the trial reads prints. They change no gate today but Atlassian's one.
+
 | The 336 gates that cannot be worked out | Gates |
 |---|---|
 | Too few closed fiscal years at 40 young companies | 294 |
