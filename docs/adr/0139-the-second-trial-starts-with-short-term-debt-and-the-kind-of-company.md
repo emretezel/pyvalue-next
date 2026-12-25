@@ -131,7 +131,7 @@ Each phase gets its own plan when the author asks for it. This table is kept up 
 
 | # | Phase | Ends with | Status |
 |---|---|---|---|
-| 1 | Short-term debt and the kind of company on the 16 | The figures against the blind readings, the kinds, the doubts, the cost, and what differs between two runs | Planned on 2026-12-25. Step 1 of 6 done |
+| 1 | Short-term debt and the kind of company on the 16 | The figures against the blind readings, the kinds, the doubts, the cost, and what differs between two runs | Planned on 2026-12-25. Steps 1 and 2 of 6 done |
 | 2 | A figure of the income or the cash-flow statement, where a quarter is worked out from the year to date | To be planned | Not planned |
 | 3 | Tagged reports shown as pages only, the page reading measured against the hidden tags | To be planned | Not planned |
 | 4 | Every figure of a company, and the gates | To be planned | Not planned |
@@ -142,7 +142,7 @@ Each phase gets its own plan when the author asks for it. This table is kept up 
 | # | Step | Status |
 |---|---|---|
 | 1 | This record, and the status of ADR 0138 and of the architecture document | Done |
-| 2 | A seam in the first trial's tools, so that the tools that only look need no case of the first trial. No change of behaviour | Not started |
+| 2 | A seam in the first trial's tools, so that the tools that only look need no case of the first trial. No change of behaviour | Done: `looking_tools` in `pyvalue.poc.agent.tools` |
 | 3 | A reader of the SEC's industry code from the saved header page | Not started |
 | 4 | The package `pyvalue.poc2` and its two commands, tested on a scripted model with no request | Not started |
 | 5 | The blind readings of the sample, finished before the first run | Not started |

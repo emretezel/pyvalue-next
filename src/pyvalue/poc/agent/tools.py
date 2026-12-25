@@ -15,6 +15,10 @@ Seven tools, and nothing else: the model has no file, no shell and no web.
 The form of an answer, a row and a page amount, and its strict reading are
 in ``answer_form``.
 
+Five of the seven only look at the reports and know no case
+(``looking_tools``): the second trial offers them in conversations of its
+own (ADR 0139).
+
 Author: Emre Tezel
 """
 
@@ -45,6 +49,7 @@ from pyvalue.poc.agent.views import (
 )
 from pyvalue.poc.cases import Case
 from pyvalue.poc.filings import CompanyFilings, Report
+from pyvalue.poc.load import Loaded
 from pyvalue.poc.mapping import PlainMapping
 from pyvalue.poc.output import Checked
 from pyvalue.poc.overrides import AgentRow
@@ -306,14 +311,23 @@ def trial_text(trial: Trial) -> str:
     return "\n".join(out)
 
 
-def reading_tools(desk: Desk, pages: Pages | None = None) -> dict[str, Tool]:
-    """Return the seven tools that look and try, for one case.
+def looking_tools(
+    filings: CompanyFilings, loaded: Loaded, pages: Pages | None = None
+) -> dict[str, Tool]:
+    """Return the five tools that only look at a company's reports.
+
+    They show a statement, find tagged lines, show a total's parts, and
+    search and read the saved pages. None of them knows a case, a problem or
+    a mapping: what they need is the reports and the company's fiscal years.
+    So a conversation that is not about a case of the first trial can offer
+    them too (ADR 0139).
 
     Args:
-        desk: The case.
+        filings: The company and its reports.
+        loaded: The company's figures, read for its fiscal years alone.
         pages: The company's saved pages, where the caller shares them with
-            the answer tool; a page is read when it is first asked for, and
-            kept for the case.
+            another tool; a page is read when it is first asked for, and
+            kept.
     """
     pages = Pages() if pages is None else pages
 
@@ -326,10 +340,10 @@ def reading_tools(desk: Desk, pages: Pages | None = None) -> dict[str, Tool]:
 
     def report_of(arguments: Mapping[str, object]) -> Report:
         filing = text_of(arguments, "filing")
-        report = find_report(desk.filings, filing)
+        report = find_report(filings, filing)
         if report is None:
             raise ToolError(
-                f"{desk.filings.company.name} has no report with the filing number '{filing}'. "
+                f"{filings.company.name} has no report with the filing number '{filing}'. "
                 "Take one from the list in the case."
             )
         return report
@@ -344,7 +358,53 @@ def reading_tools(desk: Desk, pages: Pages | None = None) -> dict[str, Tool]:
         return ToolOutput(statement(report, kind))
 
     def search_lines(arguments: Mapping[str, object]) -> ToolOutput:
-        return ToolOutput(lines(desk.filings, text_of(arguments, "words")))
+        return ToolOutput(lines(filings, text_of(arguments, "words")))
+
+    def show_sum(arguments: Mapping[str, object]) -> ToolOutput:
+        return ToolOutput(sum_history(filings, loaded, text_of(arguments, "total")))
+
+    def search_pages(arguments: Mapping[str, object]) -> ToolOutput:
+        page = arguments.get("page", "")
+        if not isinstance(page, str):
+            raise ToolError("'page' has to be a page's name, or left out.")
+        words = text_of(arguments, "words")
+        filing = arguments.get("filing", "")
+        if isinstance(filing, str) and not filing.strip():
+            # Every yearly report at once (ADR 0087).
+            return shown(lambda: found_everywhere(pages, filings.reports, words))
+        report = report_of(arguments)
+        return shown(lambda: found(pages, report, words, page.strip()))
+
+    def read_page(arguments: Mapping[str, object]) -> ToolOutput:
+        report = report_of(arguments)
+        name = text_of(arguments, "page")
+        line = whole_of(arguments, "line")
+        return shown(lambda: part(pages, report, name, line))
+
+    return {
+        SHOW_STATEMENT: show_statement,
+        SEARCH_LINES: search_lines,
+        SHOW_SUM: show_sum,
+        SEARCH_PAGES: search_pages,
+        READ_PAGE: read_page,
+    }
+
+
+def reading_tools(desk: Desk, pages: Pages | None = None) -> dict[str, Tool]:
+    """Return the seven tools that look and try, for one case.
+
+    Five of them only look at the reports (``looking_tools``). The other two
+    know the case: the history of a figure as the trial loaded it, and the
+    trying of an answer.
+
+    Args:
+        desk: The case.
+        pages: The company's saved pages, where the caller shares them with
+            the answer tool; a page is read when it is first asked for, and
+            kept for the case.
+    """
+    pages = Pages() if pages is None else pages
+    looking = looking_tools(desk.filings, desk.before.loaded, pages)
 
     def show_history(arguments: Mapping[str, object]) -> ToolOutput:
         name = text_of(arguments, "name")
@@ -358,41 +418,19 @@ def reading_tools(desk: Desk, pages: Pages | None = None) -> dict[str, Tool]:
                 "us-gaap:Revenues."
             ) from None
 
-    def show_sum(arguments: Mapping[str, object]) -> ToolOutput:
-        return ToolOutput(
-            sum_history(desk.filings, desk.before.loaded, text_of(arguments, "total"))
-        )
-
-    def search_pages(arguments: Mapping[str, object]) -> ToolOutput:
-        page = arguments.get("page", "")
-        if not isinstance(page, str):
-            raise ToolError("'page' has to be a page's name, or left out.")
-        words = text_of(arguments, "words")
-        filing = arguments.get("filing", "")
-        if isinstance(filing, str) and not filing.strip():
-            # Every yearly report at once (ADR 0087).
-            return shown(lambda: found_everywhere(pages, desk.filings.reports, words))
-        report = report_of(arguments)
-        return shown(lambda: found(pages, report, words, page.strip()))
-
-    def read_page(arguments: Mapping[str, object]) -> ToolOutput:
-        report = report_of(arguments)
-        name = text_of(arguments, "page")
-        line = whole_of(arguments, "line")
-        return shown(lambda: part(pages, report, name, line))
-
     def try_them(arguments: Mapping[str, object]) -> ToolOutput:
         return ToolOutput(
             trial_text(try_answer(desk, parse_rows(arguments), parse_amounts(arguments), pages))
         )
 
+    # In the order the model is told of them (``SPECS``).
     return {
-        SHOW_STATEMENT: show_statement,
-        SEARCH_LINES: search_lines,
+        SHOW_STATEMENT: looking[SHOW_STATEMENT],
+        SEARCH_LINES: looking[SEARCH_LINES],
         SHOW_HISTORY: show_history,
-        SHOW_SUM: show_sum,
-        SEARCH_PAGES: search_pages,
-        READ_PAGE: read_page,
+        SHOW_SUM: looking[SHOW_SUM],
+        SEARCH_PAGES: looking[SEARCH_PAGES],
+        READ_PAGE: looking[READ_PAGE],
         TRY_ROWS: try_them,
     }
 

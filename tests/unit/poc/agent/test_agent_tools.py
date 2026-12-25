@@ -29,6 +29,7 @@ from pyvalue.poc.agent.tools import (
     SUBMIT,
     TRY_ROWS,
     Desk,
+    looking_tools,
     reading_tools,
 )
 from pyvalue.poc.agent.views import millions, sum_history
@@ -271,6 +272,24 @@ def test_a_statement_is_shown_with_the_companys_labels_tags_and_amounts(desk: De
     assert lines[1] == "label | tag | 12m to 2025-12-31"
     assert f"Purchases of equipment and software | {_OWN_CAPEX} | 24" in lines
     assert not shown.done
+
+
+def test_the_tools_that_only_look_need_the_reports_and_no_case(desk: Desk) -> None:
+    """A conversation that is about no case of the trial offers them too (ADR 0139).
+
+    They are handed the reports and the fiscal years, and show what the
+    case's own tools show: those are the same five.
+    """
+    looking = looking_tools(desk.filings, desk.before.loaded)
+    arguments = {"filing": _FILING_2025, "statement": "cash_flow"}
+
+    assert list(looking) == [SHOW_STATEMENT, SEARCH_LINES, SHOW_SUM, SEARCH_PAGES, READ_PAGE]
+    assert looking[SHOW_STATEMENT](arguments) == reading_tools(desk)[SHOW_STATEMENT](arguments)
+    assert looking[SEARCH_LINES]({"words": "purchases equipment"}) == reading_tools(desk)[
+        SEARCH_LINES
+    ]({"words": "purchases equipment"})
+    # The order the model is told of the case's seven did not move.
+    assert list(reading_tools(desk)) == [spec.name for spec in SPECS if spec.name != SUBMIT]
 
 
 def test_a_report_or_a_statement_that_is_not_there_is_told_back(desk: Desk) -> None:
