@@ -1,0 +1,384 @@
+"""What the agent is shown, as text (ADR 0139).
+
+Each view answers one question the agent has, across all of a company's
+reports at once, so that it need not open them one at a time:
+
+- ``census_text``: which lines are there at all?
+- ``over_time_text``: what is this line on every wanted day?
+- ``search_text``: is this figure in any report, tagged or only printed?
+- ``judgement_text``: what do my lines give, and what does code doubt?
+- ``profile_text``: what kind of business is this?
+
+Amounts are written in millions, as the first trial's views write them.
+
+Author: Emre Tezel
+"""
+
+from collections.abc import Mapping, Sequence
+from datetime import date
+
+from pyvalue.poc.agent.views import millions
+from pyvalue.poc.filings import CompanyFilings, Report, label_of
+from pyvalue.poc.mapping import tag_key
+from pyvalue.poc.pages import PageError, Pages
+from pyvalue.poc2.doubts import Judgement
+from pyvalue.poc2.lines import Line, alternatives, found, matches
+from pyvalue.poc2.reading import DayRead, DayState
+from pyvalue.sources import SourceError
+from pyvalue.sources.pages import PageLine
+from pyvalue.sources.sec import StatementKind, filer_industry
+
+# The most tagged lines a search shows, and the most printed lines: of one
+# report, and in all. Forty-four reports in one answer, short enough to read.
+MOST_LINES_FOUND: int = 30
+MOST_HITS_A_REPORT: int = 3
+MOST_HITS: int = 90
+
+# The most balances stated only by a part that a search shows.
+MOST_PARTS_FOUND: int = 15
+
+# How much of one printed line a search shows.
+HIT_CHARACTERS: int = 220
+
+# The most lines ``over_time_text`` shows for some words.
+MOST_LINES_OVER_TIME: int = 30
+
+# The most parts of a company a profile lists, the largest first.
+MOST_PARTS: int = 12
+
+# How far back the profile's second balance sheet lies, in days: five years.
+_FIVE_YEARS: int = 5 * 365
+
+# The axes a report states its parts by: its segments, and the split of a
+# maker from its lending arm that the consolidation columns give.
+_PART_AXES: tuple[str, ...] = ("Segment", "ConsolidationItems")
+
+
+def _stands(line: Line) -> str:
+    """Say where a line stands, in words."""
+    if line.under_current:
+        return "current liabilities"
+    return "balance sheet" if line.on_sheet else "note only"
+
+
+def census_text(lines: Sequence[Line], days: Sequence[date]) -> str:
+    """List every line the company states a balance for, with where and when.
+
+    Args:
+        lines: The lines (``lines.census``).
+        days: The wanted days.
+    """
+    wanted = set(days)
+    out = [
+        f"{len(lines)} lines state a balance for the company as a whole, over all its reports. "
+        "Amounts in millions.",
+        "printed name | tag | stands | first day | last day | wanted days stated | newest amount",
+    ]
+    for line in lines:
+        stated = sorted(line.by_day)
+        out.append(
+            f"{line.label} | {line.tag} | {_stands(line)} | {stated[0].isoformat()} | "
+            f"{stated[-1].isoformat()} | {len(wanted & set(stated))} of {len(wanted)} | "
+            f"{millions(line.by_day[stated[-1]].value)}"
+        )
+    return "\n".join(out)
+
+
+def over_time_text(lines: Sequence[Line], days: Sequence[date], head: str) -> str:
+    """Show some lines on every wanted day, one row a line and one column a day.
+
+    Args:
+        lines: The lines to show.
+        days: The wanted days, the oldest first.
+        head: What the lines are, said in the first row.
+    """
+    if not lines:
+        return f"{head}\nNo such line."
+    out = [
+        f"{head} Amounts in millions; a dash where no report states the line for the day.",
+        "printed name | tag | stands | " + " | ".join(day.isoformat() for day in days),
+    ]
+    for line in lines:
+        cells = (line.by_day.get(day) for day in days)
+        amounts = " | ".join(millions(None if cell is None else cell.value) for cell in cells)
+        out.append(f"{line.label} | {line.tag} | {_stands(line)} | {amounts}")
+    return "\n".join(out)
+
+
+def days_text(days: Sequence[DayRead]) -> str:
+    """Show short-term debt on every wanted day, with the lines that gave it."""
+    words: Mapping[DayState, str] = {
+        DayState.NONE: "0 (the company has none)",
+        DayState.NOT_STATED: "- (no report states it)",
+        DayState.EMPTY: "- (NO AMOUNT, AND NOTHING SAID)",
+    }
+    out = ["day | short-term debt, in millions | read from | report"]
+    for each in days:
+        if each.state is not DayState.READ:
+            out.append(f"{each.day.isoformat()} | {words[each.state]} | |")
+            continue
+        parts = " + ".join(
+            part.written
+            if part.value is None
+            else f"{part.written} {millions(part.value)} ({part.where.value})"
+            for part in each.parts
+        )
+        out.append(f"{each.day.isoformat()} | {millions(each.value)} | {parts} | {each.filing}")
+    return "\n".join(out)
+
+
+def judgement_text(judgement: Judgement, reasons: Mapping[str, str]) -> str:
+    """Write what an answer gives and what code makes of it, for the model.
+
+    Args:
+        judgement: The answer, read and looked at.
+        reasons: The agent's reasons so far, by the doubt's key.
+    """
+    out = [
+        "Code would keep this answer." if judgement.kept else "Code would not keep this answer.",
+        days_text(judgement.days),
+    ]
+    if judgement.refusals:
+        out.append("Refused, and no reason mends these:")
+        out.extend(f"- {reason}" for reason in judgement.refusals)
+    if judgement.doubts:
+        out.append("Doubts, each to be answered in 'reasons' under its key, or mended:")
+        for doubt in judgement.doubts:
+            answered = " (reason given)" if reasons.get(doubt.key, "").strip() else ""
+            out.append(f"- {doubt.key}{answered}: {doubt.words}")
+    return "\n".join(out)
+
+
+def _hit_text(line: PageLine) -> str:
+    """Write one printed line as a search shows it: cut where it is long."""
+    text = line.text if len(line.text) <= HIT_CHARACTERS else line.text[:HIT_CHARACTERS] + "..."
+    return f"line {line.number}: {text}"
+
+
+def _is_row_of_figures(line: PageLine) -> bool:
+    """Say whether a printed line is a row of a table with a number in it."""
+    return line.table is not None and any(character.isdigit() for character in line.text)
+
+
+def _page_hits(
+    pages: Pages, report: Report, wanted: Sequence[Sequence[str]]
+) -> list[tuple[str, PageLine]] | None:
+    """Find the printed lines of one report that match; None where no page of it is saved."""
+    names = [each.name for each in pages.of_the_report(report)]
+    if not names:
+        return None
+    hits: list[tuple[str, PageLine]] = []
+    for name in names:
+        try:
+            lines = pages.lines(report, name)
+        except PageError:
+            # A PDF whose text cannot be read: the report is saved as a web
+            # page too, which is read.
+            continue
+        for line in lines:
+            tags = " ".join(amount.tag for amount in line.tagged)
+            if matches(f"{line.text} {tags}".lower(), wanted):
+                hits.append((name, line))
+    # A row of a statement before the paragraphs that talk about it.
+    return sorted(hits, key=lambda hit: not _is_row_of_figures(hit[1]))[:MOST_HITS_A_REPORT]
+
+
+def _by_part(filings: CompanyFilings, wanted: Sequence[Sequence[str]]) -> list[str]:
+    """Find the balances a report states only for a part of the company, each part once.
+
+    A company may state its commercial paper only as a part of its
+    short-term borrowings, by the kind of debt. Such a line is in no list of
+    the company's lines, and a row may still read it, by naming the part.
+    """
+    newest: dict[tuple[str, str], tuple[str, str, date, int]] = {}
+    # The oldest report first, so that the newest has the last word.
+    for report in filings.reports:
+        for (key, part, first_day, day), fact in report.parts.items():
+            if first_day is not None or fact.breakdown is None:
+                continue
+            label = label_of(report, fact.tag)
+            if matches(f"{label} {fact.tag} {fact.breakdown}".lower(), wanted):
+                newest[(key, part)] = (label, f"{fact.tag}[{fact.breakdown}]", day, fact.value)
+    if not newest:
+        return []
+    out = [
+        f"Balances stated only for a part of the company: {len(newest)}. A line names such a "
+        "one by its tag and, as 'part', what stands in the square brackets.",
+        "printed name | tag[part] | newest day | amount",
+    ]
+    for label, written, day, value in sorted(newest.values())[:MOST_PARTS_FOUND]:
+        out.append(f"{label} | {written} | {day.isoformat()} | {millions(value)}")
+    return out
+
+
+def search_text(
+    filings: CompanyFilings, pages: Pages, lines: Sequence[Line], days: Sequence[date], words: str
+) -> str:
+    """Search every report of the company, in its tagged lines and in its printed pages.
+
+    Args:
+        filings: The company and its reports.
+        pages: The company's saved pages.
+        lines: Every line the company states a balance for.
+        days: The wanted days.
+        words: What to look for: words that all have to be in a line, with
+            alternatives separated by `|`.
+
+    Returns:
+        The tagged lines found, each once with the days it is stated on;
+        then, report by report from the newest, the printed lines found with
+        their page and line number, the reports with nothing, and those with
+        no page saved.
+    """
+    wanted = alternatives(words)
+    if not wanted:
+        return "Give the words to look for, such as: commercial paper | current portion debt."
+    tagged = found(lines, words)
+    out = [f"Tagged lines found in all reports: {len(tagged)}."]
+    if tagged:
+        out.append(census_text(tagged[:MOST_LINES_FOUND], days).partition("\n")[2])
+        if len(tagged) > MOST_LINES_FOUND:
+            out.append(f"and {len(tagged) - MOST_LINES_FOUND} more: use fewer alternatives.")
+    out.extend(_by_part(filings, wanted))
+    out.append("Printed lines found, report by report, the newest first:")
+    shown = 0
+    nothing: list[str] = []
+    unsaved: list[str] = []
+    for report in reversed(filings.reports):
+        saved = report.printed.report
+        try:
+            hits = _page_hits(pages, report, wanted)
+        except SourceError:
+            hits = None
+        if hits is None:
+            unsaved.append(saved.filing)
+        elif not hits:
+            nothing.append(saved.filing)
+        elif shown < MOST_HITS:
+            tags = "pages only" if report.pages_only else "tagged"
+            out.append(
+                f"{saved.filing} ({saved.form}, filed {saved.filed_on.isoformat()}, {tags}):"
+            )
+            out.extend(f"  {name}, {_hit_text(line)}" for name, line in hits)
+            shown += len(hits)
+    if nothing:
+        out.append(f"Nothing printed with these words in: {', '.join(nothing)}.")
+    if unsaved:
+        out.append(f"No page is saved for: {', '.join(unsaved)}.")
+    return "\n".join(out)
+
+
+def _yearly(filings: CompanyFilings) -> list[Report]:
+    """Return the company's yearly reports that carry tagged statements, the oldest first."""
+    return [each for each in filings.reports if each.printed.report.yearly and not each.pages_only]
+
+
+def _balance_sheet(report: Report) -> list[str]:
+    """Write one report's balance sheet on its newest day, each line with its share of assets."""
+    saved = report.printed.report
+    days = sorted(report.view.balance_days)
+    if not days:
+        return [f"The report {saved.filing} shows no balance sheet."]
+    day = days[-1]
+    rows: list[tuple[str, int | None]] = []
+    for each in saved.statements:
+        if each.kind is not StatementKind.BALANCE_SHEET:
+            continue
+        for line in report.printed.outlines.get(each.section.role, ()):
+            label = label_of(report, line.tag, line.label)
+            fact = report.view.by_tag.get((line.tag, None, day, report.view.currency or ""))
+            if fact is not None:
+                rows.append((label, fact.value))
+            elif (tag_key(line.tag), None, day) in report.only_by_part:
+                # A line the sheet prints and the data states by parts only,
+                # as Deere's financing receivables: left out, it would look
+                # as if the company had none.
+                rows.append((label, None))
+    # Both sides of a balance sheet add up to its largest amount: the total
+    # assets, whatever the vocabulary calls them.
+    total = max((value for _, value in rows if value is not None), default=0)
+    out = [
+        f"Balance sheet of {saved.form} {saved.filing} on {day.isoformat()}, in millions of "
+        f"{report.view.currency}; each line with its share of total assets:",
+        "printed name | amount | share",
+    ]
+    for label, value in rows:
+        if value is None:
+            out.append(f"{label} | stated only by a breakdown |")
+            continue
+        share = f"{round(100 * value / total)}%" if total else "-"
+        out.append(f"{label} | {millions(value)} | {share}")
+    return out
+
+
+def _parts(report: Report) -> list[str]:
+    """Write the parts a yearly report states the company by, with revenue and assets."""
+    year = report.own_year
+    day = report.view.period_end
+    revenue: dict[str, int] = {}
+    assets: dict[str, int] = {}
+    for fact in report.printed.report.instance.facts:
+        if fact.breakdown is None or "|" in fact.breakdown or fact.unit != report.view.currency:
+            continue
+        axis, _, member = fact.breakdown.partition("=")
+        if not any(word in axis for word in _PART_AXES):
+            continue
+        name = fact.tag.rpartition(":")[2]
+        if fact.start is None and fact.end == day and name == "Assets":
+            assets[member] = fact.value
+        elif year == (fact.start, fact.end) and "Revenue" in name:
+            # The widest line of revenue a part has is its revenue.
+            revenue[member] = max(revenue.get(member, 0), fact.value)
+    members = sorted({*revenue, *assets}, key=lambda each: (-revenue.get(each, 0), each))
+    if not members:
+        return ["The newest yearly report tags no parts of the company."]
+    out = [
+        "The parts the company reports by, in the same report: revenue of the year and assets "
+        "on its last day, in millions.",
+        "part | revenue | assets",
+    ]
+    for member in members[:MOST_PARTS]:
+        out.append(f"{member} | {millions(revenue.get(member))} | {millions(assets.get(member))}")
+    return out
+
+
+def _industry(filings: CompanyFilings) -> str:
+    """Write the industry the SEC assigns the company, from its newest filing that states one."""
+    for report in reversed(filings.reports):
+        if report.path is None:
+            continue
+        try:
+            industry = filer_industry(report.path)
+        except SourceError:
+            continue
+        if industry is not None:
+            return (
+                f"Industry, as the SEC assigns it: {industry.code} {industry.words}".rstrip() + "."
+            )
+    return "Industry: the saved filings state none."
+
+
+def profile_text(filings: CompanyFilings) -> str:
+    """Show what says what kind of business a company is.
+
+    The industry the SEC assigns it, its newest yearly balance sheet and the
+    one five years before with each line's share of total assets, and the
+    parts it reports by. Shares, not judgements: the agent says what they
+    mean.
+    """
+    out = [_industry(filings)]
+    yearly = _yearly(filings)
+    if not yearly:
+        return "\n".join([*out, "No yearly report with tagged statements is saved."])
+    newest = yearly[-1]
+    out.extend(_balance_sheet(newest))
+    earlier = [
+        each
+        for each in yearly[:-1]
+        if (newest.view.period_end - each.view.period_end).days >= _FIVE_YEARS - 31
+    ]
+    if earlier:
+        out.append("Five years before:")
+        out.extend(_balance_sheet(earlier[-1]))
+    out.extend(_parts(newest))
+    return "\n".join(out)

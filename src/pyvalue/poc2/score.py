@@ -1,0 +1,316 @@
+"""A run held against the blind readings (ADR 0139).
+
+The blind readings are made before the first run, from the printed pages,
+by readers who see no tag and no amount of a run. This module holds a run's
+figures against them and says, reading by reading, whether the two agree.
+
+- **Short-term debt**: a reading is an amount on a day, or that the company
+  has none, or that no report states it. Two amounts agree within 5%, the
+  author's tolerance of 2026-12-20.
+- **The kind of company**: a reading is the kind and whether the company is
+  left out. Whether it is left out is what counts: two readers may call a
+  company ordinary or a small lending arm, and both keep it.
+
+A difference is not a fault of the run: it is a row for Claude Code to read
+against the page, and to say which side is right.
+
+Author: Emre Tezel
+"""
+
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from enum import StrEnum
+from pathlib import Path
+
+from pyvalue.csv_file import read_csv, write_csv
+from pyvalue.poc2.errors import Poc2Error
+from pyvalue.poc2.output import DEBT_FILE, DEBT_HEADER, KINDS_FILE, KINDS_HEADER
+from pyvalue.poc2.reading import FIGURE, DayState
+
+# The blind readings, as the first trial's are laid out (`docs/readings/`).
+READINGS_HEADER: tuple[str, ...] = (
+    "company",
+    "number",
+    "figure",
+    "period",
+    "first_day",
+    "last_day",
+    "expected",
+    "amount",
+    "label",
+    "filing",
+    "read_on",
+    "note",
+)
+KIND_READINGS_HEADER: tuple[str, ...] = (
+    "company",
+    "number",
+    "kind",
+    "left_out",
+    "reason",
+    "read_on",
+)
+
+# What a reading of short-term debt expects.
+AMOUNT: str = "amount"
+NONE: str = "none"
+NOT_STATED: str = "not_stated"
+
+# How far two amounts may be apart and agree (the author, 2026-12-20).
+TOLERANCE: Decimal = Decimal("0.05")
+
+SCORE_FILE: str = "score.csv"
+KIND_SCORE_FILE: str = "score_kinds.csv"
+
+_SCORE_HEADER: tuple[str, ...] = (
+    "company",
+    "number",
+    "day",
+    "expected",
+    "read",
+    "run_state",
+    "run",
+    "verdict",
+    "label",
+    "filing",
+)
+_KIND_SCORE_HEADER: tuple[str, ...] = (
+    "company",
+    "number",
+    "read_kind",
+    "read_left_out",
+    "run_kind",
+    "run_left_out",
+    "verdict",
+)
+
+
+class Agreement(StrEnum):
+    """What holding a run against one reading gave."""
+
+    AGREES = "agrees"
+    DIFFERS = "differs"
+    # The run has nothing for the reading: the company or the day is not in it.
+    NOT_IN_RUN = "not_in_run"
+
+
+@dataclass(frozen=True, slots=True)
+class ScoredDay:
+    """One reading of short-term debt, and the run beside it.
+
+    Attributes:
+        company: The company's name.
+        number: Its SEC number.
+        day: The day.
+        expected: What the reading expects: an amount, none, or not stated.
+        read: The amount read from the page; None where it expects none.
+        run_state: What the day came to in the run; empty where it is not
+            in the run.
+        run: The run's amount; None where it has none.
+        verdict: Whether the two agree.
+        label: The words the page prints, as the reader wrote them.
+        filing: The report the reader read.
+    """
+
+    company: str
+    number: str
+    day: str
+    expected: str
+    read: int | None
+    run_state: str
+    run: int | None
+    verdict: Agreement
+    label: str
+    filing: str
+
+
+@dataclass(frozen=True, slots=True)
+class ScoredKind:
+    """One reading of the kind of a company, and the run beside it.
+
+    Attributes:
+        company: The company's name.
+        number: Its SEC number.
+        read_kind: The kind the reader gave.
+        read_left_out: Whether the reader leaves the company out.
+        run_kind: The run's kind; empty where the company is not in it.
+        run_left_out: Whether the run leaves it out; None where it is not
+            in the run or gave no answer.
+        verdict: Whether the two agree on leaving the company out.
+    """
+
+    company: str
+    number: str
+    read_kind: str
+    read_left_out: bool
+    run_kind: str
+    run_left_out: bool | None
+    verdict: Agreement
+
+
+def _whole(text: str, where: str) -> int | None:
+    """Read an amount in whole units; None for an empty cell."""
+    if not text.strip():
+        return None
+    try:
+        return int(Decimal(text.strip()))
+    except InvalidOperation:
+        raise Poc2Error(f"{where}: '{text}' is not an amount") from None
+
+
+def _yes(text: str, where: str) -> bool:
+    """Read a yes or a no."""
+    if text.strip() not in ("yes", "no"):
+        raise Poc2Error(f"{where}: '{text}' is neither yes nor no")
+    return text.strip() == "yes"
+
+
+def agrees(expected: str, read: int | None, state: str, run: int | None) -> bool:
+    """Say whether a run's day agrees with a reading of it.
+
+    Args:
+        expected: What the reading expects: an amount, none or not stated.
+        read: The amount read; None where none is expected.
+        state: What the day came to in the run.
+        run: The run's amount; None where it has none.
+    """
+    if expected == NOT_STATED:
+        return state == DayState.NOT_STATED.value
+    if run is None:
+        return False
+    if expected == NONE or not read:
+        return run == 0
+    return abs(run - read) <= TOLERANCE * abs(read)
+
+
+def score_debt(readings: Path, run_dir: Path) -> tuple[ScoredDay, ...]:
+    """Hold a run's short-term debt against the blind readings.
+
+    Args:
+        readings: The file of the readings.
+        run_dir: The run's folder.
+
+    Returns:
+        One row a reading of short-term debt, in the order of the file.
+
+    Raises:
+        Poc2Error: If a file cannot be read, or a reading is not one.
+    """
+    in_run: dict[tuple[str, str], tuple[str, int | None]] = {}
+    for where, row in read_csv(run_dir / DEBT_FILE, DEBT_HEADER, Poc2Error, "the run's figures"):
+        in_run[(row[1], row[2])] = (row[3], _whole(row[4], where))
+    scored: list[ScoredDay] = []
+    for where, row in read_csv(readings, READINGS_HEADER, Poc2Error, "the blind readings"):
+        company, number, figure, _, _, day, expected, amount, label, filing, _, _ = row
+        if figure != FIGURE.value:
+            continue
+        if expected not in (AMOUNT, NONE, NOT_STATED):
+            raise Poc2Error(f"{where}: '{expected}' is not amount, none or not_stated")
+        read = _whole(amount, where)
+        if (expected == AMOUNT) != (read is not None):
+            raise Poc2Error(f"{where}: a reading gives an amount exactly where it expects one")
+        found = in_run.get((number, day))
+        if found is None:
+            verdict = Agreement.NOT_IN_RUN
+            state, run = "", None
+        else:
+            state, run = found
+            same = agrees(expected, read, state, run)
+            verdict = Agreement.AGREES if same else Agreement.DIFFERS
+        scored.append(
+            ScoredDay(company, number, day, expected, read, state, run, verdict, label, filing)
+        )
+    return tuple(scored)
+
+
+def score_kinds(readings: Path, run_dir: Path) -> tuple[ScoredKind, ...]:
+    """Hold a run's kinds of company against the blind readings.
+
+    Args:
+        readings: The file of the readings.
+        run_dir: The run's folder.
+
+    Returns:
+        One row a reading, in the order of the file.
+
+    Raises:
+        Poc2Error: If a file cannot be read, or a reading is not one.
+    """
+    in_run: dict[str, tuple[str, bool | None]] = {}
+    for where, row in read_csv(run_dir / KINDS_FILE, KINDS_HEADER, Poc2Error, "the run's kinds"):
+        in_run[row[1]] = (row[3], _yes(row[4], where) if row[4] else None)
+    scored: list[ScoredKind] = []
+    rows = read_csv(readings, KIND_READINGS_HEADER, Poc2Error, "the blind readings of the kinds")
+    for where, row in rows:
+        company, number, kind, left_out, _, _ = row
+        read_out = _yes(left_out, where)
+        run_kind, run_out = in_run.get(number, ("", None))
+        if number not in in_run:
+            verdict = Agreement.NOT_IN_RUN
+        else:
+            verdict = Agreement.AGREES if run_out == read_out else Agreement.DIFFERS
+        scored.append(ScoredKind(company, number, kind, read_out, run_kind, run_out, verdict))
+    return tuple(scored)
+
+
+def _amount(value: int | None) -> str:
+    """Write an amount, or nothing where there is none."""
+    return "" if value is None else str(value)
+
+
+def _yes_no(value: bool | None) -> str:
+    """Write a yes or a no, or nothing where it is not known."""
+    return "" if value is None else "yes" if value else "no"
+
+
+def write_score(
+    run_dir: Path, days: tuple[ScoredDay, ...], kinds: tuple[ScoredKind, ...]
+) -> tuple[Path, Path]:
+    """Write the two files of a score into the run's folder.
+
+    Returns:
+        The file of short-term debt, and the file of the kinds.
+
+    Raises:
+        Poc2Error: If a file cannot be written.
+    """
+    debt_file = run_dir / SCORE_FILE
+    kind_file = run_dir / KIND_SCORE_FILE
+    write_csv(
+        debt_file,
+        _SCORE_HEADER,
+        [
+            [
+                each.company,
+                each.number,
+                each.day,
+                each.expected,
+                _amount(each.read),
+                each.run_state,
+                _amount(each.run),
+                each.verdict.value,
+                each.label,
+                each.filing,
+            ]
+            for each in days
+        ],
+        Poc2Error,
+    )
+    write_csv(
+        kind_file,
+        _KIND_SCORE_HEADER,
+        [
+            [
+                each.company,
+                each.number,
+                each.read_kind,
+                _yes_no(each.read_left_out),
+                each.run_kind,
+                _yes_no(each.run_left_out),
+                each.verdict.value,
+            ]
+            for each in kinds
+        ],
+        Poc2Error,
+    )
+    return debt_file, kind_file

@@ -174,12 +174,15 @@ _THE_MODULE_THAT_ASKS_A_MODEL: Path = _SOURCE / "poc" / "agent" / "model.py"
 # does, and the command line calls it (ADR 0055). The proof of concept reads
 # saved reports through the sources and takes the statements' figure names,
 # period arithmetic and pure checks; of the database it uses the name of how
-# a row was found, and opens none (ADR 0068).
+# a row was found, and opens none (ADR 0068). The second trial calls into the
+# first, whose load, loop, ledger and page readers it uses as they are, and
+# reads saved reports through the sources; it opens no database (ADR 0139).
 _ARROWS: dict[str, frozenset[str]] = {
-    "cli": frozenset({"db", "poc", "sources", "statements", "universe"}),
+    "cli": frozenset({"db", "poc", "poc2", "sources", "statements", "universe"}),
     "universe": frozenset({"db", "sources"}),
     "statements": frozenset({"db", "sources"}),
     "poc": frozenset({"db", "sources", "statements"}),
+    "poc2": frozenset({"poc", "sources", "statements"}),
     "sources": frozenset({"db"}),
     "db": frozenset(),
 }

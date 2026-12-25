@@ -1,0 +1,253 @@
+"""Short-term debt as the agent's lines give it, on every day that is wanted (ADR 0139).
+
+The agent names lines and types no amount (ADR 0070). This module is the
+other half: which days a figure is wanted on, and what the lines named give
+on each.
+
+- **The days wanted** are the balance-sheet days of the ten newest fiscal
+  years: each year's last day, the day the oldest year opens on, and every
+  quarter end between them.
+- **The reading is the first trial's** (``pyvalue.poc.load``), handed no
+  mapping at all, so that nothing but the agent's rows reads the figure. The
+  newest report that states a day is the one read, and a number quoted from
+  a page stands where no tag gives the day.
+- **A day without an amount is one of three things**, and they are never
+  mixed up: the company has no such debt (zero), no report states the figure
+  for the day (no amount, and counted), or the answer is not finished.
+
+Author: Emre Tezel
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date, timedelta
+from enum import StrEnum
+
+from pyvalue.poc.filings import CompanyFilings
+from pyvalue.poc.load import Loaded, Source, load
+from pyvalue.poc.mapping import PlainMapping
+from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.page_amounts import PageAmount
+from pyvalue.poc2.errors import Poc2Error
+from pyvalue.sources.sec import StatementKind
+from pyvalue.statements.figures import Figure
+
+# The one figure of the first phase (ADR 0139, decision 1).
+FIGURE: Figure = Figure.SHORT_TERM_DEBT
+
+# No plain mapping: every amount is read by a row of the agent (ADR 0138).
+NO_MAPPING: PlainMapping = {}
+
+# How many fiscal years a gate of the screen reads at the most.
+YEARS: int = 10
+
+# Two balance-sheet days closer than this are one day written twice: no
+# company closes its books twice within a week.
+_DAYS_APART: int = 7
+
+# The kinds of row an answer may hold. The first trial's two other kinds
+# speak of a plain load, which the second trial does not have.
+_KINDS: frozenset[RowKind] = frozenset({RowKind.READ_AS, RowKind.READ_ALL, RowKind.NOT_PRINTED})
+
+
+class DayState(StrEnum):
+    """What a wanted day came to."""
+
+    # The lines named give an amount.
+    READ = "read"
+    # The agent says the company has no such debt on the day: zero.
+    NONE = "none"
+    # The agent says no report states the figure for the day: no amount.
+    NOT_STATED = "not_stated"
+    # Nothing is read and nothing is said: the answer is not finished.
+    EMPTY = "empty"
+
+
+class Where(StrEnum):
+    """Where a line that gave a part of an amount stands in its report."""
+
+    BALANCE_SHEET = "balance sheet"
+    NOTE = "note"
+    PAGE = "page"
+
+
+@dataclass(frozen=True, slots=True)
+class NotStated:
+    """A day the agent says no report states the figure for.
+
+    Attributes:
+        day: The day.
+        reason: Why, in the agent's words: what it looked at.
+    """
+
+    day: date
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class Answer:
+    """What the agent says short-term debt is read from.
+
+    Attributes:
+        rows: The lines, as rows of the first trial's kind: tags added up
+            (``read_as``), tags that are only together the figure
+            (``read_all``), or that the company has none (``not_printed``).
+            Of two rows that hold for a day, the later one is read.
+        amounts: Numbers quoted from a report's page by page and line, for a
+            day no tag gives.
+        not_stated: The days no report states the figure for.
+    """
+
+    rows: tuple[AgentRow, ...] = ()
+    amounts: tuple[PageAmount, ...] = ()
+    not_stated: tuple[NotStated, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Refuse a row or a number that is about another figure, or of a kind not used here."""
+        for row in self.rows:
+            if row.figure is not FIGURE or row.kind not in _KINDS:
+                raise Poc2Error(
+                    f"a row of {row.figure.value} of the kind {row.kind.value} is no answer for "
+                    f"{FIGURE.value}"
+                )
+        for amount in self.amounts:
+            if amount.figure is not FIGURE:
+                raise Poc2Error(
+                    f"a page amount of {amount.figure.value} is no answer for {FIGURE.value}"
+                )
+
+    def row_for(self, day: date) -> AgentRow | None:
+        """Return the row that says how the figure is read on a day: of two, the later one."""
+        chosen: AgentRow | None = None
+        for row in self.rows:
+            if row.covers(day):
+                chosen = row
+        return chosen
+
+
+@dataclass(frozen=True, slots=True)
+class Part:
+    """One line that gave a part of a day's amount.
+
+    Attributes:
+        written: The line: a tag, a tag with its part of the company in
+            square brackets, or the page and line of a quoted number.
+        value: Its amount; None for a quoted number, whose amount is the
+            day's as a whole.
+        where: Where it stands in the report.
+    """
+
+    written: str
+    value: int | None
+    where: Where
+
+
+@dataclass(frozen=True, slots=True)
+class DayRead:
+    """Short-term debt on one wanted day.
+
+    Attributes:
+        day: The day.
+        state: What the day came to.
+        value: The amount: what the lines give, zero where the company has
+            none, None where nothing is read.
+        parts: The lines that gave it.
+        filing: The report it was read from; empty where nothing is read.
+    """
+
+    day: date
+    state: DayState
+    value: int | None
+    parts: tuple[Part, ...] = ()
+    filing: str = ""
+
+
+def years_of(filings: CompanyFilings) -> Loaded:
+    """Read a company's fiscal years, and no figure: the load with nothing to read."""
+    return load(filings, NO_MAPPING)
+
+
+def wanted_days(filings: CompanyFilings, loaded: Loaded) -> tuple[date, ...]:
+    """List the days short-term debt is wanted on, the oldest first.
+
+    Every day a balance sheet of the company shows, and the last day of
+    every closed fiscal year, from the day the oldest of the ten newest
+    fiscal years opens on. A year-end that only a report in pages states is
+    wanted too: its balance is quoted from the page (ADR 0120). The opening
+    day itself is wanted only where a balance sheet shows it.
+
+    Args:
+        filings: The company and its reports.
+        loaded: The company's fiscal years (``years_of``).
+    """
+    on_a_sheet = {day for report in filings.reports for day in report.view.balance_days}
+    closed = loaded.closed[-YEARS:]
+    if not closed:
+        return tuple(sorted(on_a_sheet))
+    opens_on = closed[0].first_day - timedelta(days=1)
+    year_ends = {year.last_day for year in closed if year.last_day is not None}
+    return _one_day_each(filings, [day for day in on_a_sheet | year_ends if day >= opens_on])
+
+
+def _one_day_each(filings: CompanyFilings, days: Sequence[date]) -> tuple[date, ...]:
+    """Keep one day where two reports write the same balance sheet under days a few apart.
+
+    Deere's report for 2016 dates its year-end 31 October, and the next
+    year's report, which counts in weeks, dates the same balance sheet 30
+    October. They are one day of the company's books, and the newer report's
+    date is the one its later reports go on with.
+    """
+    newest: dict[date, date] = {}
+    for report in filings.reports:
+        for day in report.view.balance_days:
+            newest[day] = max(newest.get(day, date.min), report.printed.report.filed_on)
+    kept: list[date] = []
+    for day in sorted(days):
+        if kept and (day - kept[-1]).days < _DAYS_APART:
+            # A year-end no balance sheet shows gives way to one a sheet shows.
+            if newest.get(day, date.min) >= newest.get(kept[-1], date.min):
+                kept[-1] = day
+            continue
+        kept.append(day)
+    return tuple(kept)
+
+
+def _part(filings: CompanyFilings, source: Source) -> Part:
+    """Say which line one source of an amount is, and where it stands."""
+    if source.fact is None:
+        return Part(source.written, None, Where.PAGE)
+    shown = filings.reports[source.report].view.lines.get(StatementKind.BALANCE_SHEET, frozenset())
+    where = Where.BALANCE_SHEET if source.fact.tag in shown else Where.NOTE
+    return Part(source.written, source.fact.value, where)
+
+
+def read_days(filings: CompanyFilings, days: Sequence[date], answer: Answer) -> tuple[DayRead, ...]:
+    """Read short-term debt on every wanted day by the agent's answer.
+
+    Args:
+        filings: The company and its reports.
+        days: The wanted days (``wanted_days``).
+        answer: The agent's answer.
+
+    Returns:
+        One reading a day, in the order of the days.
+    """
+    loaded = load(filings, NO_MAPPING, answer.rows, answer.amounts)
+    not_stated = {each.day for each in answer.not_stated}
+    read: list[DayRead] = []
+    for day in days:
+        row = answer.row_for(day)
+        if row is not None and row.kind is RowKind.NOT_PRINTED:
+            # The company has no such debt: zero, and not a missing amount.
+            read.append(DayRead(day, DayState.NONE, 0))
+            continue
+        amount = loaded.on_day(FIGURE, day)
+        if amount is None:
+            state = DayState.NOT_STATED if day in not_stated else DayState.EMPTY
+            read.append(DayRead(day, state, None))
+            continue
+        sources = [loaded.sources[place] for each in amount.rows for place in each.facts]
+        filing = filings.reports[sources[0].report].printed.report.filing if sources else ""
+        parts = tuple(_part(filings, source) for source in sources)
+        read.append(DayRead(day, DayState.READ, amount.value, parts, filing))
+    return tuple(read)

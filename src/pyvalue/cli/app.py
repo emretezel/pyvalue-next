@@ -43,6 +43,24 @@ from pyvalue.poc.agent import (
     Verdict,
     fix_companies,
 )
+from pyvalue.poc2 import AGENTS_SIDE_BY_SIDE as POC2_AGENTS
+from pyvalue.poc2 import DEFAULT_LIMIT as POC2_LIMIT
+from pyvalue.poc2 import (
+    DEFAULT_POC2_DIR,
+    DRAWN,
+    KNOWN,
+    PICKED,
+    RUNS_FOLDER,
+    SAMPLE,
+    Agreement,
+    named,
+    run_companies,
+    score_debt,
+    score_kinds,
+    write_run,
+    write_score,
+)
+from pyvalue.poc2 import LEDGER_FILE as POC2_LEDGER_FILE
 from pyvalue.sources import (
     DEFAULT_REPORTS_DIR,
     DEFAULT_SOURCES_DIR,
@@ -409,6 +427,217 @@ def _poc_fix(arguments: argparse.Namespace) -> int:
     return 1 if outcome.failed or outcome.stopped_for_money else 0
 
 
+# Where the blind readings of the second trial's sample are kept (ADR 0139).
+POC2_READINGS: Path = Path("docs/readings/poc2-short-term-debt-80.csv")
+POC2_KIND_READINGS: Path = Path("docs/readings/poc2-kinds-16.csv")
+
+
+def _poc2_run(arguments: argparse.Namespace) -> int:
+    """Hold the second trial's two conversations for some companies, and write the run's files."""
+    if arguments.company:
+        companies: Sequence[Company] = named(arguments.company)
+    else:
+        companies = {"picked": PICKED, "drawn": DRAWN}.get(arguments.which, SAMPLE)
+    ledger = Ledger(DEFAULT_POC2_DIR / POC2_LEDGER_FILE, arguments.limit_usd)
+    model = ClaudeModel(arguments.model, arguments.effort, arguments.max_tokens)
+    run: str = arguments.run_name or model.run_name
+    bar = ProgressBar(sys.stderr, label="Companies")
+    try:
+        outcome = run_companies(
+            DEFAULT_SOURCES_DIR,
+            DEFAULT_POC2_DIR,
+            model,
+            ledger,
+            run=run,
+            companies=companies,
+            settings=model.settings,
+            agents=arguments.agents,
+            progress=bar.update,
+        )
+    finally:
+        bar.finish()
+    files = write_run(outcome.run_dir, outcome.companies)
+
+    worked = outcome.companies
+    print(f"Run: {run}, on {arguments.model} at effort {arguments.effort}")
+    print(f"Companies worked: {len(worked):,}, failed: {len(outcome.failed):,}")
+    for verdict in Verdict:
+        kinds = sum(1 for each in worked if each.kind.verdict is verdict)
+        debts = sum(1 for each in worked if each.debt.verdict is verdict)
+        print(f"Answers {verdict.value}: {kinds:,} on the kind, {debts:,} on short-term debt")
+    left_out = [
+        each.company.name for each in worked if each.kind.answer and each.kind.answer.left_out
+    ]
+    print(
+        f"Companies left out: {len(left_out):,}" + (f" ({', '.join(left_out)})" if left_out else "")
+    )
+    print(f"Spent in this run: USD {outcome.spent:.2f}")
+    print(f"Spent in all, of the limit of USD {ledger.limit:.2f}: USD {ledger.spent:.2f}")
+    print(f"The kinds: {files.kinds}")
+    print(f"The lines: {files.lines}")
+    print(f"Short-term debt on every wanted day: {files.debt}")
+    print(f"The doubts and the reasons: {files.doubts}")
+    print(f"Every conversation: {files.outcomes}")
+    print(f"Time: {outcome.seconds:,.0f} seconds")
+    for each in outcome.failed:
+        print(f"pyvalue: error: {each.company.name} was not worked: {each.reason}", file=sys.stderr)
+    if outcome.stopped_for_money:
+        print(
+            "pyvalue: error: the run stopped because the money limit was reached. Run it again "
+            "with a higher --limit-usd to go on: what was answered is not asked again",
+            file=sys.stderr,
+        )
+    return 1 if outcome.failed or outcome.stopped_for_money else 0
+
+
+def _poc2_score(arguments: argparse.Namespace) -> int:
+    """Hold a run of the second trial against the blind readings."""
+    run_dir = DEFAULT_POC2_DIR / RUNS_FOLDER / arguments.run_name
+    days = score_debt(arguments.readings, run_dir)
+    kinds = score_kinds(arguments.kinds, run_dir)
+    debt_file, kind_file = write_score(run_dir, days, kinds)
+
+    print(f"Run: {arguments.run_name}")
+    print(f"Readings of short-term debt: {len(days):,}")
+    for verdict in Agreement:
+        print(f"  {verdict.value}: {sum(1 for each in days if each.verdict is verdict):,}")
+    print(f"Readings of the kind of company: {len(kinds):,}")
+    for verdict in Agreement:
+        print(f"  {verdict.value}: {sum(1 for each in kinds if each.verdict is verdict):,}")
+    print(f"Every reading of short-term debt: {debt_file}")
+    print(f"Every reading of the kind: {kind_file}")
+    return 0
+
+
+def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Add the commands of the second trial (ADR 0139)."""
+    poc2 = groups.add_parser(
+        "poc2", help="the second proof of concept: the agent names the lines of a figure"
+    )
+    commands = poc2.add_subparsers(dest="command", required=True, metavar="ACTION")
+    names = ", ".join(company.name for company in KNOWN)
+    run = commands.add_parser(
+        "run",
+        help="ask a model what kind a company is and which lines its short-term debt is read from",
+        description=(
+            "Read the saved reports of some companies and hold two conversations with a model "
+            "of the Claude API for each: one decides what kind of company it is and whether it "
+            "is left out, the other names the lines its short-term debt is read from. The model "
+            "types no amount: code reads the amounts on every balance-sheet day of ten fiscal "
+            "years, raises its doubts, and keeps an answer only where nothing refuses it and "
+            f"every doubt has a reason. Everything is written under {DEFAULT_POC2_DIR}/"
+            f"{RUNS_FOLDER}/<run>; every request is written to "
+            f"{DEFAULT_POC2_DIR / POC2_LEDGER_FILE}, and no request is made once that file "
+            "reaches the limit. Running it again with the same run name asks nothing twice: a "
+            "saved answer is judged again by code. Nothing is downloaded and no database is "
+            "opened. It needs credentials for the Claude API: a sign-in made with "
+            "`ant auth login`, or ANTHROPIC_API_KEY."
+        ),
+    )
+    run.add_argument(
+        "--model",
+        choices=sorted(PRICES),
+        default=DEFAULT_MODEL,
+        help=f"the model to ask (default: {DEFAULT_MODEL})",
+    )
+    run.add_argument(
+        "--effort",
+        choices=EFFORTS,
+        default=DEFAULT_EFFORT,
+        help=f"how much the model spends on a reply (default: {DEFAULT_EFFORT})",
+    )
+    run.add_argument(
+        "--max-tokens",
+        type=_count_of("tokens"),
+        default=DEFAULT_MAX_TOKENS,
+        metavar="N",
+        help=f"the most tokens a reply may be, thinking included (default: {DEFAULT_MAX_TOKENS})",
+    )
+    run.add_argument(
+        "--run",
+        # Not `run`: that name holds the function every command is run by.
+        dest="run_name",
+        default=None,
+        metavar="NAME",
+        help="the run's name, and its folder (default: the model with its effort)",
+    )
+    run.add_argument(
+        "--limit-usd",
+        type=_dollars,
+        default=POC2_LIMIT,
+        metavar="AMOUNT",
+        help=f"the most the ledger may reach, over all runs (default: {POC2_LIMIT})",
+    )
+    run.add_argument(
+        "--agents",
+        type=_count_of("agents"),
+        default=POC2_AGENTS,
+        metavar="N",
+        help=f"how many companies are worked at the same time (default: {POC2_AGENTS})",
+    )
+    # Which companies a run works. One of the four has to be said: a run
+    # spends money, and which companies it touches is never a default.
+    which = run.add_mutually_exclusive_group(required=True)
+    which.add_argument(
+        "--company",
+        action="append",
+        choices=[company.name for company in KNOWN],
+        metavar="NAME",
+        help=f"work one company; may be given more than once (one of: {names})",
+    )
+    which.add_argument(
+        "--sample",
+        dest="which",
+        action="store_const",
+        const="sample",
+        help=f"work the whole sample of {len(SAMPLE)} companies",
+    )
+    which.add_argument(
+        "--picked",
+        dest="which",
+        action="store_const",
+        const="picked",
+        help=f"work the {len(PICKED)} companies of the sample that were picked, which are tuned on",
+    )
+    which.add_argument(
+        "--drawn",
+        dest="which",
+        action="store_const",
+        const="drawn",
+        help=f"work the {len(DRAWN)} companies of the sample that were drawn at random",
+    )
+    run.set_defaults(run=_poc2_run)
+
+    score = commands.add_parser(
+        "score",
+        help="hold a run of the second trial against the blind readings",
+        description=(
+            "Hold a run's short-term debt and its kinds of company against the blind readings: "
+            "figures read from the printed pages before the first run. Two amounts agree "
+            "within 5%. Each reading is marked as agreeing, differing, or not in the run, and "
+            "the marks are written into the run's folder. No model is asked."
+        ),
+    )
+    score.add_argument(
+        "--run", dest="run_name", required=True, metavar="NAME", help="the run to hold against them"
+    )
+    score.add_argument(
+        "--readings",
+        type=Path,
+        default=POC2_READINGS,
+        metavar="PATH",
+        help=f"the blind readings of short-term debt (default: {POC2_READINGS})",
+    )
+    score.add_argument(
+        "--kinds",
+        type=Path,
+        default=POC2_KIND_READINGS,
+        metavar="PATH",
+        help=f"the blind readings of the kind of company (default: {POC2_KIND_READINGS})",
+    )
+    score.set_defaults(run=_poc2_score)
+
+
 def _dollars(text: str) -> Decimal:
     """Read a limit in US dollars, which must be above zero."""
     try:
@@ -680,6 +909,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_database_option(poc_fix)
     poc_fix.set_defaults(run=_poc_fix)
+    _add_poc2_commands(groups)
     return parser
 
 

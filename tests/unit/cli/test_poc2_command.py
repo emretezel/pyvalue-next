@@ -1,0 +1,258 @@
+"""Tests for ``pyvalue poc2 run`` and ``pyvalue poc2 score``: thin commands that print counts once.
+
+Author: Emre Tezel
+"""
+
+from decimal import Decimal
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from pyvalue.cli import main
+from pyvalue.poc.agent import Ledger, Verdict
+from pyvalue.poc.companies import Company
+from pyvalue.poc2 import (
+    DEFAULT_POC2_DIR,
+    DRAWN,
+    PICKED,
+    SAMPLE,
+    Agreement,
+    CompanyWorked,
+    RunFiles,
+    RunOutcome,
+)
+from pyvalue.poc2.kinds import Kind, KindAnswer
+from pyvalue.poc2.run import Failed
+from pyvalue.poc2.score import ScoredDay, ScoredKind
+from pyvalue.poc2.work import DebtOutcome, KindOutcome, Spent
+
+_DEERE: Company = Company("Deere", "0000315189")
+
+
+def _worked(*, left_out: bool = True, stopped_for_money: bool = False) -> CompanyWorked:
+    """Deere, left out for its lending arm, with its short-term debt kept."""
+    spent = Spent(turns=3, cost=Decimal("0.0412"), stopped_for_money=stopped_for_money)
+    kind = KindOutcome(
+        Verdict.KEPT, KindAnswer(Kind.LENDING_ARM, left_out, "its arm"), spent=Spent(turns=2)
+    )
+    debt = DebtOutcome(Verdict.NOT_SETTLED if stopped_for_money else Verdict.KEPT, spent=spent)
+    return CompanyWorked(_DEERE, (), kind, debt)
+
+
+def _stub(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    companies: tuple[CompanyWorked, ...] = (),
+    failed: tuple[Failed, ...] = (),
+) -> dict[str, object]:
+    """Put an outcome in place of the run, and nothing in place of the model."""
+    seen: dict[str, object] = {}
+
+    def model(name: str, effort: str, max_tokens: int) -> object:
+        seen.update(model=name, effort=effort, max_tokens=max_tokens)
+        return SimpleNamespace(settings="the model's settings", run_name=f"{name}-{effort}")
+
+    def run(*places: object, **arguments: object) -> RunOutcome:
+        seen.update(arguments, places=places)
+        name = arguments["run"]
+        assert isinstance(name, str)
+        return RunOutcome(DEFAULT_POC2_DIR / "runs" / name, companies, failed, 61.2)
+
+    def write(run_dir: Path, worked: object) -> RunFiles:
+        seen.update(written=worked)
+        return RunFiles(
+            run_dir / "kinds.csv",
+            run_dir / "lines.csv",
+            run_dir / "page_amounts.csv",
+            run_dir / "short_term_debt.csv",
+            run_dir / "doubts.csv",
+            run_dir / "outcomes.csv",
+        )
+
+    monkeypatch.setattr("pyvalue.cli.app.ClaudeModel", model)
+    monkeypatch.setattr("pyvalue.cli.app.run_companies", run)
+    monkeypatch.setattr("pyvalue.cli.app.write_run", write)
+    return seen
+
+
+def test_the_run_command_works_the_sample_on_the_agreed_setting_and_prints_its_counts_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Claude Haiku 5.5 at high effort (ADR 0138), a ledger of its own with USD 55."""
+    monkeypatch.chdir(tmp_path)
+    seen = _stub(monkeypatch, companies=(_worked(),))
+
+    status = main(["poc2", "run", "--sample"])
+
+    lines = capsys.readouterr().out.splitlines()
+    run_dir = DEFAULT_POC2_DIR / "runs" / "claude-haiku-5-5-high"
+    assert status == 0
+    assert (seen["model"], seen["effort"], seen["max_tokens"], seen["run"]) == (
+        "claude-haiku-5-5",
+        "high",
+        64_000,
+        "claude-haiku-5-5-high",
+    )
+    assert seen["companies"] == SAMPLE
+    assert seen["settings"] == "the model's settings"
+    assert seen["agents"] == 4
+    places = seen["places"]
+    assert isinstance(places, tuple) and isinstance(places[3], Ledger)
+    assert places[:2] == (Path("data") / "sources", DEFAULT_POC2_DIR)
+    assert (places[3].path, places[3].limit) == (DEFAULT_POC2_DIR / "ledger.csv", Decimal(55))
+    assert lines == [
+        "Run: claude-haiku-5-5-high, on claude-haiku-5-5 at effort high",
+        "Companies worked: 1, failed: 0",
+        "Answers kept: 1 on the kind, 1 on short-term debt",
+        "Answers refused: 0 on the kind, 0 on short-term debt",
+        "Answers cannot_tell: 0 on the kind, 0 on short-term debt",
+        "Answers not_settled: 0 on the kind, 0 on short-term debt",
+        "Companies left out: 1 (Deere)",
+        "Spent in this run: USD 0.04",
+        "Spent in all, of the limit of USD 55.00: USD 0.00",
+        f"The kinds: {run_dir / 'kinds.csv'}",
+        f"The lines: {run_dir / 'lines.csv'}",
+        f"Short-term debt on every wanted day: {run_dir / 'short_term_debt.csv'}",
+        f"The doubts and the reasons: {run_dir / 'doubts.csv'}",
+        f"Every conversation: {run_dir / 'outcomes.csv'}",
+        "Time: 61 seconds",
+    ]
+
+
+def test_the_run_command_takes_which_companies_a_model_a_name_and_a_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The picked, the drawn, or companies by name."""
+    monkeypatch.chdir(tmp_path)
+    seen = _stub(monkeypatch)
+
+    assert main(["poc2", "run", "--picked"]) == 0
+    assert seen["companies"] == PICKED
+    assert main(["poc2", "run", "--drawn"]) == 0
+    assert seen["companies"] == DRAWN
+    status = main(
+        [
+            "poc2", "run", "--company", "Amazon", "--company", "Apple", "--run", "first",
+            "--model", "claude-opus-5-5", "--effort", "low", "--agents", "1", "--limit-usd", "2.5",
+        ]
+    )  # fmt: skip
+
+    assert status == 0
+    companies = seen["companies"]
+    assert isinstance(companies, tuple)
+    assert [company.name for company in companies] == ["Amazon", "Apple"]
+    assert (seen["model"], seen["effort"], seen["run"], seen["agents"]) == (
+        "claude-opus-5-5",
+        "low",
+        "first",
+        1,
+    )
+    places = seen["places"]
+    assert isinstance(places, tuple) and places[3].limit == Decimal("2.5")
+    assert "Companies left out: 0" in capsys.readouterr().out.splitlines()
+
+
+def test_a_run_has_to_be_told_which_companies_it_works(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A run spends money: which companies it touches is never a default."""
+    with pytest.raises(SystemExit) as stopped:
+        main(["poc2", "run"])
+
+    assert stopped.value.code == 2
+    assert "one of the arguments --company --sample --picked --drawn is required" in (
+        capsys.readouterr().err
+    )
+
+
+def test_a_company_that_failed_and_a_run_out_of_money_are_told_and_the_status_is_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A run that left something behind has not done what it was asked."""
+    monkeypatch.chdir(tmp_path)
+    _stub(
+        monkeypatch,
+        companies=(_worked(left_out=False, stopped_for_money=True),),
+        failed=(Failed(Company("Ford", "0000037996"), "no report is saved"),),
+    )
+
+    status = main(["poc2", "run", "--sample"])
+
+    errors = capsys.readouterr().err.splitlines()
+    assert status == 1
+    assert errors[-2] == "pyvalue: error: Ford was not worked: no report is saved"
+    assert errors[-1].startswith(
+        "pyvalue: error: the run stopped because the money limit was reached."
+    )
+
+
+def test_the_score_command_holds_a_run_against_the_blind_readings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Counts by verdict, and where every reading is written."""
+    monkeypatch.chdir(tmp_path)
+    seen: dict[str, object] = {}
+    run_dir = DEFAULT_POC2_DIR / "runs" / "first"
+    days = (
+        ScoredDay(
+            "Deere", "0000315189", "2025-11-02", "amount", 5, "read", 5, Agreement.AGREES, "", ""
+        ),
+        ScoredDay(
+            "Deere", "0000315189", "2024-10-27", "amount", 5, "read", 9, Agreement.DIFFERS, "", ""
+        ),
+    )
+    kinds = (
+        ScoredKind(
+            "Deere", "0000315189", "lending_arm", True, "lending_arm", True, Agreement.AGREES
+        ),
+    )
+
+    def debt(readings: Path, folder: Path) -> tuple[ScoredDay, ...]:
+        seen.update(readings=readings, folder=folder)
+        return days
+
+    def kind(readings: Path, folder: Path) -> tuple[ScoredKind, ...]:
+        seen.update(kinds=readings)
+        return kinds
+
+    monkeypatch.setattr("pyvalue.cli.app.score_debt", debt)
+    monkeypatch.setattr("pyvalue.cli.app.score_kinds", kind)
+    monkeypatch.setattr(
+        "pyvalue.cli.app.write_score",
+        lambda folder, *_: (folder / "score.csv", folder / "score_kinds.csv"),
+    )
+
+    status = main(["poc2", "score", "--run", "first"])
+
+    assert status == 0
+    assert seen == {
+        "readings": Path("docs/readings/poc2-short-term-debt-80.csv"),
+        "folder": run_dir,
+        "kinds": Path("docs/readings/poc2-kinds-16.csv"),
+    }
+    assert capsys.readouterr().out.splitlines() == [
+        "Run: first",
+        "Readings of short-term debt: 2",
+        "  agrees: 1",
+        "  differs: 1",
+        "  not_in_run: 0",
+        "Readings of the kind of company: 1",
+        "  agrees: 1",
+        "  differs: 0",
+        "  not_in_run: 0",
+        f"Every reading of short-term debt: {run_dir / 'score.csv'}",
+        f"Every reading of the kind: {run_dir / 'score_kinds.csv'}",
+    ]
+
+
+def test_a_run_that_is_not_there_is_one_line_and_status_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An error a person can mend is pyvalue's own."""
+    monkeypatch.chdir(tmp_path)
+
+    status = main(["poc2", "score", "--run", "nowhere"])
+
+    assert status == 1
+    assert capsys.readouterr().err.startswith("pyvalue: error: ")

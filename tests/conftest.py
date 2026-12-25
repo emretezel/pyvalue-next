@@ -640,6 +640,111 @@ def poc_year(poc_report: PocReport) -> PocYear:
     return build
 
 
+# --- The second trial (ADR 0139): a company by what its balance sheets print --------------------
+
+_POC2_CURRENT_PART: str = "us-gaap:LongTermDebtCurrent"
+_POC2_PAYABLES: str = "us-gaap:AccountsPayableCurrent"
+
+# What a balance sheet, or the notes, print on the four quarter ends of a
+# year: year -> tag -> the four amounts in millions, None where a quarter's
+# report does not print the line.
+type Poc2Sheets = Mapping[int, Mapping[str, Sequence[int | None]]]
+
+# Builds Alpha's quarterly and yearly reports of some years from what their
+# balance sheets print, and by name what only a note states (``notes``), the
+# words printed for a tag (``labels``) and the balance sheet's own sums
+# (``sums``).
+type Poc2Company = Callable[..., CompanyFilings]
+
+
+@pytest.fixture
+def poc2_company(poc_report: PocReport) -> Poc2Company:
+    """Return a function that builds Alpha's reports from what its balance sheets print.
+
+    Four reports a calendar year, three quarterly and one yearly, each with
+    the balance sheet of its last day and a year to date of revenue, so that
+    the yearly report closes a fiscal year. A report is filed a month after
+    its period ends.
+    """
+
+    def build(
+        sheets: Poc2Sheets,
+        *,
+        notes: Poc2Sheets | None = None,
+        labels: Mapping[str, str] | None = None,
+        sums: Mapping[str, Sequence[str]] | None = None,
+    ) -> CompanyFilings:
+        reports: list[Report] = []
+        for year, balance in sheets.items():
+            for index, (first, last) in enumerate(_quarters(year)):
+                columns: dict[tuple[date | None, date], dict[str, int]] = {
+                    (first, last): {_POC_REVENUE: 100 * (index + 1)},
+                    (None, last): {
+                        tag: amount
+                        for tag, amounts in balance.items()
+                        if (amount := amounts[index]) is not None
+                    },
+                }
+                in_notes = {
+                    (None, last): {
+                        tag: amount
+                        for tag, amounts in (notes or {}).get(year, {}).items()
+                        if (amount := amounts[index]) is not None
+                    }
+                }
+                filed_on = date(year + (last.month == 12), last.month % 12 + 1, 1)
+                reports.append(
+                    poc_report(
+                        "10-K" if index == 3 else "10-Q",
+                        filed_on,
+                        columns,
+                        notes=in_notes,
+                        labels=labels,
+                        sums=sums,
+                    )
+                )
+        ordered = sorted(
+            reports, key=lambda each: (each.printed.report.filed_on, each.printed.report.filing)
+        )
+        return CompanyFilings(POC_COMPANY, tuple(ordered), 0)
+
+    return build
+
+
+@pytest.fixture
+def poc2_alpha(poc2_company: Poc2Company) -> CompanyFilings:
+    """Alpha over 2024 and 2025, with its current liabilities added up.
+
+    Commercial paper of 30 in 2024 only, a current part of long-term debt of
+    20 and then 25, payables of 50 and then 60, and long-term debt outside
+    the current liabilities.
+    """
+    return poc2_company(
+        {
+            2024: {
+                _POC_COMMERCIAL_PAPER: (30, 30, 30, 30),
+                _POC2_CURRENT_PART: (20, 20, 20, 20),
+                _POC2_PAYABLES: (50, 50, 50, 50),
+                _POC_CURRENT_LIABILITIES: (100, 100, 100, 100),
+                _POC_LONG_DEBT: (400, 400, 400, 400),
+            },
+            2025: {
+                _POC2_CURRENT_PART: (25, 25, 25, 25),
+                _POC2_PAYABLES: (60, 60, 60, 60),
+                _POC_CURRENT_LIABILITIES: (85, 85, 85, 85),
+                _POC_LONG_DEBT: (380, 380, 380, 380),
+            },
+        },
+        sums={
+            _POC_CURRENT_LIABILITIES: (
+                _POC_COMMERCIAL_PAPER,
+                _POC2_CURRENT_PART,
+                _POC2_PAYABLES,
+            )
+        },
+    )
+
+
 # --- A stand-in for a model (ADR 0068): no test makes a request --------------------------------
 
 # What a scripted model says: (the opening words of the conversation, the

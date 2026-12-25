@@ -1,0 +1,273 @@
+"""Tests for ``pyvalue.poc2.views``: what the agent is shown, across all reports at once.
+
+Author: Emre Tezel
+"""
+
+from collections.abc import Callable
+from dataclasses import replace
+from datetime import date
+from pathlib import Path
+
+from pyvalue.poc.filings import CompanyFilings, Report
+from pyvalue.poc.mapping import Term
+from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.pages import Pages
+from pyvalue.poc2.doubts import judge
+from pyvalue.poc2.lines import census, current_lines
+from pyvalue.poc2.reading import FIGURE, Answer, NotStated, wanted_days, years_of
+from pyvalue.poc2.views import (
+    census_text,
+    days_text,
+    judgement_text,
+    over_time_text,
+    profile_text,
+    search_text,
+)
+from pyvalue.sources.sec.folder import Kind
+from pyvalue.sources.sec.index import Filing
+from pyvalue.sources.sec.package import Member, build_package
+
+COMMERCIAL_PAPER: str = "us-gaap:CommercialPaper"
+CURRENT_PART: str = "us-gaap:LongTermDebtCurrent"
+PAYABLES: str = "us-gaap:AccountsPayableCurrent"
+CURRENT_TOTAL: str = "us-gaap:LiabilitiesCurrent"
+ASSETS: str = "us-gaap:Assets"
+CASH: str = "us-gaap:CashAndCashEquivalentsAtCarryingValue"
+BORROWINGS: str = "us-gaap:ShortTermBorrowings"
+BY_KIND_OF_DEBT: str = "us-gaap:ShortTermDebtTypeAxis=us-gaap:CommercialPaperMember"
+
+type MakeCompany = Callable[..., CompanyFilings]
+
+
+def _days(filings: CompanyFilings) -> tuple[date, ...]:
+    return wanted_days(filings, years_of(filings))
+
+
+def _with_pages(filings: CompanyFilings, zip_path: Path) -> CompanyFilings:
+    """Give the newest report the pages of the saved sample filing."""
+    *older, newest = filings.reports
+    return replace(filings, reports=(*older, replace(newest, path=zip_path)))
+
+
+def test_every_line_is_listed_with_where_it_stands_and_when_it_is_stated(
+    poc2_alpha: CompanyFilings,
+) -> None:
+    """One row a line: the agent decides from the whole list."""
+    text = census_text(census(poc2_alpha), _days(poc2_alpha)).splitlines()
+
+    assert text[0] == (
+        "5 lines state a balance for the company as a whole, over all its reports. Amounts in "
+        "millions."
+    )
+    assert text[1] == (
+        "printed name | tag | stands | first day | last day | wanted days stated | newest amount"
+    )
+    # Commercial paper is printed in 2024 only: four of the eight wanted days.
+    assert (
+        f"CommercialPaper | {COMMERCIAL_PAPER} | current liabilities | 2024-03-31 | 2024-12-31 | "
+        "4 of 8 | 30"
+    ) in text
+    assert (
+        "LongTermDebtNoncurrent | us-gaap:LongTermDebtNoncurrent | balance sheet | 2024-03-31 | "
+        "2025-12-31 | 8 of 8 | 380"
+    ) in text
+
+
+def test_lines_are_shown_on_every_wanted_day_with_a_dash_where_none_is_stated(
+    poc2_alpha: CompanyFilings,
+) -> None:
+    """One column a day, quarter ends included: where a tag starts and stops shows at once."""
+    days = _days(poc2_alpha)
+
+    text = over_time_text(current_lines(census(poc2_alpha)), days, "Under current liabilities.")
+
+    rows = text.splitlines()
+    assert rows[0].startswith("Under current liabilities. Amounts in millions;")
+    assert rows[1] == "printed name | tag | stands | " + " | ".join(day.isoformat() for day in days)
+    assert (
+        f"CommercialPaper | {COMMERCIAL_PAPER} | current liabilities | 30 | 30 | 30 | 30 | - | - "
+        "| - | -"
+    ) in rows
+    # The sum of the current liabilities is the last row.
+    assert rows[-1].startswith(f"LiabilitiesCurrent | {CURRENT_TOTAL} | balance sheet | 100 |")
+    assert over_time_text((), days, "Asked for.") == "Asked for.\nNo such line."
+
+
+def test_the_figure_is_shown_day_by_day_with_the_lines_that_gave_it(
+    poc2_alpha: CompanyFilings,
+) -> None:
+    """Zero, not stated and nothing said are three different things, and are written so."""
+    rows = (
+        AgentRow(FIGURE, RowKind.READ_AS, (Term(COMMERCIAL_PAPER, 1), Term(CURRENT_PART, 1))),
+        AgentRow(FIGURE, RowKind.NOT_PRINTED, (), date(2025, 9, 1), None),
+    )
+    judgement = judge(poc2_alpha, census(poc2_alpha), _days(poc2_alpha), Answer(rows), {}, Pages())
+
+    text = days_text(judgement.days).splitlines()
+
+    filing = poc2_alpha.reports[0].printed.report.filing
+    assert text[0] == "day | short-term debt, in millions | read from | report"
+    assert text[1] == (
+        f"2024-03-31 | 50 | {COMMERCIAL_PAPER} 30 (balance sheet) + {CURRENT_PART} 20 "
+        f"(balance sheet) | {filing}"
+    )
+    assert text[-1] == "2025-12-31 | 0 (the company has none) | |"
+
+
+def test_what_code_makes_of_an_answer_is_told_with_its_refusals_and_its_doubts(
+    poc2_alpha: CompanyFilings,
+) -> None:
+    """What refuses the answer is set apart from what asks for a reason."""
+    lines, days = census(poc2_alpha), _days(poc2_alpha)
+    row = AgentRow(FIGURE, RowKind.READ_AS, (Term(CURRENT_PART, 1),), date(2024, 6, 1))
+    not_stated = (NotStated(date(2024, 3, 31), "looked"),)
+    key = f"unnamed:{COMMERCIAL_PAPER}"
+
+    asked = judge(poc2_alpha, lines, days, Answer((row,), not_stated=not_stated), {}, Pages())
+    empty = judge(poc2_alpha, lines, days, Answer(), {}, Pages())
+    reasons = {key: "it is inside the current part"}
+    answered = judge(
+        poc2_alpha, lines, days, Answer((row,), not_stated=not_stated), reasons, Pages()
+    )
+
+    assert judgement_text(asked, {}).startswith("Code would not keep this answer.")
+    assert "2024-03-31 | - (no report states it) | |" in judgement_text(asked, {})
+    assert f"- {key}: The balance sheet prints CommercialPaper" in judgement_text(asked, {})
+    assert "Refused, and no reason mends these:" in judgement_text(empty, {})
+    assert "(NO AMOUNT, AND NOTHING SAID)" in judgement_text(empty, {})
+    told = judgement_text(answered, reasons)
+    assert told.startswith("Code would keep this answer.")
+    assert f"- {key} (reason given):" in told
+
+
+def test_one_search_covers_the_tagged_lines_and_the_printed_pages_of_every_report(
+    poc2_alpha: CompanyFilings, saved_pages: Path
+) -> None:
+    """Alternatives in one search; a report without a saved page is named as such."""
+    filings = _with_pages(poc2_alpha, saved_pages)
+    newest = filings.reports[-1].printed.report.filing
+
+    text = search_text(
+        filings, Pages(), census(filings), _days(filings), "commercial | tranche | interest"
+    )
+
+    rows = text.splitlines()
+    assert rows[0] == "Tagged lines found in all reports: 1."
+    assert rows[2].startswith(f"CommercialPaper | {COMMERCIAL_PAPER} | current liabilities |")
+    assert "Printed lines found, report by report, the newest first:" in rows
+    assert f"{newest} (10-K, filed 2026-01-01, tagged):" in rows
+    # A row of a statement before the paragraph that talks about the figure.
+    found = [row.strip() for row in rows if row.startswith("  alph-20251231.htm, line ")]
+    assert "Interest expense" in found[0]
+    assert "Notes of the 2030 tranche of the cloud business were" in found[1]
+    # The other seven reports were made in memory and have no page.
+    assert rows[-1].startswith("No page is saved for: ")
+    assert rows[-1].count("0001001001-") == 7
+
+
+def test_a_search_says_where_nothing_is_printed_and_asks_for_words(
+    poc2_alpha: CompanyFilings, saved_pages: Path
+) -> None:
+    """'Is this figure in any of them?' has an answer in one request."""
+    filings = _with_pages(poc2_alpha, saved_pages)
+    newest = filings.reports[-1].printed.report.filing
+
+    text = search_text(filings, Pages(), census(filings), _days(filings), "debentures")
+
+    assert text.startswith("Tagged lines found in all reports: 0.")
+    assert f"Nothing printed with these words in: {newest}." in text
+    assert search_text(filings, Pages(), (), (), " | ").startswith("Give the words to look for")
+
+
+def test_a_search_finds_a_balance_stated_only_for_a_part_of_the_company(
+    poc_report: Callable[..., Report], poc2_company: MakeCompany
+) -> None:
+    """Commercial paper stated only by the kind of debt is in no list of lines."""
+    filings = poc2_company({2025: {PAYABLES: (1, 1, 1, 1)}})
+    by_part = poc_report(
+        "10-K",
+        date(2026, 2, 2),
+        {
+            (date(2025, 1, 1), date(2025, 12, 31)): {"us-gaap:Revenues": 400},
+            (None, date(2025, 12, 31)): {PAYABLES: 1},
+        },
+        parts={(None, date(2025, 12, 31)): {BORROWINGS: {BY_KIND_OF_DEBT: 12}}},
+    )
+    filings = replace(filings, reports=(*filings.reports, by_part))
+
+    text = search_text(filings, Pages(), census(filings), _days(filings), "commercialpaper")
+
+    assert "Balances stated only for a part of the company: 1." in text
+    assert f"ShortTermBorrowings | {BORROWINGS}[{BY_KIND_OF_DEBT}] | 2025-12-31 | 12" in text
+
+
+def test_the_profile_shows_the_balance_sheet_by_share_of_total_assets(
+    poc2_company: MakeCompany,
+) -> None:
+    """Shares and not judgements: what they mean is for the agent to say."""
+    filings = poc2_company(
+        {year: {CASH: (10, 10, 10, 10), ASSETS: (200, 200, 200, 200)} for year in range(2020, 2026)}
+    )
+
+    text = profile_text(filings).splitlines()
+
+    newest = filings.reports[-1].printed.report.filing
+    assert text[0] == "Industry: the saved filings state none."
+    assert text[1] == (
+        f"Balance sheet of 10-K {newest} on 2025-12-31, in millions of USD; each line with its "
+        "share of total assets:"
+    )
+    assert "CashAndCashEquivalentsAtCarryingValue | 10 | 5%" in text
+    assert "Assets | 200 | 100%" in text
+    # The yearly report of five years before is the one for 2020.
+    assert "Five years before:" in text
+    assert any("on 2020-12-31" in row for row in text)
+    assert text[-1] == "The newest yearly report tags no parts of the company."
+
+
+def test_the_profile_states_the_industry_the_parts_and_a_line_given_only_by_a_breakdown(
+    tmp_path: Path, poc_report: Callable[..., Report], poc2_company: MakeCompany
+) -> None:
+    """What says a company has a lending arm: its industry, its parts, its receivables."""
+    arm = "us-gaap:StatementBusinessSegmentsAxis=alph:FinancialServicesMember"
+    machines = "us-gaap:StatementBusinessSegmentsAxis=alph:EquipmentMember"
+    receivables = "us-gaap:NotesAndLoansReceivableNetNoncurrent"
+    year = (date(2025, 1, 1), date(2025, 12, 31))
+    yearly = poc_report(
+        "10-K",
+        date(2026, 2, 2),
+        {year: {"us-gaap:Revenues": 1_000}, (None, year[1]): {CASH: 10, ASSETS: 200}},
+        parts={
+            year: {"us-gaap:Revenues": {arm: 300, machines: 700}},
+            (None, year[1]): {
+                ASSETS: {arm: 120, machines: 80},
+                # A line the sheet prints, and the data states by parts only.
+                receivables: {arm: 100},
+            },
+        },
+    )
+    # The SEC's page of the filing's documents, which states the industry.
+    header = Member(
+        "0001001001-26-000001-index-headers.html",
+        Kind.HEADER,
+        b"<pre>STANDARD INDUSTRIAL CLASSIFICATION:\tFARM MACHINERY &amp; EQUIPMENT [3523]</pre>",
+    )
+    filing = Filing("0000001001", "ALPHA CORP", "10-K", date(2026, 2, 2), "0001001001-26-000001")
+    saved = tmp_path / "0001001001-26-000001.zip"
+    saved.write_bytes(
+        build_package(filing, date(2026, 12, 18), b"{}", [header], with_statements=True)
+    )
+    filings = poc2_company({2024: {CASH: (9, 9, 9, 9)}})
+    filings = replace(filings, reports=(*filings.reports, replace(yearly, path=saved)))
+
+    text = profile_text(filings).splitlines()
+
+    assert text[0] == "Industry, as the SEC assigns it: 3523 FARM MACHINERY & EQUIPMENT."
+    assert "NotesAndLoansReceivableNetNoncurrent | stated only by a breakdown |" in text
+    assert text[-4:] == [
+        "The parts the company reports by, in the same report: revenue of the year and assets "
+        "on its last day, in millions.",
+        "part | revenue | assets",
+        "alph:EquipmentMember | 700 | 80",
+        "alph:FinancialServicesMember | 300 | 120",
+    ]
