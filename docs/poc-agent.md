@@ -1945,6 +1945,23 @@ The changes since 2026-12-24 were to working capital, and the samples before the
 
 Seven of the 60 are balances that were first given to their readers in the report that states the year's flows, which prints no balance sheet for that day; each was read again in the report the amount rests on, and agrees to the dollar.
 
+### Every counted line's name read for its kind
+
+ADR 0133 and ADR 0134 each closed a kind of line the rules leave out that was counted because the words for the kind did not name it. To look for more of that, every change line the 406 companies' cash-flow statements print under a tag the figure may count was listed with the page's name for it, and the 201 names that speak of lending, investments, restricted cash or non-cash items were read. Lending stood among them at six companies (ADR 0135, decided by Claude):
+
+| Company | The line | Year | Was | Is |
+|---|---|---|---|---|
+| HP | "Net investment in leases" | fiscal 2024 | 425 | 260 |
+| Gen Digital | "Instacash Advances held for sale, net" | fiscal 2026 | 551 | 346 |
+| PACCAR | "Sales-type finance leases and dealer direct loans on new trucks" | 2016 | -490 | -374 |
+| Rollins | "Financing receivables", under a standard tag for other receivables | 2023 | 28.1 | 12.3 |
+
+28 amounts moved, 21 of them years a gate reads. Rollins' line stood under a standard tag, so the check raised it by the page's name and the agent took it out (runs `issue-4-ai`, `issue-4-aj`: two cases kept, USD 0.06; the ledger stands at USD 47.39 of 60). A row of the agent now takes lending out of one line only where it reads that line alone: HP's row named seven lines and kept the lending. Five of the moved years were read again and agree (`docs/readings/poc-working-capital-lending-names-5.csv`).
+
+**Where it stands** (`data/poc/all-us-adr-0135/`, the rows of `issue-4-aj`): 4,942 of 5,278 gates and 18 doubts asked, as before.
+
+Two kinds the list shows are left for the author. Archer-Daniels-Midland sells its receivables and books what it has not been paid as a new receivable, 7.8 billion in 2018, which its statement counts among its changes and collects under investing: working capital added is 8,632 million with the line and 794 without, in each year from 2016 to 2020, and Exelon's 2020 holds the same. And IBM's "Receivables (including financing receivables)" holds its lending.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -2338,3 +2355,6 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0134/` |
 | Five of the years ADR 0134 moved, read | `docs/readings/poc-working-capital-tax-names-5.csv` |
 | A random sample of 60 amounts of the other figures, read | `docs/readings/poc-other-figures-random-60.csv` |
+| The runs on the doubts ADR 0135 raised | `issue-4-ai`, `issue-4-aj`; the `rows.csv` and `page_amounts.csv` of `issue-4-aj` are the fullest set |
+| The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0135/` |
+| Five of the years ADR 0135 moved, read | `docs/readings/poc-working-capital-lending-names-5.csv` |

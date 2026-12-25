@@ -113,6 +113,8 @@ With the three samples before, every US company that is not young has had at lea
 
 `poc-other-figures-random-60.csv` holds 60 amounts of the eighteen figures other than working capital added that the brief defines, drawn at random, two at each of 30 companies among the ten years a gate reads, held against `data/poc/all-us-adr-0134/`: 58 agree outright and two by the second reading (Marathon Petroleum's interest expense of 2019, a net line filed under a tag for interest expense; Comcast's non-operating line of 2019, which no gate reads there). Seven balances were first given in the report that states the year's flows, which prints no balance sheet for the day, and were read again in the report the amount rests on.
 
+`poc-working-capital-lending-names-5.csv` holds five of the years ADR 0135 moved, HP's 2021 and 2024, Rollins' 2019 and 2023 and Gen Digital's 2026, held against `data/poc/all-us-adr-0135/`: five agree outright.
+
 `poc-working-capital-tax-part-22.csv` holds the 22 company-years ADR 0129 moved at Intuit, Vertiv, Church & Dwight and W.W. Grainger that a gate reads, each read by a blind reader: 22 agree outright.
 
 Since the author's answers of the same day, Liberty Media is not read by the trial (ADR 0116) and no gate is worked out for the three companies of the third file (ADR 0114). Their readings stay as what the pages print: two rows of the second file and the twelve of the third.
