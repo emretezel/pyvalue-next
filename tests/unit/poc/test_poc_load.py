@@ -1148,6 +1148,13 @@ def test_a_row_takes_lending_out_of_one_line_and_the_taxes_go_too(
     amount = loaded.in_year(Figure.WORKING_CAPITAL_ADDED, loaded.closed[0])
     assert amount is not None
     assert amount.value == -2 * _M
+    # The quarters hold the lending the year does not: the figure has no
+    # twelve months, and the newest period is read by the year (ADR 0131).
+    assert loaded.by_year_only == {Figure.WORKING_CAPITAL_ADDED}
+    assert loaded.trailing(Figure.WORKING_CAPITAL_ADDED) is None
+    newest = loaded.newest(Figure.WORKING_CAPITAL_ADDED)
+    assert newest is not None
+    assert newest.value == -2 * _M
 
 
 def test_the_year_of_a_fresh_start_is_its_two_periods_together(

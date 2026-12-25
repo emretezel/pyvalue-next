@@ -190,6 +190,10 @@ class Loaded:
             year, plus this year to date, less the same stretch of the year
             before (ADR 0095). Such a row is beside the figure's rows and
             overlaps them; only ``trailing`` reads it.
+        by_year_only: The flows whose newest closed fiscal year is read in
+            a way no quarter can be: a row took a part out of one line, by
+            a note only the yearly report gives (ADR 0131). They have no
+            trailing twelve months.
     """
 
     years: tuple[Year, ...]
@@ -197,6 +201,7 @@ class Loaded:
     sources: tuple[Source, ...]
     negatives: tuple[Negative, ...]
     twelve_months: Mapping[Figure, Row] = field(default_factory=dict)
+    by_year_only: frozenset[Figure] = frozenset()
 
     @property
     def closed(self) -> tuple[Year, ...]:
@@ -259,6 +264,10 @@ class Loaded:
         if figure in BALANCE_SHEET_FIGURES:
             day = self.balance_day
             return None if day is None else self.on_day(figure, day)
+        if figure in self.by_year_only:
+            # The year and the quarters stand on different lines: General
+            # Motors' year is without its lending, its quarters with it.
+            return None
         by_quarters = self.four_quarters(figure)
         if by_quarters is not None:
             return by_quarters
@@ -733,6 +742,16 @@ def load(
         sources=tuple(sources),
         negatives=_told_once(negatives),
     )
+    closed = loaded.closed
+    newest_year = closed[-1].last_day if closed else None
+    by_year_only = frozenset(
+        row.figure
+        for row in rows
+        if newest_year is not None
+        and row.covers(newest_year)
+        and any(row.takes_out(term) for term in row.terms)
+    )
+    loaded = replace(loaded, by_year_only=by_year_only)
     return replace(loaded, twelve_months=_by_years_to_date(loaded, stated, rows))
 
 

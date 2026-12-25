@@ -425,6 +425,10 @@ def _absent(loaded: Loaded, rows: Sequence[AgentRow]) -> list[Problem]:
         newest = loaded.balance_day if need.is_balance else loaded.as_of
         if not read_trailing(need) or newest is None or _no_twelve_months(subject, newest, rows):
             continue
+        if any(figure in loaded.by_year_only for figure in need.any_of):
+            # The twelve months give way to the year by a rule (ADR 0131):
+            # nothing is left to ask.
+            continue
         if all(loaded.trailing(figure) is None for figure in need.any_of):
             words = (
                 "on the newest balance sheet"
