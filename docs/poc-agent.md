@@ -2018,6 +2018,8 @@ The operating profit of 67 companies is worked out in some year, from pretax inc
 | The eighteen other figures, fiscal years | 60 | 58 | 0 |
 | The newest period: flows of twelve months, debt and cash | 60 | 58 | 0 |
 
+**The author's answer on how far to go.** Asked on 2026-12-25 how much more checking they wanted, with the samples above and the bound they give (no wrong figure in the last 180 amounts read, so under about 2% with 95% confidence), the author chose "Stop here": the sampled evidence is accepted, no further sample is drawn, and no company-year is read exhaustively. The 18 doubts and 336 gates that stay open are the ones the author left or that need an amount no report prints.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
