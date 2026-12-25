@@ -2012,9 +2012,9 @@ Four gates read the newest period: the twelve months to the newest quarter for a
 
 The operating profit of 67 companies is worked out in some year, from pretax income, interest expense and interest income, because they print no operating line. A line named "net" could be net of the interest income that is then taken off a second time. The 588 such years were listed with the page's name for the interest line: where it says net, it is net of capitalized interest and the company prints its interest income apart (Johnson & Johnson, Zoetis, Occidental), or no interest income is loaded at all (MasTec, Genuine Parts, Casey's). None is counted twice.
 
-| The random samples read on 2026-12-25 | Amounts | Agree outright | Wrong when read |
+| The random samples read on 2026-12-25 | Amounts | Agree outright with the newest state | Wrong when read |
 |---|---|---|---|
-| Working capital added, fiscal years: three samples | 180 | 164 | 4, all in the first two samples |
+| Working capital added, fiscal years: three samples | 180 | 166 | 4, all in the first two samples |
 | The eighteen other figures, fiscal years | 60 | 58 | 0 |
 | The newest period: flows of twelve months, debt and cash | 60 | 58 | 0 |
 
