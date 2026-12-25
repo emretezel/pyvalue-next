@@ -21,7 +21,7 @@ from pyvalue.statements.figures import Figure
 
 # Changed whenever the system prompt, a tool's description or the case's form
 # changes what the model is told.
-PROMPT_VERSION: str = "34"
+PROMPT_VERSION: str = "36"
 
 # The figures the trial loads, each with its one meaning, in the words of
 # ``docs/metric-inputs.md`` (ADR 0048), but for interest income (ADR 0071)
@@ -496,10 +496,16 @@ IncreaseDecrease: the settlement of an obligation, a payable under a tag of the 
 own, "other". Never counted, wherever they stand: a contribution to a pension or benefit \
 plan, income taxes (payable, receivable, accrued or deferred, and "income taxes, net"), \
 lending, the cash flow of discontinued operations. \
-Where the words say the statement "prints no heading over its changes" and names a line \
-only as other, the statement has no section: leave out a line named only "other", "other, \
-net" or "other operating activities", and answer as_loaded only where a note or the line's \
-fuller name says it is a change in an operating asset or liability. \
+Where the words say the statement names a line "only as other", no page shows where its \
+changes end: leave out a line named only "other", "other, net" or "other operating \
+activities", and answer as_loaded only where a note or the line's fuller name says it is a \
+change in an operating asset or liability, or where a yearly report of the company sets \
+that line in under the section's heading, as the page tool shows it by the spaces before \
+the row. The outline of the tagged data is not the page: that it places the line under the \
+heading says nothing, and is no ground for as_loaded. A page that sets no line in says \
+nothing either: where \
+the year's own page is so, go by the other page the problem names, and do not answer \
+as_loaded for it. \
 Give a read_all row that names the lines of the section, each with the opposite of the sign \
 the statement's own sum adds it with, for the years named: one row for each stretch of \
 years in which the statement prints the same lines. Where the page prints a named \

@@ -951,9 +951,11 @@ def test_the_system_prompt_says_what_the_wrong_figures_of_the_samples_needed() -
     line of such a section is counted whatever its tag. Version 32 tells of
     a year held against the page of another year's report, and 33 that
     income taxes are never working capital (ADR 0123). Version 34 tells of a
-    remainder named only "other" in a statement without a section (ADR 0125).
+    remainder named only "other" in a statement without a section (ADR 0125),
+    and 35 that a page which sets no line in says nothing (ADR 0126); 36
+    adds that the tagged outline is no ground for "right as loaded".
     """
-    assert PROMPT_VERSION == "34"
+    assert PROMPT_VERSION == "36"
     flat = SYSTEM.replace("\n", " ")
     # The three things that raise a small cost, and the answers they add.
     assert "a line of costs by their nature, of the company's staff or of operation" in flat

@@ -115,7 +115,13 @@ from pyvalue.poc.mapping import PlainMapping, tag_key
 from pyvalue.poc.overrides import AgentRow, RowKind, says
 from pyvalue.poc.screen import TEN_YEARS, Need, needs, read_trailing, years_read
 from pyvalue.poc.section import PrintedSection, printed_section
-from pyvalue.poc.working_capital import OPERATING_TOTALS, is_left_out, own_sum_reading
+from pyvalue.poc.working_capital import (
+    OPERATING_TOTALS,
+    is_left_out,
+    is_own_total,
+    names_own_total,
+    own_sum_reading,
+)
 from pyvalue.sources.sec import StatementKind
 from pyvalue.sources.xbrl import Fact
 from pyvalue.statements.checks import (
@@ -1319,7 +1325,7 @@ _A_BALANCE: re.Pattern[str] = re.compile(
 def _named_only_other(
     report: Report, amount: Amount, facts: Sequence[Fact], period: tuple[date | None, date]
 ) -> list[Problem]:
-    """The remainder a statement without a section names only "other", where the figure takes it.
+    """The remainder a statement names only "other", where no page's layout holds the year.
 
     Home Depot's "Other operating activities" and CBRE's "Other operating
     activities, net" stand under a tag for other operating capital, so the
@@ -1348,8 +1354,8 @@ def _named_only_other(
             *period,
             amount.value,
             f"takes {', '.join(sorted({fact.tag for fact in other}))}, which the cash-flow "
-            "statement, which prints no heading over its changes in assets and liabilities, "
-            "names only as other: no change in an asset or a liability by its name",
+            "statement names only as other, on a page that does not show where its changes in "
+            "assets and liabilities end: no change in an asset or a liability by its name",
             True,
         )
     ]
@@ -1480,6 +1486,10 @@ def _by_the_section(
             continue
         rank, facts = rests_on
         report = filings.reports[rank]
+        # A line the meaning leaves out is among the facts only where the
+        # load took it out of one line that holds it (ADR 0126): it is not
+        # a line the figure takes.
+        facts = [fact for fact in facts if not is_left_out(fact.tag)]
         read = {fact.tag for fact in facts}
         printed = printed_section(report)
         if printed is not None and printed.by_words and not printed.knows(read):
@@ -1508,11 +1518,25 @@ def _by_the_section(
             where = "the cash-flow statement prints"
         section = _changes_section(report) if layout is None else layout.counted
         period = (year.first_day, year.last_day)
-        if layout is None and not section:
-            # A statement without a section: nothing says where one ends.
-            found.extend(_called_a_change(report, amount, read, period))
-            found.extend(_named_only_other(report, amount, facts, period))
-            continue
+        if layout is None:
+            # No page's layout holds the year. A remainder named only
+            # "other" is doubted wherever that is so (ADR 0126), and a
+            # statement without a section is asked about what it calls a
+            # change: nothing says where a section ends there.
+            other = _named_only_other(report, amount, facts, period)
+            # Beside a company's own total of its working capital, a line
+            # it calls a change is one it keeps out of the total (ADR 0108).
+            # Elsewhere a line the statement calls a change is asked for,
+            # whatever the outline has: Darden prints "Change in current
+            # assets and liabilities" and "Change in other assets and
+            # liabilities", and the first stood for both.
+            names = statement_labels(report, StatementKind.CASH_FLOW)
+            own = any(is_own_total(tag) or names_own_total(names.get(tag, "")) for tag in read)
+            called = [] if own else _called_a_change(report, amount, read, period)
+            found.extend(other)
+            found.extend(called)
+            if other or called or not section:
+                continue
         if not section & read:
             continue
 
@@ -1668,8 +1692,13 @@ def _off_statement(
                 # A number the agent read from a page is on no tagged line:
                 # where it was read is in the answer, and no doubt of this
                 # kind is raised about it (ADR 0070).
-                if source.fact is not None and lines and source.fact.tag not in lines:
-                    tags[source.fact.tag] = None
+                if source.fact is None or not lines or source.fact.tag in lines:
+                    continue
+                # Nor is a tax line the load took out of the one line that
+                # holds it (ADR 0126): a note states it, and that is why.
+                if figure is Figure.WORKING_CAPITAL_ADDED and is_left_out(source.fact.tag):
+                    continue
+                tags[source.fact.tag] = None
         return list(tags)
 
     def doubt(figure: Figure, first_day: date | None, last_day: date, amount: Amount) -> None:

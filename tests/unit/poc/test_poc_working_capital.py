@@ -8,7 +8,10 @@ from pyvalue.poc.working_capital import (
     OPERATING_TOTALS,
     is_change_line,
     is_left_out,
+    is_one_line,
     is_own_total,
+    names_income_taxes,
+    names_own_total,
     own_sum_reading,
 )
 from pyvalue.statements.figures import Figure
@@ -77,9 +80,54 @@ def test_what_the_meaning_leaves_out_stays_out() -> None:
     assert is_left_out("tdy:IncreaseDecreaseInDeferredAndIncomeTaxesPayable")
     assert is_left_out("tw:IncreaseDecreaseInDeferredTaxAssets")
     assert not is_left_out("us-gaap:IncreaseDecreaseInAccruedTaxesPayable")
+    # A page's name for a line: income taxes and nothing else (ADR 0123, ADR 0126).
+    assert names_income_taxes("Accrued income taxes (current and long-term)")
+    assert names_income_taxes("Deferred and income taxes payable, net")
+    assert not names_income_taxes("Accrued expenses and income taxes payable")
+    assert not names_income_taxes("Increase (decrease) in income and other taxes payable")
+    assert not names_income_taxes("Taxes accrued")
+    # Ford's lending to its dealers and Darden's life insurance (ADR 0126).
+    assert is_left_out("f:NetIncreaseDecreaseInWholesaleReceivables")
+    assert is_left_out("dri:IncreaseDecreaseInTrustOwnedLifeInsuranceValue")
     # CBRE: what funds the mortgage loans it holds for sale is borrowing.
     assert is_left_out("us-gaap:IncreaseDecreaseInWarehouseLinesOfCredit")
     assert not is_left_out(_RECEIVABLES)
+
+
+def test_a_companys_own_total_is_told_by_how_its_name_ends() -> None:
+    """Chevron: `cvx:IncreaseDecreaseinOperatingWorkingCapital` (ADR 0126).
+
+    Its long-term receivables and deferred charges, printed beside the
+    line, were added to it: 102 million in 2017 where the line gives -520.
+    """
+    own = "cvx:IncreaseDecreaseinOperatingWorkingCapital"
+    receivables = "us-gaap:IncreaseDecreaseInLongTermReceivablesCurrent"
+    signed = {_OPERATING: {(own, 1), (receivables, 1)}}
+
+    assert is_own_total(own)
+    assert is_own_total("mar:IncreaseDecreaseInWorkingCapital")
+    assert not is_own_total("us-gaap:IncreaseDecreaseInOtherOperatingCapitalNet")
+    # A line of "other working capital" is a part and no total.
+    assert not is_own_total("abc:IncreaseDecreaseInOtherWorkingCapital")
+    assert own_sum_reading(signed, {_OPERATING, own, receivables}) == Reading((Term(own, -1),), 1)
+    # Under a standard tag the statement's own words say it: Chevron's report of 2018.
+    standard = "us-gaap:IncreaseDecreaseInOperatingCapital"
+    by_its_words = {_OPERATING: {(standard, 1), (receivables, 1)}}
+    named = {standard: "Net decrease (increase) in operating working capital"}
+    both = {_OPERATING, standard, receivables}
+    assert own_sum_reading(by_its_words, both, named) == Reading((Term(standard, -1),), 1)
+    assert own_sum_reading(by_its_words, both) == Reading(
+        (Term(receivables, -1), Term(standard, -1)), 1
+    )
+    assert names_own_total("Working capital changes")
+    assert not names_own_total("Other working capital")
+    # Darden: current assets and liabilities are working capital by their meaning.
+    assert names_own_total("Change in current assets and liabilities")
+    assert not names_own_total("Change in other assets and liabilities")
+    # One line for every change: a company's own total, or a standard tag for the whole.
+    assert is_one_line(own)
+    assert is_one_line("us-gaap:IncreaseDecreaseInOperatingCapital")
+    assert not is_one_line(_RECEIVABLES)
 
 
 def test_the_sum_of_net_income_is_not_followed_into_the_income_statement() -> None:

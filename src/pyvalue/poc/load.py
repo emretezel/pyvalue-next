@@ -49,16 +49,24 @@ rows, for the check to report.
 Author: Emre Tezel
 """
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
+from functools import cache, partial
 
 from pyvalue.db import FoundAs
-from pyvalue.poc.filings import CompanyFilings, Report
+from pyvalue.poc.companies import YEARLY_FORMS
+from pyvalue.poc.filings import CompanyFilings, Report, statement_labels
 from pyvalue.poc.mapping import PlainMapping, Reading, Term, breakdown_key, tag_key
 from pyvalue.poc.overrides import AgentRow, RowKind, says
 from pyvalue.poc.page_amounts import FACTORS, PageAmount, PrintedNumber
-from pyvalue.poc.working_capital import own_sum_reading
+from pyvalue.poc.section import printed_name
+from pyvalue.poc.working_capital import (
+    TAXES_INSIDE_ONE_LINE,
+    is_one_line,
+    names_income_taxes,
+    own_sum_reading,
+)
 from pyvalue.sources.xbrl import Fact
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, NEVER_NEGATIVE, Figure
 from pyvalue.statements.load.report_view import STATEMENT_OF
@@ -397,6 +405,11 @@ def _read(
     return None
 
 
+def _no_taxes() -> frozenset[str]:
+    """No tax line is taken out: for a reading of one report without the company's pages."""
+    return frozenset()
+
+
 def _read_figure(
     report: Report,
     figure: Figure,
@@ -404,6 +417,7 @@ def _read_figure(
     last_day: date,
     mapping: PlainMapping,
     rows: Sequence[AgentRow],
+    taxes: Callable[[], frozenset[str]] = _no_taxes,
 ) -> tuple[int, tuple[Fact, ...], FoundAs] | None:
     """Read a figure for one period of one report, by the agent's row for it or by the mapping.
 
@@ -427,15 +441,93 @@ def _read_figure(
     if chosen is None:
         lines = report.view.lines.get(STATEMENT_OF[figure], frozenset())
         if figure is Figure.WORKING_CAPITAL_ADDED:
-            own = own_sum_reading(report.view.signed, lines)
+            labels = statement_labels(report, STATEMENT_OF[figure])
+            own = own_sum_reading(report.view.signed, lines, labels)
             found = None if own is None else _read(report, (own,), first_day, last_day)
-            if found is not None:
-                return found
+            if found is None:
+                found = _read(report, mapping.get(figure, ()), first_day, last_day, lines)
+            return _without_taxes_inside(report, found, first_day, last_day, taxes)
         beside = first_day is None and last_day in report.days_beside
         return _read(report, mapping.get(figure, ()), first_day, last_day, lines, only_lines=beside)
     if chosen.kind is RowKind.NOT_PRINTED:
         return None
-    return _read(report, (chosen.reading,), first_day, last_day)
+    found = _read(report, (chosen.reading,), first_day, last_day)
+    if figure is Figure.WORKING_CAPITAL_ADDED:
+        return _without_taxes_inside(report, found, first_day, last_day, taxes)
+    return found
+
+
+def _taxes_named_alone(filings: CompanyFilings) -> frozenset[str]:
+    """The standard income-tax tags whose line a company's page names income taxes alone.
+
+    The newest yearly report whose page carries the tag says what the
+    company calls the line, for every year: a company keeps the words of a
+    note from year to year, and the reports from before the tags were in
+    the page say nothing. A tag no page carries is not among them, so its
+    amount stays where it is.
+    """
+    yearly = [each for each in filings.reports if each.printed.report.form in YEARLY_FORMS]
+    named: set[str] = set()
+    for tag in TAXES_INSIDE_ONE_LINE:
+        for report in reversed(yearly):
+            name = printed_name(report, tag)
+            if name is not None:
+                if names_income_taxes(name):
+                    named.add(tag)
+                break
+    return frozenset(named)
+
+
+def _without_taxes_inside(
+    report: Report,
+    found: tuple[int, tuple[Fact, ...], FoundAs] | None,
+    first_day: date | None,
+    last_day: date,
+    taxes: Callable[[], frozenset[str]],
+) -> tuple[int, tuple[Fact, ...], FoundAs] | None:
+    """Take the income taxes out of working capital that was read as one line (ADR 0126).
+
+    Income taxes are never working capital added (ADR 0123, the author's
+    rule). A statement that prints one line for all its changes in
+    operating assets and liabilities holds them inside that line, and its
+    note gives the parts: Coca-Cola's line of 2016 was 225 million tied up,
+    and 975 without the accrued income taxes of 750 in it. The note's tax
+    line carries a standard tag, so it is taken out by the amount the
+    report itself states for the same period.
+
+    Only where the figure rests on that one line alone, and only a tax line
+    the cash-flow statement does not print: one it prints stands beside the
+    line and is no part of it. The note's name for the line has to be
+    income taxes and nothing else: Chevron's "income and other taxes
+    payable" under the same tag holds its excise taxes too, and stays. A
+    report whose statement was not told apart shows no lines to tell that
+    by, and is left as it is.
+
+    ``taxes`` gives the tags whose line the company names so. It is asked
+    only where a figure rests on one line and a tax amount stands beside
+    it, since the answer takes reading the company's pages.
+    """
+    lines = report.view.lines.get(STATEMENT_OF[Figure.WORKING_CAPITAL_ADDED], frozenset())
+    if found is None or not lines:
+        return found
+    amount, facts, _ = found
+    if len(facts) != 1 or not is_one_line(facts[0].tag):
+        return found
+    inside = [
+        (weight, fact)
+        for tag, weight in TAXES_INSIDE_ONE_LINE.items()
+        if tag not in lines
+        and (fact := report.facts.get((tag_key(tag), first_day, last_day))) is not None
+        and fact.value
+    ]
+    inside = [(weight, fact) for weight, fact in inside if fact.tag in taxes()] if inside else []
+    if not inside:
+        return found
+    return (
+        amount + sum(weight * fact.value for weight, fact in inside),
+        (*facts, *(fact for _, fact in inside)),
+        FoundAs.SUM_OF_PARTS,
+    )
 
 
 def tagged_amount(
@@ -477,6 +569,9 @@ def load(
     """
     figures = sorted({*mapping, *(row.figure for row in rows), *(each.figure for each in amounts)})
     from_pages = {each.place: each for each in amounts}
+    # What the company calls its income-tax lines, read from its pages once
+    # and only when a figure asks (ADR 0126).
+    taxes = cache(partial(_taxes_named_alone, filings))
     sources: list[Source] = []
     stated: dict[Figure, list[Stated]] = {}
     # The balances a report gives beside its balance sheet (ADR 0097).
@@ -541,7 +636,7 @@ def load(
                 [(None, day) for day in days] if figure in BALANCE_SHEET_FIGURES else [*flows]
             )
             for first_day, last_day in periods:
-                found = _read_figure(report, figure, first_day, last_day, mapping, rows)
+                found = _read_figure(report, figure, first_day, last_day, mapping, rows, taxes)
                 quoted = from_pages.get((filing, figure, first_day, last_day))
                 if found is not None:
                     value, facts, found_as = found

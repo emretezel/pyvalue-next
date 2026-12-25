@@ -20,6 +20,7 @@ own, is the agent's.
 Author: Emre Tezel
 """
 
+import re
 from collections.abc import Mapping, Set
 
 from pyvalue.poc.mapping import Reading, Term
@@ -82,6 +83,13 @@ LEFT_OUT: tuple[str, ...] = (
     "BrokerDealer",
     "RepurchaseAgreements",
     "NotesPayable",
+    # Two more kinds of lending and investing found by reading every year
+    # no page holds (ADR 0126): what a car maker lends its dealers, which
+    # Ford prints as "Net change in wholesale and other receivables", and
+    # the value of life insurance a company owns, Darden's "(Increase)
+    # decrease in trust-owned life insurance value".
+    "WholesaleReceivable",
+    "LifeInsurance",
     # Borrowing against loans held for sale: CBRE prints the mortgage loans
     # it originates and sells and its "Warehouse lines of credit" among its
     # changes. The loans are left out, so what funds them is too (ADR 0122).
@@ -96,12 +104,94 @@ LEFT_OUT: tuple[str, ...] = (
 # with, whatever its vocabulary and its capitals: Marriott prints "Working
 # capital changes" as `mar:IncreaseDecreaseInWorkingCapital`. A line of "other
 # operating capital, net" is a remainder and no total, and ends otherwise.
-_OWN_TOTALS: tuple[str, ...] = ("increasedecreaseinworkingcapital",)
+# Chevron's ends the same way with a word between,
+# `cvx:IncreaseDecreaseinOperatingWorkingCapital`, and its long-term
+# receivables and deferred charges printed beside the line were added to it
+# until the name was read so (ADR 0126).
+# Nothing else may stand between: a line of "other working capital" is a
+# part and no total.
+_OWN_TOTAL: re.Pattern[str] = re.compile(
+    r"increasedecreasein(net|total|operating)*workingcapital(net)?"
+)
 
 
 def is_own_total(tag: str) -> bool:
     """Say whether a tag is a company's own total of its working-capital changes (ADR 0108)."""
-    return tag.rpartition(":")[2].lower() in _OWN_TOTALS
+    return _OWN_TOTAL.fullmatch(tag.rpartition(":")[2].lower()) is not None
+
+
+# How a statement names its own total of working capital where the tag is a
+# standard one: Chevron's report of 2018 prints "Net decrease (increase) in
+# operating working capital" under the standard tag for operating capital,
+# and under a tag of its own from 2019 (ADR 0126). Darden prints "Change in
+# current assets and liabilities", which is working capital by its meaning,
+# with its long-term lines beside it. "Other working capital" is a part.
+_NAMES_OWN_TOTAL: re.Pattern[str] = re.compile(
+    r"^\W*(net\s+)?((increase|decrease)\s*\(?(increase|decrease)?\)?|changes?)\s+in\s+"
+    r"(net\s+)?((operating\s+)?working capital|current assets and liabilities)\b"
+    r"|^\W*(operating\s+)?working capital changes\b",
+    re.IGNORECASE,
+)
+
+
+def names_own_total(label: str) -> bool:
+    """Say whether a statement's words for a line name it the whole change in working capital."""
+    return _NAMES_OWN_TOTAL.search(label) is not None
+
+
+# How a page names income taxes, which are never working capital (ADR
+# 0123), and the words such a name is made of. A name with any other word
+# names another balance beside the income taxes, "Accrued expenses and
+# income taxes payable", or other taxes with them, Chevron's "income and
+# other taxes payable", and that line stays.
+_TAXES: re.Pattern[str] = re.compile(r"income tax|deferred tax", re.IGNORECASE)
+_WORD: re.Pattern[str] = re.compile(r"[a-z]+")
+_WORDS_OF_A_TAX_LINE: frozenset[str] = frozenset(
+    {
+        *("income", "tax", "taxes", "deferred", "accrued", "prepaid", "refundable"),
+        *("payable", "receivable", "current", "noncurrent", "non", "long", "term", "net"),
+        *("and", "of", "in", "the", "change", "changes", "increase", "decrease"),
+        *("federal", "state", "foreign", "us", "u", "s"),
+    }
+)
+
+
+def names_income_taxes(label: str) -> bool:
+    """Say whether a page's name for a line is income taxes and nothing else."""
+    return _TAXES.search(label) is not None and all(
+        word in _WORDS_OF_A_TAX_LINE for word in _WORD.findall(label.lower())
+    )
+
+
+# The standard tags of one line for every change in operating assets and
+# liabilities, which a statement prints in place of the lines.
+_ONE_LINE: frozenset[str] = frozenset(
+    {
+        "us-gaap:IncreaseDecreaseInOperatingCapital",
+        "us-gaap:IncreaseDecreaseInOtherOperatingCapitalNet",
+    }
+)
+
+# The standard tags of a change in income taxes, each with the weight that
+# takes it out of a figure that holds it: an increase in taxes payable
+# released cash, so taking it out adds it back to what was tied up, and an
+# increase in a tax receivable the other way.
+TAXES_INSIDE_ONE_LINE: Mapping[str, int] = {
+    "us-gaap:IncreaseDecreaseInAccruedIncomeTaxesPayable": 1,
+    "us-gaap:IncreaseDecreaseInIncomeTaxes": 1,
+    "us-gaap:IncreaseDecreaseInIncomeTaxesPayableNetOfIncomeTaxesReceivable": 1,
+    "us-gaap:IncreaseDecreaseInIncomeTaxesReceivable": -1,
+}
+
+
+def is_one_line(tag: str) -> bool:
+    """Say whether a tag is one line that stands for all changes in working capital.
+
+    A company's own total of them, or one of the two standard tags for the
+    whole change: Coca-Cola prints "Net change in operating assets and
+    liabilities" and gives its parts in a note.
+    """
+    return tag in _ONE_LINE or is_own_total(tag)
 
 
 def is_change_line(tag: str) -> bool:
@@ -115,7 +205,11 @@ def is_left_out(tag: str) -> bool:
     return any(word.lower() in name for word in LEFT_OUT)
 
 
-def own_sum_reading(signed: Mapping[str, Set[tuple[str, int]]], lines: Set[str]) -> Reading | None:
+def own_sum_reading(
+    signed: Mapping[str, Set[tuple[str, int]]],
+    lines: Set[str],
+    labels: Mapping[str, str] | None = None,
+) -> Reading | None:
     """Return the way a report's own sum gives working capital added; None where it gives none.
 
     Args:
@@ -127,6 +221,9 @@ def own_sum_reading(signed: Mapping[str, Set[tuple[str, int]]], lines: Set[str])
             operating cash flow starts from, is not followed into the income
             statement. Empty where the statement was not told apart; then
             every line is.
+        labels: The words the statement prints for its lines, by tag, where
+            they are known: a line they name the whole change in working
+            capital is the company's own total, whatever its tag.
 
     Returns:
         One way to read the figure: every change line the sum of operating
@@ -164,7 +261,11 @@ def own_sum_reading(signed: Mapping[str, Set[tuple[str, int]]], lines: Set[str])
     # line is the figure, and the lines beside it are what the company
     # itself keeps out of its working capital: Marriott's loyalty programme
     # and its contract acquisition costs (ADR 0108).
-    totals = {tag: sign for tag, sign in found.items() if is_own_total(tag)}
+    totals = {
+        tag: sign
+        for tag, sign in found.items()
+        if is_own_total(tag) or names_own_total((labels or {}).get(tag, ""))
+    }
     if totals:
         found = totals
     # An increase the cash-flow statement takes away is money tied up: the

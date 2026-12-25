@@ -7,9 +7,10 @@ cash-flow statement.
 Author: Emre Tezel
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 
+import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
@@ -1052,6 +1053,51 @@ def test_working_capital_added_reads_a_stated_total_before_its_lines(
     amount = loaded.in_year(Figure.WORKING_CAPITAL_ADDED, loaded.closed[0])
     assert amount is not None
     assert amount.value == 4 * _M
+
+
+def test_income_taxes_inside_one_line_of_working_capital_are_taken_out(
+    poc_year: PocYear, poc_filings: PocFilings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Coca-Cola prints one line for all its changes and gives the parts in a note (ADR 0126).
+
+    Income taxes are never working capital added (ADR 0123). Alpha's line
+    ties up 4 by the year, and its note says taxes payable rose by 3 inside
+    it, which released cash: without them 7 was tied up. What the page
+    calls the note's line decides: Chevron's "income and other taxes
+    payable" holds other taxes too and stays, and a line no page names
+    stays as well. A tax line the statement itself prints stands beside
+    the one line and is no part of it, and a figure of several lines holds
+    no tax line to take out.
+    """
+    one_line = "us-gaap:IncreaseDecreaseInOperatingCapital"
+    taxes = "us-gaap:IncreaseDecreaseInAccruedIncomeTaxesPayable"
+    receivables = "us-gaap:IncreaseDecreaseInAccountsReceivable"
+    in_a_note = {taxes: (0, 1, 2, 3)}
+
+    def year_of(
+        to_date: Mapping[str, tuple[int, ...]],
+        notes: Mapping[str, tuple[int, ...]],
+        name: str | None = "Accrued income taxes",
+    ) -> int:
+        monkeypatch.setattr(
+            "pyvalue.poc.load.printed_name",
+            lambda _, tag: name if tag == taxes else None,
+        )
+        loaded = load(poc_filings(poc_year(2025, to_date, notes=notes)), packaged_plain_mapping())
+        amount = loaded.in_year(Figure.WORKING_CAPITAL_ADDED, loaded.closed[0])
+        assert amount is not None
+        return amount.value
+
+    assert year_of({one_line: (1, 2, 3, 4)}, in_a_note) == 7 * _M
+    assert year_of({one_line: (1, 2, 3, 4)}, {}) == 4 * _M
+    # What the page calls the line decides, and a line no page names stays.
+    other_taxes = "Increase (decrease) in income and other taxes payable"
+    assert year_of({one_line: (1, 2, 3, 4)}, in_a_note, other_taxes) == 4 * _M
+    assert year_of({one_line: (1, 2, 3, 4)}, in_a_note, None) == 4 * _M
+    # Printed on the statement, the tax line is beside the one line.
+    assert year_of({one_line: (1, 2, 3, 4), taxes: (0, 1, 2, 3)}, {}) == 4 * _M
+    # Several lines: nothing to take a tax line out of.
+    assert year_of({receivables: (2, 4, 6, 8)}, in_a_note) == 8 * _M
 
 
 def test_working_capital_added_is_read_from_the_reports_own_sum_before_the_rows(

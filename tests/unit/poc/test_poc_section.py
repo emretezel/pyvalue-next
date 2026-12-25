@@ -9,7 +9,7 @@ from datetime import date
 from pathlib import Path
 
 from pyvalue.poc.filings import Report
-from pyvalue.poc.section import PrintedSection, printed_section, section_of
+from pyvalue.poc.section import PrintedSection, printed_name, printed_section, section_of
 from pyvalue.sources.pages import PageLine, TaggedAmount
 from pyvalue.sources.sec.folder import Kind
 from pyvalue.sources.sec.index import Filing
@@ -275,3 +275,7 @@ def test_a_reports_section_is_read_off_its_saved_page(
     assert printed_section(replace(made, path=path)) == PrintedSection(
         inside=frozenset({_INVENTORY}), never=frozenset(), outside=frozenset({_OTHER})
     )
+    # What the page calls a tagged line: the label of the row it stands in (ADR 0126).
+    assert printed_name(replace(made, path=path), _OTHER) == "All other, net"
+    assert printed_name(replace(made, path=path), _PAYABLES) is None
+    assert printed_name(made, _OTHER) is None

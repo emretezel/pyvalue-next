@@ -25,7 +25,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from pyvalue.poc.filings import Report, statement_labels
-from pyvalue.poc.working_capital import OPERATING_TOTALS
+from pyvalue.poc.working_capital import OPERATING_TOTALS, names_income_taxes
 from pyvalue.sources import PageNotReadableError
 from pyvalue.sources.pages import CELL_SEPARATOR, PageLine
 from pyvalue.sources.sec import (
@@ -58,29 +58,11 @@ _DIGIT: re.Pattern[str] = re.compile(r"\d")
 _PLAN: re.Pattern[str] = re.compile(
     r"pension|post-?retirement|retiree|benefit plan|\bopeb\b", re.IGNORECASE
 )
-# How a page names income taxes, which are never working capital either
-# (ADR 0123), and the words such a name is made of. A name with any other
-# word names another balance beside the taxes, "Accrued expenses and income
-# taxes payable", and that line stays in its section.
-_TAXES: re.Pattern[str] = re.compile(r"income tax|deferred tax", re.IGNORECASE)
-_WORD: re.Pattern[str] = re.compile(r"[a-z]+")
-_WORDS_OF_A_TAX_LINE: frozenset[str] = frozenset(
-    {
-        *("income", "tax", "taxes", "deferred", "accrued", "prepaid", "refundable"),
-        *("payable", "receivable", "current", "noncurrent", "non", "long", "term", "net"),
-        *("other", "and", "of", "in", "the", "change", "changes", "increase", "decrease"),
-        *("federal", "state", "foreign", "us", "u", "s"),
-    }
-)
 
 
 def _is_never(label: str) -> bool:
     """Say whether a page's name for a line is a pension plan's or income taxes' alone."""
-    if _PLAN.search(label):
-        return True
-    return _TAXES.search(label) is not None and all(
-        word in _WORDS_OF_A_TAX_LINE for word in _WORD.findall(label.lower())
-    )
+    return _PLAN.search(label) is not None or names_income_taxes(label)
 
 
 # By how many points a row has to stand further in than a heading to be under
@@ -291,6 +273,52 @@ def _of_the_filing(
         if found is not None:
             return found
     return None
+
+
+# How many filings' names of their tagged lines are kept. They are asked for
+# the few companies that print their working capital as one line, a
+# company's yearly reports one after the other.
+_NAMES_KEPT: int = 32
+
+
+@lru_cache(maxsize=_NAMES_KEPT)
+def _names_of_the_filing(path: Path, form: str) -> Mapping[str, str]:
+    """The words one filing's pages print beside each tag: the row the tag stands first in."""
+    names: dict[str, str] = {}
+    for document in report_documents(saved_documents(path), form):
+        try:
+            lines = document_lines(path, document.name)
+        except PageNotReadableError:
+            continue
+        for line in lines:
+            if line.table is None:
+                continue
+            label = line.text.partition(CELL_SEPARATOR)[0]
+            for amount in line.tagged:
+                if amount.breakdown is None:
+                    names.setdefault(amount.tag, label)
+    return names
+
+
+def printed_name(report: Report, tag: str) -> str | None:
+    """Return the words a report's page prints beside a tag: the label of the row it stands in.
+
+    The tagged data gives a line of a note the tag's standard label, not
+    the company's words: Chevron's "income and other taxes payable" stands
+    under the standard tag for income taxes payable. Only the page says
+    what the company calls the line (ADR 0126).
+
+    Returns:
+        The label of the first row of a table that carries the tag for the
+        company as a whole; None where the report has no saved page, or its
+        page carries no such tag.
+
+    Raises:
+        SourceError: If the saved filing cannot be read.
+    """
+    if report.path is None:
+        return None
+    return _names_of_the_filing(report.path, report.printed.report.form).get(tag)
 
 
 def printed_section(report: Report) -> PrintedSection | None:

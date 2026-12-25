@@ -2069,13 +2069,43 @@ def test_a_remainder_named_only_other_is_doubted_in_a_statement_without_a_sectio
     assert _kinds(found) == [(Figure.WORKING_CAPITAL_ADDED, ProblemKind.OFF_STATEMENT, _DAY)]
     assert found[0].amount == 45 * _M
     assert found[0].detail == (
-        f"takes {other}, which the cash-flow statement, which prints no heading over its "
-        "changes in assets and liabilities, names only as other: no change in an asset or a "
-        "liability by its name"
+        f"takes {other}, which the cash-flow statement names only as other, on a page that "
+        "does not show where its changes in assets and liabilities end: no change in an asset "
+        "or a liability by its name"
     )
     as_loaded = AgentRow(Figure.WORKING_CAPITAL_ADDED, RowKind.AS_LOADED)
     assert problems([remainder], [as_loaded]) == ()
     assert problems([report("Other assets and liabilities")]) == ()
+
+
+def test_a_remainder_named_only_other_is_doubted_wherever_no_page_holds_the_year(
+    poc_report: PocReport, problems: Check
+) -> None:
+    """GE Vernova: "All other operating activities" under a heading that sets nothing in.
+
+    Its statement has a section in the tagged outline, which places the
+    line among the changes, and a page that shows no layout. The outline
+    alone had nothing to say against the line; a remainder named only
+    "other" is doubted wherever no page's layout holds the year (ADR 0126).
+    """
+    other = "us-gaap:IncreaseDecreaseInOtherOperatingCapitalNet"
+    flows = {tag: amounts[3] for tag, amounts in _FLOWS.items() if tag != _WORKING_CAPITAL}
+    report = poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {
+            _YEAR: {**flows, _INVENTORY: 30, _PAYABLES: 10, other: 25},
+            (None, _DAY): {name: amounts[3] for name, amounts in _BALANCE.items()},
+        },
+        sums={_CASH_FLOW: (_NET, f"-{_INVENTORY}", _PAYABLES, f"-{other}")},
+        under={_CHANGES: (_INVENTORY, _PAYABLES, other)},
+        labels={other: "All other operating activities"},
+    )
+
+    found = problems([report])
+
+    assert _kinds(found) == [(Figure.WORKING_CAPITAL_ADDED, ProblemKind.OFF_STATEMENT, _DAY)]
+    assert found[0].detail.startswith(f"takes {other}, which the cash-flow statement names only")
 
 
 # --- debt beside liabilities held for sale (ADR 0110) -------------------------------------------
