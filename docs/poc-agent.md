@@ -1926,7 +1926,7 @@ A second 60 company-years were drawn the same way at 30 more companies (`docs/re
 
 | The two random samples of working capital, 120 years at 60 companies | Years |
 |---|---|
-| Agreed with the figure as it stood when read | 110 |
+| Right when read: the reader agreed, IBM's 2025 within the 5% | 107 |
 | Wrong by the rules as they stood: Exelon's 2020 and IBM's 2020 (ADR 0133) | 2 |
 | Right by the rules' words and wrong by their meaning: Moody's 2021 and 2025 (ADR 0134) | 2 |
 | The reader counted a line the rules leave out: a pension plan's at FedEx, NiSource and Dominion Energy, lending at Bloom Energy | 7 |
