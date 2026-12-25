@@ -1962,6 +1962,22 @@ ADR 0133 and ADR 0134 each closed a kind of line the rules leave out that was co
 
 Two kinds the list shows are left for the author. Archer-Daniels-Midland sells its receivables and books what it has not been paid as a new receivable, 7.8 billion in 2018, which its statement counts among its changes and collects under investing: working capital added is 8,632 million with the line and 794 without, in each year from 2016 to 2020, and Exelon's 2020 holds the same. And IBM's "Receivables (including financing receivables)" holds its lending.
 
+### The author's sixth answers
+
+Three questions the reading of every counted line's name had left were put to the author on 2026-12-25, each with its figures (ADR 0136):
+
+| Question | The author's answer | What it did |
+|---|---|---|
+| Archer-Daniels-Midland books a receivable for the receivables it sold and collects it under investing: 8,632 million of working capital added in 2018 with the line, 794 without | Take it out | The line is left out by its tag's words. Nine yearly amounts moved: Archer-Daniels-Midland's 2016 to 2020, and four older years at Dow, DuPont and T-Mobile |
+| A tax line the page calls "Accrued taxes" or "Taxes payable" and the company files as income taxes, at about sixteen companies | Stay out | Nothing: the load left it out already (ADR 0123, decision 2) |
+| IBM's "Receivables (including financing receivables)", with about 4.3 billion of lending inside in 2020 that only the discussion gives | Count it whole | Nothing: it was counted (ADR 0135, decision 3) |
+
+Archer-Daniels-Midland's 2018 and 2020 were read again and agree, 794 and 1,320 million (`docs/readings/poc-working-capital-sold-receivables-2.csv`); the reader said the 2018 amount had reached it with its task, so only 2020 is a blind reading.
+
+**Where it stands** (`data/poc/all-us-adr-0136/`, the rows of `issue-4-aj`): 4,942 of 5,278 gates and 18 doubts asked, as before.
+
+One thing follows that was not put to the author. Archer-Daniels-Midland's operating cash flow is as its statement prints it, -4,784 million for 2018 with 7.8 billion of collections under investing, and the two cash-conversion gates and the price gate read it for 2016 to 2020.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -2358,3 +2374,5 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | The runs on the doubts ADR 0135 raised | `issue-4-ai`, `issue-4-aj`; the `rows.csv` and `page_amounts.csv` of `issue-4-aj` are the fullest set |
 | The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0135/` |
 | Five of the years ADR 0135 moved, read | `docs/readings/poc-working-capital-lending-names-5.csv` |
+| The check on the 406 after the author's sixth answers (ADR 0136), with no request | `data/poc/all-us-adr-0136/` |
+| Archer-Daniels-Midland's 2018 and 2020, read | `docs/readings/poc-working-capital-sold-receivables-2.csv` |
