@@ -95,6 +95,8 @@ With the three samples before, every US company that is not young has had at lea
 
 `poc-working-capital-tax-rule-67.csv` holds every company-year of working capital added that the author's rule on income taxes moved (ADR 0123) and that no check holds against a page: 67 at seven companies whose statements show no section, each read by a blind reader as ADR 0124 asks. Held against `data/poc/all-us-adr-0125/`: 66 agree outright and one differs, Yum! Brands' 2016. **The four files of working capital before this one were read under the meaning before ADR 0123**, with income taxes counted: they record what was found then and are not held against the state now.
 
+`poc-working-capital-outline-years-225.csv` holds every other company-year of working capital added that no page's layout holds: 224 at 24 companies, each read by a blind reader in the report its amount rests on, and Yum! Brands' 2016 read in the year's own report. With the 67 of the file before, every company-year that code does not hold against a page has been read. Held against `data/poc/all-us-adr-0126/` (ADR 0126): 191 agree outright, 27 with the reader's second reading, seven differ, all at Darden. Before ADR 0126 it was 183, 27 and 15.
+
 Since the author's answers of the same day, Liberty Media is not read by the trial (ADR 0116) and no gate is worked out for the three companies of the third file (ADR 0114). Their readings stay as what the pages print: two rows of the second file and the twelve of the third.
 
 The readers' brief was changed once for these: its sentence on finance leases had said they are never borrowings, where ADR 0048 keeps them in a line that folds them in, and it now says what ADR 0110 says of liabilities held for sale.

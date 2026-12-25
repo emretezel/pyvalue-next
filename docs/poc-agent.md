@@ -1784,6 +1784,40 @@ The ledger stands at USD 46.47 of 60. The one "cannot tell" is Ferguson's debt a
 
 The one that differs is Yum! Brands' 2016: 23 million from the year's own report, where the report of 2018 restates the year to 63 under another count of its weeks, which the load does not take for the same year. It is the oldest of the ten years.
 
+### Every year no page holds, read
+
+After ADR 0125, 291 company-years of working capital at 31 companies were held by no page's layout. The 67 the tax rule had moved were read already. The other 224, and Yum! Brands' 2016 in the year's own report, were read by 25 blind readers, one company each. Against the state then: 183 agreed outright, 27 with a second reading, 15 differed.
+
+What the reading found, and what was built (ADR 0126, decided by Claude):
+
+| Found | Example | Built |
+|---|---|---|
+| A company's own total of working capital under a name the load did not know, so the lines beside it were added | Chevron 2017: 102 for -520 | The total is told by its tag or by the statement's words for the line |
+| A change in the value of life insurance, and lending to dealers, counted | Ford 2016: -1,488 for -2,937; PACCAR | Two more kinds left out by the tag's words |
+| A remainder named only "other" on a page that sets nothing in | GE Vernova 2022: -881 for -579 | The doubt of ADR 0125 wherever no page's layout holds the year |
+| Income taxes inside the one line a statement prints for all its changes | Coca-Cola 2016: 225, and 975 without accrued income taxes of 750 | Taken out by the amount the note states, where the page names the note's line income taxes alone |
+| "Right as loaded" on the strength of a page that sets nothing in, or of the tagged outline | Halliburton 2017: 1 for 626 | Said in the prompt, and those rows dropped |
+
+**The runs.** `issue-4-x` (Cigna, Halliburton, GE Vernova, Teva), `issue-4-y` (GE Vernova again, prompt 36) and `issue-4-z` (Darden): seven cases kept, USD 0.13. The ledger stands at USD 46.59 of 60.
+
+**Where it stands** (`data/poc/all-us-adr-0126/`, the rows of `issue-4-z`): 4,941 of 5,278 gates, 46 problems asked, none about working capital.
+
+| Working capital added is held against | Company-years |
+|---|---|
+| The page of the report that states the year | 3,474 |
+| The page of the nearest yearly report that shows a layout | 158 |
+| The tagged outline, at 30 companies whose statements show no section | 265 |
+| The agent's word, given with the layout shown | 21 |
+
+Every one of the 286 company-years of the last two lines has been read by a blind reader:
+
+| Read | Agree outright | Second reading | Differ |
+|---|---|---|---|
+| The 67 the tax rule moved (`poc-working-capital-tax-rule-67.csv`) | 66 | 0 | 1: Yum! Brands' 2016, which agrees when read in the year's own report |
+| The other 224, and Yum! Brands' 2016 in its own report (`poc-working-capital-outline-years-225.csv`) | 191 | 27 | 7 |
+
+The 27 are General Motors (10: lending inside its one line), Cigna (9: "Other, net", which its own reports set in the section), Coca-Cola (7: the reader's first reading keeps the income taxes inside the one line) and Expand Energy's year of fresh start. The seven are Darden, whose figure is its "Change in current assets and liabilities" and whose reader added the two lines beside it.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -2095,6 +2129,8 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | 52 | **Answered by the author on 2026-12-24** (ADR 0119): no pension line, and the lines of the statement's own section. 80 of 86 readings agree at the end; six differ on pages without indentation |
 | 53 | **Answered by the author on 2026-12-24** (ADR 0124): each moved figure that no check holds against the page is read again before a run counts. As it stood: **A run can spoil what it does not mend, and only a reading of every moved figure shows it.** `issue-4-l` mended 32 working-capital figures and spoiled nine. For working capital the check by the page's layout now holds every year against the page where the page says (ADR 0121). To decide for the other figures: whether a run that moves a figure at many companies is always followed by a reading of each |
 | 54 | **Answered by the author on 2026-12-24 for taxes** (ADR 0123): income taxes are never working capital added; the other kinds stay counted. As it stood: **By the section, working capital counts lines that are no change in it by their nature.** RTX prints "Income taxes" of 1,579 million in its section for 2017, the year of the tax act: working capital added is -1,527 with it and 52 without, which is what its own discussion calls working capital. Marsh & McLennan prints the effect of exchange rates there (442 with it, 327 without), American Water a settlement (10 and -30), Duke Energy its mark to market, Consolidated Edison distributions from equity investments. Abbott's statement, which has no section, prints "Income taxes" of 8,028 million for 2024, most of it a deferred tax from a valuation allowance: 9,217 with it and 1,189 without. The author's rule counts them. To decide: whether a tax, an exchange-rate effect or a distribution printed in the section is left out like a pension contribution |
+| 55, new | **Three questions the reading of every year left** (ADR 0126). (1) Do lines printed beside a company's own total of working capital count? Darden 2018: 8 by the total alone, -43 with "Change in other assets and liabilities"; Chevron 2017: -520 and 102. They do not, by ADR 0108, which the author has not read. (2) Is lending inside a one-line total taken out by its note? General Motors 2024: 1,241 with its wholesale receivables, -5,100 without. It stays. (3) Income taxes inside a one-line total are taken out, by Claude's reading of the author's rule: Coca-Cola 2024: 5,411, and 6,234 with them |
+| 56, new | **The year of a fresh start is one of its two periods.** Expand Energy's 2021 is printed as a predecessor's and a successor's period, and every flow of the year is the successor's alone: working capital 37 million, -814 with both. To decide: whether such a year adds the two |
 | 48, new | **A row of the agent can change days nobody asked about.** EQT's did, by 5% to 6% in six years, and only a reading of the pages found it. Code refuses it for one doubt now (ADR 0110). To decide: whether a row may change an amount no problem named at all without a second look |
 
 ## Where everything is
@@ -2150,6 +2186,9 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | The runs of 2026-12-24 for the years and statements the page did not hold (ADR 0122) | `issue-4-s`, `issue-4-t` |
 | The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0122/` |
 | One year of working capital at each of the 46 companies no page held | `docs/readings/poc-working-capital-no-layout-46.csv` |
-| The runs of 2026-12-24 under the author's rule on income taxes (ADR 0123) and for a remainder named only "other" (ADR 0125) | `issue-4-u`, `issue-4-v`; the `rows.csv` and `page_amounts.csv` of `issue-4-v` are the fullest set |
+| The runs of 2026-12-24 under the author's rule on income taxes (ADR 0123) and for a remainder named only "other" (ADR 0125) | `issue-4-u`, `issue-4-v` |
 | The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0125/` |
 | Every moved year of working capital no page holds, read again (ADR 0124) | `docs/readings/poc-working-capital-tax-rule-67.csv` |
+| The runs of 2026-12-25 for what the reading of every year found (ADR 0126) | `issue-4-x`, `issue-4-y`, `issue-4-z`; the `rows.csv` and `page_amounts.csv` of `issue-4-z` are the fullest set |
+| The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0126/` |
+| Every other company-year of working capital no page holds, read | `docs/readings/poc-working-capital-outline-years-225.csv` |
