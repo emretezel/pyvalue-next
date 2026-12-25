@@ -103,11 +103,11 @@ With the three samples before, every US company that is not young has had at lea
 
 `poc-working-capital-mixed-tax-lines-16.csv` holds sixteen of the 53 company-years ADR 0132 moved, two or three at each of AMETEK, Cencora, Rollins, Take-Two, Texas Pacific Land and Vulcan Materials: 14 agree outright, and AMETEK's 2017 and 2025 by the second reading. The readers' copies of the pages showed sixteen spaces of indent at the most, as the agent's tool did until that record, so AMETEK's "Other, net" looked a line of the section.
 
-`poc-working-capital-random-60.csv` holds 60 company-years of working capital added drawn at random, two at each of 30 companies no reader had read, held against `data/poc/all-us-adr-0136/`: 53 agree outright, four by the second reading and three differ. Each of the seven is a pension or benefit plan's line the reader counted, which the author's rule leaves out (FedEx, NiSource, Dominion Energy, IBM's 2020). When they were read, Exelon's 2020 and IBM's years were wrong by the rules, which led to ADR 0133.
+`poc-working-capital-random-60.csv` holds 60 company-years of working capital added drawn at random, two at each of 30 companies no reader had read, held against `data/poc/all-us-adr-0137/`: 52 agree outright, four by the second reading and four differ. The fourth is Exelon's 2020, read before ADR 0137 took the collections on its sold receivables off: 567 million where the reader has 4,338. Each of the seven is a pension or benefit plan's line the reader counted, which the author's rule leaves out (FedEx, NiSource, Dominion Energy, IBM's 2020). When they were read, Exelon's 2020 and IBM's years were wrong by the rules, which led to ADR 0133.
 
 `poc-working-capital-plan-lines-4.csv` holds four of the years ADR 0133 moved, IBM's 2018, 2022 and 2024 and Avery Dennison's 2016, read with a brief that names any line of a retirement plan: four agree outright.
 
-`poc-working-capital-random-second-60.csv` holds a second 60 company-years of working capital added drawn at random, two at each of 30 more companies, held against `data/poc/all-us-adr-0136/`: 55 agree outright, four by the second reading and one differs. Moody's two are the line ADR 0134 takes out, which their reader counted; Bloom Energy's is lending its reader counted; Expedia's 2016 and Public Service Enterprise Group's 2025 are tax lines the company files as income taxes and the page names more widely. When they were read, 57 agreed outright with the figures as they stood.
+`poc-working-capital-random-second-60.csv` holds a second 60 company-years of working capital added drawn at random, two at each of 30 more companies, held against `data/poc/all-us-adr-0137/`: 55 agree outright, four by the second reading and one differs. Moody's two are the line ADR 0134 takes out, which their reader counted; Bloom Energy's is lending its reader counted; Expedia's 2016 and Public Service Enterprise Group's 2025 are tax lines the company files as income taxes and the page names more widely. When they were read, 57 agreed outright with the figures as they stood.
 
 `poc-working-capital-tax-names-5.csv` holds five of the years ADR 0134 moved, Amgen's 2017 and 2024, Booking's 2017 and Mastercard's 2017 and 2024: five agree outright.
 
@@ -115,7 +115,9 @@ With the three samples before, every US company that is not young has had at lea
 
 `poc-working-capital-lending-names-5.csv` holds five of the years ADR 0135 moved, HP's 2021 and 2024, Rollins' 2019 and 2023 and Gen Digital's 2026, held against `data/poc/all-us-adr-0135/`: five agree outright.
 
-`poc-working-capital-sold-receivables-2.csv` holds Archer-Daniels-Midland's 2018 and 2020 after ADR 0136, held against `data/poc/all-us-adr-0136/`: both agree. The reader said the 2018 amount with and without the line had reached it with its task, so only 2020 is a blind reading.
+`poc-working-capital-sold-receivables-2.csv` holds Archer-Daniels-Midland's 2018 and 2020 after ADR 0136, held against `data/poc/all-us-adr-0137/`: both agree. The reader said the 2018 amount with and without the line had reached it with its task, so only 2020 is a blind reading.
+
+`poc-working-capital-random-third-60.csv` holds a third 60 company-years of working capital added drawn at random, two at each of 30 more companies, read under the rules of ADR 0133 to ADR 0137 and held against `data/poc/all-us-adr-0137/`: 59 agree outright and one by the second reading, a tax line Marsh & McLennan files as income taxes. The reader of Kraft Heinz said the amounts of 2017 had reached it with its task.
 
 `poc-working-capital-tax-part-22.csv` holds the 22 company-years ADR 0129 moved at Intuit, Vertiv, Church & Dwight and W.W. Grainger that a gate reads, each read by a blind reader: 22 agree outright.
 

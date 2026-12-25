@@ -1978,6 +1978,32 @@ Archer-Daniels-Midland's 2018 and 2020 were read again and agree, 794 and 1,320 
 
 One thing follows that was not put to the author. Archer-Daniels-Midland's operating cash flow is as its statement prints it, -4,784 million for 2018 with 7.8 billion of collections under investing, and the two cash-conversion gates and the price gate read it for 2016 to 2020.
 
+### The author's seventh answer: collections on sold receivables
+
+What ADR 0136 left open was put to the author the same day, with a made-up example and four companies' figures: should the cash a company collects on receivables it sold, which its statement shows under investing, count as operating cash? The author chose "Count as operating" (ADR 0137). Operating cash flow has the collections added and working capital added has them taken off, less what the company paid into the receivables.
+
+The line is told by the name the statement prints, not by its tag: the companies file it under a dozen tags, and PG&E files a trust's investments under the standard ones. 149 amounts moved at 15 companies, 133 of them years a gate reads:
+
+| Company and year | Operating cash flow, as printed | Now | Working capital added, before | Now |
+|---|---|---|---|---|
+| T-Mobile, 2018 | 3,899 | 9,305 | 5,909 | 529 |
+| Constellation Energy, 2023 | -5,301 | 2,039 | 10,145 | 2,805 |
+| Kraft Heinz, 2017 | 501 | 2,787 | 3,364 | 1,078 |
+| Jabil, fiscal 2017 | -1,464 | 1,257 | 2,464 | -257 |
+| Archer-Daniels-Midland, 2018 | -4,784 | 3,054 | 794 | 794 |
+
+T-Mobile's smaller figure brought three of its years under the check, and the agent settled them (run `issue-4-ak`: one case, kept, USD 0.04; the ledger stands at USD 47.43 of 60).
+
+**A third random sample** of 60 years of working capital at 30 more companies was read under the rules as they now stand (`docs/readings/poc-working-capital-random-third-60.csv`): 59 agree outright and one by the second reading, a tax line Marsh & McLennan files as income taxes. Dow's 2018, Jabil's 2017 and Kraft Heinz's 2017 are among the 59, each read with the collections taken off.
+
+| The three random samples of working capital, as read | Years | Wrong when read |
+|---|---|---|
+| First 60 | 60 | 2 by the rules, and Exelon's 2020 again by this record's rule |
+| Second 60 | 60 | 2 by the rules' meaning (Moody's) |
+| Third 60, after ADR 0133 to ADR 0137 | 60 | 0 |
+
+**Where it stands** (`data/poc/all-us-adr-0137/`, the rows of `issue-4-ak`): 4,942 of 5,278 gates and 18 doubts asked, as before.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
@@ -2376,3 +2402,6 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | Five of the years ADR 0135 moved, read | `docs/readings/poc-working-capital-lending-names-5.csv` |
 | The check on the 406 after the author's sixth answers (ADR 0136), with no request | `data/poc/all-us-adr-0136/` |
 | Archer-Daniels-Midland's 2018 and 2020, read | `docs/readings/poc-working-capital-sold-receivables-2.csv` |
+| The run on the doubts ADR 0137 raised | `issue-4-ak`; its `rows.csv` and `page_amounts.csv` are the fullest set |
+| The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0137/` |
+| A third random sample of 60 years of working capital, read | `docs/readings/poc-working-capital-random-third-60.csv` |
