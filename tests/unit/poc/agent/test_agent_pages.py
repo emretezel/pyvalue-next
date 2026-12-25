@@ -69,13 +69,17 @@ def test_a_row_is_shown_as_far_in_as_the_page_sets_it(
     """The lines of a section stand in under its heading: a space for each four points.
 
     Where a section ends is what the page's layout says and its words do
-    not (ADR 0119). A line set in by 80 points is shown no further in than
-    sixteen spaces, and one set in by six points is still seen to be.
+    not (ADR 0119). A line set in by six points is still seen to be, and
+    one set in by 80 stands further in than one set in by 64: AMETEK's
+    section is told from its heading only past sixteen spaces (ADR 0132).
+    Forty spaces are the most.
     """
     page = (
         b"<table><tr><td>Changes in working capital</td></tr>"
         b'<tr><td style="padding-left:16pt">Receivables</td><td>(10)</td></tr>'
-        b'<tr><td style="padding-left:80pt">Of which trade</td><td>(4)</td></tr>'
+        b'<tr><td style="padding-left:64pt">Of which trade</td><td>(4)</td></tr>'
+        b'<tr><td style="padding-left:80pt">Of which billed</td><td>(3)</td></tr>'
+        b'<tr><td style="padding-left:400pt">Of which abroad</td><td>(1)</td></tr>'
         b'<tr><td style="padding:2px 1pt 2px 6pt">Payables</td><td>7</td></tr>'
         b"<tr><td>All other items</td><td>3</td></tr></table>"
     )
@@ -90,8 +94,10 @@ def test_a_row_is_shown_as_far_in_as_the_page_sets_it(
         "1: Changes in working capital",
         "2:     Receivables | (10)",
         "3:                 Of which trade | (4)",
-        "4:   Payables | 7",
-        "5: All other items | 3",
+        "4:                     Of which billed | (3)",
+        f"5: {' ' * 40}Of which abroad | (1)",
+        "6:   Payables | 7",
+        "7: All other items | 3",
     ]
 
 

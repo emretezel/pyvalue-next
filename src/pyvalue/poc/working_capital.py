@@ -22,6 +22,7 @@ Author: Emre Tezel
 
 import re
 from collections.abc import Mapping, Set
+from functools import cache
 
 from pyvalue.poc.mapping import Reading, Term
 
@@ -229,10 +230,65 @@ def is_lending(tag: str) -> bool:
     return any(word.lower() in name for word in _LENDING)
 
 
+# The word among them for income taxes, and what a tag's name says of taxes
+# that are none: Texas Pacific Land's "Accrued taxes other than income
+# taxes" are property and production taxes.
+_INCOME_TAX: str = "IncomeTax"
+_NOT_INCOME_TAXES: str = "otherthanincometax"
+
+
+def _only_words_of_a_tax_line(stretch: str) -> bool:
+    """Say whether a stretch of a name, written without spaces, is words of a tax line alone."""
+    longest = max(len(word) for word in _WORDS_OF_A_TAX_LINE)
+    # The places in the stretch a run of tax-line words can end at.
+    reached = {0}
+    for end in range(1, len(stretch) + 1):
+        if any(
+            start in reached and stretch[start:end] in _WORDS_OF_A_TAX_LINE
+            for start in range(max(0, end - longest), end)
+        ):
+            reached.add(end)
+    return len(stretch) in reached
+
+
+@cache
+def _names_another_balance(tag: str) -> bool:
+    """Say whether a tag that names income taxes names another balance beside them.
+
+    The author's rule leaves out a line that names income taxes and nothing
+    else (ADR 0123), and a page's name that joins them with another balance
+    stays. A tag's name is read the same way (ADR 0132): AMETEK's "Payables,
+    accruals and income taxes", Take-Two's "Accounts payable, accrued
+    expenses, income taxes payable and other liabilities" and Corteva's
+    "Accrued interest and income taxes" are lines of working capital, and
+    Take-Two's figure for fiscal 2026 was 642 million without its line and
+    is 1,007 million with it.
+
+    A name joins balances with "and", so it names another balance where one
+    of the stretches "and" parts it into speaks of no tax and is more than
+    words of a tax line: "income taxes payable and receivable" is one
+    balance. The name is not split into words: Corteva's is written
+    `Increasedecreaseinaccruedinterestandincometaxes`, with no capital to
+    split at. A name without "and" stays out, as "Liability for uncertainty
+    in income taxes" and "Income taxes paid on disposition of business"
+    must.
+    """
+    name = tag.rpartition(":")[2].lower()
+    if _NOT_INCOME_TAXES in name:
+        return True
+    return any(
+        stretch and "tax" not in stretch and not _only_words_of_a_tax_line(stretch)
+        for stretch in name.split("and")
+    )
+
+
 def is_left_out(tag: str) -> bool:
     """Say whether the figure's meaning leaves a tag out (ADR 0085)."""
     name = tag.lower()
-    return any(word.lower() in name for word in LEFT_OUT)
+    return any(
+        word.lower() in name and not (word == _INCOME_TAX and _names_another_balance(tag))
+        for word in LEFT_OUT
+    )
 
 
 def own_sum_reading(

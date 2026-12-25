@@ -81,6 +81,25 @@ def test_what_the_meaning_leaves_out_stays_out() -> None:
     assert is_left_out("tdy:IncreaseDecreaseInDeferredAndIncomeTaxesPayable")
     assert is_left_out("tw:IncreaseDecreaseInDeferredTaxAssets")
     assert not is_left_out("us-gaap:IncreaseDecreaseInAccruedTaxesPayable")
+    # A tag that names another balance beside the income taxes stays: Corteva's
+    # predecessor printed "Accrued interest and income taxes".
+    assert not is_left_out("dd:Increasedecreaseinaccruedinterestandincometaxes")
+    assert not is_left_out("us-gaap:IncreaseDecreaseInAccruedExpensesAndIncomeTaxesPayable")
+    assert not is_left_out("ame:IncreaseDecreaseInPayablesAccrualsAndIncomeTaxes")
+    assert not is_left_out(
+        "ttwo:AccountsPayableAccruedExpensesIncomeTaxesPayableAndOtherLiabilities"
+    )
+    assert not is_left_out("cor:IncreaseDecreaseInIncomeTaxesPayableAndOtherLiabilities")
+    # Taxes other than income taxes are no income taxes.
+    assert not is_left_out("tpl:IncreaseDecreaseInAccruedTaxesOtherThanIncomeTaxes")
+    # One balance of income taxes, however it is named, stays out.
+    assert is_left_out("us-gaap:IncreaseDecreaseInIncomeTaxesPayableAndReceivable")
+    assert is_left_out("cboe:IncreaseDecreaseLiabilityForUncertaintyInIncomeTaxes")
+    assert is_left_out("rop:IncomeTaxesPaidOnDispositionOfBusiness")
+    assert is_left_out("us-gaap:DeferredIncomeTaxesAndTaxCredits")
+    assert is_left_out("us-gaap:IncreaseDecreaseInIncomeTaxesPayableNetOfIncomeTaxesReceivable")
+    assert is_left_out("us-gaap:IncreaseDecreaseInDeferredIncomeTaxes")
+    assert is_left_out("abc:increasedecreaseinincometaxes")
     # A page's name for a line: income taxes and nothing else (ADR 0123, ADR 0126).
     assert names_income_taxes("Accrued income taxes (current and long-term)")
     assert names_income_taxes("Deferred and income taxes payable, net")

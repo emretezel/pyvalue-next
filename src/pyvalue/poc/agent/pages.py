@@ -85,9 +85,13 @@ def _tags(line: PageLine) -> str:
 
 # How many points of a page make one space of a line's indent as it is shown,
 # and how many spaces are shown at the most. A page sets a section's lines in
-# by as little as six points, so a step of eight would lose some.
+# by as little as six points, so a step of eight would lose some. The most
+# was sixteen until AMETEK's statement was read (ADR 0132): it sets the
+# heading of its changes in at 62 points and their lines at 74, which sixteen
+# spaces showed alike, and the agent took the "Other, net" that stands back
+# out after them for a line of the section.
 _POINTS_A_SPACE: int = 4
-_MOST_SPACES: int = 16
+_MOST_SPACES: int = 40
 
 
 def _shown(line: PageLine, most: int) -> str:

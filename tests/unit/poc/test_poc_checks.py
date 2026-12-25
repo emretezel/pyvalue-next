@@ -1719,6 +1719,92 @@ def test_a_line_of_the_section_under_another_tag_is_left_out_of_working_capital(
     assert problems([report], [AgentRow(Figure.WORKING_CAPITAL_ADDED, RowKind.AS_LOADED)]) == ()
 
 
+_OWN_CHANGE: str = "alpha:IncreaseDecreaseInAccruedInsurance"
+
+
+def test_without_a_sum_of_its_own_a_report_is_asked_about_every_line_of_its_section(
+    poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Rollins: "Accrued insurance" under its own tag, in a report that states no sum (ADR 0132).
+
+    Alpha's report states no sum of operating cash flow, so the figure is
+    read from the mapping's standard lines: inventories took 30 and payables
+    gave 10. Its section prints a third line, under the company's own tag,
+    of 15, which no standard row can name.
+    """
+    by_lines = Reading((Term(_INVENTORY, 1), Term(_PAYABLES, -1)), 1)
+    mapping = {**poc_mapping, Figure.WORKING_CAPITAL_ADDED: (by_lines,)}
+    flows = {tag: amounts[3] for tag, amounts in _FLOWS.items() if tag != _WORKING_CAPITAL}
+    report = poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {
+            _YEAR: {**flows, _INVENTORY: 30, _PAYABLES: 10, _OWN_CHANGE: 15},
+            (None, _DAY): {name: amounts[3] for name, amounts in _BALANCE.items()},
+        },
+        under={_CHANGES: (_INVENTORY, _PAYABLES, _OWN_CHANGE)},
+    )
+
+    def problems(rows: Sequence[AgentRow] = ()) -> tuple[Problem, ...]:
+        filings = poc_filings([report])
+        return check(filings, load(filings, mapping, rows), mapping, rows)
+
+    found = problems()
+
+    assert _kinds(found) == [(Figure.WORKING_CAPITAL_ADDED, ProblemKind.LINE_LEFT_OUT, _DAY)]
+    assert found[0].amount == 20 * _M
+    assert found[0].detail == (
+        f"leaves out {_OWN_CHANGE}, which the cash-flow statement prints among its changes in "
+        "assets and liabilities"
+    )
+    by_the_section = AgentRow(
+        Figure.WORKING_CAPITAL_ADDED,
+        RowKind.READ_AS,
+        (Term(_INVENTORY, 1), Term(_PAYABLES, -1), Term(_OWN_CHANGE, -1)),
+    )
+    assert problems([by_the_section]) == ()
+
+
+def test_a_year_one_report_prints_in_two_parts_is_held_against_the_page_part_by_part(
+    poc_report: PocReport, poc_filings: PocFilings, poc_mapping: PlainMapping
+) -> None:
+    """Corteva's 2017: a line of 260 that only its predecessor's column prints (ADR 0132).
+
+    Alpha's report prints 2025 as an old company's period to 9 February and
+    a new one's from 10 February, and states no sum of operating cash flow.
+    The first period's section prints a line under the company's own tag
+    that the second does not: the first period is asked about, by its own
+    amount, and the second is not.
+    """
+    by_lines = Reading((Term(_INVENTORY, 1), Term(_PAYABLES, -1)), 1)
+    mapping = {**poc_mapping, Figure.WORKING_CAPITAL_ADDED: (by_lines,)}
+    flows = {tag: amounts[3] for tag, amounts in _FLOWS.items() if tag != _WORKING_CAPITAL}
+    before = (date(2025, 1, 1), date(2025, 2, 9))
+    after = (date(2025, 2, 10), date(2025, 12, 31))
+    report = poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {
+            before: {**flows, _INVENTORY: 30, _PAYABLES: 10, _OWN_CHANGE: 15},
+            after: {**flows, _INVENTORY: 50, _PAYABLES: 20},
+            (None, _DAY): {name: amounts[3] for name, amounts in _BALANCE.items()},
+        },
+        under={_CHANGES: (_INVENTORY, _PAYABLES, _OWN_CHANGE)},
+    )
+    filings = poc_filings([report])
+
+    found = [
+        problem
+        for problem in check(filings, load(filings, mapping), mapping)
+        if problem.kind is ProblemKind.LINE_LEFT_OUT
+    ]
+
+    assert [(problem.first_day, problem.last_day, problem.amount) for problem in found] == [
+        (*before, 20 * _M)
+    ]
+    assert found[0].detail.startswith(f"leaves out {_OWN_CHANGE}, which")
+
+
 def test_a_pension_contribution_in_the_section_is_never_working_capital(
     poc_report: PocReport, problems: Check
 ) -> None:

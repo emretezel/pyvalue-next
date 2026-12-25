@@ -1488,6 +1488,39 @@ def _whole_year(loaded: Loaded, amount: Amount, year: Year) -> tuple[int, list[F
     return newest, [fact for report, fact in stated if report == newest]
 
 
+def _held_against_a_page(
+    filings: CompanyFilings, loaded: Loaded, amount: Amount, year: Year
+) -> list[tuple[Amount, Year]]:
+    """The stretches of a fiscal year whose working capital is held against a page.
+
+    The year itself, where a report states it whole. Where none does and one
+    yearly report prints the year in parts, each part with its own amount
+    (ADR 0132): Corteva's first yearly report prints 2017 as its
+    predecessor's eight months and its own four, each in a column of the one
+    statement, and a line of 260 million the first column alone prints was
+    in no figure and in no doubt. A year made of quarterly reports is not
+    held so: its quarters are checked as quarters.
+    """
+    if _whole_year(loaded, amount, year) is not None:
+        return [(amount, year)]
+    parts: list[tuple[Amount, Year]] = []
+    reports: set[int] = set()
+    for row in amount.rows:
+        if row.first_day is None:
+            return []
+        part = Amount(row.value, row.currency, (row,))
+        stretch = Year(row.first_day, row.last_day)
+        rests_on = _whole_year(loaded, part, stretch)
+        if rests_on is None:
+            return []
+        reports.add(rests_on[0])
+        parts.append((part, stretch))
+    if len(reports) != 1:
+        return []
+    form = filings.reports[reports.pop()].printed.report.form
+    return parts if form in YEARLY_FORMS else []
+
+
 def _under(signed: Mapping[str, Set[tuple[str, int]]], totals: Iterable[str]) -> set[str]:
     """Every line a report's own sums add into some totals, at any depth."""
     found: set[str] = set()
@@ -1542,130 +1575,138 @@ def _by_the_section(
     """
     figure = Figure.WORKING_CAPITAL_ADDED
     found: list[Problem] = []
-    for year in loaded.closed[-TEN_YEARS:]:
-        assert year.last_day is not None
-        amount = loaded.in_year(figure, year)
-        if amount is None or amount.worked_out:
+    for fiscal_year in loaded.closed[-TEN_YEARS:]:
+        whole = loaded.in_year(figure, fiscal_year)
+        if whole is None or whole.worked_out:
             continue
-        rests_on = _whole_year(loaded, amount, year)
-        if rests_on is None:
-            continue
-        rank, facts = rests_on
-        report = filings.reports[rank]
-        # A line the meaning leaves out is among the facts only where the
-        # load took it out of one line that holds it (ADR 0126): it is not
-        # a line the figure takes.
-        taken_out = {fact.tag for fact in facts if is_left_out(fact.tag)}
-        facts = [fact for fact in facts if fact.tag not in taken_out]
-        read = {fact.tag for fact in facts}
-        if not says(rows, figure, year.last_day, RowKind.AS_LOADED):
-            found.extend(_inside_one_line(report, amount, facts, taken_out, year))
-        printed = printed_section(report)
-        if printed is not None and printed.by_words and not printed.knows(read):
-            # A page without tags that does not know every line the figure
-            # reads says too little: Altria's "Other, net" stands twice on
-            # its statement, and its words tell the two apart by nothing.
-            printed = None
-        if printed is None and says(rows, figure, year.last_day, RowKind.AS_LOADED):
-            continue
-        # The layout the year is held against: its own report's page, else
-        # the page of the nearest yearly report that shows one, else none,
-        # and the outline. The words name the report whose page it is, so
-        # that the agent looks at the page the check went by.
-        beside = None if printed is not None else _nearest_layout(filings, rank)
-        layout = printed if beside is None else beside[1]
-        if printed is not None:
-            where = (
-                f"the page of {report.printed.report.filing} sets, by how far in its lines stand,"
-            )
-        elif beside is not None:
-            where = (
-                f"the page of {beside[0].printed.report.filing}, the nearest yearly report "
-                "whose page shows its layout, sets, by how far in its lines stand,"
-            )
-        else:
-            where = "the cash-flow statement prints"
-        section = _changes_section(report) if layout is None else layout.counted
-        period = (year.first_day, year.last_day)
-        if layout is None:
-            # No page's layout holds the year. A remainder named only
-            # "other" is doubted wherever that is so (ADR 0126), and a
-            # statement without a section is asked about what it calls a
-            # change: nothing says where a section ends there.
-            other = _named_only_other(report, amount, facts, period)
-            # Beside a company's own total of its working capital, a line
-            # it calls a change is one it keeps out of the total (ADR 0108).
-            # Elsewhere a line the statement calls a change is asked for,
-            # whatever the outline has: Darden prints "Change in current
-            # assets and liabilities" and "Change in other assets and
-            # liabilities", and the first stood for both.
-            names = statement_labels(report, StatementKind.CASH_FLOW)
-            own = any(is_own_total(tag) or names_own_total(names.get(tag, "")) for tag in read)
-            called = [] if own else _called_a_change(report, amount, read, period)
-            found.extend(other)
-            found.extend(called)
-            if other or called or not section:
+        # The year, or each part of it one yearly report prints (ADR 0132).
+        for amount, year in _held_against_a_page(filings, loaded, whole, fiscal_year):
+            assert year.last_day is not None
+            rests_on = _whole_year(loaded, amount, year)
+            if rests_on is None:
                 continue
-        if not section & read:
-            continue
-
-        def is_a_twentieth(values: Iterable[int], of: int = amount.value) -> bool:
-            return sum(abs(value) for value in values) * 20 >= abs(of)
-
-        # By another report's page only a line that page prints is judged:
-        # one it does not print at all was dropped since, or added.
-        known = None if beside is None else beside[1].outside | beside[1].never
-        outside = [
-            fact
-            for fact in facts
-            if fact.tag not in section and (known is None or fact.tag in known)
-        ]
-        if outside and is_a_twentieth(fact.value for fact in outside):
-            tags = ", ".join(sorted({fact.tag for fact in outside}))
-            found.append(
-                Problem(
-                    figure,
-                    ProblemKind.OFF_STATEMENT,
-                    *period,
-                    amount.value,
-                    f"takes {tags}, which {where} outside its changes in assets and liabilities"
-                    + (
-                        ""
-                        if layout is None
-                        else ", or names as a pension or benefit plan's or as income taxes"
-                    ),
-                    True,
+            rank, facts = rests_on
+            report = filings.reports[rank]
+            # A line the meaning leaves out is among the facts only where the
+            # load took it out of one line that holds it (ADR 0126): it is not
+            # a line the figure takes.
+            taken_out = {fact.tag for fact in facts if is_left_out(fact.tag)}
+            facts = [fact for fact in facts if fact.tag not in taken_out]
+            read = {fact.tag for fact in facts}
+            if not says(rows, figure, year.last_day, RowKind.AS_LOADED):
+                found.extend(_inside_one_line(report, amount, facts, taken_out, year))
+            printed = printed_section(report)
+            if printed is not None and printed.by_words and not printed.knows(read):
+                # A page without tags that does not know every line the figure
+                # reads says too little: Altria's "Other, net" stands twice on
+                # its statement, and its words tell the two apart by nothing.
+                printed = None
+            if printed is None and says(rows, figure, year.last_day, RowKind.AS_LOADED):
+                continue
+            # The layout the year is held against: its own report's page, else
+            # the page of the nearest yearly report that shows one, else none,
+            # and the outline. The words name the report whose page it is, so
+            # that the agent looks at the page the check went by.
+            beside = None if printed is not None else _nearest_layout(filings, rank)
+            layout = printed if beside is None else beside[1]
+            if printed is not None:
+                where = (
+                    f"the page of {report.printed.report.filing} sets, "
+                    "by how far in its lines stand,"
                 )
-            )
-        # The lines of the section the figure does not read: not a line the
-        # meaning leaves out, not one inside a total that was read or a
-        # total of lines that were, and one the statement's own sum of
-        # operating cash flow adds.
-        signed = report.view.signed
-        in_the_sum = _under(signed, OPERATING_TOTALS)
-        inside_read = _under(signed, read)
-        left_out = {
-            tag: stated.value
-            for tag in sorted(section - read)
-            if tag in in_the_sum
-            and tag not in inside_read
-            and not read & _under(signed, [tag])
-            and _is_asked_for(tag, layout)
-            and (stated := report.facts.get((tag_key(tag), *period))) is not None
-            and stated.value
-        }
-        if left_out and is_a_twentieth(left_out.values()):
-            found.append(
-                Problem(
-                    figure,
-                    ProblemKind.LINE_LEFT_OUT,
-                    *period,
-                    amount.value,
-                    f"leaves out {', '.join(left_out)}, which {where} among its changes in "
-                    "assets and liabilities",
-                    True,
+            elif beside is not None:
+                where = (
+                    f"the page of {beside[0].printed.report.filing}, the nearest yearly report "
+                    "whose page shows its layout, sets, by how far in its lines stand,"
                 )
-            )
+            else:
+                where = "the cash-flow statement prints"
+            section = _changes_section(report) if layout is None else layout.counted
+            period = (year.first_day, year.last_day)
+            if layout is None:
+                # No page's layout holds the year. A remainder named only
+                # "other" is doubted wherever that is so (ADR 0126), and a
+                # statement without a section is asked about what it calls a
+                # change: nothing says where a section ends there.
+                other = _named_only_other(report, amount, facts, period)
+                # Beside a company's own total of its working capital, a line
+                # it calls a change is one it keeps out of the total (ADR 0108).
+                # Elsewhere a line the statement calls a change is asked for,
+                # whatever the outline has: Darden prints "Change in current
+                # assets and liabilities" and "Change in other assets and
+                # liabilities", and the first stood for both.
+                names = statement_labels(report, StatementKind.CASH_FLOW)
+                own = any(is_own_total(tag) or names_own_total(names.get(tag, "")) for tag in read)
+                called = [] if own else _called_a_change(report, amount, read, period)
+                found.extend(other)
+                found.extend(called)
+                if other or called or not section:
+                    continue
+            if not section & read:
+                continue
+
+            def is_a_twentieth(values: Iterable[int], of: int = amount.value) -> bool:
+                return sum(abs(value) for value in values) * 20 >= abs(of)
+
+            # By another report's page only a line that page prints is judged:
+            # one it does not print at all was dropped since, or added.
+            known = None if beside is None else beside[1].outside | beside[1].never
+            outside = [
+                fact
+                for fact in facts
+                if fact.tag not in section and (known is None or fact.tag in known)
+            ]
+            if outside and is_a_twentieth(fact.value for fact in outside):
+                tags = ", ".join(sorted({fact.tag for fact in outside}))
+                found.append(
+                    Problem(
+                        figure,
+                        ProblemKind.OFF_STATEMENT,
+                        *period,
+                        amount.value,
+                        f"takes {tags}, which {where} outside its changes in assets and liabilities"
+                        + (
+                            ""
+                            if layout is None
+                            else ", or names as a pension or benefit plan's or as income taxes"
+                        ),
+                        True,
+                    )
+                )
+            # The lines of the section the figure does not read: not a line the
+            # meaning leaves out, not one inside a total that was read or a
+            # total of lines that were, and one the statement's own sum of
+            # operating cash flow adds. A report that states no such sum says
+            # nothing about what the cash flow adds, and the mapping reads its
+            # figure from the standard tags alone: there every line of the
+            # section is judged (ADR 0132). Rollins' "Accrued insurance", under
+            # its own tag, was 2.9 million of a figure of 4.2 in 2016.
+            signed = report.view.signed
+            in_the_sum = _under(signed, OPERATING_TOTALS)
+            states_a_sum = any(total in signed for total in OPERATING_TOTALS)
+            inside_read = _under(signed, read)
+            left_out = {
+                tag: stated.value
+                for tag in sorted(section - read)
+                if (tag in in_the_sum or not states_a_sum)
+                and tag not in inside_read
+                and not read & _under(signed, [tag])
+                and _is_asked_for(tag, layout)
+                and (stated := report.facts.get((tag_key(tag), *period))) is not None
+                and stated.value
+            }
+            if left_out and is_a_twentieth(left_out.values()):
+                found.append(
+                    Problem(
+                        figure,
+                        ProblemKind.LINE_LEFT_OUT,
+                        *period,
+                        amount.value,
+                        f"leaves out {', '.join(left_out)}, which {where} among its changes in "
+                        "assets and liabilities",
+                        True,
+                    )
+                )
     return found
 
 
