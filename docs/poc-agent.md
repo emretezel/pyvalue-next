@@ -1890,6 +1890,8 @@ The years ADR 0127 and ADR 0130 made, at Expand Energy, Corteva, Tradeweb, Rocke
 
 What the readings leave, neither of which changes a gate: Tradeweb's 2018 differs from its reader by a broker's receivables and payables, 3.4 million, which ADR 0086 leaves out and the reader's brief did not name; and Rollins' "Financing receivables", about 6 million a year, are counted under a standard tag for other receivables, where lending is left out (ADR 0119).
 
+Every change line the 406 companies' yearly statements print under a tag the meaning leaves out was then listed with the words the page prints for it, 698 in all, to see whether another kind hides a line of working capital as the tax tags did. None does: the pension, lending, restricted-cash and securities lines are what their tags say. One reach of the tax rule shows in the list. At about sixteen companies the page names a line more widely than its tag: "Accrued taxes" at Dover and FirstEnergy, "Taxes payable" at Mettler-Toledo, "Taxes accrued" at Entergy, each under a standard tag for income taxes. Such a line stays out, by its tag (ADR 0123, decision 2): the company's own word for it is income taxes. A blind reader sees no tag and would count it.
+
 ## The seven companies without the agent
 
 Run of 2026-12-17: 308 yearly and quarterly reports, 7,399 rows of figures, 24 seconds.
