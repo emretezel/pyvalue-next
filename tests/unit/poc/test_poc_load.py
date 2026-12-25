@@ -1195,6 +1195,59 @@ def test_the_year_of_a_fresh_start_is_its_two_periods_together(
     assert amount.value == 400 * _M
 
 
+def test_what_was_collected_on_sold_receivables_counts_as_operating_cash(
+    poc_report: PocReport, poc_filings: PocFilings
+) -> None:
+    """Archer-Daniels-Midland and T-Mobile: collections shown under investing (ADR 0137).
+
+    The author's rule. Alpha sold receivables: its statement prints an
+    operating cash flow of 20, receivables that took 80, and under investing
+    90 collected on the receivables it sold and 10 paid into them. Operating
+    cash flow is 100 and working capital added is nothing. The line is told
+    by the name the statement prints: PG&E files a trust's purchases and
+    sales of investments under the same tags, and is left as it is, as is a
+    report without the two lines.
+    """
+    total = "us-gaap:NetCashProvidedByUsedInOperatingActivities"
+    receivables = "us-gaap:IncreaseDecreaseInAccountsReceivable"
+    collected = "us-gaap:ProceedsFromCollectionOfRetainedInterestInSecuritizedReceivables"
+    paid_in = "us-gaap:PaymentsToAcquireRetainedInterestInSecuritizedReceivables"
+    year = (date(2025, 1, 1), date(2025, 12, 31))
+    plain = {total: 20, receivables: 80, "us-gaap:Revenues": 500}
+    sold = {**plain, collected: 90, paid_in: 10}
+
+    def figures(flows: Mapping[str, int], labels: Mapping[str, str]) -> tuple[int, int]:
+        report = poc_report(
+            "10-K",
+            date(2026, 2, 1),
+            {year: flows},
+            on_cash_flow=(collected, paid_in),
+            labels=labels,
+        )
+        loaded = load(poc_filings([report]), packaged_plain_mapping())
+        (closed,) = loaded.closed
+        cash = loaded.in_year(Figure.OPERATING_CASH_FLOW, closed)
+        tied_up = loaded.in_year(Figure.WORKING_CAPITAL_ADDED, closed)
+        assert cash is not None and tied_up is not None
+        return cash.value, tied_up.value
+
+    as_sold = {
+        collected: "Cash receipts on sold receivables",
+        paid_in: "Investments in retained interest in securitized receivables",
+    }
+    a_trust = {
+        collected: "Proceeds from sales and maturities of customer credit trust investments",
+        paid_in: "Purchases of customer credit investments",
+    }
+    assert figures(plain, {}) == (20 * _M, 80 * _M)
+    assert figures(sold, as_sold) == (100 * _M, 0)
+    assert figures(sold, a_trust) == (20 * _M, 80 * _M)
+    # AT&T files its collections under a tag for payments net of proceeds:
+    # cash paid is positive there, so 10 collected is stated as -10.
+    as_collections = {**as_sold, paid_in: "Cash collections of deferred purchase price"}
+    assert figures({**plain, collected: 70, paid_in: -10}, as_collections) == (100 * _M, 0)
+
+
 def test_a_first_stub_year_gives_way_to_the_year_a_newer_report_prints(
     poc_report: PocReport, poc_filings: PocFilings
 ) -> None:

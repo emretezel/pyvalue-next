@@ -15,6 +15,7 @@ from pyvalue.poc.working_capital import (
     names_lending,
     names_own_total,
     own_sum_reading,
+    sold_receivables_weight,
 )
 from pyvalue.statements.figures import Figure
 
@@ -105,10 +106,32 @@ def test_what_the_meaning_leaves_out_stays_out() -> None:
     assert is_left_out(
         "mco:UnrecognizedTaxBenefitsAndOtherNonCurrentTaxLiabilitiesPeriodIncreaseDecrease"
     )
-    # The receivable booked for receivables a company sold (ADR 0136).
-    assert is_left_out("us-gaap:IncreaseDecreaseInAccountsReceivableFromSecuritization")
-    assert is_left_out("tmus:IncreaseDecreaseinDeferredPurchasePricesfromFactoringArrangement")
-    assert not is_left_out("us-gaap:IncreaseDecreaseInAccountsReceivable")
+    # The receivable booked for receivables a company sold is a line of the
+    # section; what was collected on them under investing is taken off the
+    # figure by the load, and is no line of it (ADR 0137).
+    assert not is_left_out("us-gaap:IncreaseDecreaseInAccountsReceivableFromSecuritization")
+    for label, weight in (
+        ("Proceeds from Collection of Retained Interest in Securitized Receivables", 1),
+        ("Cash receipts on sold receivables", 1),
+        ("Collection of DPP, net", 1),
+        ("Cash collections of deferred purchase price", 1),
+        ("Proceeds related to beneficial interests in securitization transactions", 1),
+        ("Beneficial interest collected in exchange for securitized trade receivables", 1),
+        ("Proceeds from interests in trade accounts receivable conduits", 1),
+        ("Collection of deferred proceeds on sale of receivables", 1),
+        ("Investments in retained interest in securitized receivables", -1),
+        ("Repurchase of sold receivables", -1),
+        # The receivable booked at the sale is no cash, and other lines are other things.
+        ("Deferred proceeds on sale of receivables", 0),
+        ("Increase in Deferred Purchase Price", 0),
+        ("Beneficial interest obtained in exchange for securitized accounts receivable", 0),
+        ("Payment of deferred purchase price related to acquisitions", 0),
+        ("Principal payments received on and proceeds from sale of beneficial interests", 0),
+        ("Proceeds from sales and maturities of customer credit trust investments", 0),
+        ("Proceeds from accounts receivable securitization facility", 0),
+        ("Sold receivables", 0),
+    ):
+        assert sold_receivables_weight(label) == weight, label
     # Lending under other words, by the tag and by the page (ADR 0135).
     assert is_left_out("hpq:IncreaseDecreaseInNetInvestmentInLeases")
     assert is_left_out("pcar:IncreaseDecreaseInSalesTypeFinanceLeaseAndDealerDirectLoanReceivables")

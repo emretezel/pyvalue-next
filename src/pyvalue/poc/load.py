@@ -63,11 +63,13 @@ from pyvalue.poc.page_amounts import FACTORS, PageAmount, PrintedNumber
 from pyvalue.poc.section import printed_name
 from pyvalue.poc.working_capital import (
     TAXES_INSIDE_ONE_LINE,
+    is_change_line,
     is_lending,
     is_one_line,
     names_income_taxes,
     own_sum_reading,
     parts_under,
+    sold_receivables_weight,
 )
 from pyvalue.sources.xbrl import Fact
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, NEVER_NEGATIVE, Figure
@@ -457,15 +459,82 @@ def _read_figure(
             found = None if own is None else _read(report, (own,), first_day, last_day)
             if found is None:
                 found = _read(report, mapping.get(figure, ()), first_day, last_day, lines)
-            return _without_taxes_inside(report, found, first_day, last_day, taxes)
+            found = _without_taxes_inside(report, found, first_day, last_day, taxes)
+            return _with_sold_receivables_collected(report, figure, found, first_day, last_day)
         beside = first_day is None and last_day in report.days_beside
-        return _read(report, mapping.get(figure, ()), first_day, last_day, lines, only_lines=beside)
+        found = _read(
+            report, mapping.get(figure, ()), first_day, last_day, lines, only_lines=beside
+        )
+        return _with_sold_receivables_collected(report, figure, found, first_day, last_day)
     if chosen.kind is RowKind.NOT_PRINTED:
         return None
     found = _read(report, (chosen.reading,), first_day, last_day)
     if figure is Figure.WORKING_CAPITAL_ADDED:
-        return _without_taxes_inside(report, found, first_day, last_day, taxes)
-    return found
+        found = _without_taxes_inside(report, found, first_day, last_day, taxes)
+    return _with_sold_receivables_collected(report, figure, found, first_day, last_day)
+
+
+def sold_receivables_lines(report: Report) -> dict[str, int]:
+    """The lines of a report's cash-flow statement for receivables the company sold (ADR 0137).
+
+    Returns:
+        For each line whose printed name says cash collected on sold
+        receivables, or cash paid into them, the weight it adds to
+        operating cash with. A line of the changes in operating assets and
+        liabilities is none: it is in operating cash already.
+    """
+    labels = statement_labels(report, STATEMENT_OF[Figure.OPERATING_CASH_FLOW])
+    return {
+        # A tag for payments states cash paid as a positive amount, whatever
+        # the line is called: AT&T files its "Cash collections of deferred
+        # purchase price" of 976 million under one for payments net of
+        # proceeds, as -976.
+        tag: -1 if tag.rpartition(":")[2].startswith("Payments") else weight
+        for tag, label in labels.items()
+        if not is_change_line(tag) and (weight := sold_receivables_weight(label))
+    }
+
+
+def _with_sold_receivables_collected(
+    report: Report,
+    figure: Figure,
+    found: tuple[int, tuple[Fact, ...], FoundAs] | None,
+    first_day: date | None,
+    last_day: date,
+) -> tuple[int, tuple[Fact, ...], FoundAs] | None:
+    """Count what a company collected on receivables it sold as operating cash (ADR 0137).
+
+    A company that sells its receivables is paid a part at once and the rest
+    as its customers pay. Since 2018 a cash-flow statement shows that rest
+    under investing, so operating cash flow lacks it and the changes in
+    receivables read as cash tied up: T-Mobile's operating cash flow of 2018
+    is 3,899 million as printed and 9,305 with the 5,406 it collected. The
+    author's rule counts the collections as operating cash, less what the
+    company paid into the receivables it sold: operating cash flow has them
+    added, and working capital added has them taken off.
+
+    The amounts are the report's own, for the same period, on the lines its
+    cash-flow statement names so (``sold_receivables_lines``). A report
+    that prints no such line is left as it is.
+    """
+    signs = {Figure.OPERATING_CASH_FLOW: 1, Figure.WORKING_CAPITAL_ADDED: -1}
+    if found is None or first_day is None or figure not in signs:
+        return found
+    collected = [
+        (weight, fact)
+        for tag, weight in sold_receivables_lines(report).items()
+        if (fact := report.facts.get((tag_key(tag), first_day, last_day))) is not None
+        and fact.value
+    ]
+    if not collected:
+        return found
+    amount, facts, _ = found
+    net = sum(weight * fact.value for weight, fact in collected)
+    return (
+        amount + signs[figure] * net,
+        (*facts, *(fact for _, fact in collected)),
+        FoundAs.SUM_OF_PARTS,
+    )
 
 
 def _taxes_named_alone(filings: CompanyFilings) -> frozenset[str]:

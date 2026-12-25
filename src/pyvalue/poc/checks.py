@@ -111,7 +111,7 @@ from itertools import product
 
 from pyvalue.poc.companies import YEARLY_FORMS
 from pyvalue.poc.filings import CompanyFilings, Report, statement_labels
-from pyvalue.poc.load import Amount, Loaded, Source
+from pyvalue.poc.load import Amount, Loaded, Source, sold_receivables_lines
 from pyvalue.poc.mapping import PlainMapping, tag_key
 from pyvalue.poc.overrides import AgentRow, RowKind, says
 from pyvalue.poc.screen import TEN_YEARS, Need, needs, read_trailing, years_read
@@ -1628,8 +1628,13 @@ def _by_the_section(
             report = filings.reports[rank]
             # A line the meaning leaves out is among the facts only where the
             # load took it out of one line that holds it (ADR 0126): it is not
-            # a line the figure takes.
-            taken_out = {fact.tag for fact in facts if is_left_out(fact.tag)}
+            # a line the figure takes. Nor is what the company collected on
+            # receivables it sold, which the load takes off the figure (ADR
+            # 0137).
+            collected = sold_receivables_lines(report)
+            taken_out = {
+                fact.tag for fact in facts if is_left_out(fact.tag) or fact.tag in collected
+            }
             facts = [fact for fact in facts if fact.tag not in taken_out]
             read = {fact.tag for fact in facts}
             if not says(rows, figure, year.last_day, RowKind.AS_LOADED):

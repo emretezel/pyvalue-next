@@ -265,10 +265,9 @@ def test_working_capital_added_leaves_out_what_its_meaning_leaves_out() -> None:
         for term in reading.terms
     }
     assert [tag for tag in tags if is_left_out(tag)] == []
-    # Three rows for a pension plan's obligations went with ADR 0119, four
-    # for income taxes with ADR 0123, and the one for a receivable from a
-    # securitization with ADR 0136.
-    assert len(tags) == 125
+    # Three rows for a pension plan's obligations went with ADR 0119, and four
+    # for income taxes with ADR 0123.
+    assert len(tags) == 126
 
 
 def test_cost_of_revenue_adds_a_benefit_expense_only_beside_a_cost_line() -> None:

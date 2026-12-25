@@ -121,14 +121,6 @@ LEFT_OUT: tuple[str, ...] = (
     # it originates and sells and its "Warehouse lines of credit" among its
     # changes. The loans are left out, so what funds them is too (ADR 0122).
     "WarehouseLine",
-    # The author's rule of 2026-12-25 (ADR 0136): the receivable a company
-    # books for receivables it sold and has not been paid for. Archer-
-    # Daniels-Midland's statement counts it among its changes and collects
-    # it under investing: 7.8 billion in 2018, with which working capital
-    # added was 8,632 million and without which it is 794. T-Mobile calls
-    # it a deferred purchase price.
-    "ReceivableFromSecuritization",
-    "DeferredPurchasePrice",
     "BookOverdrafts",
     "IncreaseDecreaseInCash",
     "ConsolidatedFund",
@@ -212,6 +204,47 @@ _ONE_LINE: frozenset[str] = frozenset(
         "us-gaap:IncreaseDecreaseInOtherOperatingCapitalNet",
     }
 )
+
+# How a cash-flow statement names, under investing, the cash a company
+# collected on receivables it sold, and the cash it paid into them (ADR 0137,
+# the author's rule). The name tells it and the tag does not: the companies
+# use a dozen tags for the line, and PG&E files the purchases and sales of a
+# trust's investments under the standard tags for it. Archer-Daniels-Midland
+# collected 14,795 million in 2018 and paid in 6,957; T-Mobile collected
+# 5,406 million beside an operating cash flow of 3,899.
+_COLLECTED: re.Pattern[str] = re.compile(r"\b(?:receipts?|collect\w*|proceeds)\b", re.IGNORECASE)
+_PAID_IN: re.Pattern[str] = re.compile(
+    r"\b(?:repurchases?|investments? in|payments? to acquire)\b", re.IGNORECASE
+)
+_SOLD_RECEIVABLES: re.Pattern[str] = re.compile(
+    r"sold receivables|sale of receivables|deferred purchase price|\bdpp\b"
+    r"|beneficial interests? (?:in securitiz|collected)|retained interests? in securitiz"
+    r"|receivable conduits?",
+    re.IGNORECASE,
+)
+# What such words name where the line is another thing: the price of a
+# business still owed, a loan's principal, a gain, or the receivable booked
+# at the sale, which is no cash.
+_NOT_SOLD_RECEIVABLES: re.Pattern[str] = re.compile(
+    r"^\W*deferred|acquisition|business|divest|dispos|non-?cash|obtained|principal|\bgain|\bloss",
+    re.IGNORECASE,
+)
+
+
+def sold_receivables_weight(label: str) -> int:
+    """Say what a page's name for a line does to operating cash under the author's rule (ADR 0137).
+
+    Returns:
+        1 where the name says cash collected on receivables the company
+        sold, -1 where it says cash paid into them, and 0 for any other
+        line.
+    """
+    if _SOLD_RECEIVABLES.search(label) is None or _NOT_SOLD_RECEIVABLES.search(label):
+        return 0
+    if _PAID_IN.search(label):
+        return -1
+    return 1 if _COLLECTED.search(label) else 0
+
 
 # The standard tags of a change in income taxes, each with the weight that
 # takes it out of a figure that holds it: an increase in taxes payable
