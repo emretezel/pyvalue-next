@@ -105,6 +105,10 @@ def test_what_the_meaning_leaves_out_stays_out() -> None:
     assert is_left_out(
         "mco:UnrecognizedTaxBenefitsAndOtherNonCurrentTaxLiabilitiesPeriodIncreaseDecrease"
     )
+    # The receivable booked for receivables a company sold (ADR 0136).
+    assert is_left_out("us-gaap:IncreaseDecreaseInAccountsReceivableFromSecuritization")
+    assert is_left_out("tmus:IncreaseDecreaseinDeferredPurchasePricesfromFactoringArrangement")
+    assert not is_left_out("us-gaap:IncreaseDecreaseInAccountsReceivable")
     # Lending under other words, by the tag and by the page (ADR 0135).
     assert is_left_out("hpq:IncreaseDecreaseInNetInvestmentInLeases")
     assert is_left_out("pcar:IncreaseDecreaseInSalesTypeFinanceLeaseAndDealerDirectLoanReceivables")

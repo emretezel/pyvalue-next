@@ -172,7 +172,6 @@ working_capital_added,2,us-gaap:IncreaseDecreaseInPremiumsReceivable,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInRegulatoryLiabilities,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInSelfInsuranceReserve,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInUnearnedPremiums,1
-working_capital_added,2,us-gaap:IncreaseDecreaseInAccountsReceivableFromSecuritization,1
 working_capital_added,2,us-gaap:IncreaseDecreaseInAccruedInterestReceivableNet,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInAirTrafficLiability1,1
 working_capital_added,2,-us-gaap:IncreaseDecreaseInCustomerLoyaltyProgramLiability,1

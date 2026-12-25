@@ -121,6 +121,14 @@ LEFT_OUT: tuple[str, ...] = (
     # it originates and sells and its "Warehouse lines of credit" among its
     # changes. The loans are left out, so what funds them is too (ADR 0122).
     "WarehouseLine",
+    # The author's rule of 2026-12-25 (ADR 0136): the receivable a company
+    # books for receivables it sold and has not been paid for. Archer-
+    # Daniels-Midland's statement counts it among its changes and collects
+    # it under investing: 7.8 billion in 2018, with which working capital
+    # added was 8,632 million and without which it is 794. T-Mobile calls
+    # it a deferred purchase price.
+    "ReceivableFromSecuritization",
+    "DeferredPurchasePrice",
     "BookOverdrafts",
     "IncreaseDecreaseInCash",
     "ConsolidatedFund",
