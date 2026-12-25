@@ -101,7 +101,11 @@ With the three samples before, every US company that is not young has had at lea
 
 `poc-joined-and-shell-years-59.csv` holds the 59 figures of the five company-years ADR 0127 and ADR 0130 made, at Expand Energy, Corteva, Tradeweb, Rocket Lab and IonQ, each read by a blind reader and held against `data/poc/all-us-adr-0132/`: 56 agree outright, two by the second reading, and Tradeweb's working capital of 2018 differs by a broker's receivables and payables, which ADR 0086 leaves out and the brief did not name. Corteva's working capital of 2017 differed when it was read, which led to ADR 0132.
 
-`poc-working-capital-mixed-tax-lines-16.csv` holds sixteen of the 58 company-years ADR 0132 moved, two or three at each of AMETEK, Cencora, Rollins, Take-Two, Texas Pacific Land and Vulcan Materials: 14 agree outright, and AMETEK's 2017 and 2025 by the second reading. The readers' copies of the pages showed sixteen spaces of indent at the most, as the agent's tool did until that record, so AMETEK's "Other, net" looked a line of the section.
+`poc-working-capital-mixed-tax-lines-16.csv` holds sixteen of the 53 company-years ADR 0132 moved, two or three at each of AMETEK, Cencora, Rollins, Take-Two, Texas Pacific Land and Vulcan Materials: 14 agree outright, and AMETEK's 2017 and 2025 by the second reading. The readers' copies of the pages showed sixteen spaces of indent at the most, as the agent's tool did until that record, so AMETEK's "Other, net" looked a line of the section.
+
+`poc-working-capital-random-60.csv` holds 60 company-years of working capital added drawn at random, two at each of 30 companies no reader had read, held against `data/poc/all-us-adr-0133/`: 53 agree outright, four by the second reading and three differ. Each of the seven is a pension or benefit plan's line the reader counted, which the author's rule leaves out (FedEx, NiSource, Dominion Energy, IBM's 2020). When they were read, Exelon's 2020 and IBM's years were wrong by the rules, which led to ADR 0133.
+
+`poc-working-capital-plan-lines-4.csv` holds four of the years ADR 0133 moved, IBM's 2018, 2022 and 2024 and Avery Dennison's 2016, read with a brief that names any line of a retirement plan: four agree outright.
 
 `poc-working-capital-tax-part-22.csv` holds the 22 company-years ADR 0129 moved at Intuit, Vertiv, Church & Dwight and W.W. Grainger that a gate reads, each read by a blind reader: 22 agree outright.
 

@@ -1884,13 +1884,30 @@ The years ADR 0127 and ADR 0130 made, at Expand Energy, Corteva, Tradeweb, Rocke
 | A year one report prints in two parts was not held against the page | Corteva's predecessor column alone prints "Accrued interest and income taxes" of 260 million | Each part is held against the page |
 | The agent's page tool showed sixteen spaces of indent at the most | AMETEK's section, set in from 62 to 74 points, was shown flat, and the agent counted the "Other, net" that stands after it in three years | Forty spaces |
 
-58 yearly amounts moved at seven companies. The check raised six doubts, at Corteva, Rollins and Texas Pacific Land, and the agent settled each (run `issue-4-af`: three cases, three kept, USD 0.06; the ledger stands at USD 47.25 of 60). Sixteen of the moved years were then read by blind readers: 14 agree outright, and AMETEK's two by the second reading, the reader having counted "Other, net" from a copy of the page with the same sixteen spaces.
+58 amounts moved at seven companies, 53 yearly and five of the newest twelve months. The check raised six doubts, at Corteva, Rollins and Texas Pacific Land, and the agent settled each (run `issue-4-af`: three cases, three kept, USD 0.06; the ledger stands at USD 47.25 of 60). Sixteen of the moved years were then read by blind readers: 14 agree outright, and AMETEK's two by the second reading, the reader having counted "Other, net" from a copy of the page with the same sixteen spaces.
 
 **Where it stands** (`data/poc/all-us-adr-0132/`, the rows of `issue-4-af`): 4,942 of 5,278 gates and 18 doubts asked, as before; the two tables above hold.
 
 What the readings leave, neither of which changes a gate: Tradeweb's 2018 differs from its reader by a broker's receivables and payables, 3.4 million, which ADR 0086 leaves out and the reader's brief did not name; and Rollins' "Financing receivables", about 6 million a year, are counted under a standard tag for other receivables, where lending is left out (ADR 0119).
 
 Every change line the 406 companies' yearly statements print under a tag the meaning leaves out was then listed with the words the page prints for it, 698 in all, to see whether another kind hides a line of working capital as the tax tags did. None does: the pension, lending, restricted-cash and securities lines are what their tags say. One reach of the tax rule shows in the list. At about sixteen companies the page names a line more widely than its tag: "Accrued taxes" at Dover and FirstEnergy, "Taxes payable" at Mettler-Toledo, "Taxes accrued" at Entergy, each under a standard tag for income taxes. Such a line stays out, by its tag (ADR 0123, decision 2): the company's own word for it is income taxes. A blind reader sees no tag and would count it.
+
+### A random sample of the years a page holds
+
+The faults of ADR 0132 stood in years the check holds against a page, which no reader had read: a reader was given only the years no page holds. So 60 company-years of working capital added were drawn at random, two at each of 30 companies no reader had read, and read blind from copies of the pages that show the indent to forty spaces (`docs/readings/poc-working-capital-random-60.csv`). 53 agreed outright, and two were wrong by the rules (ADR 0133, decided by Claude):
+
+| Company and year | Loaded | By the page | Fault | Now |
+|---|---|---|---|---|
+| Exelon, 2020 | 3,689 | 4,338 | "Regulatory assets and liabilities, net" of 649 million stands in the section, and the report's own sum does not add it; the check asked only for a line the sum adds | A section line is asked for where the sum does not add up without it. A survey of the 406 found no other |
+| IBM, 2020 | -8,249 | -7,313 | "Retirement related" of 936 million was counted in each of ten years; the words of the pension rule did not name it | "Retirement related" and "Retirement benefits" are a plan's lines, by the tag and by the page |
+
+21 amounts moved: IBM's ten years a gate reads, Avery Dennison's 2016, Exelon's 2020 by the agent's row (run `issue-4-ag`: one case, kept, USD 0.02; the ledger stands at USD 47.27 of 60), and nine older than the ten years or of the newest twelve months. Four of the moved years were read again and agree (`docs/readings/poc-working-capital-plan-lines-4.csv`).
+
+**Where it stands** (`data/poc/all-us-adr-0133/`, the rows of `issue-4-ag`): 4,942 of 5,278 gates and 18 doubts asked, as before. Held against it, the random 60 are 53 that agree outright, four by the second reading and three that differ, each of the seven a pension or benefit plan's line the reader counted: FedEx, NiSource and Dominion Energy twice each, and IBM's 2020. The readers' brief now says any line of such a plan.
+
+What the sample says of the whole: two of 60 years a page holds were wrong before these changes, about one in 30. Each fault was of a kind no check raised, and each kind is now closed for every company; kinds a sample of 60 does not reach may remain.
+
+One doubt of a reader stays: IBM's "Receivables (including financing receivables)" is counted whole, with the lending inside it, 4.3 billion in 2020 by the report's discussion. No tagged line states the lending, so no row can take it out as at General Motors (ADR 0128).
 
 ## The seven companies without the agent
 
@@ -2276,3 +2293,7 @@ Since 2026-12-24, what the work on the figures that were wrong and not raised ad
 | The run on the six doubts ADR 0132 raised | `issue-4-af`; its `rows.csv` and `page_amounts.csv` are the fullest set |
 | The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0132/` |
 | Sixteen of the years ADR 0132 moved, read | `docs/readings/poc-working-capital-mixed-tax-lines-16.csv` |
+| A random sample of 60 years of working capital a page holds, read | `docs/readings/poc-working-capital-random-60.csv` |
+| The run on the doubt ADR 0133 raised | `issue-4-ag`; its `rows.csv` and `page_amounts.csv` are the fullest set |
+| The check on the 406 with those rows, with no request | `data/poc/all-us-adr-0133/` |
+| Four of the years ADR 0133 moved, read | `docs/readings/poc-working-capital-plan-lines-4.csv` |
