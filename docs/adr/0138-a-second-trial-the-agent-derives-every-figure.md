@@ -1,6 +1,6 @@
 # ADR 0138: A second trial: the agent derives every figure
 
-- **Status**: Accepted as a direction. Nothing is built. The phases below are each planned on their own, and their status is kept up to date in this record.
+- **Status**: Accepted as a direction. Nothing is built. The phases below were replaced on 2026-12-25 by those of [ADR 0139](0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md), which starts with one figure; the decisions stand.
 - **Date**: 2026-12-25
 - **Decided by**: The author, on 2026-12-25, in the conversation and the planning of that day: decisions 1 to 5. Decision 6 restates ADR 0070, which the author approved on 2026-12-18. Decisions 7 and 8, the outline of how it is built and the phases are Claude's proposal, approved with the plan and not yet looked at one by one.
 - Goes with: ADR 0068 (the first trial), ADR 0070 (the agent names where a number is, code reads it), ADR 0038 (agents on the Claude API, the ledger, the limit).
@@ -64,15 +64,17 @@ Read on 2026-12-25, and the ground of the phases below:
 
 Each phase gets its own plan when the author asks for it, and ends with its own commit. This table is kept up to date; the decisions above are not edited.
 
+On 2026-12-25 the author set a narrower first phase, and ADR 0139 holds the phases since. None of the phases below was started.
+
 | # | Phase | Ends with | Status |
 |---|---|---|---|
-| 1 | The first trial's run takes its prompt and the order of its cases from the run, with no change of behaviour | Tests that hold the first trial unchanged | Not started |
-| 2 | The package `pyvalue.poc2`: the prompt, the order of the figures, the pipeline, the commands | A run on a scripted model in tests, with no request | Not started |
-| 3 | The comparison of the new figures with the first trial's and with the blind readings | A command and its file | Not started |
-| 4 | A run on the seven companies of ADR 0068, twice. The prompt is tuned here | The figures against the answer key, and the rows that differ between the two runs | Not started |
-| 5 | A run on the first trial's 36 companies | Gates, amounts, and the measured cost of a case | Not started |
-| 6 | A run on all 406 US companies | The comparison on every company | Not started. Needs the author's word, and by the estimate below a limit above USD 55 |
-| 7 | A blind sample of the differences, and the verdict | Which trial is right where the two differ; go or no-go; what moves to the production tree | Not started |
+| 1 | The first trial's run takes its prompt and the order of its cases from the run, with no change of behaviour | Tests that hold the first trial unchanged | Replaced by ADR 0139 |
+| 2 | The package `pyvalue.poc2`: the prompt, the order of the figures, the pipeline, the commands | A run on a scripted model in tests, with no request | Replaced by ADR 0139 |
+| 3 | The comparison of the new figures with the first trial's and with the blind readings | A command and its file | Replaced by ADR 0139 |
+| 4 | A run on the seven companies of ADR 0068, twice. The prompt is tuned here | The figures against the answer key, and the rows that differ between the two runs | Replaced by ADR 0139 |
+| 5 | A run on the first trial's 36 companies | Gates, amounts, and the measured cost of a case | Replaced by ADR 0139 |
+| 6 | A run on all 406 US companies | The comparison on every company | Replaced by ADR 0139 |
+| 7 | A blind sample of the differences, and the verdict | Which trial is right where the two differ; go or no-go; what moves to the production tree | Replaced by ADR 0139 |
 
 ## How it is measured
 
