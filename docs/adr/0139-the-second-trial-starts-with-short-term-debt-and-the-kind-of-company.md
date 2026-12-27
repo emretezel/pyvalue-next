@@ -4,6 +4,7 @@
 - **Date**: 2026-12-25
 - **Decided by**: The author, on 2026-12-25, in the conversation and the planning of that day: decisions 1 to 7 and 11. Decisions 8 to 10, the tools, the doubts and the phases after the first are Claude's proposal, approved with the plan and not yet looked at one by one.
 - Replaces the phases of ADR 0138 and its sentence that the second trial "needs no load, check, acceptance or tool of its own". The decisions of ADR 0138, 1 to 8, stand.
+- Changed by ADR 0140 in its answer form, its tools and its doubts: a sum is a sum also for a line stated by a part of the company, a day has one line, and a line printed only by parts is shown. The other decisions stand.
 - Goes with: ADR 0070 (the agent names where a number is, code reads it), ADR 0120 (a balance quoted from the page of a report without tagged statements), ADR 0039 and ADR 0082 (which businesses are kept out of the universe).
 
 ## Context

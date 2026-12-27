@@ -1,0 +1,115 @@
+# ADR 0140: In the second trial a sum is a sum, a day has one line, and a line stated by parts is shown
+
+- **Status**: Accepted. Its steps and their status are in the table below.
+- **Date**: 2026-12-26
+- **Decided by**: Claude proposed all five decisions on 2026-12-26, from the saved conversations of the runs `third` and `fourth`. The author approved them with the plan of that day, and has not looked at them one by one.
+- Changes the answer form, the tools and the doubts of ADR 0139. The other decisions of ADR 0139 stand.
+- Goes with: ADR 0070 (the agent names where a number is, code reads it; a line stated only by a part of the company is named by its part).
+
+## Context
+
+Two runs of the same sixteen companies, with the same words and the same model, differed on 34 of 672 days (`docs/poc2.md`). The author asked about Ford, which was right in the run `fourth` and wrong on eight days in the run `third`, 130 million in place of about 54,000:
+
+> "As you say the problem with Ford between 3rd and 4th run seems to stem from poor protocol/tools/checks between the agent and the code. Can you plan an inprovement."
+
+Both saved conversations were read again, request by request. The agent was not careless. Code misled it in four ways.
+
+| # | Fault | Evidence |
+|---|---|---|
+| 1 | **`sum` is no sum where a line is stated by a part of the company.** The form says "whichever of the tags a report states, added up". The first trial's rule reads a row that names a part only from a report that states every tag of the row (`AgentRow.reading`) | Ford prints "Debt payable within one year" for its car business and for Ford Credit and never for the whole, and has spelled the two parts five ways since 2015. Both runs first gave the natural answer: one line that names every spelling. It read 0 of 44 days. Were `sum` a sum, it reads 33 of the 44 right at once |
+| 2 | **Code gave the wrong reason.** It answered "no report states it on any of those days" for parts the reports do state | The agent of `fourth` wrote: "Single parts work when the date window is given", and both cut the answer into seven to nine periods |
+| 3 | **Of two lines that hold for a day, the later replaces the earlier, in silence.** The agent of `third` meant a small third part to be added, in a line of its own for 2019 and 2020 | Code read that part alone on eight days, and said "Code would keep this answer" above 53,493, then 130, then 49,471. Two to six of sixteen answers a run have lines that overlap |
+| 4 | **A line printed only by parts is hidden.** Asked for `us-gaap:DebtCurrent` over time, the tool answers "No report states a balance"; the search lists 15 of Ford's 328 balances by part, in the order of the alphabet, and not the ones wanted | Each conversation opened nine balance sheets one by one, and took 19 to 20 requests and USD 0.33 |
+
+No doubt of ADR 0139 looks at a part of the company. So nothing was asked about the fall to 130.
+
+## Decision
+
+| # | Decision |
+|---|---|
+| 1 | **`sum` adds whichever of the lines named the report states**, for the company as a whole or for a part of it. `all` stays what it is: the lines are only together the figure |
+| 2 | **One day, one line.** An answer in which two lines hold for the same day is refused, with the lines and the days named. There is no order among lines |
+| 3 | **A line a balance sheet prints only by parts is shown like any other line**: in the opening words, in the list of every line, and on every wanted day |
+| 4 | **Three checks look at parts**: a part named beside a part of itself, a part of the same line the report states and the answer does not read, and a line named for other days that states more on a day than all that is read there. A borrowing stated only by a part and not named is asked about as a note's line is |
+| 5 | **A day is read from one report**, the newest that states one of the lines named, as before. Parts are not gathered across reports |
+
+### On a small example
+
+A maker with a bank arm prints its short-term debt by the two parts only. Its report for 2024 spells the parts otherwise, and adds a third.
+
+| Day | Maker | Bank | Other | One `sum` line naming all five spellings: before | after |
+|---|---|---|---|---|---|
+| 2023 | 100 | 900 | | nothing: no report states all five | 1,000 |
+| 2024 | 110 | 950 | 5 | nothing | 1,065 |
+
+| Answer | Before | After |
+|---|---|---|
+| Line 1: 2023 to 2024, maker and bank. Line 2: 2024, other | 2024 reads 5, and the answer is kept | Refused: lines 1 and 2 both hold for 2024 |
+
+### The checks
+
+| Key | What it catches | What code does | At Ford |
+|---|---|---|---|
+| `twice:` (widened) | One line names a part and a part of that part | Refuses | 2019: the "Other" part of 130 is stated again by its kind of debt |
+| `part:<tag>` | The report a day is read from states the same line for another part too, with an amount, and the answer does not read it | Asks for a reason | 2018-03-31: 3,751 read for the car business, 49,232 of Ford Credit not |
+| `left:<tag>` | A line the answer names for other days is stated on this day, with more than all the answer reads there | Asks for a reason | The run `third`: 51,179 stated, 130 read |
+| `unnamed:` (widened) | A borrowing due within a year that is stated only by a part, and is not named | Asks for a reason | Amazon's term loan of 8,000 million, left out in the run `third` |
+
+A part is "a part of that part" where it names every axis and member the other names, and more. Two parts are of the same kind where they name the same axes with another member.
+
+### The tools
+
+| Tool | What changes |
+|---|---|
+| The opening words, `list_lines` | A line a balance sheet prints only by parts is listed once for each part, as `tag[part]`, marked "by part". Measured on the sample: at most 19 more rows under current liabilities (Ford 19, PulteGroup 19, the others 0 to 5) |
+| `show_lines_over_time` | Asked for a tag, it shows the tag's parts on every wanted day as well, in place of "No report states a balance" |
+| `search_all_reports` | The balances by part that it finds are listed with those a balance sheet prints first, then by amount, 30 of them, with how many more there are |
+
+## The steps and their status
+
+| # | Step | Status |
+|---|---|---|
+| 1 | This record, and the pointer in ADR 0139 | Done |
+| 2 | A kind of row in the first trial that adds whichever of its lines a report states, parts included. The first trial's kinds are unchanged | Not started |
+| 3 | The answer form of the second trial: `sum` as decided, lines that overlap refused, the words to the model | Not started |
+| 4 | The tools: parts in the list of lines, over time and in the search | Not started |
+| 5 | The checks | Not started |
+| 6 | The saved answers of `third` and `fourth` judged again with no request, then the runs, recorded in `docs/poc2.md` | Not started |
+
+## How it is measured
+
+| Measure | Before |
+|---|---|
+| Readings of short-term debt that agree with the blind readings, of 80 | 69 and 67 |
+| Days on which two runs of the sixteen differ, of 672 | 34 |
+| Ford's conversation: requests, and cost | 19 to 20, USD 0.33 |
+| The new doubts raised, and whether each was right | none raised |
+
+The saved answers of `third` and `fourth` are judged again first, with no request: which are refused for lines that overlap, which days change under the new `sum`, which doubts are raised.
+
+## Why
+
+- **A form that says one thing while code does another makes the agent guess.** Each of the two agents worked out a rule of its own from what code answered, and one rule was wrong. A model that is told the truth needs fewer lines, and fewer lines leave fewer places for a slip: Ford's answer is one line, not eight.
+- **An order among lines is a rule nobody sees.** "The later replaces the earlier" is a convenience of the first trial, where rows are added one case at a time. In an answer written whole it only hides which line a day is read from. Refusing costs one more try where lines overlap, and says which.
+- **The agent can only name what it is shown.** A line stated by parts is on the balance sheet like any other. Hiding it made the agent open reports one by one, which is what the tools of ADR 0139 were built to spare.
+- **The checks are of lines, not of amounts.** A check on a sudden fall of the amount was measured on the saved runs: it would be raised five times at ADP, and at Amazon, on swings that are true. Each of the checks decided here names a line the answer leaves out and the amount it states.
+
+## Consequences
+
+- The first trial gains one kind of row, which its own form does not offer. Its saved answers and its checks are unchanged.
+- An answer saved before this record may read otherwise when judged again: a `sum` that named a part read only reports that state every tag, and now reads any that states one. The words to the model change, so every company is asked again.
+- A `sum` may now read a part and miss its neighbour where a report spells the neighbour in a way the answer does not name. The check `part:` is there for it.
+- Lines that overlap were a short way to write "none, except in these quarters". Such an answer now names each stretch of days.
+
+## Alternatives considered
+
+- **Keep the order among lines, and show it**: say in the answer to `try_lines` which line each day is read from. Rejected: the agent of `third` was shown the fall to 130 and did not react; a refusal cannot be passed over.
+- **Gather the parts of a day across reports.** Rejected: a later report states the same day again under its own spelling, so a line that names both spellings would count the part twice.
+- **A reader of the second trial's own, apart from the first trial's load.** Rejected for now: the next phase reads a flow by quarters, which the first trial's load does, and one place should say what a row means.
+- **A short name for each part**, so that the agent need not write a long breakdown. Not done: a part written otherwise than a report writes it is refused since the run `picked-2`, and a short name would make a saved answer harder for a person to read.
+
+## Not decided here
+
+- Running each company twice and treating a difference as a doubt.
+- A stronger model for the companies that cost most.
+- Shorter opening words, so that a conversation stays under 100,000 tokens.
