@@ -1,6 +1,7 @@
 # The second proof of concept
 
 - Status: phase 1 is built and was run on the sample of 16 on 2026-12-25 and 2026-12-26. What the runs found is below. The faults the runs showed in the exchange between agent and code were mended the same day (ADR 0140), and the sample run twice more: see "The exchange mended". Whether it is good enough to build on is the author's verdict, which is open. The decisions are in [ADR 0138](adr/0138-a-second-trial-the-agent-derives-every-figure.md) and [ADR 0139](adr/0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md); the phases and their status are kept in ADR 0139. The answer form, the tools and the doubts were changed after those runs, by [ADR 0140](adr/0140-in-the-second-trial-a-sum-is-a-sum-a-day-has-one-line-and-parts-are-shown.md); the tables of this file describe them as they are now.
+- A second figure, total debt, was planned on 2026-12-27 ([ADR 0141](adr/0141-the-second-trial-reads-total-debt-asked-directly-on-a-shorter-exchange.md)): asked directly in a conversation of its own, on 18 companies, after the exchange between agent and code is made shorter. Nothing of it is built yet; see "The second figure: total debt" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -275,3 +276,22 @@ What the new refusals and doubts did in `fifth` and `sixth`:
 ## What is not built
 
 - A line stated for a part of the company in a note only is found by the search, and is not in the list of every line. The parts of a liability a balance sheet prints by parts only are in the list (ADR 0140).
+
+## The second figure: total debt
+
+Planned on 2026-12-27, and not built. The decisions, the steps and the status of each are in ADR 0141.
+
+| What | Decided |
+|---|---|
+| The figure | Total debt, which every gate that reads debt reads. The agent names every borrowing line, current and long-term, in one conversation. Short-term debt stays in the code and runs only when a run names it |
+| The companies | The 16, with Caterpillar and Sempra: 18 |
+| Before it is built | The code takes a figure's description in place of its one figure, and the exchange is made shorter, measured on short-term debt against the runs `fifth` and `sixth` |
+
+### Where the tokens go
+
+Measured on 2026-12-27 on the ledger and the saved conversations of `fifth` and `sixth`, with no request. The tables are in ADR 0141; in short:
+
+- **The long prompts are most of the cost.** A request over 100,000 tokens costs five times as much on Claude Haiku 5.5: 59 of 171 requests in `fifth` and 37 of 145 in `sixth`, which is USD 0.98 of 1.59 and USD 0.65 of 1.15.
+- **The opening is 35% of what is sent, and the list of every line is most of the opening**: 46,751 of 54,658 characters a company. The lines that can be debt are 11% of that list, and hold 348 of the 385 lines the agents named in four runs; of the other 37 the full list holds one.
+- **Two tools repeat themselves.** A third of the printed lines `search_all_reports` shows are a sentence another report prints word for word, and 85% of the rows of `try_lines` are the names of the lines, written again on every day.
+- **The model's own earlier replies are 36 to 38% of what a conversation grows by**, and the API does not let them be taken out.
