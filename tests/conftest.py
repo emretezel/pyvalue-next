@@ -650,10 +650,15 @@ _POC2_PAYABLES: str = "us-gaap:AccountsPayableCurrent"
 # report does not print the line.
 type Poc2Sheets = Mapping[int, Mapping[str, Sequence[int | None]]]
 
+# What a balance sheet prints only by parts of the company on the four
+# quarter ends of a year: year -> tag -> part -> the four amounts in
+# millions, None where a quarter's report does not print the part.
+type Poc2Parts = Mapping[int, Mapping[str, Mapping[str, Sequence[int | None]]]]
+
 # Builds Alpha's quarterly and yearly reports of some years from what their
-# balance sheets print, and by name what only a note states (``notes``), the
-# words printed for a tag (``labels``) and the balance sheet's own sums
-# (``sums``).
+# balance sheets print, and by name what only a note states (``notes``), what
+# a balance sheet prints only by parts (``parts``), the words printed for a
+# tag (``labels``) and the balance sheet's own sums (``sums``).
 type Poc2Company = Callable[..., CompanyFilings]
 
 
@@ -671,6 +676,7 @@ def poc2_company(poc_report: PocReport) -> Poc2Company:
         sheets: Poc2Sheets,
         *,
         notes: Poc2Sheets | None = None,
+        parts: Poc2Parts | None = None,
         labels: Mapping[str, str] | None = None,
         sums: Mapping[str, Sequence[str]] | None = None,
     ) -> CompanyFilings:
@@ -692,6 +698,16 @@ def poc2_company(poc_report: PocReport) -> Poc2Company:
                         if (amount := amounts[index]) is not None
                     }
                 }
+                by_part = {
+                    (None, last): {
+                        tag: {
+                            part: amount
+                            for part, amounts in of_tag.items()
+                            if (amount := amounts[index]) is not None
+                        }
+                        for tag, of_tag in (parts or {}).get(year, {}).items()
+                    }
+                }
                 filed_on = date(year + (last.month == 12), last.month % 12 + 1, 1)
                 reports.append(
                     poc_report(
@@ -699,6 +715,7 @@ def poc2_company(poc_report: PocReport) -> Poc2Company:
                         filed_on,
                         columns,
                         notes=in_notes,
+                        parts=by_part,
                         labels=labels,
                         sums=sums,
                     )
@@ -742,6 +759,58 @@ def poc2_alpha(poc2_company: Poc2Company) -> CompanyFilings:
                 _POC2_PAYABLES,
             )
         },
+    )
+
+
+# A maker with a bank arm (ADR 0140): the parts its short-term debt is printed
+# by, as its reports of 2024 spell them and as those of 2025 do.
+_POC2_MAKER_2024: str = "us-gaap:StatementBusinessSegmentsAxis=alph:MakerMember"
+_POC2_BANK_2024: str = "us-gaap:StatementBusinessSegmentsAxis=alph:BankMember"
+_POC2_SEGMENTS: str = "srt:ConsolidationItemsAxis=us-gaap:OperatingSegmentsMember"
+_POC2_MAKER_2025: str = f"{_POC2_SEGMENTS}|us-gaap:StatementBusinessSegmentsAxis=alph:MakerMember"
+_POC2_BANK_2025: str = f"{_POC2_SEGMENTS}|us-gaap:StatementBusinessSegmentsAxis=alph:BankMember"
+_POC2_OTHER_2025: str = (
+    f"{_POC2_SEGMENTS}|us-gaap:StatementBusinessSegmentsAxis=us-gaap:AllOtherSegmentsMember"
+)
+
+
+@pytest.fixture
+def poc2_by_parts(poc2_company: Poc2Company) -> CompanyFilings:
+    """A maker with a bank arm, whose balance sheet prints its short-term debt by parts only.
+
+    The maker owes 100 and the bank 900 in 2024, then 110 and 950. The
+    reports of 2025 spell the two parts otherwise, and print a third part of
+    5 from the third quarter on. Ford prints its debt payable within one
+    year so, and has spelled its parts five ways since 2015.
+    """
+    return poc2_company(
+        {
+            2024: {
+                _POC2_PAYABLES: (50, 50, 50, 50),
+                _POC_CURRENT_LIABILITIES: (1050, 1050, 1050, 1050),
+            },
+            2025: {
+                _POC2_PAYABLES: (60, 60, 60, 60),
+                _POC_CURRENT_LIABILITIES: (1120, 1120, 1125, 1125),
+            },
+        },
+        parts={
+            2024: {
+                _POC_SHORT_DEBT: {
+                    _POC2_MAKER_2024: (100, 100, 100, 100),
+                    _POC2_BANK_2024: (900, 900, 900, 900),
+                }
+            },
+            2025: {
+                _POC_SHORT_DEBT: {
+                    _POC2_MAKER_2025: (110, 110, 110, 110),
+                    _POC2_BANK_2025: (950, 950, 950, 950),
+                    _POC2_OTHER_2025: (None, None, 5, 5),
+                }
+            },
+        },
+        labels={_POC_SHORT_DEBT: "Debt payable within one year"},
+        sums={_POC_CURRENT_LIABILITIES: (_POC_SHORT_DEBT, _POC2_PAYABLES)},
     )
 
 

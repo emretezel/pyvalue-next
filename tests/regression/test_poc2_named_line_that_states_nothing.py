@@ -30,7 +30,7 @@ CURRENT_TOTAL: str = "us-gaap:LiabilitiesCurrent"
 
 
 def _row(*tags: str, since: date | None = None, until: date | None = None) -> AgentRow:
-    return AgentRow(FIGURE, RowKind.READ_AS, tuple(Term(tag, 1) for tag in tags), since, until)
+    return AgentRow(FIGURE, RowKind.READ_ANY, tuple(Term(tag, 1) for tag in tags), since, until)
 
 
 @pytest.mark.regression

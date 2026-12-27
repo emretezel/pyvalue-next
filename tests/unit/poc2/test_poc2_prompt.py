@@ -23,7 +23,6 @@ def test_the_model_is_told_to_follow_the_balance_sheets_own_split() -> None:
     short-term debt they would be counted twice, since the screen adds
     short-term and long-term debt.
     """
-    assert PROMPT_VERSION == "3"
     assert "Follow the balance sheet's own split between current and long-term." in SYSTEM_DEBT
     assert "naming them here would count them twice" in SYSTEM_DEBT
     # And a borrowing that only a sentence states is looked for before 'none'.
@@ -39,6 +38,20 @@ def test_the_model_is_told_what_counts_on_a_balance_sheet_without_a_current_part
     """
     assert "Where the balance sheet has no current part" in SYSTEM_DEBT
     assert "Its notes, term loans, senior notes and other long-term borrowings" in SYSTEM_DEBT
+
+
+def test_the_model_is_told_that_a_sum_is_a_sum_and_a_day_has_one_line() -> None:
+    """The answer form of ADR 0140 (prompt version 4).
+
+    Ford's agent took a sum of parts to need every part, and a second line
+    to be added to the first: the words did not say otherwise, and code did
+    neither.
+    """
+    assert PROMPT_VERSION == "4"
+    assert "also where a tag is named for a part of the company" in SYSTEM_DEBT
+    assert "Each day is read from one line." in SYSTEM_DEBT
+    assert "a line neither adds to another nor replaces it" in SYSTEM_DEBT
+    assert "Name every tag the line has had in one line read as 'sum'" in SYSTEM_DEBT
 
 
 def test_the_model_is_told_the_kinds_and_that_negative_equity_is_none() -> None:

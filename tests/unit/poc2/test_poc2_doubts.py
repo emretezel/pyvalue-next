@@ -33,7 +33,7 @@ type MakeCompany = Callable[..., CompanyFilings]
 
 
 def _sum(*tags: str, since: date | None = None, until: date | None = None) -> AgentRow:
-    return AgentRow(FIGURE, RowKind.READ_AS, tuple(Term(tag, 1) for tag in tags), since, until)
+    return AgentRow(FIGURE, RowKind.READ_ANY, tuple(Term(tag, 1) for tag in tags), since, until)
 
 
 def _judge(
@@ -339,7 +339,7 @@ def test_a_line_stated_only_for_a_part_of_the_company_is_named_with_its_part(
     filings = poc_filings([report])
 
     def row(breakdown: str) -> AgentRow:
-        return AgentRow(FIGURE, RowKind.READ_AS, (Term(BORROWINGS, 1, breakdown),))
+        return AgentRow(FIGURE, RowKind.READ_ANY, (Term(BORROWINGS, 1, breakdown),))
 
     named = _judge(filings, Answer((row(part),)))
     unknown = _judge(

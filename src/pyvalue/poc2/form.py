@@ -1,4 +1,4 @@
-"""The form of an answer in the second trial, as the model writes it (ADR 0139).
+"""The form of an answer in the second trial, as the model writes it (ADR 0139, 0140).
 
 One figure is asked about, so the form is smaller than the first trial's: a
 line needs no figure and a quoted number no period. What the model writes is
@@ -22,9 +22,10 @@ from pyvalue.poc2.kinds import Kind, KindAnswer, PageQuote
 from pyvalue.poc2.reading import FIGURE, Answer, NotStated
 
 # How a line is read, in the form's words, and the first trial's kind of row
-# each stands for.
+# each stands for. A sum is a sum also where a line is named for a part of
+# the company, which the first trial's ``read_as`` is not (ADR 0140).
 _READ: Mapping[str, RowKind] = {
-    "sum": RowKind.READ_AS,
+    "sum": RowKind.READ_ANY,
     "all": RowKind.READ_ALL,
     "none": RowKind.NOT_PRINTED,
 }
@@ -34,8 +35,9 @@ _DAY_WORDS: str = "A day is written as 2022-01-31."
 LINES_PROPERTY: Mapping[str, object] = {
     "type": "array",
     "description": (
-        "The lines short-term debt is read from. Each holds from 'since' to 'until'; of two "
-        "that hold for a day, the later in the list is read."
+        "The lines short-term debt is read from. Each holds from 'since' to 'until'. Each day "
+        "is read from one line: no two lines may hold for the same day, and a line neither "
+        "adds to another nor replaces it."
     ),
     "items": {
         "type": "object",
@@ -44,9 +46,11 @@ LINES_PROPERTY: Mapping[str, object] = {
                 "type": "string",
                 "enum": list(_READ),
                 "description": (
-                    "sum: short-term debt is whichever of the tags a report states, added up; "
-                    "for one line, or for lines printed apart that are each whole, such as "
-                    "commercial paper and the current part of long-term debt. all: the tags "
+                    "sum: short-term debt is whichever of the tags a report states, added up, "
+                    "also where a tag is named for a part of the company; for one line, for "
+                    "lines printed apart that are each whole, such as commercial paper and the "
+                    "current part of long-term debt, and for every spelling a line or its parts "
+                    "have had over the years. all: the tags "
                     "are only together the figure, and a report that leaves one out gives no "
                     "amount. none: the company has no short-term debt in these days, which is "
                     "zero; no tags."

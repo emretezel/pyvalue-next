@@ -29,7 +29,7 @@ from datetime import date
 from pyvalue.poc.accept import page_refusals
 from pyvalue.poc.agent.views import millions
 from pyvalue.poc.filings import CompanyFilings
-from pyvalue.poc.mapping import breakdown_key, tag_key
+from pyvalue.poc.mapping import Term, breakdown_key, tag_key
 from pyvalue.poc.overrides import AgentRow
 from pyvalue.poc.pages import Pages
 from pyvalue.poc2.lines import Line
@@ -333,8 +333,27 @@ def _twice(holds: Mapping[str, set[str]], answer: Answer) -> list[Doubt]:
     return doubts
 
 
-def _names_nothing(days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
-    """Refuse a line that states nothing on any of the days it is named for.
+def _stated_on(filings: CompanyFilings, term: Term) -> set[date]:
+    """Return the days some report states a balance on, for one line an answer names."""
+    key = tag_key(term.tag)
+    if term.breakdown is None:
+        return {
+            day
+            for report in filings.reports
+            for (stated, first_day, day) in report.facts
+            if stated == key and first_day is None
+        }
+    part = breakdown_key(term.breakdown)
+    return {
+        day
+        for report in filings.reports
+        for (stated, of_part, first_day, day) in report.parts
+        if stated == key and of_part == part and first_day is None
+    }
+
+
+def _names_nothing(filings: CompanyFilings, days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
+    """Refuse a line that no report states on any of the days it is named for.
 
     A row read as a sum adds whichever of its lines a report states, and
     says nothing of a line that none does. So a part written a little
@@ -343,31 +362,25 @@ def _names_nothing(days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
     on none of them (the run `picked-2`). A line that is named for some days
     and stated on none of them is a mistake in the answer, in the line or in
     the days.
+
+    What the reports state is asked, and not what the answer read: a line
+    that is stated and not read is another matter, and saying of it that no
+    report states it sent two agents the wrong way (Ford, ADR 0140).
     """
     doubts: list[Doubt] = []
     for row in answer.rows:
-        mine = [each for each in days if answer.row_for(each.day) is row]
-        stated = {
-            (tag_key(part.tag), None if part.breakdown is None else breakdown_key(part.breakdown))
-            for each in mine
-            for part in each.parts
-            if part.tag
-        }
+        mine = [each.day for each in days if row.covers(each.day)]
         if not mine:
             continue
         for term in row.terms:
-            key = (
-                tag_key(term.tag),
-                None if term.breakdown is None else breakdown_key(term.breakdown),
-            )
-            if key in stated:
+            if _stated_on(filings, term) & set(mine):
                 continue
             written = term.tag if term.breakdown is None else f"{term.tag}[{term.breakdown}]"
             doubts.append(
                 Doubt(
                     f"unused:{written}",
-                    f"The answer names {written} for {mine[0].day.isoformat()} to "
-                    f"{mine[-1].day.isoformat()}, and no report states it on any of those days: "
+                    f"The answer names {written} for {mine[0].isoformat()} to "
+                    f"{mine[-1].isoformat()}, and no report states it on any of those days: "
                     "the amounts there are without it. Take it out, give it the days it is "
                     "stated on, or write the tag and its part as a tool showed them.",
                     refused=True,
@@ -539,7 +552,7 @@ def doubts_of(
         *_said_and_read(days, answer),
         *_unknown(filings, lines, answer),
         *_twice(holds, answer),
-        *_names_nothing(days, answer),
+        *_names_nothing(filings, days, answer),
         *_above(lines, days),
         *_unnamed(lines, holds, days, answer),
         *_named_oddly(lines, answer),

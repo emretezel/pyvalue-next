@@ -47,7 +47,7 @@ type PocFilings = Callable[[Sequence[Report]], CompanyFilings]
 
 def _sum(*tags: str, since: date | None = None, until: date | None = None) -> AgentRow:
     """A row that reads short-term debt as some tags added up."""
-    return AgentRow(FIGURE, RowKind.READ_AS, tuple(Term(tag, 1) for tag in tags), since, until)
+    return AgentRow(FIGURE, RowKind.READ_ANY, tuple(Term(tag, 1) for tag in tags), since, until)
 
 
 def _none(since: date | None = None, until: date | None = None) -> AgentRow:
@@ -165,11 +165,10 @@ def test_a_company_without_such_debt_has_zero_and_not_a_missing_amount(
     poc2_alpha: CompanyFilings,
 ) -> None:
     """'None' is an answer; it holds only for the days it names."""
-    answer = Answer((_sum(CURRENT_PART), _none(until=date(2024, 6, 30))))
+    answer = Answer((_none(until=date(2024, 6, 30)), _sum(CURRENT_PART, since=date(2024, 7, 1))))
 
     read = read_days(poc2_alpha, _days(poc2_alpha), answer)
 
-    # The later row is read where two hold for a day.
     assert [(each.state, each.value) for each in read[:3]] == [
         (DayState.NONE, 0),
         (DayState.NONE, 0),
@@ -198,7 +197,7 @@ def test_a_day_without_an_amount_is_not_stated_or_empty_and_never_zero(
 def test_an_answer_is_about_short_term_debt_and_reads_it_or_says_there_is_none() -> None:
     """Another figure's row, or a row that speaks of a plain load, is no answer here."""
     with pytest.raises(Poc2Error, match="is no answer for short_term_debt"):
-        Answer((AgentRow(Figure.CASH, RowKind.READ_AS, (Term(PAYABLES, 1),)),))
+        Answer((AgentRow(Figure.CASH, RowKind.READ_ANY, (Term(PAYABLES, 1),)),))
     with pytest.raises(Poc2Error, match="of the kind as_loaded is no answer"):
         Answer((AgentRow(FIGURE, RowKind.AS_LOADED),))
 
@@ -208,10 +207,10 @@ def test_an_answer_is_about_short_term_debt_and_reads_it_or_says_there_is_none()
     paper=st.lists(st.integers(min_value=0, max_value=10**5), min_size=4, max_size=4),
     part=st.lists(st.integers(min_value=0, max_value=10**5), min_size=4, max_size=4),
 )
-def test_the_amount_is_the_sum_of_the_named_lines_and_a_line_named_again_is_not_added_again(
+def test_the_amount_is_the_sum_of_the_named_lines(
     poc2_company: MakeCompany, paper: list[int], part: list[int]
 ) -> None:
-    """Whatever the lines print. A second row for the same days stands in the first one's place."""
+    """Whatever the lines print, and the parts a day lists add up to its amount."""
     total = [first + second + 50 for first, second in zip(paper, part, strict=True)]
     filings = poc2_company(
         {
@@ -228,8 +227,55 @@ def test_the_amount_is_the_sum_of_the_named_lines_and_a_line_named_again_is_not_
     both = _sum(COMMERCIAL_PAPER, CURRENT_PART)
 
     once = read_days(filings, days, Answer((both,)))
-    again = read_days(filings, days, Answer((both, both)))
 
     expected = [(first + second) * 1_000_000 for first, second in zip(paper, part, strict=True)]
     assert [each.value for each in once] == expected
-    assert [each.value for each in again] == expected
+    assert [sum(part.value or 0 for part in each.parts) for each in once] == expected
+
+
+_SOME_DAYS = st.dates(min_value=date(2020, 1, 1), max_value=date(2026, 12, 31))
+_A_STRETCH = st.tuples(st.none() | _SOME_DAYS, st.none() | _SOME_DAYS).filter(
+    lambda days: days[0] is None or days[1] is None or days[0] <= days[1]
+)
+
+
+@given(first=_A_STRETCH, second=_A_STRETCH)
+def test_an_answer_whose_lines_share_a_day_is_always_refused(
+    first: tuple[date | None, date | None], second: tuple[date | None, date | None]
+) -> None:
+    """ADR 0140: a day is read from one line, so two lines never hold for the same day."""
+    rows = (_sum(CURRENT_PART, since=first[0], until=first[1]), _none(second[0], second[1]))
+    share = max(first[0] or date.min, second[0] or date.min) <= min(
+        first[1] or date.max, second[1] or date.max
+    )
+
+    if share:
+        with pytest.raises(Poc2Error, match="Lines 1 and 2 both hold for"):
+            Answer(rows)
+    else:
+        answer = Answer(rows)
+        for day in (first[0], first[1], second[0], second[1]):
+            if day is not None:
+                assert sum(row.covers(day) for row in answer.rows) == 1
+
+
+def test_lines_that_share_days_are_told_which_days() -> None:
+    """The words name the lines and the days, so that the agent can mend them."""
+    since, until = date(2019, 3, 31), date(2020, 12, 31)
+    with pytest.raises(Poc2Error, match="Lines 1 and 3 both hold for 2019-03-31 to 2020-12-31"):
+        Answer(
+            (
+                _sum(CURRENT_PART, since=date(2017, 12, 31), until=until),
+                _none(until=date(2017, 12, 30)),
+                _sum(COMMERCIAL_PAPER, since=since, until=until),
+            )
+        )
+    with pytest.raises(Poc2Error, match="both hold for the first day to the newest day"):
+        Answer((_sum(CURRENT_PART), _sum(COMMERCIAL_PAPER)))
+    with pytest.raises(Poc2Error, match="both hold for 2021-07-31\\."):
+        Answer(
+            (
+                _sum(CURRENT_PART, until=date(2021, 7, 31)),
+                _sum(COMMERCIAL_PAPER, since=date(2021, 7, 31)),
+            )
+        )

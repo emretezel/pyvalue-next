@@ -98,7 +98,13 @@ def test_the_figure_is_shown_day_by_day_with_the_lines_that_gave_it(
 ) -> None:
     """Zero, not stated and nothing said are three different things, and are written so."""
     rows = (
-        AgentRow(FIGURE, RowKind.READ_AS, (Term(COMMERCIAL_PAPER, 1), Term(CURRENT_PART, 1))),
+        AgentRow(
+            FIGURE,
+            RowKind.READ_ANY,
+            (Term(COMMERCIAL_PAPER, 1), Term(CURRENT_PART, 1)),
+            None,
+            date(2025, 8, 31),
+        ),
         AgentRow(FIGURE, RowKind.NOT_PRINTED, (), date(2025, 9, 1), None),
     )
     judgement = judge(poc2_alpha, census(poc2_alpha), _days(poc2_alpha), Answer(rows), {}, Pages())
@@ -119,7 +125,7 @@ def test_what_code_makes_of_an_answer_is_told_with_its_refusals_and_its_doubts(
 ) -> None:
     """What refuses the answer is set apart from what asks for a reason."""
     lines, days = census(poc2_alpha), _days(poc2_alpha)
-    row = AgentRow(FIGURE, RowKind.READ_AS, (Term(CURRENT_PART, 1),), date(2024, 6, 1))
+    row = AgentRow(FIGURE, RowKind.READ_ANY, (Term(CURRENT_PART, 1),), date(2024, 6, 1))
     not_stated = (NotStated(date(2024, 3, 31), "looked"),)
     key = f"unnamed:{COMMERCIAL_PAPER}"
 

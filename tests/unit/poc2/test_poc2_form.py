@@ -43,7 +43,7 @@ def test_an_answer_is_read_into_rows_quotes_days_and_reasons() -> None:
     answer, reasons = parse_answer(arguments)
 
     assert answer.rows == (
-        AgentRow(FIGURE, RowKind.READ_AS, (Term(CURRENT_PART, 1),), date(2020, 1, 1)),
+        AgentRow(FIGURE, RowKind.READ_ANY, (Term(CURRENT_PART, 1),), date(2020, 1, 1)),
         AgentRow(FIGURE, RowKind.NOT_PRINTED, (), None, date(2019, 12, 31)),
     )
     (quote,) = answer.amounts

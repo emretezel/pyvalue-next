@@ -1,4 +1,4 @@
-"""What the model is told in the second trial: the meaning, the rules, the opening (ADR 0139).
+"""What the model is told in the second trial: the meaning, the rules, the opening (ADR 0139, 0140).
 
 Two conversations a company, each with its own words. They say what the
 figure means and what it is for, since a meaning is the lasting part of the
@@ -19,7 +19,7 @@ from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc2.lines import Line, current_lines
 from pyvalue.poc2.views import census_text, over_time_text, profile_text
 
-PROMPT_VERSION: str = "3"
+PROMPT_VERSION: str = "4"
 
 # What short-term debt is. The lease rule is the first trial's (its prompt,
 # version 38), and the three figures of debt are the author's choice 1 of
@@ -66,18 +66,24 @@ separated by |, such as: commercial paper | current portion debt | short-term bo
 
 HOW TO ANSWER
 An answer is lines, each read one of three ways and holding from 'since' to 'until':
-- sum: whichever of the tags a report states, added up. For one line, and for lines printed \
-apart that are each whole by themselves.
+- sum: whichever of the tags a report states, added up, also where a tag is named for a part \
+of the company. For one line, for lines printed apart that are each whole by themselves, and \
+for every tag one line has had over the years.
 - all: the tags are only together the figure.
 - none: the company has no short-term debt in these days, which is zero.
+Each day is read from one line. No two lines may hold for the same day: a line neither adds \
+to another nor replaces it, and an answer whose lines share a day is refused. So every tag \
+that makes short-term debt on a day stands in the one line that holds for that day. Most \
+answers are one line with no 'since' and no 'until'.
 Call try_lines with your answer. Code reads the lines and shows you short-term debt on every \
 wanted day, where each amount came from, and its doubts. Mend the answer, or give your reason \
 for a doubt under its key. Then call submit.
 
 RULES
-- A company changes the tag of a line over the years. Name every tag the line has had, in one \
-line read as 'sum', or in lines with 'since' and 'until'. The list of every line shows the \
-first and the last day each tag is stated on.
+- A company changes the tag of a line over the years. Name every tag the line has had in one \
+line read as 'sum': a report states the tag of its day and no other. The list of every line \
+shows the first and the last day each tag is stated on. Use 'since' and 'until' only where \
+what makes the figure changes, such as years in which the company has none.
 - Never name a sum and a line added into it. A note often states again, under another tag, \
 money that a line of the balance sheet already holds: commercial paper inside short-term \
 borrowings. Name the line of the balance sheet, and the note's line only where the balance \

@@ -86,7 +86,7 @@ OUTCOMES_HEADER: tuple[str, ...] = (
 
 # How a row is read, in the words of the answer's form.
 _READ: Mapping[RowKind, str] = {
-    RowKind.READ_AS: "sum",
+    RowKind.READ_ANY: "sum",
     RowKind.READ_ALL: "all",
     RowKind.NOT_PRINTED: "none",
 }

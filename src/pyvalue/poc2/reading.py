@@ -1,4 +1,4 @@
-"""Short-term debt as the agent's lines give it, on every day that is wanted (ADR 0139).
+"""Short-term debt as the agent's lines give it, on every day that is wanted (ADR 0139, 0140).
 
 The agent names lines and types no amount (ADR 0070). This module is the
 other half: which days a figure is wanted on, and what the lines named give
@@ -11,6 +11,10 @@ on each.
   mapping at all, so that nothing but the agent's rows reads the figure. The
   newest report that states a day is the one read, and a number quoted from
   a page stands where no tag gives the day.
+- **A day is read from one line of the answer.** Two lines that hold for the
+  same day are refused: the first trial reads the later of two, and an agent
+  that meant the second to be added to the first got the second alone, with
+  no word from code (Ford, the run `third`; ADR 0140).
 - **A day without an amount is one of three things**, and they are never
   mixed up: the company has no such debt (zero), no report states the figure
   for the day (no amount, and counted), or the answer is not finished.
@@ -45,9 +49,12 @@ YEARS: int = 10
 # company closes its books twice within a week.
 _DAYS_APART: int = 7
 
-# The kinds of row an answer may hold. The first trial's two other kinds
-# speak of a plain load, which the second trial does not have.
-_KINDS: frozenset[RowKind] = frozenset({RowKind.READ_AS, RowKind.READ_ALL, RowKind.NOT_PRINTED})
+# The kinds of row an answer may hold. A sum is ``read_any``, which adds
+# whichever of its lines a report states also where a line is named for a
+# part of the company (ADR 0140); the first trial's ``read_as`` does not.
+# Its two kinds that settle a question speak of a plain load, which the
+# second trial does not have.
+_KINDS: frozenset[RowKind] = frozenset({RowKind.READ_ANY, RowKind.READ_ALL, RowKind.NOT_PRINTED})
 
 
 class DayState(StrEnum):
@@ -90,9 +97,9 @@ class Answer:
 
     Attributes:
         rows: The lines, as rows of the first trial's kind: tags added up
-            (``read_as``), tags that are only together the figure
+            (``read_any``), tags that are only together the figure
             (``read_all``), or that the company has none (``not_printed``).
-            Of two rows that hold for a day, the later one is read.
+            No two of them hold for the same day.
         amounts: Numbers quoted from a report's page by page and line, for a
             day no tag gives.
         not_stated: The days no report states the figure for.
@@ -103,13 +110,23 @@ class Answer:
     not_stated: tuple[NotStated, ...] = ()
 
     def __post_init__(self) -> None:
-        """Refuse a row or a number that is about another figure, or of a kind not used here."""
+        """Refuse what is no answer: another figure, a kind not used here, lines that overlap."""
         for row in self.rows:
             if row.figure is not FIGURE or row.kind not in _KINDS:
                 raise Poc2Error(
                     f"a row of {row.figure.value} of the kind {row.kind.value} is no answer for "
                     f"{FIGURE.value}"
                 )
+        for place, row in enumerate(self.rows, start=1):
+            for other_place, other in enumerate(self.rows[place:], start=place + 1):
+                shared = _shared_days(row, other)
+                if shared is not None:
+                    raise Poc2Error(
+                        f"Lines {place} and {other_place} both hold for {shared}. Each day is "
+                        "read from one line: put every tag that makes short-term debt on those "
+                        "days into one line, or end one line before the other starts. A line "
+                        "neither adds to another nor replaces it."
+                    )
         for amount in self.amounts:
             if amount.figure is not FIGURE:
                 raise Poc2Error(
@@ -117,12 +134,19 @@ class Answer:
                 )
 
     def row_for(self, day: date) -> AgentRow | None:
-        """Return the row that says how the figure is read on a day: of two, the later one."""
-        chosen: AgentRow | None = None
-        for row in self.rows:
-            if row.covers(day):
-                chosen = row
-        return chosen
+        """Return the row that says how the figure is read on a day; None where none holds."""
+        return next((row for row in self.rows if row.covers(day)), None)
+
+
+def _shared_days(row: AgentRow, other: AgentRow) -> str | None:
+    """Say which days two rows both hold for, in words; None where they share none."""
+    since = max(row.since or date.min, other.since or date.min)
+    until = min(row.until or date.max, other.until or date.max)
+    if since > until:
+        return None
+    first = "the first day" if since == date.min else since.isoformat()
+    last = "the newest day" if until == date.max else until.isoformat()
+    return first if first == last else f"{first} to {last}"
 
 
 @dataclass(frozen=True, slots=True)
