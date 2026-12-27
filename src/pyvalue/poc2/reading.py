@@ -135,11 +135,17 @@ class Part:
         value: Its amount; None for a quoted number, whose amount is the
             day's as a whole.
         where: Where it stands in the report.
+        tag: The tag as the report writes it; empty for a quoted number.
+        breakdown: The part of the company the amount is stated for, as the
+            report writes it; None for the company as a whole and for a
+            quoted number.
     """
 
     written: str
     value: int | None
     where: Where
+    tag: str = ""
+    breakdown: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,7 +224,7 @@ def _part(filings: CompanyFilings, source: Source) -> Part:
         return Part(source.written, None, Where.PAGE)
     shown = filings.reports[source.report].view.lines.get(StatementKind.BALANCE_SHEET, frozenset())
     where = Where.BALANCE_SHEET if source.fact.tag in shown else Where.NOTE
-    return Part(source.written, source.fact.value, where)
+    return Part(source.written, source.fact.value, where, source.fact.tag, source.fact.breakdown)
 
 
 def read_days(filings: CompanyFilings, days: Sequence[date], answer: Answer) -> tuple[DayRead, ...]:

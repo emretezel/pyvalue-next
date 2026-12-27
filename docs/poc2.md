@@ -1,6 +1,6 @@
 # The second proof of concept
 
-- Status: phase 1 is built, the blind readings are made, and the conversations were tried live on one company outside the sample. The runs on the sample are not recorded here yet. The decisions are in [ADR 0138](adr/0138-a-second-trial-the-agent-derives-every-figure.md) and [ADR 0139](adr/0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md); the phases and their status are kept in ADR 0139.
+- Status: phase 1 is built and was run on the sample of 16 on 2026-12-25 and 2026-12-26. What the runs found is below. Whether it is good enough to build on is the author's verdict, which is open. The decisions are in [ADR 0138](adr/0138-a-second-trial-the-agent-derives-every-figure.md) and [ADR 0139](adr/0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md); the phases and their status are kept in ADR 0139.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -54,13 +54,12 @@ Read from the saved reports on 2026-12-25, with no model asked:
 
 ## The blind readings
 
-Read on 2026-12-25, before any run (`docs/readings/poc2-short-term-debt-75.csv`, `docs/readings/poc2-kinds-15.csv`; `docs/readings/README.md` says how). 15 blind readers, one a company, about 1.6 million tokens in all, not on the ledger.
+Read on 2026-12-25, before any run (`docs/readings/poc2-short-term-debt-80.csv`, `docs/readings/poc2-kinds-16.csv`; `docs/readings/README.md` says how). 16 blind readers, one a company, about 1.7 million tokens in all, not on the ledger. Fifteen read before any run on the sample; Charles Schwab was read after its pages were fetched from the SEC, and before the agent was run on it.
 
 | What | Count |
 |---|---|
-| Readings of short-term debt | 75: 60 amounts, 13 "none", 2 "not stated" |
-| Kinds | 15: 12 ordinary, 2 with a lending arm (Deere, Ford) and 1 bank (Northern Trust), the three left out |
-| Companies without a reading | Charles Schwab: no page of its reports is saved |
+| Readings of short-term debt | 80: 64 amounts, 14 "none", 2 "not stated" |
+| Kinds | 16: 12 ordinary, 2 with a lending arm (Deere, Ford) and 2 lenders (Northern Trust, Charles Schwab), the four left out |
 
 What the readers found that a run will be held against:
 
@@ -74,6 +73,7 @@ What the readers found that a run will be held against:
 | Kroger, HP, Coeur Mining | The current line joins debt with finance leases and is read whole; at Coeur the whole line is finance leases in four of five days |
 | PulteGroup | No current part, and no line of debt due within a year: read from the table of maturities by calendar year, so the quarter-end amounts are a range |
 | Northern Trust | A bank: federal funds purchased, repurchase agreements and other borrowings |
+| Charles Schwab | A broker with a bank, and no current part: other short-term borrowings and Federal Home Loan Bank borrowings on the newest balance sheets, and long-term debt alone on the older ones. The reader added the notes that fall due within a year from the maturities table, and named the balance sheet's two lines alone as another reading |
 | Airbnb | No debt on the day only its report in pages states, the end of 2019 |
 
 ## The first live try
@@ -91,7 +91,95 @@ On 2026-12-25, on Apple, which is not in the sample (run `try-apple`, Claude Hai
 
 About half a cent was spent outside the ledger, on two requests made from throwaway scripts to read the API's reason for the refusal.
 
+## The runs on the sample
+
+Seven runs on Claude Haiku 5.5 at high effort, USD 8.70 on the ledger of 55. Code kept every answer of every run: none was refused, none ended without an answer, and no model said it could not tell.
+
+| Run | Prompt | Companies | Kind agrees with the blind reading | Short-term debt agrees with the reader's first reading | Cost, USD |
+|---|---|---|---|---|---|
+| `try-apple` | 1 | Apple, not in the sample | | | 0.01 |
+| `picked-1` | 1 | 10 picked, without Charles Schwab | 10 of 10 | 45 of 50 | 1.33 |
+| `picked-2` | 2 | 11 picked | 11 of 11 | 46 of 55 | 1.34 |
+| `drawn-1` | 2 | 5 drawn, once, the prompt frozen | 5 of 5 | 23 of 25 | 0.36 |
+| `second` | 2 | All 16 again | 16 of 16 | 66 of 80 | 1.74 |
+| `third` | 3 | All 16 | 16 of 16 | 69 of 80 | 2.02 |
+| `fourth` | 3 | All 16 again | 16 of 16 | 67 of 80 | 1.90 |
+
+**The kind of company held in every run.** Deere and Ford are left out for their lending arms, Northern Trust and Charles Schwab as lenders, and the other twelve stay, McDonald's with its negative equity among them. The blind readers say the same of all 16.
+
+### What was changed between the runs
+
+Decided by Claude from the runs, and not confirmed by the author.
+
+| After | Change | Why |
+|---|---|---|
+| `picked-1` | Prompt 2: short-term debt follows the balance sheet's own split. Borrowings a company keeps inside its long-term debt line stay long-term debt, also where they fall due within a year | McDonald's classifies its commercial paper and the maturities of the year as long-term, backed by a line of credit. The run counted them at two year-ends and not at a third. The screen adds short-term and long-term debt, so naming them would count them twice |
+| `picked-1` | Prompt 2: before answering "none", search every report for a borrowing that a sentence states and no line prints | Monster Beverage states 1.1 and 9.8 million drawn on a credit line in a sentence, "included in accounts payable" |
+| `second` | Prompt 3: on a balance sheet without a current part, only what the company itself calls short-term is short-term debt; its notes, term loans and senior notes are long-term | PulteGroup: one run read its financial-services debt, the next named all its debt, 2,378 million at the end of 2015 against 303 |
+| `second` | A new refusal: a line that states nothing on any day it is named for (`unused:<tag>`) | Amazon: the term loan of 8,000 million was named for three quarter ends of 2023 as a part that matched nothing, and a sum goes on without a line no report states |
+
+PulteGroup is one of the five drawn companies. Since prompt 3 it is no longer a company nothing was tuned on.
+
+### Against the blind readings
+
+In the runs `third` and `fourth`, eleven readings differ in both, and all eleven are the rule of prompt 2: money due within a year that stands inside the long-term debt line, which the reader counted and the run does not.
+
+| Company | Days | The reader | The run |
+|---|---|---|---|
+| McDonald's | 4 | 2,388 and 1,527 million at two year-ends, "not stated" at two quarter ends | None: the balance sheet prints no current borrowing |
+| Charles Schwab | 4 | The balance sheet's lines plus the notes that fall due within the year, and 7 million of a lease | The balance sheet's two lines |
+| PulteGroup | 2 | Financial-services debt plus the senior notes that fall due | Financial-services debt |
+| Northern Trust | 1 | Short-term borrowings plus 1,400 million of advances inside long-term debt | Short-term borrowings |
+
+In nine of the eleven the reader named the run's reading as its second one. The run `fourth` differs on two readings more: it missed Monster Beverage's two small borrowings again, which `third` found.
+
+### Two runs of the same companies
+
+| Runs compared | Prompt | Days the same | Days that differ | Kinds that differ |
+|---|---|---|---|---|
+| `picked-2` with `drawn-1`, and `second` | 2 | 615 of 672, and 3 more within 5% | 54: PulteGroup 44, Monster Beverage 5, Amazon 3, Ford 1, PayPal 1 | 0 |
+| `third` and `fourth` | 3 | 638 of 672 | 34: Monster Beverage 21, Ford 8, Amazon 3, McDonald's 1, PayPal 1 | 0 |
+
+The lines are written the same in both runs at 3 and at 4 of the 16 companies: the others reach the same amounts by other rows.
+
+What the differing days are, read against the page where it says so:
+
+| Company | Days | What differs | Which run is right |
+|---|---|---|---|
+| Amazon | Three quarter ends of 2023 | 10,900 against 18,900 million on 2023-03-31 | The larger. The page gives a current portion of 2,000, commercial paper of 7,800, other facilities of 1,100 and a term loan of 8,000. The runs `picked-2` and `third` left the term loan out; it is stated only as a part of short-term borrowings |
+| Ford | 2016-03-31 | "Not stated" against 47,741 million | The amount: the note prints 1,941, 11,914, 13,655 and 20,231, which `second` quoted from the page |
+| Ford | Eight quarter ends of 2019 and 2020, in `third` | 130 million, or nothing, against about 54,000 | Not read on the page. Every other day of Ford is about 50,000 million; its debt payable within a year is stated only by parts whose names changed in those years |
+| PulteGroup | All 44 days, in `second` | All its debt against its financial-services debt | The smaller. Mended by prompt 3: `third` and `fourth` agree on every day |
+| PayPal | 2026-03-31 | 1,594 against 2,157 million | Probably the smaller: the page prints a current portion of 1,394 and commercial paper of 200. Where the other 563 stands was not found |
+| Monster Beverage | 5 and 21 days | "Not stated", a few millions, or none | Too small to matter: at most 10 million |
+
+**None of the wrong days of Amazon and Ford is among the 80 blind readings.** Code kept each of those answers, and five days a company did not find them. Holding two runs against each other did.
+
+### Against the first trial
+
+The year-end amounts of `picked-2` and `drawn-1` beside the first trial's (`data/poc/all-us-adr-0137/years.csv`), at the 13 companies both read: 97 of 115 agree within 5%. Of the 18 that differ, 16 are ADP and Deere, where the second trial counts borrowings the first left out and the blind readers count too: obligations under reverse repurchase agreements and commercial paper at ADP, short-term securitization borrowings at Deere. The other two are Amazon at the end of 2020, where the second trial adds 725 million of commercial paper, not read on the page, and PayPal at the end of 2023, where the page prints the second trial's 1,249 million.
+
+### The cost
+
+| What | Measured |
+|---|---|
+| A conversation on the kind | One to four requests, USD 0.001 to 0.005 |
+| A conversation on short-term debt | 3 to 23 requests, USD 0.01 to 0.68 |
+| The ten cheaper companies of a run | About USD 0.02 each |
+| The six dearer ones (PayPal, Ford, Amazon, Monster Beverage, McDonald's, ADP) | USD 0.10 to 0.68 each |
+| A run of the 16 | USD 1.7 to 2.0, nine to ten minutes with six agents |
+
+A request whose prompt passes 100,000 tokens costs five times as much on Haiku 5.5. The opening words are about 32,000 tokens, and every search and every table shown is carried along, so a conversation of twenty requests passes the mark. The dear companies are the ones whose debt is stated in notes and by parts.
+
+### What the runs say
+
+- **The kind of company is settled by one cheap conversation**, the same in seven runs and the same as the blind readers.
+- **Where the balance sheet prints its short-term debt, the lines are found and are the same from run to run**: ten of the 16 companies.
+- **Where the debt is stated in notes or only by parts, Haiku's answer is not the same twice**, and a wrong one is kept: Amazon's term loan, Ford's parts. No doubt of today raises them.
+- **Five blind days a company are too few to find a wrong stretch.** Two runs held against each other found every fault in this record.
+
+Not built, and Claude's proposals for what follows: a doubt for a stretch of days that stands far below or above its neighbours (Ford's 130 between two 50,000s); a doubt for a borrowing stated only for a part of the company that the answer does not name (Amazon's term loan); two runs of a company held against each other as a check of its own; a stronger model for the companies whose debt is in notes and parts; and opening words short enough to keep a conversation under 100,000 tokens.
+
 ## What is not built
 
-- A blind reading of Charles Schwab.
 - A line stated only for a part of the company is found by the search, and is not in the list of every line.

@@ -6,8 +6,9 @@ reader of the balance sheet would look at it. Nothing here asks a model: the
 doubts cost no request.
 
 - **Some doubts refuse the answer.** A day left empty, a line no report
-  states, a line counted twice through its own sum, more debt than there are
-  current liabilities. No reason can make these right.
+  states, a line that states nothing on the days it is named for, a line
+  counted twice through its own sum, more debt than there are current
+  liabilities. No reason can make these right.
 - **The others ask for a reason.** A line that speaks of borrowing and is
   not named, a line named from outside the current liabilities, a line whose
   name speaks of something else too, a hole in the series. Each may be
@@ -332,6 +333,49 @@ def _twice(holds: Mapping[str, set[str]], answer: Answer) -> list[Doubt]:
     return doubts
 
 
+def _names_nothing(days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
+    """Refuse a line that states nothing on any of the days it is named for.
+
+    A row read as a sum adds whichever of its lines a report states, and
+    says nothing of a line that none does. So a part written a little
+    otherwise than the reports write it drops out in silence: Amazon's term
+    loan of 8,000 million was named for three quarter ends of 2023 and read
+    on none of them (the run `picked-2`). A line that is named for some days
+    and stated on none of them is a mistake in the answer, in the line or in
+    the days.
+    """
+    doubts: list[Doubt] = []
+    for row in answer.rows:
+        mine = [each for each in days if answer.row_for(each.day) is row]
+        stated = {
+            (tag_key(part.tag), None if part.breakdown is None else breakdown_key(part.breakdown))
+            for each in mine
+            for part in each.parts
+            if part.tag
+        }
+        if not mine:
+            continue
+        for term in row.terms:
+            key = (
+                tag_key(term.tag),
+                None if term.breakdown is None else breakdown_key(term.breakdown),
+            )
+            if key in stated:
+                continue
+            written = term.tag if term.breakdown is None else f"{term.tag}[{term.breakdown}]"
+            doubts.append(
+                Doubt(
+                    f"unused:{written}",
+                    f"The answer names {written} for {mine[0].day.isoformat()} to "
+                    f"{mine[-1].day.isoformat()}, and no report states it on any of those days: "
+                    "the amounts there are without it. Take it out, give it the days it is "
+                    "stated on, or write the tag and its part as a tool showed them.",
+                    refused=True,
+                )
+            )
+    return doubts
+
+
 def _above(lines: Sequence[Line], days: Sequence[DayRead]) -> list[Doubt]:
     """Refuse more short-term debt than the balance sheet has current liabilities."""
     totals = [line for line in lines if line.is_current_total]
@@ -432,7 +476,9 @@ def _named_oddly(lines: Sequence[Line], answer: Answer) -> list[Doubt]:
                     f"outside:{line.tag}",
                     f"The answer names {line.label} ({line.tag}), which stands {where} the "
                     "current liabilities. Say which line of the balance sheet holds this money, "
-                    "and that the answer does not count it twice.",
+                    "and that the answer does not count it twice. Where that line is the "
+                    "long-term debt, take the line out of the answer: the screen adds short-term "
+                    "and long-term debt.",
                 )
             )
         if any(word in line.label.lower() for word in _SOMETHING_ELSE):
@@ -493,6 +539,7 @@ def doubts_of(
         *_said_and_read(days, answer),
         *_unknown(filings, lines, answer),
         *_twice(holds, answer),
+        *_names_nothing(days, answer),
         *_above(lines, days),
         *_unnamed(lines, holds, days, answer),
         *_named_oddly(lines, answer),

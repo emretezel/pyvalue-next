@@ -1,0 +1,50 @@
+"""Tests for ``pyvalue.poc2.prompt``: what the model is told.
+
+Author: Emre Tezel
+"""
+
+from pyvalue.poc2.prompt import MEANING, PROMPT_VERSION, SYSTEM_DEBT, SYSTEM_KIND, budget_words
+
+
+def test_the_model_is_told_what_short_term_debt_is_and_what_it_is_for() -> None:
+    """The meaning is the lasting part of the work (ADR 0138)."""
+    assert MEANING in SYSTEM_DEBT
+    assert "A lease is no borrowing" not in SYSTEM_DEBT
+    assert "a lease is no borrowing" in MEANING
+    assert "debt plus equity less cash" in SYSTEM_DEBT
+    assert "You never type an amount" in SYSTEM_DEBT
+
+
+def test_the_model_is_told_to_follow_the_balance_sheets_own_split() -> None:
+    """The rule of the first run on the picked companies (prompt version 2).
+
+    McDonald's keeps commercial paper inside its long-term debt line, and
+    Northern Trust the advances that fall due within a year: named as
+    short-term debt they would be counted twice, since the screen adds
+    short-term and long-term debt.
+    """
+    assert PROMPT_VERSION == "3"
+    assert "Follow the balance sheet's own split between current and long-term." in SYSTEM_DEBT
+    assert "naming them here would count them twice" in SYSTEM_DEBT
+    # And a borrowing that only a sentence states is looked for before 'none'.
+    assert "Before you answer 'none', search every report" in SYSTEM_DEBT
+
+
+def test_the_model_is_told_what_counts_on_a_balance_sheet_without_a_current_part() -> None:
+    """The rule of the second run of the sample (prompt version 3).
+
+    PulteGroup prints all its liabilities in one list. One run read its
+    financial-services debt, the next named its senior notes and its term
+    loan too, and was wrong on every day.
+    """
+    assert "Where the balance sheet has no current part" in SYSTEM_DEBT
+    assert "Its notes, term loans, senior notes and other long-term borrowings" in SYSTEM_DEBT
+
+
+def test_the_model_is_told_the_kinds_and_that_negative_equity_is_none() -> None:
+    """The author's decisions 3 and 4 of ADR 0139."""
+    for kind in ("ordinary", "lender_or_insurer", "lending_arm", "client_money_in_cash"):
+        assert f"- {kind}:" in SYSTEM_KIND
+    assert "- large_stakes:" in SYSTEM_KIND
+    assert "Negative or small equity" in SYSTEM_KIND
+    assert budget_words(32).startswith("You may make 32 requests in this conversation")

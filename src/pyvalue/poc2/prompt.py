@@ -19,7 +19,7 @@ from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc2.lines import Line, current_lines
 from pyvalue.poc2.views import census_text, over_time_text, profile_text
 
-PROMPT_VERSION: str = "1"
+PROMPT_VERSION: str = "3"
 
 # What short-term debt is. The lease rule is the first trial's (its prompt,
 # version 38), and the three figures of debt are the author's choice 1 of
@@ -88,8 +88,23 @@ tagged line of a note in the list of every line. Then search every report for a 
 Where a number is printed and not tagged, quote it by page and line in 'page_amounts', for \
 that report's day. Where no report states the figure for a day at all, name the day in \
 'not_stated' and say where you looked.
+- Follow the balance sheet's own split between current and long-term. Borrowings the company \
+keeps inside its long-term debt line stay long-term debt, also where they fall due within a \
+year: commercial paper or maturities it means to refinance under a long-term line of credit, a \
+bank's advances it does not reclassify. The screen adds short-term and long-term debt, so \
+naming them here would count them twice. On a day when all of a company's borrowings stand in \
+its long-term debt line, its short-term debt is 'none'. Borrowings that stand inside another \
+current line, such as accrued expenses or accounts payable, are short-term debt: nothing else \
+counts them.
+- Where the balance sheet has no current part, and prints all its liabilities in one list, \
+short-term debt is only the borrowings the company itself calls short-term or due within a \
+year: short-term borrowings, commercial paper, a warehouse or repurchase facility that funds \
+loans it holds for sale. Its notes, term loans, senior notes and other long-term borrowings \
+are long-term debt, whatever falls due within the year.
 - 'none' is for a company that owes no borrowed money due within a year. It is zero. A day \
-no report states is 'not_stated' and never 'none'.
+no report states is 'not_stated' and never 'none'. Before you answer 'none', search every \
+report for borrowings a sentence states and no line prints: line of credit | borrowings \
+outstanding | commercial paper.
 - A report in pages only has no tags. The balance of its year-end is usually in the next \
 year's report as well, which is tagged; quote from its pages only for a day no tagged report \
 gives.
