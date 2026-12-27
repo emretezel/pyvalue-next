@@ -360,7 +360,7 @@ def debt_tools(desk: Desk, pages: Pages) -> dict[str, Tool]:
 
     def try_lines(arguments: Mapping[str, object]) -> ToolOutput:
         answer, reasons = parse_answer(arguments)
-        judgement = judge(desk.filings, desk.lines, desk.days, answer, reasons, pages)
+        judgement = judge(desk.filings, desk.listed, desk.days, answer, reasons, pages)
         return ToolOutput(judgement_text(judgement, reasons))
 
     return {

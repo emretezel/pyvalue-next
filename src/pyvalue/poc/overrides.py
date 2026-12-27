@@ -27,7 +27,10 @@ There are six kinds, three of which read the figure from tags:
   tag is named for a part. It is the second trial's (ADR 0140), whose agent
   names every spelling a company has given a part in one row; a report
   states its own spelling and no other, so a row that needed them all would
-  read nothing. No answer of the first trial can give it.
+  read nothing. A period is read from the reports that state the most of
+  the row's tags for it, and of those from the newest: a later report
+  states an earlier day again with fewer lines (``load``). No answer of the
+  first trial can give it.
 - ``not_printed``: the company states no such line, and the figure has no
   amount. A cost-of-revenue tag on a line labelled "Cost of equipment" is
   taken out this way.

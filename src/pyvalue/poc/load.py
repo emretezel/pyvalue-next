@@ -423,6 +423,50 @@ def _no_taxes() -> frozenset[str]:
     return frozenset()
 
 
+def _fullest(
+    filings: CompanyFilings, rows: Sequence[AgentRow], figures: Sequence[Figure]
+) -> dict[tuple[Figure, date | None, date], int]:
+    """Return the most tags of a ``read_any`` row that one report states, for each period.
+
+    A row of that kind adds whichever of its tags a report states (ADR
+    0140). A later report states an earlier day again, in the column beside
+    its own, and often with fewer lines: Amazon's yearly report for 2021
+    gives the current part of its long-term debt on the last day of 2020,
+    and not the commercial paper its report for 2020 states in a note. Read
+    from the newest report that states any of the tags, such a day would be
+    the one line alone, 1,155 million where the two make 1,880. So the row
+    is read from the reports that state the most of its tags for the
+    period, and of those from the newest.
+
+    Empty where no row is of that kind, which is every load of the first
+    trial.
+    """
+    fullest: dict[tuple[Figure, date | None, date], int] = {}
+    if not any(row.kind is RowKind.READ_ANY for row in rows):
+        return fullest
+    for report in filings.reports:
+        if report.view.currency is None:
+            continue
+        days = sorted({*report.view.balance_days, *report.days_beside})
+        for figure in figures:
+            periods: list[tuple[date | None, date]] = (
+                [(None, day) for day in days]
+                if figure in BALANCE_SHEET_FIGURES
+                else sorted(report.flow_periods)
+            )
+            for first_day, last_day in periods:
+                chosen = _row_for(figure, last_day, rows)
+                if chosen is None or chosen.kind is not RowKind.READ_ANY:
+                    continue
+                count = sum(
+                    _stated(report, term, first_day, last_day) is not None
+                    for term in chosen.counted_terms
+                )
+                key = (figure, first_day, last_day)
+                fullest[key] = max(fullest.get(key, 0), count)
+    return fullest
+
+
 def _read_figure(
     report: Report,
     figure: Figure,
@@ -431,6 +475,7 @@ def _read_figure(
     mapping: PlainMapping,
     rows: Sequence[AgentRow],
     taxes: Callable[[], frozenset[str]] = _no_taxes,
+    fullest: Mapping[tuple[Figure, date | None, date], int] | None = None,
 ) -> tuple[int, tuple[Fact, ...], FoundAs] | None:
     """Read a figure for one period of one report, by the agent's row for it or by the mapping.
 
@@ -449,6 +494,9 @@ def _read_figure(
     in its statement of equity or of cash flows only, the mapping reads the
     lines the report's balance sheet shows and nothing else: a note's amount
     for such a day is too often a part of the line (ADR 0097).
+
+    A ``read_any`` row gives nothing in a report that states fewer of its
+    tags for the period than another report does (``fullest``, ADR 0140).
     """
     chosen = _row_for(figure, last_day, rows)
     if chosen is None:
@@ -469,6 +517,15 @@ def _read_figure(
     if chosen.kind is RowKind.NOT_PRINTED:
         return None
     found = _read(report, (chosen.reading,), first_day, last_day)
+    if (
+        chosen.kind is RowKind.READ_ANY
+        and found is not None
+        and fullest is not None
+        and len(found[1]) < fullest.get((figure, first_day, last_day), 0)
+    ):
+        # Another report states more of the row's tags for the period: this
+        # one would give a part of the figure.
+        return None
     if figure is Figure.WORKING_CAPITAL_ADDED:
         found = _without_taxes_inside(report, found, first_day, last_day, taxes)
     return _with_sold_receivables_collected(report, figure, found, first_day, last_day)
@@ -660,6 +717,7 @@ def load(
     # What the company calls its income-tax lines, read from its pages once
     # and only when a figure asks (ADR 0126).
     taxes = cache(partial(_taxes_named_alone, filings))
+    fullest = _fullest(filings, rows, figures)
     sources: list[Source] = []
     stated: dict[Figure, list[Stated]] = {}
     # The balances a report gives beside its balance sheet (ADR 0097).
@@ -725,7 +783,9 @@ def load(
                 [(None, day) for day in days] if figure in BALANCE_SHEET_FIGURES else [*flows]
             )
             for first_day, last_day in periods:
-                found = _read_figure(report, figure, first_day, last_day, mapping, rows, taxes)
+                found = _read_figure(
+                    report, figure, first_day, last_day, mapping, rows, taxes, fullest
+                )
                 quoted = from_pages.get((filing, figure, first_day, last_day))
                 if found is not None:
                     value, facts, found_as = found

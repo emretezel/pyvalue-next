@@ -200,7 +200,7 @@ def replay_debt(desk: Desk, arguments: Mapping[str, object], pages: Pages) -> De
     if arguments.get("answer") == CANNOT_TELL:
         return DebtOutcome(Verdict.CANNOT_TELL, arguments=arguments, note=note)
     answer, reasons = parse_answer(arguments)
-    judgement = judge(desk.filings, desk.lines, desk.days, answer, reasons, pages)
+    judgement = judge(desk.filings, desk.listed, desk.days, answer, reasons, pages)
     verdict = Verdict.KEPT if judgement.kept else Verdict.REFUSED
     return DebtOutcome(verdict, answer, reasons, judgement, arguments, note)
 

@@ -1,6 +1,6 @@
 # The second proof of concept
 
-- Status: phase 1 is built and was run on the sample of 16 on 2026-12-25 and 2026-12-26. What the runs found is below. Whether it is good enough to build on is the author's verdict, which is open. The decisions are in [ADR 0138](adr/0138-a-second-trial-the-agent-derives-every-figure.md) and [ADR 0139](adr/0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md); the phases and their status are kept in ADR 0139.
+- Status: phase 1 is built and was run on the sample of 16 on 2026-12-25 and 2026-12-26. What the runs found is below. Whether it is good enough to build on is the author's verdict, which is open. The decisions are in [ADR 0138](adr/0138-a-second-trial-the-agent-derives-every-figure.md) and [ADR 0139](adr/0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md); the phases and their status are kept in ADR 0139. The answer form, the tools and the doubts were changed after those runs, by [ADR 0140](adr/0140-in-the-second-trial-a-sum-is-a-sum-a-day-has-one-line-and-parts-are-shown.md); the tables of this file describe them as they are now.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -14,14 +14,25 @@ For one company the code holds two conversations with a model.
 
 The agent types no amount (ADR 0070). A saved answer is judged again by code on every later run, with no request.
 
+How a line is read (ADR 0140):
+
+| | What it means |
+|---|---|
+| `sum` | Whichever of the tags a report states, added up, also where a tag is named for a part of the company. So one line holds every tag a line has had, and every spelling of its parts |
+| `all` | The tags are only together the figure |
+| `none` | The company has no short-term debt in these days: zero |
+| One day, one line | No two lines may hold for the same day. An answer whose lines share a day is refused, with the lines and the days named |
+| Which report | A day is read from one report: of those that state the most of the tags named, the newest |
+
 ## What the agent is shown
 
 | View | Where | What it answers |
 |---|---|---|
 | The reports | Opening words | Which reports there are, tagged or in pages only |
-| The lines under current liabilities, on every wanted day | Opening words, `show_lines_over_time` | Where a tag starts and stops; whether two tags are one line under two names |
+| The lines under current liabilities, on every wanted day | Opening words, `show_lines_over_time` | Where a tag starts and stops; whether two tags are one line under two names. Asked for a tag, the tool shows the parts of the company it is stated for as well |
 | Every line the company states a balance for | Opening words, `list_lines` | What there is at all, notes included |
-| One search of every report | `search_all_reports` | Whether a figure is in any report, tagged, stated only for a part of the company, or only printed |
+| The parts of a liability a balance sheet prints by parts only | In both lists, as `tag[part]`, marked "by part" | Ford's debt payable within one year, for the car business and for Ford Credit, in each of the five ways its reports spell them |
+| One search of every report | `search_all_reports` | Whether a figure is in any report, tagged, stated only for a part of the company, or only printed. Of the balances by a part, those of a line a balance sheet prints come first, then the largest |
 | What an answer gives | `try_lines` | Short-term debt on every wanted day, where each amount came from, and the doubts |
 | What kind of business it is | Opening words, `show_company_profile` | The SEC's industry, the balance sheet by share of total assets, the parts the company reports by |
 
@@ -33,12 +44,19 @@ The agent types no amount (ADR 0070). A saved answer is judged again by code on 
 | A day is said to be not stated, and a named line gives it | `stated` | Refused |
 | A named line no report states | `unknown:<tag>` | Refused |
 | A line written twice, or a sum named beside a line added into it | `twice:<tags>` | Refused |
+| A day that reads a line for a part of the company and for a part of that part | `twice:<tag[part]>` | Refused |
+| A named line that no report states on any day it is named for | `unused:<tag>` | Refused |
+| Two lines that hold for the same day | told when the answer is read | Refused |
 | More short-term debt than current liabilities | `above` | Refused |
-| A borrowing under current liabilities that is not named | `unnamed:<tag>` | A reason |
+| A borrowing under current liabilities that is not named; one printed by parts only, of which no part is named | `unnamed:<tag>` | A reason |
+| The report a day is read from states the line for another part of the same kind too, and the answer does not read it | `part:<tag[part]>` | A reason; at most eight, the largest first |
+| A part stated with more than twice the line as a whole, which the answer names | `part:<tag[part]>` | A reason |
+| A line named for other days that states more on a day than all that is read there | `left:<tag>` | A reason |
 | A note's line that speaks of borrowing due within a year, and is neither named nor held by a named line | `note:<tag>` | A reason; at most eight, the largest first |
 | A named line outside the current liabilities | `outside:<tag>` | A reason |
 | A named line whose printed name speaks of something else too | `mixed:<tag>` | A reason |
 | Days without debt between two days with debt | `hole:<day>` | A reason |
+| A stretch of days under a tenth of the days on both sides | `low:<day>` | A reason |
 
 Which lines speak of borrowing is told by their printed names and the names of their tags, by word lists in `pyvalue.poc2.doubts`. The lists hold no tag, so they are not tied to one vocabulary. They are a first version, to be tuned on the eleven picked companies.
 
@@ -182,4 +200,4 @@ Not built, and Claude's proposals for what follows: a doubt for a stretch of day
 
 ## What is not built
 
-- A line stated only for a part of the company is found by the search, and is not in the list of every line.
+- A line stated for a part of the company in a note only is found by the search, and is not in the list of every line. The parts of a liability a balance sheet prints by parts only are in the list (ADR 0140).

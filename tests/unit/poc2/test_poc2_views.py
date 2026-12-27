@@ -141,10 +141,12 @@ def test_what_code_makes_of_an_answer_is_told_with_its_refusals_and_its_doubts(
     row = AgentRow(FIGURE, RowKind.READ_ANY, (Term(CURRENT_PART, 1),), date(2024, 6, 1))
     not_stated = (NotStated(date(2024, 3, 31), "looked"),)
     key = f"unnamed:{COMMERCIAL_PAPER}"
+    # The line named from June is stated in March too, on the day said not to be stated.
+    left = f"left:{CURRENT_PART}"
 
     asked = judge(poc2_alpha, lines, days, Answer((row,), not_stated=not_stated), {}, Pages())
     empty = judge(poc2_alpha, lines, days, Answer(), {}, Pages())
-    reasons = {key: "it is inside the current part"}
+    reasons = {key: "it is inside the current part", left: "a facility repaid in April"}
     answered = judge(
         poc2_alpha, lines, days, Answer((row,), not_stated=not_stated), reasons, Pages()
     )
@@ -152,6 +154,7 @@ def test_what_code_makes_of_an_answer_is_told_with_its_refusals_and_its_doubts(
     assert judgement_text(asked, {}).startswith("Code would not keep this answer.")
     assert "2024-03-31 | - (no report states it) | |" in judgement_text(asked, {})
     assert f"- {key}: The balance sheet prints CommercialPaper" in judgement_text(asked, {})
+    assert f"- {left}: The answer names {CURRENT_PART} for other days." in judgement_text(asked, {})
     assert "Refused, and no reason mends these:" in judgement_text(empty, {})
     assert "(NO AMOUNT, AND NOTHING SAID)" in judgement_text(empty, {})
     told = judgement_text(answered, reasons)

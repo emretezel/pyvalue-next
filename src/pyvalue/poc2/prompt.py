@@ -89,8 +89,9 @@ what makes the figure changes, such as years in which the company has none.
 - A line printed by parts only has no amount for the company as a whole. Name each part that \
 is short-term debt: the tag, and as 'part' what stands in the square brackets. A company \
 spells its parts otherwise over the years, and the list has a row for each spelling: name \
-every spelling in the one line read as 'sum'. Never name a part and a part of that part, \
-which names one more thing after a |: the money would count twice.
+every spelling in the one line read as 'sum'. Where one report states a part and a part of \
+that part, which has one more thing after a |, name the larger only: a day that reads both \
+counts the money twice, and is refused.
 - Never name a sum and a line added into it. A note often states again, under another tag, \
 money that a line of the balance sheet already holds: commercial paper inside short-term \
 borrowings. Name the line of the balance sheet, and the note's line only where the balance \

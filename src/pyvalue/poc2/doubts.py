@@ -1,4 +1,4 @@
-"""What code doubts about an answer, after it has read the lines named (ADR 0139).
+"""What code doubts about an answer, after it has read the lines named (ADR 0139, 0140).
 
 An agent's wrong line is as silent as a mapping's: the amount it gives looks
 like any other. So every answer is read first and then looked at the way a
@@ -7,13 +7,19 @@ doubts cost no request.
 
 - **Some doubts refuse the answer.** A day left empty, a line no report
   states, a line that states nothing on the days it is named for, a line
-  counted twice through its own sum, more debt than there are current
-  liabilities. No reason can make these right.
+  counted twice through its own sum or beside a part of itself, more debt
+  than there are current liabilities. No reason can make these right.
 - **The others ask for a reason.** A line that speaks of borrowing and is
   not named, a line named from outside the current liabilities, a line whose
-  name speaks of something else too, a hole in the series. Each may be
-  right, and the agent says why; the reasons are kept for whoever checks
-  the run.
+  name speaks of something else too, a hole in the series or a stretch far
+  below the days beside it. Each may be right, and the agent says why; the
+  reasons are kept for whoever checks the run.
+- **Three of them look at parts of the company** (ADR 0140), which a line
+  may be stated for: a part the report states beside one the answer reads,
+  a part that states more than the line as a whole, and a line named for
+  other days that states more on a day than all that is read there. Ford's
+  debt is printed by parts only, and an answer that read the smallest part
+  alone on eight days was kept (the run `third`).
 
 Which lines speak of borrowing is told by their printed names and the names
 of their tags, not by a list of tags: a list holds for one vocabulary, and
@@ -29,11 +35,13 @@ from datetime import date
 from pyvalue.poc.accept import page_refusals
 from pyvalue.poc.agent.views import millions
 from pyvalue.poc.filings import CompanyFilings
-from pyvalue.poc.mapping import Term, breakdown_key, tag_key
+from pyvalue.poc.mapping import breakdown_key, tag_key
 from pyvalue.poc.overrides import AgentRow
 from pyvalue.poc.pages import Pages
 from pyvalue.poc2.lines import Line
-from pyvalue.poc2.reading import NO_MAPPING, Answer, DayRead, DayState, read_days
+from pyvalue.poc2.parts import amounts_on, by_tag_and_day, is_part_of, of_one_kind
+from pyvalue.poc2.reading import NO_MAPPING, Answer, DayRead, DayState, Part, read_days
+from pyvalue.sources.xbrl import Fact
 
 # What a line that is borrowed money is called, in small letters: in its
 # printed name, or in its tag's name, which is written without spaces.
@@ -125,6 +133,20 @@ _SOMETHING_ELSE: tuple[str, ...] = (
 
 # How many lines of the notes are asked about at the most: the largest first.
 MOST_NOTE_DOUBTS: int = 8
+
+# How many parts of the company the answer does not read are asked about at
+# the most: the largest first.
+MOST_PART_DOUBTS: int = 8
+
+# A part of the company is not inside the line as a whole where it states
+# more than this many times the line: Amazon's term loan of 8,000 million
+# beside short-term borrowings of 1,100.
+_TIMES_THE_WHOLE: int = 2
+
+# A stretch of days is far below the days beside it where its amounts are
+# under a tenth of both. Ford's debt read 130 million between 53,493 and
+# 49,471; a true swing of that size is rare, and is answered with a reason.
+_TIMES_BELOW: int = 10
 
 # How many days one doubt lists before it says how many more there are.
 _MOST_DAYS: int = 12
@@ -333,23 +355,50 @@ def _twice(holds: Mapping[str, set[str]], answer: Answer) -> list[Doubt]:
     return doubts
 
 
-def _stated_on(filings: CompanyFilings, term: Term) -> set[date]:
-    """Return the days some report states a balance on, for one line an answer names."""
-    key = tag_key(term.tag)
-    if term.breakdown is None:
-        return {
-            day
-            for report in filings.reports
-            for (stated, first_day, day) in report.facts
-            if stated == key and first_day is None
-        }
-    part = breakdown_key(term.breakdown)
+def _written(tag: str, part: str | None) -> str:
+    """Write a line as an answer names it: its tag, with its part in square brackets."""
+    return tag if part is None else f"{tag}[{part}]"
+
+
+def _read_on(each: DayRead) -> set[tuple[str, str | None]]:
+    """Return the lines a day is read from, each by what its tag and its part are matched by."""
     return {
-        day
-        for report in filings.reports
-        for (stated, of_part, first_day, day) in report.parts
-        if stated == key and of_part == part and first_day is None
+        (tag_key(part.tag), None if part.breakdown is None else breakdown_key(part.breakdown))
+        for part in each.parts
+        if part.tag
     }
+
+
+def _part_twice(days: Sequence[DayRead]) -> list[Doubt]:
+    """Refuse a day that reads a line for a part of the company and for a part of that part.
+
+    Ford's report for 2019 states its "Other" debt payable within one year,
+    130 million, and the same 130 again by its kind of debt. Both read, the
+    day counts them twice. What a day reads is asked, and not what the
+    answer names: a later report may spell a part with one axis less, and an
+    answer names both spellings, of which a report states one.
+    """
+    twice: dict[tuple[str, str], list[date]] = {}
+    for each in days:
+        by_part = [part for part in each.parts if part.tag and part.breakdown is not None]
+        for part in by_part:
+            for whole in by_part:
+                if (
+                    whole.breakdown is not None
+                    and part.breakdown is not None
+                    and tag_key(part.tag) == tag_key(whole.tag)
+                    and is_part_of(part.breakdown, whole.breakdown)
+                ):
+                    twice.setdefault((whole.written, part.written), []).append(each.day)
+    return [
+        Doubt(
+            f"twice:{part}",
+            f"On {_listed(found)} the answer reads {whole} and {part}, which is a part of it: "
+            "the amount counts twice. Take the smaller part out of the line.",
+            refused=True,
+        )
+        for (whole, part), found in sorted(twice.items())
+    ]
 
 
 def _names_nothing(filings: CompanyFilings, days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
@@ -373,9 +422,9 @@ def _names_nothing(filings: CompanyFilings, days: Sequence[DayRead], answer: Ans
         if not mine:
             continue
         for term in row.terms:
-            if _stated_on(filings, term) & set(mine):
+            if amounts_on(filings, term, mine):
                 continue
-            written = term.tag if term.breakdown is None else f"{term.tag}[{term.breakdown}]"
+            written = _written(term.tag, term.breakdown)
             doubts.append(
                 Doubt(
                     f"unused:{written}",
@@ -474,6 +523,182 @@ def _unnamed(
     return under + [doubt for _, doubt in largest[:MOST_NOTE_DOUBTS]]
 
 
+def _unnamed_by_parts(
+    parts: Sequence[Line], holds: Mapping[str, set[str]], days: Sequence[DayRead], answer: Answer
+) -> list[Doubt]:
+    """Ask about a borrowing the balance sheet prints by parts only, of which no part is named.
+
+    Such a line states nothing for the company as a whole, so the doubt
+    about a line under the current liabilities never sees it: an answer of
+    'none' for Ford would be kept.
+    """
+    wanted = {each.day for each in days}
+    named = {tag_key(term.tag) for row in answer.rows for term in row.terms}
+    counted = set(named)
+    for total in _named(answer.rows):
+        counted |= holds.get(total, set())
+    by_tag: dict[str, list[Line]] = {}
+    for line in parts:
+        by_tag.setdefault(line.key, []).append(line)
+    doubts: list[Doubt] = []
+    for key, of_tag in sorted(by_tag.items()):
+        first = of_tag[0]
+        text = f"{first.label} {first.tag}".lower()
+        if key in counted or not speaks_of_borrowing(text) or _due_later(text):
+            continue
+        if not any(line.under_current for line in of_tag):
+            continue
+        largest = max(_on_a_wanted_day(line, wanted) for line in of_tag)
+        if not largest:
+            continue
+        doubts.append(
+            Doubt(
+                f"unnamed:{first.tag}",
+                f"The balance sheet prints {first.label} ({first.tag}) by parts of the company "
+                f"only, {len(of_tag)} of them in the list of lines, the largest newest amount "
+                f"{millions(largest)} million. Its name speaks of borrowing, and the answer "
+                "names none of its parts.",
+            )
+        )
+    return doubts
+
+
+def _parts_not_read(filings: CompanyFilings, days: Sequence[DayRead]) -> list[Doubt]:
+    """Ask about a part of the company that a report states beside what the answer reads.
+
+    Two cases, both seen on the page by anyone who reads the line:
+
+    - The report states the line for another part of the same kind too:
+      Ford's report for the first quarter of 2018 states its debt payable
+      within one year for the car business, 3,751 million, and for Ford
+      Credit, 49,232. An answer that names the one spelling and not the
+      other reads the car business alone.
+    - The report states the line for a part with more than for the company
+      as a whole, so the part cannot be inside the line: Amazon's term loan
+      of 8,000 million under the tag of its short-term borrowings, of which
+      the company as a whole states 1,100.
+    """
+    reports = {report.printed.report.filing: report for report in filings.reports}
+    stated: dict[str, dict[tuple[str, date], tuple[Fact, ...]]] = {}
+    # Each part once, with its amount on each day: two parts the answer reads
+    # may both stand beside it, and the day is one day.
+    found: dict[str, tuple[str, dict[date, int]]] = {}
+
+    def note(fact: Fact, day: date, why: str) -> None:
+        written = _written(fact.tag, fact.breakdown)
+        found.setdefault(written, (why, {}))[1][day] = fact.value
+
+    for each in days:
+        report = reports.get(each.filing)
+        if report is None:
+            continue
+        beside = stated.setdefault(each.filing, by_tag_and_day(report))
+        read = _read_on(each)
+        for part in each.parts:
+            if not part.tag or part.value is None:
+                continue
+            key = tag_key(part.tag)
+            for fact in beside.get((key, each.day), ()):
+                if fact.breakdown is None or not fact.value:
+                    continue
+                if (key, breakdown_key(fact.breakdown)) in read:
+                    continue
+                if part.breakdown is None:
+                    if _is_beside_the_whole(fact, part.value):
+                        note(fact, each.day, _MORE_THAN_THE_WHOLE.format(whole=part.written))
+                elif of_one_kind(fact.breakdown, part.breakdown):
+                    note(fact, each.day, _BESIDE_A_PART_READ)
+    largest = sorted(
+        found.items(),
+        key=lambda each: (-max(abs(amount) for amount in each[1][1].values()), each[0]),
+    )
+    doubts: list[Doubt] = []
+    for written, (why, on) in largest[:MOST_PART_DOUBTS]:
+        first = min(on)
+        doubts.append(
+            Doubt(
+                f"part:{written}",
+                f"On {_listed(sorted(on))} the report the day is read from states {written}, "
+                f"{millions(on[first])} million on {first.isoformat()}, and the answer does "
+                f"not read it. {why} Name it in the line for those days where it is "
+                "short-term debt as well, or say why it is not.",
+            )
+        )
+    return doubts
+
+
+def _is_beside_the_whole(fact: Fact, whole: int) -> bool:
+    """Say whether a part states so much more than the line as a whole that it is not inside it.
+
+    A part a little above the whole is the same money counted another way:
+    the amount to repay where the line is what is carried (Airbnb's notes
+    of 2,000 million, carried at 1,996), a segment before what is owed
+    within the group is taken out (PulteGroup). And a part that is the
+    line's fair value, or what is left to draw, is no part of it at all.
+    Measured on the runs `third` and `fourth`, these were 14 of the 15
+    parts above the whole; the fifteenth was Amazon's term loan.
+    """
+    if fact.breakdown is None or fact.value <= whole * _TIMES_THE_WHOLE:
+        return False
+    return not any(word in fact.breakdown.lower() for word in _NOT_THE_DEBT)
+
+
+_BESIDE_A_PART_READ: str = (
+    "It is a part of the same kind as one the answer reads there, so the line as a whole is "
+    "more than what is read."
+)
+_MORE_THAN_THE_WHOLE: str = (
+    "That is more than {whole} states for the company as a whole, so the part is not inside "
+    "the line the answer names."
+)
+
+
+def _left_out(filings: CompanyFilings, days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
+    """Ask about a line named for other days that states more on a day than all read there.
+
+    The agent of the run `third` named Ford Credit's debt payable within one
+    year, about 51,000 million, for some days, and for eight others a line
+    that reads the "Other" part alone, 130 million. A line the answer itself
+    takes for short-term debt, stated on a day and larger than everything
+    read on it, is left out of that day or is no debt there, and the agent
+    says which. A line that states less may be the same money under another
+    tag, which the answer reads, and is not asked about: measured on the
+    runs, that is what it is at ADP, Kroger and Charles Schwab.
+    """
+    wanted = [each.day for each in days]
+    terms = {
+        (tag_key(term.tag), None if term.breakdown is None else breakdown_key(term.breakdown)): term
+        for row in answer.rows
+        for term in row.terms
+        if term.weight > 0
+    }
+    doubts: list[Doubt] = []
+    for line, term in sorted(terms.items(), key=lambda each: (each[0][0], each[0][1] or "")):
+        stated = amounts_on(filings, term, wanted)
+        left = [
+            (each.day, stated[each.day], each.value or 0)
+            for each in days
+            if each.state is not DayState.EMPTY
+            and line not in _read_on(each)
+            and stated.get(each.day, 0) > (each.value or 0)
+        ]
+        if not left:
+            continue
+        written = _written(term.tag, term.breakdown)
+        day, amount, read = left[0]
+        doubts.append(
+            Doubt(
+                f"left:{written}",
+                f"The answer names {written} for other days. A report states it on "
+                f"{_listed([each[0] for each in left])} too, {millions(amount)} million on "
+                f"{day.isoformat()}, which is more than the {millions(read)} million the answer "
+                "reads there. Put it into the line that holds for those days, or say why it is "
+                "no short-term debt on them.",
+            )
+        )
+    return doubts
+
+
 def _named_oddly(lines: Sequence[Line], answer: Answer) -> list[Doubt]:
     """Ask about a named line that stands outside the current liabilities, or is two things."""
     by_key = {line.key: line for line in lines}
@@ -531,6 +756,61 @@ def _holes(days: Sequence[DayRead]) -> list[Doubt]:
     return doubts
 
 
+def _read_from(parts: Sequence[Part]) -> str:
+    """Write the lines a day is read from, for a doubt."""
+    return " + ".join(part.written for part in parts) or "no line"
+
+
+def _lows(days: Sequence[DayRead]) -> list[Doubt]:
+    """Ask about a stretch of days far below the days on both sides of it.
+
+    A sum adds whichever of its lines a report states. So a report that tags
+    one part of a line and prints the other untagged gives the one part
+    alone, with no word: Ford's report for the first quarter of 2016 tags
+    1,941 million of the 47,741 its page prints. Such a day stands under a
+    tenth of the days beside it. A stretch of nothing but zero is a hole,
+    which is asked about already.
+    """
+    stated = [each for each in days if each.value is not None]
+    doubts: list[Doubt] = []
+    place = 1
+    while place < len(stated) - 1:
+        before = stated[place - 1]
+        end = place
+        while end < len(stated) - 1 and (stated[end].value or 0) * _TIMES_BELOW < (
+            before.value or 0
+        ):
+            end += 1
+        low, after = stated[place:end], stated[end]
+        if (
+            not low
+            or not any(each.value for each in low)
+            or any((each.value or 0) * _TIMES_BELOW >= (after.value or 0) for each in low)
+        ):
+            place += 1
+            continue
+        first = next(each for each in low if each.value)
+        doubts.append(
+            Doubt(
+                f"low:{low[0].day.isoformat()}",
+                f"Short-term debt is {millions(before.value)} million on "
+                f"{before.day.isoformat()}, {millions(first.value)} million on "
+                f"{first.day.isoformat()} and under a tenth of the days beside them from "
+                f"{low[0].day.isoformat()} to {low[-1].day.isoformat()}, and "
+                f"{millions(after.value)} million on {after.day.isoformat()}. On "
+                f"{first.day.isoformat()} it is read from {_read_from(first.parts)}; on "
+                f"{before.day.isoformat()} from {_read_from(before.parts)}. Say whether the "
+                "borrowings fell so, or a line or a part is missing on those days. A report "
+                "may tag one part of a line and print the rest untagged: then let no line hold "
+                "for that day, with 'until' the day before it and 'since' the day after, and "
+                "quote the whole figure from the report's page in 'page_amounts'. Look at the "
+                f"report {first.filing}.",
+            )
+        )
+        place = end
+    return doubts
+
+
 def doubts_of(
     filings: CompanyFilings, lines: Sequence[Line], days: Sequence[DayRead], answer: Answer
 ) -> tuple[Doubt, ...]:
@@ -538,7 +818,10 @@ def doubts_of(
 
     Args:
         filings: The company and its reports.
-        lines: Every line the company states a balance for (``lines.census``).
+        lines: Every line the agent is shown in a list: those the company
+            states a balance for as a whole (``lines.census``), and the
+            parts of those a balance sheet prints by parts only
+            (``lines.printed_by_parts``), where there are any.
         days: Short-term debt on every wanted day, as the answer gives it.
         answer: The answer.
 
@@ -547,16 +830,25 @@ def doubts_of(
         answer with a reason.
     """
     holds = _holds(filings)
+    # The checks of a line are of the company as a whole; the parts of a
+    # line printed by parts only have checks of their own.
+    whole = [line for line in lines if line.part is None]
+    by_parts = [line for line in lines if line.part is not None]
     found = [
         *_empty(filings, days),
         *_said_and_read(days, answer),
-        *_unknown(filings, lines, answer),
+        *_unknown(filings, whole, answer),
         *_twice(holds, answer),
+        *_part_twice(days),
         *_names_nothing(filings, days, answer),
-        *_above(lines, days),
-        *_unnamed(lines, holds, days, answer),
-        *_named_oddly(lines, answer),
+        *_above(whole, days),
+        *_unnamed(whole, holds, days, answer),
+        *_unnamed_by_parts(by_parts, holds, days, answer),
+        *_parts_not_read(filings, days),
+        *_left_out(filings, days, answer),
+        *_named_oddly(whole, answer),
         *_holes(days),
+        *_lows(days),
     ]
     return tuple(sorted(found, key=lambda doubt: not doubt.refused))
 
@@ -573,7 +865,7 @@ def judge(
 
     Args:
         filings: The company and its reports.
-        lines: Every line the company states a balance for.
+        lines: Every line the agent is shown in a list (``doubts_of``).
         days: The wanted days.
         answer: The answer.
         reasons: The agent's reason for a doubt, by the doubt's key.

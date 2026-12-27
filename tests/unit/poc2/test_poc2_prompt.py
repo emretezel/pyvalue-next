@@ -74,7 +74,7 @@ def test_the_model_is_shown_a_line_printed_by_parts_and_told_how_to_name_it(
 
     assert "is in both lists once for each part, as tag[part] and marked 'by part'" in SYSTEM_DEBT
     assert "name every spelling in the one line read as 'sum'" in SYSTEM_DEBT
-    assert "Never name a part and a part of that part" in SYSTEM_DEBT
+    assert "name the larger only" in SYSTEM_DEBT
     # Once on every wanted day, and once in the list of every line.
     assert opening.count(f"| {part} | current liabilities, by part |") == 2
     assert f"| {part} | current liabilities, by part | 900 | 900 | 900 | 900 | - |" in opening
