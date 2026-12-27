@@ -55,12 +55,26 @@ def test_the_model_is_told_that_a_sum_is_a_sum_and_a_day_has_one_line() -> None:
     to be added to the first: the words did not say otherwise, and code did
     neither.
     """
-    assert SHORT_TERM_DEBT.version == "4"
     assert KIND_VERSION == "4"
     assert "also where a tag is named for a part of the company" in SYSTEM_DEBT
     assert "Each day is read from one line." in SYSTEM_DEBT
     assert "a line neither adds to another nor replaces it" in SYSTEM_DEBT
     assert "Name every tag the line has had in one line read as 'sum'" in SYSTEM_DEBT
+
+
+def test_the_model_is_told_which_lines_the_opening_lists_and_how_to_see_the_others() -> None:
+    """The opening lists the lines that can be the figure (ADR 0141, prompt version 5).
+
+    Told that it sees every line, an agent would take a line that is not
+    listed for a line that is not there.
+    """
+    assert SHORT_TERM_DEBT.version == "5"
+    assert "- the lines that can be short-term debt, with the days each is stated on" in SYSTEM_DEBT
+    assert "The lines of assets, of equity and of the other notes are not in that list" in (
+        SYSTEM_DEBT
+    )
+    assert "list_lines with no words lists every line the company states a" in SYSTEM_DEBT
+    assert "every line it states a balance for anywhere" not in SYSTEM_DEBT
 
 
 def test_the_model_is_shown_a_line_printed_by_parts_and_told_how_to_name_it(

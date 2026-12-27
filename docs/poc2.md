@@ -1,7 +1,7 @@
 # The second proof of concept
 
 - Status: phase 1 is built and was run on the sample of 16 on 2026-12-25 and 2026-12-26. What the runs found is below. The faults the runs showed in the exchange between agent and code were mended the same day (ADR 0140), and the sample run twice more: see "The exchange mended". Whether it is good enough to build on is the author's verdict, which is open. The decisions are in [ADR 0138](adr/0138-a-second-trial-the-agent-derives-every-figure.md) and [ADR 0139](adr/0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md); the phases and their status are kept in ADR 0139. The answer form, the tools and the doubts were changed after those runs, by [ADR 0140](adr/0140-in-the-second-trial-a-sum-is-a-sum-a-day-has-one-line-and-parts-are-shown.md); the tables of this file describe them as they are now.
-- A second figure, total debt, was planned on 2026-12-27 ([ADR 0141](adr/0141-the-second-trial-reads-total-debt-asked-directly-on-a-shorter-exchange.md)): asked directly in a conversation of its own, on 18 companies, after the exchange between agent and code is made shorter. Its first two steps are done: the record, and the code that takes a figure's description. See "The second figure: total debt" at the end.
+- A second figure, total debt, was planned on 2026-12-27 ([ADR 0141](adr/0141-the-second-trial-reads-total-debt-asked-directly-on-a-shorter-exchange.md)): asked directly in a conversation of its own, on 18 companies, after the exchange between agent and code is made shorter. Its first three steps are done: the record, the code that takes a figure's description, and the shorter exchange. See "The second figure: total debt" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -31,10 +31,11 @@ How a line is read (ADR 0140):
 |---|---|---|
 | The reports | Opening words | Which reports there are, tagged or in pages only |
 | The lines under current liabilities, on every wanted day | Opening words, `show_lines_over_time` | Where a tag starts and stops; whether two tags are one line under two names. Asked for a tag, the tool shows the parts of the company it is stated for as well |
-| Every line the company states a balance for | Opening words, `list_lines` | What there is at all, notes included |
+| The lines that can be the figure: those a balance sheet prints outside its assets and its equity, and those of the notes whose name speaks of borrowing | Opening words | What the figure can be read from. The opening says how many lines it leaves out (ADR 0141) |
+| Every line the company states a balance for | `list_lines` with no words | What there is at all: assets, equity and every note included |
 | The parts of a liability a balance sheet prints by parts only | In both lists, as `tag[part]`, marked "by part" | Ford's debt payable within one year, for the car business and for Ford Credit, in each of the five ways its reports spell them |
-| One search of every report | `search_all_reports` | Whether a figure is in any report, tagged, stated only for a part of the company, or only printed. Of the balances by a part, those of a line a balance sheet prints come first, then the largest |
-| What an answer gives | `try_lines` | Short-term debt on every wanted day, where each amount came from, and the doubts |
+| One search of every report | `search_all_reports` | Whether a figure is in any report, tagged, stated only for a part of the company, or only printed. Of the balances by a part, those of a line a balance sheet prints come first, then the largest. Words several pages print alike are shown once, with every page and line that prints them |
+| What an answer gives | `try_lines` | Short-term debt on every wanted day, where each amount came from, and the doubts. Each line is written once, under a short name the days call it by |
 | What kind of business it is | Opening words, `show_company_profile` | The SEC's industry, the balance sheet by share of total assets, the parts the company reports by |
 
 ## The doubts
@@ -308,11 +309,38 @@ How it was checked, with no request:
 | The words to the model and the forms of its tools, on short-term debt and on the kind | The same digests before and after; a test holds them to their version |
 | A second figure made up for the tests, long-term debt on the whole balance sheet | Read, doubted in its own words, run beside short-term debt and scored from its own file |
 
+### The shorter exchange
+
+Built and run on 2026-12-27, step 3 of ADR 0141. The tables of what was measured are in the ADR; in short:
+
+| What | Before | After |
+|---|---|---|
+| The opening of a conversation | Every line the company states a balance for: 55,000 characters a company | The lines that can be the figure: 14,000. The others are counted, and `list_lines` shows them |
+| A search of every report | A line under each report that prints it | Words printed alike shown once, each page named once: a quarter shorter |
+| What an answer gives | Each line named on every day | Each line named once: two fifths shorter |
+| The words on short-term debt | Version 4 | Version 5, which says what the opening lists |
+
+Checked with no request: nothing the long forms held is missing from the short ones, on 60 real searches and 94 real answers, and the saved answers judge as before.
+
+The run `seventh`, the 16 on short-term debt, USD 1.23; the ledger stands at USD 13.76 of 55.
+
+| Measure | `fifth` | `sixth` | `seventh` |
+|---|---|---|---|
+| Readings that agree, of 80 | 69 | 67 | 69 |
+| Days on which it differs from `seventh`, of 672 | 1 | 22 | |
+| Requests over 100,000 tokens | 59 | 37 | 36 |
+| Cost | USD 1.59 | USD 1.15 | USD 1.23 |
+| Of it, the conversations on short-term debt without PayPal, Monster Beverage and McDonald's | USD 0.75 | USD 0.68 | USD 0.30 |
+
+- **No agreement is lost**, and `seventh` reads PayPal's 2,157 million on 2026-03-31, which `fifth` and `sixth` both missed.
+- **Thirteen companies cost less than half.** Amazon's conversation fell from USD 0.17 to 0.03.
+- **Three companies keep the run's cost where it was.** PayPal, Monster Beverage and McDonald's are USD 0.90 of the 1.23. Their conversations are long hunts through pages for a borrowing that a sentence states, and the pages read are what fills them, not the opening.
+
 ### Where the tokens go
 
 Measured on 2026-12-27 on the ledger and the saved conversations of `fifth` and `sixth`, with no request. The tables are in ADR 0141; in short:
 
 - **The long prompts are most of the cost.** A request over 100,000 tokens costs five times as much on Claude Haiku 5.5: 59 of 171 requests in `fifth` and 37 of 145 in `sixth`, which is USD 0.98 of 1.59 and USD 0.65 of 1.15.
-- **The opening is 35% of what is sent, and the list of every line is most of the opening**: 46,751 of 54,658 characters a company. The lines that can be debt are 11% of that list, and hold 348 of the 385 lines the agents named in four runs; of the other 37 the full list holds one.
+- **The opening is 35% of what is sent, and the list of every line is most of the opening**: 46,751 of 54,658 characters a company. The lines that can be debt are 14% of the rows of that list as it was built, and hold every line of the company as a whole that the agents named in four runs.
 - **Two tools repeat themselves.** A third of the printed lines `search_all_reports` shows are a sentence another report prints word for word, and 85% of the rows of `try_lines` are the names of the lines, written again on every day.
 - **The model's own earlier replies are 36 to 38% of what a conversation grows by**, and the API does not let them be taken out.

@@ -839,6 +839,9 @@ def poc2_second_figure() -> FigureSpec:
         meaning="Borrowed money the company has to repay after more than a year.",
         system="You work out the long-term debt of one company.",
         place=sheet,
+        # Only what a balance sheet prints: no line of a note.
+        listed=lambda line: line.on_sheet,
+        listed_words="every line a balance sheet prints",
         within_a_year=False,
         printed_apart="notes and bonds",
         tag_example="us-gaap:LongTermDebtNoncurrent",

@@ -33,6 +33,7 @@ from pyvalue.poc2.prompt import KIND_VERSION, SYSTEM_KIND, figure_opening
 from pyvalue.poc2.reading import Answer, wanted_days, years_of
 from pyvalue.poc2.tools import (
     KIND_SPECS,
+    LIST_LINES,
     SHOW_LINES_OVER_TIME,
     TRY_LINES,
     desk_of,
@@ -115,21 +116,25 @@ def test_the_place_of_short_term_debt_is_the_current_liabilities(
     assert [line.tag for line in place.lines(tuple(lines.values()))][-1] == CURRENT_TOTAL
 
 
-def test_the_words_on_short_term_debt_are_those_the_first_runs_were_asked_with() -> None:
-    """A change of the words is a change of their version (ADR 0141, step 2).
+def test_the_words_to_the_model_are_held_to_their_version() -> None:
+    """A change of the words is a change of their version (ADR 0141).
 
-    The runs `fifth` and `sixth` are what a shorter exchange is measured
-    against, and 64 saved answers are named by version 4. Words that moved
-    under that version would make both mean nothing. The digests are of the
-    words and the tools' forms as they stood before the code took a figure's
-    description.
+    A saved answer is named by the version, and a run is measured against
+    the runs before it: words that moved under a version would make both
+    mean nothing. Whoever changes the words, or the form of a tool, changes
+    the version and these digests with it.
+
+    Version 4 of short-term debt had the digests 4e97dba1... of its words
+    and dfe81b02... of its tools' forms, before and after the code took a
+    figure's description (step 2). Version 5 lists the lines that can be the
+    figure in place of every line (step 3).
     """
     assert (SHORT_TERM_DEBT.version, _digest(SHORT_TERM_DEBT.system)) == (
-        "4",
-        "4e97dba107d6d318086318e7e3b1f68a7256db88bfd04058e2e0eb61aaee8208",
+        "5",
+        "cfa9b1cbf7119269c6f640dbe7249690de8ece438847b2cce9d7d675f0465f65",
     )
     assert _digest(_forms(figure_specs(SHORT_TERM_DEBT))) == (
-        "dfe81b02acf66e7e7a274456ee8a94210207154979923ff86285a8ec71603dc0"
+        "3d34351b66e8fb16f0ca3015080a2053f5d05091256a8092d8a02bbffa9e8f23"
     )
     # The conversation on the kind has words and a version of its own.
     assert (KIND_VERSION, _digest(SYSTEM_KIND)) == (
@@ -141,10 +146,14 @@ def test_the_words_on_short_term_debt_are_those_the_first_runs_were_asked_with()
     )
 
 
-def test_a_saved_answer_of_the_first_runs_is_still_found(
+def test_a_saved_answer_is_named_as_the_first_runs_named_theirs(
     poc2_alpha: CompanyFilings, tmp_path: Path
 ) -> None:
-    """A file is named as it was when one version named every conversation."""
+    """A file is named as it was when one version named every conversation.
+
+    So an answer saved under the words of then is found by a run that asks
+    with those words, and not by one that asks with newer ones.
+    """
     named_by = hashlib.sha256()
     for part in ("4", "claude-haiku-5-5", "effort=high", "short_term_debt"):
         named_by.update(part.encode())
@@ -153,16 +162,91 @@ def test_a_saved_answer_of_the_first_runs_is_still_found(
         saved = report.printed.report
         named_by.update(f"{saved.filing}:{saved.checksum}\0".encode())
 
-    path = answer_file(
-        tmp_path,
-        poc2_alpha,
-        SHORT_TERM_DEBT.key,
-        SHORT_TERM_DEBT.version,
-        "claude-haiku-5-5",
-        "effort=high",
-    )
+    def named(version: str) -> str:
+        return answer_file(
+            tmp_path, poc2_alpha, SHORT_TERM_DEBT.key, version, "claude-haiku-5-5", "effort=high"
+        ).name
 
-    assert path.name == f"0000001001-short_term_debt-{named_by.hexdigest()[:16]}.json"
+    assert named("4") == f"0000001001-short_term_debt-{named_by.hexdigest()[:16]}.json"
+    assert named(SHORT_TERM_DEBT.version) != named("4")
+
+
+def test_the_opening_lists_the_lines_that_can_be_a_debt_and_counts_the_others(
+    poc2_company: MakeCompany,
+) -> None:
+    """ADR 0141: assets, equity and the notes that do not speak of borrowing are not listed.
+
+    A line of the balance sheet outside its assets and its equity is, under
+    whatever name: a borrowing may stand inside accrued expenses.
+    """
+    filings = poc2_company(
+        {
+            2025: {
+                "us-gaap:Cash": (5, 5, 5, 5),
+                "us-gaap:Assets": (500, 500, 500, 500),
+                "us-gaap:AccruedLiabilitiesCurrent": (9, 9, 9, 9),
+                CURRENT_PART: (7, 7, 7, 7),
+                CURRENT_TOTAL: (16, 16, 16, 16),
+                "us-gaap:CommonStockValue": (1, 1, 1, 1),
+                "us-gaap:StockholdersEquity": (484, 484, 484, 484),
+            }
+        },
+        notes={
+            2025: {
+                "us-gaap:LineOfCredit": (3, 3, 3, 3),
+                "alph:SecuritiesSoldUnderRepurchaseAgreements": (2, 2, 2, 2),
+                "us-gaap:Goodwill": (40, 40, 40, 40),
+            }
+        },
+        sums={
+            "us-gaap:Assets": ("us-gaap:Cash",),
+            CURRENT_TOTAL: ("us-gaap:AccruedLiabilitiesCurrent", CURRENT_PART),
+            "us-gaap:StockholdersEquity": ("us-gaap:CommonStockValue",),
+        },
+    )
+    lines = census(filings)
+    days = wanted_days(filings, years_of(filings))
+
+    listed = {line.tag for line in lines if SHORT_TERM_DEBT.listed(line)}
+    opening = figure_opening(SHORT_TERM_DEBT, filings, lines, days, 32)
+
+    assert {line.tag for line in lines if line.asset_or_equity} == {
+        "us-gaap:Cash",
+        "us-gaap:Assets",
+        "us-gaap:CommonStockValue",
+        "us-gaap:StockholdersEquity",
+    }
+    assert listed == {
+        "us-gaap:AccruedLiabilitiesCurrent",
+        CURRENT_PART,
+        CURRENT_TOTAL,
+        "us-gaap:LineOfCredit",
+        "alph:SecuritiesSoldUnderRepurchaseAgreements",
+    }
+    assert (
+        "THE LINES THAT CAN BE SHORT-TERM DEBT: every line a balance sheet prints outside its "
+        "assets and its equity, and every line of the notes whose name speaks of borrowing. The "
+        "company states a balance for 5 more lines, which are not listed here: list_lines with "
+        "no words lists every line."
+    ) in opening
+    listing = opening.partition("THE LINES THAT CAN BE SHORT-TERM DEBT")[2]
+    assert "| us-gaap:LineOfCredit | note only |" in listing
+    assert "us-gaap:Goodwill" not in opening and "us-gaap:Cash" not in opening
+    # The tool that lists lines still shows every one of them.
+    every = figure_tools(SHORT_TERM_DEBT, desk_of(filings), Pages())[LIST_LINES]({"words": ""}).text
+    assert "us-gaap:Goodwill" in every and "us-gaap:Cash" in every
+
+
+def test_an_opening_that_lists_every_line_does_not_speak_of_others(
+    poc2_alpha: CompanyFilings,
+) -> None:
+    """Alpha's five lines are all of its liabilities."""
+    desk = desk_of(poc2_alpha)
+
+    opening = figure_opening(SHORT_TERM_DEBT, desk.filings, desk.listed, desk.days, 32)
+
+    assert "whose name speaks of borrowing.\n5 lines state a balance" in opening
+    assert "more lines, which are not listed here" not in opening
 
 
 def test_an_answer_is_an_answer_to_one_figure(poc2_second_figure: FigureSpec) -> None:

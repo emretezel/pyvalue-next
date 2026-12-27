@@ -1,9 +1,10 @@
 """Which lines speak of borrowed money, told by their names (ADR 0139, 0141).
 
-The doubts ask about a line that looks like a borrowing and is not named.
-They tell such a line by its printed name and the name of its tag, not by a
-list of tags: a list holds for one vocabulary, and the trial is meant for
-every market (ADR 0138).
+The doubts ask about a line that looks like a borrowing and is not named,
+and the opening of a conversation on a debt lists the lines of the notes
+that can be one. Both tell such a line by its printed name and the name of
+its tag, not by a list of tags: a list holds for one vocabulary, and the
+trial is meant for every market (ADR 0138).
 
 The word lists are a first version, tuned on the picked companies. Every
 text handed in is in small letters.
@@ -100,6 +101,17 @@ _SOMETHING_ELSE: tuple[str, ...] = (
 )
 
 
+# What money taken against securities to be bought back is called. It is a
+# borrowing of a broker or a bank, and of few others; the doubts do not ask
+# about it, and the list of the lines that can be a debt holds it.
+_REPURCHASE_AGREEMENT: tuple[str, ...] = (
+    "repurchase agreement",
+    "repurchaseagreement",
+    "agreements to repurchase",
+    "agreementstorepurchase",
+)
+
+
 def speaks_of_borrowing(text: str) -> bool:
     """Say whether a line's name, in small letters, is that of money owed to a lender."""
     return any(word in text for word in _BORROWING) and not any(word in text for word in _NOT_OWED)
@@ -126,6 +138,11 @@ def about_the_debt(text: str) -> bool:
     Its long-term part, its fair value, what is left to draw, its interest.
     """
     return any(word in text for word in _NOT_THE_DEBT)
+
+
+def speaks_of_a_repurchase_agreement(text: str) -> bool:
+    """Say whether a name is of money taken, or given, against securities to be bought back."""
+    return any(word in text for word in _REPURCHASE_AGREEMENT)
 
 
 def speaks_of_something_else(text: str) -> bool:

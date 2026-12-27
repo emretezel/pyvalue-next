@@ -16,6 +16,7 @@ Author: Emre Tezel
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
+from pyvalue.poc2.borrowing import speaks_of_a_repurchase_agreement, speaks_of_borrowing
 from pyvalue.poc2.lines import Line, current_lines
 from pyvalue.statements.figures import Figure
 
@@ -63,6 +64,11 @@ class FigureSpec:
             the figure is for, what the agent is shown, how to answer, and
             the rules.
         place: Where its lines stand on a balance sheet.
+        listed: Whether a line can be the figure. The opening words list
+            those lines and no others: the list of every line was most of
+            what a conversation read (ADR 0141). The tool that lists lines
+            still shows every line.
+        listed_words: Which lines those are, in the words of the opening.
         within_a_year: Whether the figure is only what falls due within a
             year. Then a line named long-term is not asked about, a note's
             line that says it is due within a year is, and a line named from
@@ -79,6 +85,8 @@ class FigureSpec:
     meaning: str
     system: str
     place: Place
+    listed: Callable[[Line], bool]
+    listed_words: str
     within_a_year: bool
     printed_apart: str
     tag_example: str
@@ -102,6 +110,27 @@ CURRENT_LIABILITIES: Place = Place(
     holds=lambda line: line.under_current,
     is_total=lambda line: line.is_current_total,
 )
+
+
+def can_be_debt(line: Line) -> bool:
+    """Say whether a line can hold borrowed money, so that the opening on a debt lists it.
+
+    A line of a balance sheet can, unless the sheet counts it among its
+    assets or its equity: a borrowing may stand inside accrued expenses, or
+    under a name that says nothing. A line of the notes can where its name
+    speaks of borrowing. Measured on the 16 companies of the sample, these
+    are 11% of the list of every line, and hold every line of the company as
+    a whole that the answers of four runs named but one, a broker's
+    repurchase agreements, which the last words are here for.
+
+    Args:
+        line: A line of the list of every line, or a part of one a balance
+            sheet prints by parts only.
+    """
+    if line.on_sheet or line.part is not None:
+        return not line.asset_or_equity
+    return speaks_of_borrowing(line.text) or speaks_of_a_repurchase_agreement(line.text)
+
 
 # What short-term debt is. The lease rule is the first trial's (its prompt,
 # version 38), and the three figures of debt are the author's choice 1 of
@@ -131,16 +160,21 @@ company look less indebted than it is, and a line counted twice more. Both are s
 amount looks like any other. So be exact about which lines, and for which years.
 
 WHAT YOU ARE SHOWN
-The opening words give you the whole picture at once:
+The opening words give you the picture at once:
 - every report of the company, tagged or in pages only;
 - every line its balance sheets print under current liabilities, on every wanted day;
-- every line it states a balance for anywhere, notes included, with the days it is stated on.
+- the lines that can be short-term debt, with the days each is stated on: every line a balance \
+sheet prints outside its assets and its equity, and every line of the notes whose name speaks \
+of borrowing.
+The lines of assets, of equity and of the other notes are not in that list, and the opening \
+says how many they are. list_lines with no words lists every line the company states a \
+balance for, and a search looks in all of them.
 A line a balance sheet prints by parts of the company only, such as a maker's debt and its \
 lending arm's, is in both lists once for each part, as tag[part] and marked 'by part'.
-Decide from these lists. The tools show more: one report's statement as printed \
-(show_statement), any line on every wanted day (show_lines_over_time), one search of every \
-report's tagged lines and printed pages (search_all_reports), a report's pages (search_pages, \
-read_page), and the parts of a sum (show_sum).
+Decide from these lists. The tools show more: every line there is (list_lines), one report's \
+statement as printed (show_statement), any line on every wanted day (show_lines_over_time), \
+one search of every report's tagged lines and printed pages (search_all_reports), a report's \
+pages (search_pages, read_page), and the parts of a sum (show_sum).
 
 HOW A SEARCH MATCHES
 A search takes words. Every word has to be in the line's printed name or its tag, as a part \
@@ -165,7 +199,7 @@ for a doubt under its key. Then call submit.
 
 RULES
 - A company changes the tag of a line over the years. Name every tag the line has had in one \
-line read as 'sum': a report states the tag of its day and no other. The list of every line \
+line read as 'sum': a report states the tag of its day and no other. The list of lines \
 shows the first and the last day each tag is stated on. Use 'since' and 'until' only where \
 what makes the figure changes, such as years in which the company has none.
 - A line printed by parts only has no amount for the company as a whole. Name each part that \
@@ -180,7 +214,7 @@ borrowings. Name the line of the balance sheet, and the note's line only where t
 sheet prints none.
 - Where the balance sheet prints no borrowing under current liabilities, the money may stand \
 inside another line, such as accrued liabilities, and be stated in a note. First look for a \
-tagged line of a note in the list of every line. Then search every report for a printed line. \
+tagged line of a note in the list of lines. Then search every report for a printed line. \
 Where a number is printed and not tagged, quote it by page and line in 'page_amounts', for \
 that report's day. Where no report states the figure for a day at all, name the day in \
 'not_stated' and say where you looked.
@@ -210,11 +244,18 @@ gives.
 SHORT_TERM_DEBT: FigureSpec = FigureSpec(
     figure=Figure.SHORT_TERM_DEBT,
     name="short-term debt",
-    # Version 4 is the answer form of ADR 0140.
-    version="4",
+    # Version 4 is the answer form of ADR 0140. Version 5 says that the
+    # opening lists the lines that can be the figure, and no longer every
+    # line (ADR 0141).
+    version="5",
     meaning=_SHORT_TERM_MEANING,
     system=_SHORT_TERM_SYSTEM,
     place=CURRENT_LIABILITIES,
+    listed=can_be_debt,
+    listed_words=(
+        "every line a balance sheet prints outside its assets and its equity, and every line "
+        "of the notes whose name speaks of borrowing"
+    ),
     within_a_year=True,
     printed_apart="commercial paper and the current part of long-term debt",
     tag_example="us-gaap:DebtCurrent",

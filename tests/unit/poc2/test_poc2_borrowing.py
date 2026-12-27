@@ -7,6 +7,7 @@ from pyvalue.poc2.borrowing import (
     about_the_debt,
     due_later,
     due_within_a_year,
+    speaks_of_a_repurchase_agreement,
     speaks_of_borrowing,
     speaks_of_something_else,
 )
@@ -41,6 +42,23 @@ def test_what_is_about_a_debt_is_not_the_debt() -> None:
     assert about_the_debt("line of credit, unused capacity")
     assert about_the_debt("long-term debt, excluding current maturities")
     assert not about_the_debt("commercial paper us-gaap:commercialpaper")
+
+
+def test_money_taken_against_securities_to_be_bought_back_is_told_by_its_name() -> None:
+    """A broker's borrowing, which the words of a borrowing do not tell (ADR 0141).
+
+    Charles Schwab's "Broker-Dealer Repurchase Agreement Liability" was the
+    one line an answer named that the list of the lines that can be a debt
+    would have left out.
+    """
+    schwab = (
+        "broker-dealer repurchase agreement liability schw:brokerdealerrepurchaseagreementliability"
+    )
+    assert not speaks_of_borrowing(schwab)
+    assert speaks_of_a_repurchase_agreement(schwab)
+    assert speaks_of_a_repurchase_agreement("securities sold under agreements to repurchase")
+    # Buying back its own shares is no such agreement.
+    assert not speaks_of_a_repurchase_agreement("accrued share repurchases")
 
 
 def test_a_name_that_speaks_of_something_besides_borrowing() -> None:

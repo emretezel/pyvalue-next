@@ -120,14 +120,14 @@ def test_the_agent_tries_its_lines_sees_a_doubt_mends_the_answer_and_code_keeps_
     assert outcome.note == "the balance sheet"
     assert outcome.arguments == _submit(COMMERCIAL_PAPER, CURRENT_PART)
     assert model.opened == [(SHORT_TERM_DEBT.system, figure_specs(SHORT_TERM_DEBT))]
-    # The opening words hold the whole picture: the reports, the lines under
-    # current liabilities on every wanted day, and every line there is.
+    # The opening words hold the picture: the reports, the lines under current
+    # liabilities on every wanted day, and the lines that can be the figure.
     opening = _texts(model.sent[0])
     assert opening.startswith("The company is Alpha. Name the lines its short-term debt is read")
     assert "for each of 8 wanted days from 2024-03-31 to 2025-12-31" in opening
     assert "ITS REPORTS, the newest first:" in opening
     assert "THE LINES UNDER CURRENT LIABILITIES" in opening
-    assert "EVERY LINE IT STATES A BALANCE FOR:" in opening
+    assert "THE LINES THAT CAN BE SHORT-TERM DEBT:" in opening
     assert "You may make 32 requests in this conversation" in opening
     # What trying the first answer gave: the amounts, and the line left out.
     tried = _texts(model.sent[1])

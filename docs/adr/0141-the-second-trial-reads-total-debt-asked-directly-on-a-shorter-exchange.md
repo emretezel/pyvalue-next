@@ -54,8 +54,8 @@ The list of every line holds 170 to 437 lines a company. Most are assets, equity
 | What | Measured on the 16 |
 |---|---|
 | The lines on the liabilities side of a balance sheet, the lines of notes whose name speaks of borrowing, and the parts of ADR 0140 | 83,812 of the list's 747,454 characters: 11% |
-| The lines the 64 saved answers of the runs `third` to `sixth` name | 385. 348 are in that shorter list |
-| The 37 that are not | 36 are parts that only a note states, which the full list does not hold either, and which the search finds: Amazon's commercial paper by kind of debt 16 times, Monster Beverage's credit line 13, PayPal's short-term borrowings 5, Deere's debt of a business held for sale 2. One is a line of the company as a whole, Charles Schwab's repurchase agreement liability, which the word "repurchase" brings in |
+| The lines the 64 saved answers of the runs `third` to `sixth` name | 385: 275 of the company as a whole, and 110 of a part of it. Every one of the 275 is in the shorter list as it was built. Of the 110, 56 are parts a balance sheet prints, which are listed as before, and 54 are parts only a note states, which no list held before either: the search finds them. (First written here as "348 are in that shorter list", from a count that told a part by its tag alone; corrected on 2026-12-27 with the code as built) |
+| The one line the words of a borrowing do not tell | Charles Schwab's repurchase agreement liability, a line of a note. The list holds it by the words of a repurchase agreement |
 
 The model's own earlier replies cannot be taken out. A conversation here is one loop of tool calls, which the API treats as one turn: the thinking of its earlier requests stays in the prompt and is billed as read, a request with some of it removed is refused, and one with all of it removed loses the reasoning (Anthropic's documentation of thinking with tool use, read on 2026-12-27).
 
@@ -134,7 +134,7 @@ Each step ends with the quality gate green and the work not committed (ADR 0139,
 |---|---|---|
 | 1 | This record; the row for this phase in ADR 0139; the status in `docs/poc2.md` and `docs/architecture.md` | Done |
 | 2 | One figure becomes a figure's description, with no change of behaviour. The 64 saved answers of the runs `third` to `sixth` are judged again with no request: every day and every doubt as before | Done on 2026-12-27: `FigureSpec` and `Place` in `pyvalue.poc2.figures`, with `SHORT_TERM_DEBT` the one figure described; an answer says which figure it is of. The module of the doubts is four: `doubts`, `place_doubts`, `borrowing` and `judgement`. The saved answers judge the same, byte for byte, and the words and the tools' forms have the digests they had. `pyvalue poc2 run --figure NAME` names the figures; where none is named it is short-term debt until total debt is built. 2,523 tests |
-| 3 | The shorter exchange: the opening's list, the search, what an answer gives. Then one run of the 16 on short-term debt, held against `fifth` and `sixth` | Not started |
+| 3 | The shorter exchange: the opening's list, the search, what an answer gives. Then one run of the 16 on short-term debt, held against `fifth` and `sixth` | Done on 2026-12-27: `can_be_debt` in `pyvalue.poc2.figures` and `Line.asset_or_equity` in `pyvalue.poc2.lines`; `days_text` and `search_text` in `pyvalue.poc2.views`; the words on short-term debt are version 5. The run `seventh`, USD 1.23: no agreement is lost, 13 of the 16 companies cost less than half, and three long conversations keep the run's cost where it was. The results are below. 2,530 tests |
 | 4 | Total debt: its words, what its opening shows, its doubts; the two companies added. Tested on a scripted model, with no request | Not started |
 | 5 | The blind readings of total debt, before any run | Not started |
 | 6 | The runs: the 13 picked to tune the words, then all 18 twice with the words frozen; recorded in `docs/poc2.md` | Not started |
@@ -149,6 +149,45 @@ The shorter exchange, on short-term debt:
 | Days on which the run differs from each of the two, of 672 | The two differ from each other on 21 |
 | Requests, and those over 100,000 tokens | 171 and 145; 59 and 37 |
 | Cost | USD 1.59 and 1.15 |
+
+What it came to, in the run `seventh` of 2026-12-27:
+
+| Measure | `fifth` | `sixth` | `seventh` |
+|---|---|---|---|
+| Readings that agree with the blind readers' first reading, of 80 | 69 | 67 | 69: the 11 that differ are the 11 of the rule of prompt 2 |
+| Days that differ from `seventh`, of 672 | 1: PayPal on 2026-03-31, where `seventh` reads the 2,157 million the page gives and `fifth` 1,594 | 22: Monster Beverage 18, Charles Schwab 2, PayPal 2 | |
+| The kind of company agrees, of 16 | 16 | 16 | 16 |
+| Requests of the 16 conversations on short-term debt | 140 | 112 | 134 |
+| Of them over 100,000 tokens | 59 | 37 | 36 |
+| The first request of such a conversation, in tokens | 37,118 | 37,118 | 15,858 |
+| Cost of the run | USD 1.59 | USD 1.15 | USD 1.23 |
+| Of it, the conversations on short-term debt of the 13 companies other than PayPal, Monster Beverage and McDonald's | USD 0.75 | USD 0.68 | USD 0.30 |
+| Those of the three | USD 0.80 | USD 0.44 | USD 0.90 |
+
+Measured with no request, on the 16 companies and on what the conversations of `fifth` and `sixth` asked for:
+
+| What the agent is shown | Before, in characters | After | Checked |
+|---|---|---|---|
+| The 16 openings | 874,537 | 227,722 | 611 of the 4,367 rows of the lists of every line are listed |
+| The 60 searches of every report | 1,072,150 | 819,255 | Each of the 4,861 printed lines found is in the short form, with its report, page and line |
+| What code answers to the 94 answers tried or given | 693,023 | 402,210 | Each line, where it stands and its amount is in the short form, on each of 3,968 days |
+
+The 64 saved answers of the runs `third` to `sixth` judge as before: the views changed, and what is read did not.
+
+### What changed while it was built
+
+| What | Planned | Built | Why |
+|---|---|---|---|
+| The search | A sentence several reports print word for word is shown once, with the reports | So, and each page a line was found on is named once, under a short name the lines call it by | Shown once with its report, page and line written out at every place, the 60 searches were 1,073,321 characters where they had been 1,072,150: the places cost what the sentences saved |
+| Which lines the opening lists | The liabilities side of a balance sheet, and the lines of notes whose name speaks of borrowing | A line of a balance sheet unless a sheet adds it into its assets or its equity; a line of a note whose name speaks of borrowing or of a repurchase agreement | A line no sum of a balance sheet holds is listed and not left out; and the one line of an answer that the words of a borrowing did not tell is a broker's repurchase agreements |
+| The words to the model on short-term debt | Not named in the plan | Version 5 | They said the opening shows every line. An agent told so would take a line that is not listed for a line that is not there |
+
+### What the run says
+
+- **Nothing was lost.** The readings agree as in the better of the two runs before, and `seventh` gives the same amount as `fifth` on 671 of 672 days, where `fifth` and `sixth` differ on 21. The one day that differs is righter.
+- **A short conversation costs less than half.** Amazon's fell from USD 0.17 to 0.03 and Ford's from 0.19 to 0.06: none of Amazon's requests and one of Ford's is now over 100,000 tokens, where ten and nine were.
+- **A long conversation costs what it did.** PayPal, Monster Beverage and McDonald's are three quarters of the run: 55 requests, 33 of them over 100,000 tokens. What fills them is not the opening. It is the pages the agent reads to find a borrowing that only a sentence states: of what was sent in `seventh`, the pages searched and read and the statements shown are 52%, and the opening 12%.
+- **So the run as a whole did not get cheaper**, against Claude's estimate of a third to a half. What would is not among the measures of this record: shorter answers of the three tools that show pages, which are the first trial's, or fewer requests in a hunt.
 
 Total debt:
 
@@ -167,7 +206,7 @@ The ledger stands at USD 12.53 of the 55 of ADR 0138. Estimates, not measured: a
 - **One answer has no seam.** The rule that short-term debt follows the balance sheet's own split exists only because the screen adds two figures answered apart. Asked whole, a borrowing is named once, wherever the company classifies it, and the disagreement with the blind readers that phase 1 could not settle has nothing left to be about.
 - **A figure nobody reads is not asked for.** One conversation a company in place of two is the largest saving there is, and it costs no correctness.
 - **The price is in the long prompts, and the opening is in every prompt.** Six of every ten cents of the run `fifth` are the higher price of requests over 100,000 tokens. The opening is read again by every request, so each line taken out of it is taken out twelve times in a conversation of twelve.
-- **What is left out of the opening was not used.** Of 385 lines the agents named in four runs, the shorter list lacks one that the full list holds. And the full list is one call away.
+- **What is left out of the opening was not used.** Of the 385 lines the agents named in four runs, the shorter list as built holds every one the full list held. And the full list is one call away.
 - **Saying the same in fewer characters cannot lose a figure.** The search and the try show every hit and every amount they showed before.
 - **Short-term debt has a baseline, and total debt has none.** Measured first on the old figure, a loss from the shorter exchange shows as a loss. Measured on the new figure it could not be told from the figure's own difficulty.
 
@@ -195,6 +234,7 @@ The ledger stands at USD 12.53 of the 55 of ADR 0138. Estimates, not measured: a
 
 - Whether lease liabilities count as debt (ADR 0048).
 - No figure conversation for a company its kind leaves out: for the run on every company, not for the sample.
+- Shorter answers of the tools that show pages (`search_pages`, `read_page`, `show_statement`), which fill the long conversations.
 - One cached opening for the figures of a company.
 - A stronger model for the companies that cost most.
 - Long-term debt as a figure of its own, should a metric ever read it.

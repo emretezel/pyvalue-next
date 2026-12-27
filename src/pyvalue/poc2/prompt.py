@@ -86,9 +86,14 @@ def figure_opening(
     """Write the opening words of the conversation on a figure.
 
     The reports, the lines that stand where the figure does on every wanted
-    day, and every line the company states a balance for: the whole picture
-    before the first request, so that no request is spent on finding out
-    what there is.
+    day, and the lines that can be the figure: the picture before the first
+    request, so that no request is spent on finding out what there is.
+
+    The lines that cannot be the figure are counted and not listed (ADR
+    0141). The list of every line was 47,000 of the 55,000 characters of an
+    opening, every later request reads the opening again, and a request
+    over 100,000 tokens costs five times as much. The tool that lists lines
+    still shows every one.
 
     Args:
         spec: The figure.
@@ -99,6 +104,14 @@ def figure_opening(
         max_turns: The most requests the conversation may take.
     """
     under = over_time_text(spec.place.lines(lines), days, spec.place.opening_head)
+    listed = [line for line in lines if spec.listed(line)]
+    head = f"THE LINES THAT CAN BE {spec.name.upper()}: {spec.listed_words}."
+    left = len(lines) - len(listed)
+    if left:
+        head += (
+            f" The company states a balance for {left} more lines, which are not listed "
+            "here: list_lines with no words lists every line."
+        )
     return "\n\n".join(
         (
             f"The company is {filings.company.name}. Name the lines its {spec.name} is read "
@@ -106,7 +119,7 @@ def figure_opening(
             f"{days[-1].isoformat()}.",
             "ITS REPORTS, the newest first:\n" + reports_list(filings),
             under,
-            "EVERY LINE IT STATES A BALANCE FOR:\n" + census_text(lines, days),
+            f"{head}\n{census_text(listed, days)}",
             budget_words(max_turns),
         )
     )

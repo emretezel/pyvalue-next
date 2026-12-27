@@ -11,6 +11,13 @@ reports at once, so that it need not open them one at a time:
 
 Amounts are written in millions, as the first trial's views write them.
 
+Two views say what they said before in fewer characters (ADR 0141), since a
+conversation reads every answer of a tool again with each later request. What
+an answer gives names each line once, under a short name, where it named the
+line on every day. The search shows a line that several reports print word
+for word once, with every place that prints it, and names each page once.
+Neither leaves anything out.
+
 Author: Emre Tezel
 """
 
@@ -23,7 +30,7 @@ from pyvalue.poc.mapping import tag_key
 from pyvalue.poc.pages import PageError, Pages
 from pyvalue.poc2.judgement import Judgement
 from pyvalue.poc2.lines import Line, alternatives, found, matches
-from pyvalue.poc2.reading import DayRead, DayState
+from pyvalue.poc2.reading import DayRead, DayState, Where
 from pyvalue.sources import SourceError
 from pyvalue.sources.pages import PageLine
 from pyvalue.sources.sec import StatementKind, filer_industry
@@ -122,6 +129,13 @@ def over_time_text(lines: Sequence[Line], days: Sequence[date], head: str) -> st
 def days_text(name: str, days: Sequence[DayRead]) -> str:
     """Show a figure on every wanted day, with the lines that gave it.
 
+    A line is written once, with where it stands, and is called by a short
+    name on each day: a company's lines are the same on most of its forty
+    days, and written out on every one they were 85% of this view (ADR
+    0141). A line that stands on the balance sheet in one report and in a
+    note in another has a short name for each. A number quoted from a page
+    is written where it is read: it holds for one day.
+
     Args:
         name: What the figure is called.
         days: The figure on every wanted day.
@@ -131,19 +145,29 @@ def days_text(name: str, days: Sequence[DayRead]) -> str:
         DayState.NOT_STATED: "- (no report states it)",
         DayState.EMPTY: "- (NO AMOUNT, AND NOTHING SAID)",
     }
-    out = [f"day | {name}, in millions | read from | report"]
+    short: dict[tuple[str, Where], str] = {}
+    rows: list[str] = []
     for each in days:
         if each.state is not DayState.READ:
-            out.append(f"{each.day.isoformat()} | {words[each.state]} | |")
+            rows.append(f"{each.day.isoformat()} | {words[each.state]} | |")
             continue
-        parts = " + ".join(
-            part.written
-            if part.value is None
-            else f"{part.written} {millions(part.value)} ({part.where.value})"
-            for part in each.parts
+        read: list[str] = []
+        for part in each.parts:
+            if part.value is None:
+                read.append(part.written)
+                continue
+            called = short.setdefault((part.written, part.where), f"L{len(short) + 1}")
+            read.append(f"{called} {millions(part.value)}")
+        rows.append(
+            f"{each.day.isoformat()} | {millions(each.value)} | {' + '.join(read)} | {each.filing}"
         )
-        out.append(f"{each.day.isoformat()} | {millions(each.value)} | {parts} | {each.filing}")
-    return "\n".join(out)
+    out: list[str] = []
+    if short:
+        out.append("The lines read, each under the short name the days call it by:")
+        out.extend(
+            f"{called} = {written} ({where.value})" for (written, where), called in short.items()
+        )
+    return "\n".join([*out, f"day | {name}, in millions | read from | report", *rows])
 
 
 def judgement_text(name: str, judgement: Judgement, reasons: Mapping[str, str]) -> str:
@@ -170,9 +194,8 @@ def judgement_text(name: str, judgement: Judgement, reasons: Mapping[str, str]) 
 
 
 def _hit_text(line: PageLine) -> str:
-    """Write one printed line as a search shows it: cut where it is long."""
-    text = line.text if len(line.text) <= HIT_CHARACTERS else line.text[:HIT_CHARACTERS] + "..."
-    return f"line {line.number}: {text}"
+    """Write the words of one printed line as a search shows them: cut where they are long."""
+    return line.text if len(line.text) <= HIT_CHARACTERS else line.text[:HIT_CHARACTERS] + "..."
 
 
 def _is_row_of_figures(line: PageLine) -> bool:
@@ -262,9 +285,15 @@ def search_text(
 
     Returns:
         The tagged lines found, each once with the days it is stated on;
-        then, report by report from the newest, the printed lines found with
-        their page and line number, the reports with nothing, and those with
-        no page saved.
+        then the pages a printed line was found on, from the newest report
+        on, each under a short name; the printed lines found, each once with
+        every page and line that prints it; the reports with nothing, and
+        those with no page saved.
+
+        A company prints the same sentence about a credit line in forty
+        reports. Shown under each report it was a third of what the search
+        found (ADR 0141); shown once it names the forty places, each of
+        which can still be quoted by its report, page and line.
     """
     wanted = alternatives(words)
     if not wanted:
@@ -276,10 +305,15 @@ def search_text(
         if len(tagged) > MOST_LINES_FOUND:
             out.append(f"and {len(tagged) - MOST_LINES_FOUND} more: use fewer alternatives.")
     out.extend(_by_part(filings, wanted))
-    out.append("Printed lines found, report by report, the newest first:")
     shown = 0
     nothing: list[str] = []
     unsaved: list[str] = []
+    # The pages a line was found on, each under a short name, and the words
+    # of a printed line with every place that prints them, both in the order
+    # they were found: the newest report first.
+    on_page: dict[tuple[str, str], str] = {}
+    of_page: list[str] = []
+    printed: dict[str, list[str]] = {}
     for report in reversed(filings.reports):
         saved = report.printed.report
         try:
@@ -291,12 +325,31 @@ def search_text(
         elif not hits:
             nothing.append(saved.filing)
         elif shown < MOST_HITS:
-            tags = "pages only" if report.pages_only else "tagged"
-            out.append(
-                f"{saved.filing} ({saved.form}, filed {saved.filed_on.isoformat()}, {tags}):"
-            )
-            out.extend(f"  {name}, {_hit_text(line)}" for name, line in hits)
+            # The form and the day of a report are in the opening's list of
+            # the reports; that it carries no tags is said here, since a
+            # line of such a report can only be quoted.
+            tags = ", in pages only" if report.pages_only else ""
+            for name, line in hits:
+                page = (saved.filing, name)
+                if page not in on_page:
+                    on_page[page] = f"P{len(on_page) + 1}"
+                    of_page.append(f"{on_page[page]} = {name} of {saved.filing}{tags}")
+                printed.setdefault(_hit_text(line), []).append(
+                    f"{on_page[page]} line {line.number}"
+                )
             shown += len(hits)
+    if printed:
+        out.append(
+            "Pages on which a printed line was found, the newest report first, each under the "
+            "short name the lines below call it by; a report is tagged unless it says otherwise:"
+        )
+        out.extend(of_page)
+    out.append(
+        "Printed lines found. Words that several pages print alike are shown once, with every "
+        "page and line that prints them:"
+    )
+    for words, places in printed.items():
+        out.append(f"{words}\n  on {'; '.join(places)}")
     if nothing:
         out.append(f"Nothing printed with these words in: {', '.join(nothing)}.")
     if unsaved:

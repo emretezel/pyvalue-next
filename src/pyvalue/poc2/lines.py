@@ -1,4 +1,4 @@
-"""Every line a company states a balance for, across all its reports (ADR 0139, 0140).
+"""Every line a company states a balance for, across all its reports (ADR 0139, 0140, 0141).
 
 The agent decides which lines a figure is read from. It can decide well only
 from the whole list: a search finds what it thinks to look for, and a
@@ -15,6 +15,11 @@ line states no balance for the company as a whole, so it is listed once for
 each part, the part written as an answer names it (``printed_by_parts``).
 Left out of the list, it made the agent open the balance sheets one by one
 (ADR 0140).
+
+A line also says whether a balance sheet adds it into its assets or its
+equity. Such a line is never money owed, so the opening of a conversation on
+a debt need not list it (ADR 0141): the list of every line was most of what
+a conversation read, and most of that list was assets, equity and notes.
 
 Author: Emre Tezel
 """
@@ -34,6 +39,19 @@ CURRENT_TOTALS: frozenset[str] = frozenset({"LiabilitiesCurrent", "CurrentLiabil
 # The sum of all liabilities, for a balance sheet that has no current part:
 # a bank's, a broker's, an insurer's.
 _ALL_TOTALS: frozenset[str] = frozenset({"Liabilities"})
+
+# The sums of what a company owns and of its owners' share, in the US
+# vocabulary and the international one. Neither they nor a line added into
+# them is money owed.
+_ASSET_OR_EQUITY_TOTALS: frozenset[str] = frozenset(
+    {
+        "Assets",
+        "StockholdersEquity",
+        "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+        "Equity",
+        "EquityAttributableToOwnersOfParent",
+    }
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +84,9 @@ class Line:
         part: The part of the company the line is stated for, as the newest
             report writes it; None for the company as a whole.
         part_key: What the part is matched by (``mapping.breakdown_key``).
+        asset_or_equity: Whether a balance sheet adds it into its assets or
+            its equity, or it is one of those sums: never money owed. False
+            where no balance sheet's sums say so, as for a line of a note.
     """
 
     key: str
@@ -76,6 +97,7 @@ class Line:
     by_day: Mapping[date, Stated]
     part: str | None = None
     part_key: str | None = None
+    asset_or_equity: bool = False
 
     @property
     def is_current_total(self) -> bool:
@@ -123,6 +145,18 @@ def under_current(report: Report) -> frozenset[str]:
     return frozenset(tag_key(tag) for tag in added)
 
 
+def assets_and_equity(report: Report) -> frozenset[str]:
+    """Return the lines one report's balance sheet counts among its assets or its equity.
+
+    Those two sums and every line added into one of them, however deep,
+    each by what its tag is matched by.
+    """
+    totals = {tag for tag in report.view.signed if name_of(tag) in _ASSET_OR_EQUITY_TOTALS}
+    return frozenset(
+        tag_key(tag) for tag in (*totals, *_added_into(report, _ASSET_OR_EQUITY_TOTALS))
+    )
+
+
 def census(filings: CompanyFilings) -> tuple[Line, ...]:
     """List every line the company's reports state a balance for.
 
@@ -138,6 +172,7 @@ def census(filings: CompanyFilings) -> tuple[Line, ...]:
     labels: dict[str, str] = {}
     on_sheet: set[str] = set()
     current: set[str] = set()
+    not_owed: set[str] = set()
     by_day: dict[str, dict[date, Stated]] = {}
     # The oldest report first, so that a newer one has the last word on a
     # line's name and on a day two reports state.
@@ -146,6 +181,7 @@ def census(filings: CompanyFilings) -> tuple[Line, ...]:
         sheet = statement_labels(report, StatementKind.BALANCE_SHEET)
         shown = report.view.lines.get(StatementKind.BALANCE_SHEET, frozenset())
         current.update(under_current(report))
+        not_owed.update(assets_and_equity(report))
         for (key, first_day, day), fact in report.facts.items():
             if first_day is not None:
                 continue
@@ -155,7 +191,17 @@ def census(filings: CompanyFilings) -> tuple[Line, ...]:
                 on_sheet.add(key)
             by_day.setdefault(key, {})[day] = Stated(fact.value, filing)
     return in_order(
-        Line(key, tags[key], labels[key], key in on_sheet, key in current, by_day[key])
+        Line(
+            key,
+            tags[key],
+            labels[key],
+            key in on_sheet,
+            key in current,
+            by_day[key],
+            # A line some balance sheet adds into its liabilities is owed,
+            # whatever another report's sums make of it.
+            asset_or_equity=key in not_owed and key not in current,
+        )
         for key in tags
     )
 

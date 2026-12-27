@@ -135,7 +135,9 @@ _LIST_LINES: ToolSpec = ToolSpec(
     "liabilities, elsewhere on a balance sheet or in a note only, the first and the last day "
     "it is stated on, on how many wanted days, and its newest amount. A line a balance sheet "
     "prints by parts of the company only is listed once for each part, as tag[part]. With "
-    "words, only the lines that match. The whole list is in the opening words already.",
+    "words, only the lines that match. The opening words list the lines that can be the "
+    "figure; with no words this lists every line, those of assets, of equity and of every "
+    "note included.",
     _words_schema("Empty for every line. Else: " + _SEARCH_WORDS),
 )
 

@@ -10,6 +10,7 @@ from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.mapping import tag_key
 from pyvalue.poc2.lines import (
     alternatives,
+    assets_and_equity,
     census,
     current_lines,
     found,
@@ -227,3 +228,47 @@ def test_a_part_stated_beside_the_whole_line_is_no_line_of_the_list(
         (f"{NOTE_LINE}[{BY_KIND_OF_DEBT}]", 4)
     ]
     assert parts_of(filings, {tag_key(PAYABLES)}) == ()
+
+
+def test_a_line_says_whether_a_balance_sheet_counts_it_among_assets_or_equity(
+    poc2_company: Callable[..., CompanyFilings],
+) -> None:
+    """ADR 0141: such a line is never money owed, however deep in the sum it stands."""
+    filings = poc2_company(
+        {
+            2025: {
+                "us-gaap:Cash": (5, 5, 5, 5),
+                "us-gaap:AssetsCurrent": (5, 5, 5, 5),
+                "us-gaap:Assets": (500, 500, 500, 500),
+                "us-gaap:LongTermDebtCurrent": (7, 7, 7, 7),
+                "us-gaap:LiabilitiesCurrent": (7, 7, 7, 7),
+                "us-gaap:TreasuryStockValue": (2, 2, 2, 2),
+                "us-gaap:StockholdersEquity": (493, 493, 493, 493),
+                # A line no sum of the balance sheet holds: nothing says what it is.
+                "alph:OtherBalance": (1, 1, 1, 1),
+            }
+        },
+        notes={2025: {"us-gaap:Goodwill": (40, 40, 40, 40)}},
+        sums={
+            "us-gaap:Assets": ("us-gaap:AssetsCurrent",),
+            "us-gaap:AssetsCurrent": ("us-gaap:Cash",),
+            "us-gaap:LiabilitiesCurrent": ("us-gaap:LongTermDebtCurrent",),
+            "us-gaap:StockholdersEquity": ("us-gaap:TreasuryStockValue",),
+        },
+    )
+
+    by_tag = {line.tag: line.asset_or_equity for line in census(filings)}
+
+    assert by_tag == {
+        "us-gaap:Cash": True,
+        "us-gaap:AssetsCurrent": True,
+        "us-gaap:Assets": True,
+        "us-gaap:TreasuryStockValue": True,
+        "us-gaap:StockholdersEquity": True,
+        "us-gaap:LongTermDebtCurrent": False,
+        "us-gaap:LiabilitiesCurrent": False,
+        "alph:OtherBalance": False,
+        # A note's line stands in no sum of the balance sheet.
+        "us-gaap:Goodwill": False,
+    }
+    assert "us-gaap:cash" in {key.lower() for key in assets_and_equity(filings.reports[0])}

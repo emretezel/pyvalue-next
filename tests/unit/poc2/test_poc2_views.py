@@ -3,6 +3,7 @@
 Author: Emre Tezel
 """
 
+import re
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
@@ -10,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from pyvalue.poc.agent.views import millions
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import AgentRow, RowKind
@@ -110,7 +112,10 @@ def test_lines_are_shown_on_every_wanted_day_with_a_dash_where_none_is_stated(
 def test_the_figure_is_shown_day_by_day_with_the_lines_that_gave_it(
     poc2_alpha: CompanyFilings,
 ) -> None:
-    """Zero, not stated and nothing said are three different things, and are written so."""
+    """Zero, not stated and nothing said are three different things, and are written so.
+
+    A line is written once, under a short name the days call it by (ADR 0141).
+    """
     rows = (
         AgentRow(
             SHORT_TERM_DEBT.figure,
@@ -133,12 +138,47 @@ def test_the_figure_is_shown_day_by_day_with_the_lines_that_gave_it(
     text = days_text(SHORT_TERM_DEBT.name, judgement.days).splitlines()
 
     filing = poc2_alpha.reports[0].printed.report.filing
-    assert text[0] == "day | short-term debt, in millions | read from | report"
-    assert text[1] == (
-        f"2024-03-31 | 50 | {COMMERCIAL_PAPER} 30 (balance sheet) + {CURRENT_PART} 20 "
-        f"(balance sheet) | {filing}"
-    )
+    assert text[:5] == [
+        "The lines read, each under the short name the days call it by:",
+        f"L1 = {COMMERCIAL_PAPER} (balance sheet)",
+        f"L2 = {CURRENT_PART} (balance sheet)",
+        "day | short-term debt, in millions | read from | report",
+        f"2024-03-31 | 50 | L1 30 + L2 20 | {filing}",
+    ]
+    # Commercial paper is gone in 2025: the day reads the one line a report states.
+    assert text[8].startswith("2025-03-31 | 25 | L2 25 | ")
     assert text[-1] == "2025-12-31 | 0 (the company has none) | |"
+
+
+def test_the_short_names_leave_nothing_out_of_what_the_days_were_read_from(
+    poc2_by_parts: CompanyFilings,
+) -> None:
+    """Every line, where it stands and its amount on every day can be read back (ADR 0141).
+
+    The parts of a maker with a bank arm, which its reports of 2025 spell
+    otherwise than those of 2024: five lines, each with a short name.
+    """
+    lines = in_order((*census(poc2_by_parts), *printed_by_parts(poc2_by_parts)))
+    terms = tuple(Term(line.tag, 1, line.part) for line in lines if line.part is not None)
+    answer = Answer(SHORT_TERM_DEBT, (AgentRow(SHORT_TERM_DEBT.figure, RowKind.READ_ANY, terms),))
+    judgement = judge(poc2_by_parts, lines, _days(poc2_by_parts), answer, {}, Pages())
+
+    text = days_text(SHORT_TERM_DEBT.name, judgement.days).splitlines()
+
+    head = text.index("day | short-term debt, in millions | read from | report")
+    called = dict(row.split(" = ", 1) for row in text[1:head])
+    assert len(called) == 5
+    for each, row in zip(judgement.days, text[head + 1 :], strict=True):
+        day, value, read, filing = row.split(" | ")
+        # The row as it was written before the short names.
+        long = " + ".join(
+            f"{called[part.partition(' ')[0]]} {part.partition(' ')[2]}"
+            for part in read.split(" + ")
+        )
+        assert long == " + ".join(
+            f"{part.written} ({part.where.value}) {millions(part.value)}" for part in each.parts
+        )
+        assert (day, value, filing) == (each.day.isoformat(), millions(each.value), each.filing)
 
 
 def test_what_code_makes_of_an_answer_is_told_with_its_refusals_and_its_doubts(
@@ -201,15 +241,74 @@ def test_one_search_covers_the_tagged_lines_and_the_printed_pages_of_every_repor
     rows = text.splitlines()
     assert rows[0] == "Tagged lines found in all reports: 1."
     assert rows[2].startswith(f"CommercialPaper | {COMMERCIAL_PAPER} | current liabilities |")
-    assert "Printed lines found, report by report, the newest first:" in rows
-    assert f"{newest} (10-K, filed 2026-01-01, tagged):" in rows
+    # The page is named once, and each line found says where on it.
+    assert f"P1 = alph-20251231.htm of {newest}" in rows
+    start = rows.index(
+        "Printed lines found. Words that several pages print alike are shown once, with every "
+        "page and line that prints them:"
+    )
+    found = rows[start + 1 : -1]
+    # Each line found is followed by where it is printed.
+    words, places = found[0::2], found[1::2]
+    assert all(row.startswith("  on P") for row in places)
+    assert not any(row.startswith("  on ") for row in words)
     # A row of a statement before the paragraph that talks about the figure.
-    found = [row.strip() for row in rows if row.startswith("  alph-20251231.htm, line ")]
-    assert "Interest expense" in found[0]
-    assert "Notes of the 2030 tranche of the cloud business were" in found[1]
+    assert "Interest expense" in words[0] and places[0].startswith("  on P1 line ")
+    assert any("Notes of the 2030 tranche of the cloud business were" in row for row in words)
     # The other seven reports were made in memory and have no page.
     assert rows[-1].startswith("No page is saved for: ")
     assert rows[-1].count("0001001001-") == 7
+
+
+def test_words_that_several_reports_print_alike_are_shown_once_with_every_place(
+    poc2_alpha: CompanyFilings, saved_pages: Path
+) -> None:
+    """ADR 0141: a third of what a search found was a sentence another report prints too.
+
+    Two reports with the same pages: each line found is shown once, and
+    names the page and the line of both.
+    """
+    # The two yearly reports: a quarterly report reads fewer pages of a filing.
+    before, newest = (each for each in poc2_alpha.reports if each.printed.report.yearly)
+    filings = replace(
+        poc2_alpha,
+        reports=tuple(
+            replace(each, path=saved_pages) if each in (before, newest) else each
+            for each in poc2_alpha.reports
+        ),
+    )
+    one = _with_pages(poc2_alpha, saved_pages)
+    looked_for = "commercial | tranche | interest"
+
+    both = search_text(filings, Pages(), census(filings), _days(filings), looked_for).splitlines()
+    single = search_text(one, Pages(), census(one), _days(one), looked_for).splitlines()
+
+    def pages(rows: list[str]) -> list[str]:
+        return [row for row in rows if re.match(r"P\d+ = ", row)]
+
+    def places(rows: list[str]) -> list[list[tuple[int, str]]]:
+        """The page and the line of every place a line found is printed, line by line."""
+        return [
+            [(int(page), line) for page, line in re.findall(r"P(\d+) line (\d+)", row)]
+            for row in rows
+            if row.startswith("  on ")
+        ]
+
+    def words(rows: list[str]) -> list[str]:
+        start = next(place for place, row in enumerate(rows) if row.startswith("Printed lines"))
+        return [row for row in rows[start + 1 :] if not row.startswith(("  on ", "No page"))]
+
+    # The pages of the newer report first, then the same pages of the older.
+    per_report = len(pages(single))
+    assert [row.partition(" of ")[2] for row in pages(both)] == (
+        [newest.printed.report.filing] * per_report + [before.printed.report.filing] * per_report
+    )
+    # No words are written twice, and none are lost: they are those of one report.
+    assert words(both) == words(single) != []
+    # Each names its place in the newer report, and the same place in the older.
+    for found, alone in zip(places(both), places(single), strict=True):
+        assert found[: len(alone)] == alone
+        assert found[len(alone) :] == [(page + per_report, line) for page, line in alone]
 
 
 def test_a_search_says_where_nothing_is_printed_and_asks_for_words(
