@@ -1,23 +1,22 @@
-"""Tests for ``pyvalue.poc2.prompt``: what the model is told.
+"""Tests for what the model is told: ``pyvalue.poc2.prompt`` and the words of a figure.
 
 Author: Emre Tezel
 """
 
 from pyvalue.poc.filings import CompanyFilings
-from pyvalue.poc2.prompt import (
-    MEANING,
-    PROMPT_VERSION,
-    SYSTEM_DEBT,
-    SYSTEM_KIND,
-    budget_words,
-    debt_opening,
-)
+from pyvalue.poc2.figures import SHORT_TERM_DEBT
+from pyvalue.poc2.prompt import KIND_VERSION, SYSTEM_KIND, budget_words, figure_opening
 from pyvalue.poc2.tools import desk_of
+
+# The words of the one figure there is, as the tests below read them.
+MEANING: str = SHORT_TERM_DEBT.meaning
+SYSTEM_DEBT: str = SHORT_TERM_DEBT.system
 
 
 def test_the_model_is_told_what_short_term_debt_is_and_what_it_is_for() -> None:
     """The meaning is the lasting part of the work (ADR 0138)."""
     assert MEANING in SYSTEM_DEBT
+    assert SHORT_TERM_DEBT.name == "short-term debt"
     assert "A lease is no borrowing" not in SYSTEM_DEBT
     assert "a lease is no borrowing" in MEANING
     assert "debt plus equity less cash" in SYSTEM_DEBT
@@ -56,7 +55,8 @@ def test_the_model_is_told_that_a_sum_is_a_sum_and_a_day_has_one_line() -> None:
     to be added to the first: the words did not say otherwise, and code did
     neither.
     """
-    assert PROMPT_VERSION == "4"
+    assert SHORT_TERM_DEBT.version == "4"
+    assert KIND_VERSION == "4"
     assert "also where a tag is named for a part of the company" in SYSTEM_DEBT
     assert "Each day is read from one line." in SYSTEM_DEBT
     assert "a line neither adds to another nor replaces it" in SYSTEM_DEBT
@@ -70,7 +70,7 @@ def test_the_model_is_shown_a_line_printed_by_parts_and_told_how_to_name_it(
     desk = desk_of(poc2_by_parts)
     part = "us-gaap:DebtCurrent[us-gaap:StatementBusinessSegmentsAxis=alph:BankMember]"
 
-    opening = debt_opening(desk.filings, desk.listed, desk.days, 32)
+    opening = figure_opening(SHORT_TERM_DEBT, desk.filings, desk.listed, desk.days, 32)
 
     assert "is in both lists once for each part, as tag[part] and marked 'by part'" in SYSTEM_DEBT
     assert "name every spelling in the one line read as 'sum'" in SYSTEM_DEBT

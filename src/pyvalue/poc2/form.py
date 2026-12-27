@@ -1,11 +1,12 @@
-"""The form of an answer in the second trial, as the model writes it (ADR 0139, 0140).
+"""The form of an answer in the second trial, as the model writes it (ADR 0139, 0140, 0141).
 
-One figure is asked about, so the form is smaller than the first trial's: a
-line needs no figure and a quoted number no period. What the model writes is
-turned into the first trial's rows and page amounts and read by its strict
-readers (``pyvalue.poc.agent.answer_form``), so that a tag without a
-vocabulary or a number that is not printed like one is told back in the same
-words. The form has no place for an amount (ADR 0070).
+One figure is asked about in a conversation, so the form is smaller than the
+first trial's: a line needs no figure and a quoted number no period. The form
+is made for the figure it is handed, whose name its words say (ADR 0141).
+What the model writes is turned into the first trial's rows and page amounts
+and read by its strict readers (``pyvalue.poc.agent.answer_form``), so that a
+tag without a vocabulary or a number that is not printed like one is told
+back in the same words. The form has no place for an amount (ADR 0070).
 
 Author: Emre Tezel
 """
@@ -18,8 +19,9 @@ from pyvalue.poc.agent.loop import ToolError
 from pyvalue.poc.overrides import RowKind
 from pyvalue.poc.page_amounts import Scale
 from pyvalue.poc2.errors import Poc2Error
+from pyvalue.poc2.figures import FigureSpec
 from pyvalue.poc2.kinds import Kind, KindAnswer, PageQuote
-from pyvalue.poc2.reading import FIGURE, Answer, NotStated
+from pyvalue.poc2.reading import Answer, NotStated
 
 # How a line is read, in the form's words, and the first trial's kind of row
 # each stands for. A sum is a sum also where a line is named for a part of
@@ -32,72 +34,78 @@ _READ: Mapping[str, RowKind] = {
 
 _DAY_WORDS: str = "A day is written as 2022-01-31."
 
-LINES_PROPERTY: Mapping[str, object] = {
-    "type": "array",
-    "description": (
-        "The lines short-term debt is read from. Each holds from 'since' to 'until'. Each day "
-        "is read from one line: no two lines may hold for the same day, and a line neither "
-        "adds to another nor replaces it."
-    ),
-    "items": {
-        "type": "object",
-        "properties": {
-            "read": {
-                "type": "string",
-                "enum": list(_READ),
-                "description": (
-                    "sum: short-term debt is whichever of the tags a report states, added up, "
-                    "also where a tag is named for a part of the company; for one line, for "
-                    "lines printed apart that are each whole, such as commercial paper and the "
-                    "current part of long-term debt, and for every spelling a line or its parts "
-                    "have had over the years. all: the tags "
-                    "are only together the figure, and a report that leaves one out gives no "
-                    "amount. none: the company has no short-term debt in these days, which is "
-                    "zero; no tags."
-                ),
-            },
-            "tags": {
-                "type": "array",
-                "description": "The tags for sum and all; empty for none.",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "tag": {
-                            "type": "string",
-                            "description": "A tag as a tool showed it: us-gaap:DebtCurrent.",
+
+def _lines_property(spec: FigureSpec) -> Mapping[str, object]:
+    """Return the form of the lines a figure is read from."""
+    return {
+        "type": "array",
+        "description": (
+            f"The lines {spec.name} is read from. Each holds from 'since' to 'until'. Each day "
+            "is read from one line: no two lines may hold for the same day, and a line neither "
+            "adds to another nor replaces it."
+        ),
+        "items": {
+            "type": "object",
+            "properties": {
+                "read": {
+                    "type": "string",
+                    "enum": list(_READ),
+                    "description": (
+                        f"sum: {spec.name} is whichever of the tags a report states, added up, "
+                        "also where a tag is named for a part of the company; for one line, for "
+                        f"lines printed apart that are each whole, such as {spec.printed_apart}, "
+                        "and for every spelling a line or its parts "
+                        "have had over the years. all: the tags "
+                        "are only together the figure, and a report that leaves one out gives no "
+                        f"amount. none: the company has no {spec.name} in these days, which is "
+                        "zero; no tags."
+                    ),
+                },
+                "tags": {
+                    "type": "array",
+                    "description": "The tags for sum and all; empty for none.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "tag": {
+                                "type": "string",
+                                "description": f"A tag as a tool showed it: {spec.tag_example}.",
+                            },
+                            "sign": {
+                                "type": "string",
+                                "enum": ["+", "-"],
+                                "description": (
+                                    "+ where the line is added, - where it is taken away."
+                                ),
+                            },
+                            "part": {
+                                "type": "string",
+                                "description": (
+                                    "Empty for the company as a whole. For a line stated only by a "
+                                    "breakdown, the part, as a tool showed it in square brackets."
+                                ),
+                            },
                         },
-                        "sign": {
-                            "type": "string",
-                            "enum": ["+", "-"],
-                            "description": "+ where the line is added, - where it is taken away.",
-                        },
-                        "part": {
-                            "type": "string",
-                            "description": (
-                                "Empty for the company as a whole. For a line stated only by a "
-                                "breakdown, the part, as a tool showed it in square brackets."
-                            ),
-                        },
+                        "required": ["tag", "sign", "part"],
+                        "additionalProperties": False,
                     },
-                    "required": ["tag", "sign", "part"],
-                    "additionalProperties": False,
+                },
+                "since": {
+                    "type": "string",
+                    "description": f"The first day the line holds for; empty for all. {_DAY_WORDS}",
+                },
+                "until": {
+                    "type": "string",
+                    "description": "The last day the line holds for; empty for the newest.",
                 },
             },
-            "since": {
-                "type": "string",
-                "description": f"The first day the line holds for; empty for all. {_DAY_WORDS}",
-            },
-            "until": {
-                "type": "string",
-                "description": "The last day the line holds for; empty for the newest.",
-            },
+            "required": ["read", "tags", "since", "until"],
+            "additionalProperties": False,
         },
-        "required": ["read", "tags", "since", "until"],
-        "additionalProperties": False,
-    },
-}
+    }
 
-QUOTES_PROPERTY: Mapping[str, object] = {
+
+_QUOTES_PROPERTY: Mapping[str, object] = {
     "type": "array",
     "description": (
         "Numbers quoted from a report's page, each for one day that no tag gives. Empty where "
@@ -153,27 +161,31 @@ QUOTES_PROPERTY: Mapping[str, object] = {
     },
 }
 
-NOT_STATED_PROPERTY: Mapping[str, object] = {
-    "type": "array",
-    "description": (
-        "The wanted days for which no report states short-term debt, neither tagged nor "
-        "printed. They get no amount, and are never read as zero. Empty where there are none."
-    ),
-    "items": {
-        "type": "object",
-        "properties": {
-            "day": {"type": "string", "description": _DAY_WORDS},
-            "reason": {
-                "type": "string",
-                "description": "Which reports you looked in, and what they print in its place.",
-            },
-        },
-        "required": ["day", "reason"],
-        "additionalProperties": False,
-    },
-}
 
-REASONS_PROPERTY: Mapping[str, object] = {
+def _not_stated_property(spec: FigureSpec) -> Mapping[str, object]:
+    """Return the form of the days no report states a figure for."""
+    return {
+        "type": "array",
+        "description": (
+            f"The wanted days for which no report states {spec.name}, neither tagged nor "
+            "printed. They get no amount, and are never read as zero. Empty where there are none."
+        ),
+        "items": {
+            "type": "object",
+            "properties": {
+                "day": {"type": "string", "description": _DAY_WORDS},
+                "reason": {
+                    "type": "string",
+                    "description": "Which reports you looked in, and what they print in its place.",
+                },
+            },
+            "required": ["day", "reason"],
+            "additionalProperties": False,
+        },
+    }
+
+
+_REASONS_PROPERTY: Mapping[str, object] = {
     "type": "array",
     "description": "Your reason for each doubt code raised and you do not mend. Else empty.",
     "items": {
@@ -190,13 +202,19 @@ REASONS_PROPERTY: Mapping[str, object] = {
     },
 }
 
-# The properties of an answer, by name: what try_lines and submit share.
-ANSWER_PROPERTIES: Mapping[str, object] = {
-    "lines": LINES_PROPERTY,
-    "page_amounts": QUOTES_PROPERTY,
-    "not_stated": NOT_STATED_PROPERTY,
-    "reasons": REASONS_PROPERTY,
-}
+
+def answer_properties(spec: FigureSpec) -> Mapping[str, object]:
+    """Return the properties of an answer on a figure, by name: what try_lines and submit share.
+
+    Args:
+        spec: The figure, whose name the words of the form say.
+    """
+    return {
+        "lines": _lines_property(spec),
+        "page_amounts": _QUOTES_PROPERTY,
+        "not_stated": _not_stated_property(spec),
+        "reasons": _REASONS_PROPERTY,
+    }
 
 
 def _list(arguments: Mapping[str, object], name: str) -> list[Mapping[str, object]]:
@@ -217,10 +235,13 @@ def _day(value: object, name: str) -> date:
         raise ToolError(f"'{value}' is not a day. {_DAY_WORDS}") from None
 
 
-def parse_answer(arguments: Mapping[str, object]) -> tuple[Answer, dict[str, str]]:
-    """Read an answer on short-term debt from a tool call, strictly.
+def parse_answer(
+    spec: FigureSpec, arguments: Mapping[str, object]
+) -> tuple[Answer, dict[str, str]]:
+    """Read an answer on a figure from a tool call, strictly.
 
     Args:
+        spec: The figure the answer is of.
         arguments: The call's arguments: `lines`, `page_amounts`,
             `not_stated` and `reasons`.
 
@@ -238,7 +259,7 @@ def parse_answer(arguments: Mapping[str, object]) -> tuple[Answer, dict[str, str
             raise ToolError(f"'read' is one of: {', '.join(_READ)}.")
         rows.append(
             {
-                "figure": FIGURE.value,
+                "figure": spec.key,
                 "kind": _READ[read].value,
                 "tags": line.get("tags"),
                 "since": line.get("since"),
@@ -247,7 +268,7 @@ def parse_answer(arguments: Mapping[str, object]) -> tuple[Answer, dict[str, str
         )
     amounts = [
         {
-            "figure": FIGURE.value,
+            "figure": spec.key,
             "filing": quote.get("filing"),
             # A balance is the state on one day and has no first day.
             "first_day": "",
@@ -271,6 +292,7 @@ def parse_answer(arguments: Mapping[str, object]) -> tuple[Answer, dict[str, str
         reasons[doubt.strip()] = reason.strip()
     try:
         answer = Answer(
+            spec,
             parse_rows({"rows": rows}),
             parse_amounts({"page_amounts": amounts}),
             tuple(not_stated),

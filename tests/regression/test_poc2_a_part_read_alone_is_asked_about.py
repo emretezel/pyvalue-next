@@ -18,9 +18,10 @@ from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.pages import Pages
-from pyvalue.poc2.doubts import judge
+from pyvalue.poc2.figures import SHORT_TERM_DEBT
+from pyvalue.poc2.judgement import judge
 from pyvalue.poc2.lines import census, in_order, printed_by_parts
-from pyvalue.poc2.reading import FIGURE, Answer, wanted_days, years_of
+from pyvalue.poc2.reading import Answer, wanted_days, years_of
 
 DEBT: str = "us-gaap:DebtCurrent"
 _BY_SEGMENT: str = "us-gaap:StatementBusinessSegmentsAxis"
@@ -34,7 +35,11 @@ OTHER_2025: str = f"{_SEGMENTS}|{_BY_SEGMENT}=us-gaap:AllOtherSegmentsMember"
 
 def _parts(*parts: str, since: date | None = None, until: date | None = None) -> AgentRow:
     return AgentRow(
-        FIGURE, RowKind.READ_ANY, tuple(Term(DEBT, 1, part) for part in parts), since, until
+        SHORT_TERM_DEBT.figure,
+        RowKind.READ_ANY,
+        tuple(Term(DEBT, 1, part) for part in parts),
+        since,
+        until,
     )
 
 
@@ -46,11 +51,12 @@ def test_the_small_part_read_alone_where_the_large_parts_are_stated_is_not_kept(
     days = wanted_days(poc2_by_parts, years_of(poc2_by_parts))
     listed = in_order((*census(poc2_by_parts), *printed_by_parts(poc2_by_parts)))
     answer = Answer(
+        SHORT_TERM_DEBT,
         (
             _parts(MAKER_2024, BANK_2024, until=date(2024, 12, 31)),
             _parts(MAKER_2025, BANK_2025, since=date(2025, 1, 1), until=date(2025, 6, 30)),
             _parts(OTHER_2025, since=date(2025, 7, 1)),
-        )
+        ),
     )
 
     judgement = judge(poc2_by_parts, listed, days, answer, {}, Pages())

@@ -1,4 +1,4 @@
-"""The tools of the second trial's two conversations (ADR 0139, 0140).
+"""The tools of the second trial's conversations (ADR 0139, 0140, 0141).
 
 A model has these and nothing else: no file, no shell and no web. What sets
 them apart from the first trial's is their reach. Each of the new ones
@@ -16,6 +16,10 @@ Four of the first trial's tools that only look are offered as they are
 (``pyvalue.poc.agent.tools.looking_tools``). The two tools that give an
 answer end a conversation and are the worker's own (``work``); their forms
 are here.
+
+The tools of a conversation on a figure are made for that figure (ADR 0141):
+the form of an answer and the words of the two tools that take one say its
+name, and the lines shown when nothing is asked for are those of its place.
 
 Author: Emre Tezel
 """
@@ -39,13 +43,13 @@ from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.load import Loaded
 from pyvalue.poc.mapping import tag_key
 from pyvalue.poc.pages import Pages
-from pyvalue.poc2.doubts import judge
-from pyvalue.poc2.form import ANSWER_PROPERTIES, parse_answer
+from pyvalue.poc2.figures import FigureSpec
+from pyvalue.poc2.form import answer_properties, parse_answer
+from pyvalue.poc2.judgement import judge
 from pyvalue.poc2.kinds import kinds_listed
 from pyvalue.poc2.lines import (
     Line,
     census,
-    current_lines,
     found,
     in_order,
     parts_of,
@@ -70,7 +74,7 @@ SUBMIT: str = "submit"
 SHOW_COMPANY_PROFILE: str = "show_company_profile"
 SUBMIT_KIND: str = "submit_kind"
 
-# The two answers a model can give on short-term debt.
+# The two answers a model can give on a figure.
 LINES: str = "lines"
 CANNOT_TELL: str = "cannot_tell"
 
@@ -82,7 +86,7 @@ class Desk:
     Attributes:
         filings: The company and its reports.
         loaded: Its fiscal years, read with no figure.
-        days: The days short-term debt is wanted on, the oldest first.
+        days: The days a balance is wanted on, the oldest first.
         lines: Every line the company states a balance for, as a whole.
         parts: The parts of every line a balance sheet prints by parts of
             the company only, each a line of its own (ADR 0140).
@@ -170,52 +174,61 @@ _SEARCH_ALL_REPORTS: ToolSpec = ToolSpec(
     _words_schema(_SEARCH_WORDS),
 )
 
-_TRY_LINES: ToolSpec = ToolSpec(
-    TRY_LINES,
-    "Have code read a candidate answer and see what it gives: short-term debt on every wanted "
-    "day, the lines each amount came from and where they stand, what refuses the answer, and "
-    "the doubts to mend or to give a reason for. It changes nothing. Use it before you submit.",
-    {
-        "type": "object",
-        "properties": dict(ANSWER_PROPERTIES),
-        "required": list(ANSWER_PROPERTIES),
-        "additionalProperties": False,
-    },
-    # Not held to its form by the API, as the answer itself is: the form is
-    # large, and the API refuses a request that carries it twice as a strict
-    # tool ("the compiled grammar is too large"; the first live try,
-    # 2026-12-25). Nothing is lost by it: what is tried is read as strictly
-    # by code (``form.parse_answer``), which tells the model what is wrong,
-    # and trying keeps nothing.
-)
 
-_SUBMIT: ToolSpec = ToolSpec(
-    SUBMIT,
-    "Give your answer. With 'lines', code reads the answer and keeps it only if nothing "
-    "refuses it and every doubt has a reason; else you are told why and may answer again. "
-    "With 'cannot_tell' the company goes to a person, with your reason.",
-    {
-        "type": "object",
-        "properties": {
-            "answer": {
-                "type": "string",
-                "enum": [LINES, CANNOT_TELL],
-                "description": "lines, or cannot_tell.",
-            },
-            **ANSWER_PROPERTIES,
-            "reason": {
-                "type": "string",
-                "description": (
-                    "What the answer rests on, in two or three sentences a person can check; "
-                    "for cannot_tell, what is missing."
-                ),
-            },
+def _try_lines(spec: FigureSpec) -> ToolSpec:
+    """Return the tool that has code read a candidate answer on a figure."""
+    properties = answer_properties(spec)
+    return ToolSpec(
+        TRY_LINES,
+        f"Have code read a candidate answer and see what it gives: {spec.name} on every wanted "
+        "day, the lines each amount came from and where they stand, what refuses the answer, and "
+        "the doubts to mend or to give a reason for. It changes nothing. Use it before you submit.",
+        {
+            "type": "object",
+            "properties": dict(properties),
+            "required": list(properties),
+            "additionalProperties": False,
         },
-        "required": ["answer", *ANSWER_PROPERTIES, "reason"],
-        "additionalProperties": False,
-    },
-    strict=True,
-)
+        # Not held to its form by the API, as the answer itself is: the form is
+        # large, and the API refuses a request that carries it twice as a strict
+        # tool ("the compiled grammar is too large"; the first live try,
+        # 2026-12-25). Nothing is lost by it: what is tried is read as strictly
+        # by code (``form.parse_answer``), which tells the model what is wrong,
+        # and trying keeps nothing.
+    )
+
+
+def _submit(spec: FigureSpec) -> ToolSpec:
+    """Return the tool that gives the answer on a figure."""
+    properties = answer_properties(spec)
+    return ToolSpec(
+        SUBMIT,
+        "Give your answer. With 'lines', code reads the answer and keeps it only if nothing "
+        "refuses it and every doubt has a reason; else you are told why and may answer again. "
+        "With 'cannot_tell' the company goes to a person, with your reason.",
+        {
+            "type": "object",
+            "properties": {
+                "answer": {
+                    "type": "string",
+                    "enum": [LINES, CANNOT_TELL],
+                    "description": "lines, or cannot_tell.",
+                },
+                **properties,
+                "reason": {
+                    "type": "string",
+                    "description": (
+                        "What the answer rests on, in two or three sentences a person can check; "
+                        "for cannot_tell, what is missing."
+                    ),
+                },
+            },
+            "required": ["answer", *properties, "reason"],
+            "additionalProperties": False,
+        },
+        strict=True,
+    )
+
 
 _SHOW_COMPANY_PROFILE: ToolSpec = ToolSpec(
     SHOW_COMPANY_PROFILE,
@@ -265,19 +278,28 @@ _SUBMIT_KIND: ToolSpec = ToolSpec(
 
 _FIRST_TRIAL: Mapping[str, ToolSpec] = {spec.name: spec for spec in FIRST_TRIAL_SPECS}
 
-# The tools of the conversation on short-term debt, in the order the model
-# is told of them: the wide views first, one report next, the answer last.
-DEBT_SPECS: tuple[ToolSpec, ...] = (
-    _LIST_LINES,
-    _SHOW_LINES_OVER_TIME,
-    _SEARCH_ALL_REPORTS,
-    _FIRST_TRIAL[SHOW_STATEMENT],
-    _FIRST_TRIAL[SHOW_SUM],
-    _FIRST_TRIAL[SEARCH_PAGES],
-    _FIRST_TRIAL[READ_PAGE],
-    _TRY_LINES,
-    _SUBMIT,
-)
+
+def figure_specs(spec: FigureSpec) -> tuple[ToolSpec, ...]:
+    """Return the tools of the conversation on a figure, as the model is told of them.
+
+    In the order it is told: the wide views first, one report next, the
+    answer last.
+
+    Args:
+        spec: The figure.
+    """
+    return (
+        _LIST_LINES,
+        _SHOW_LINES_OVER_TIME,
+        _SEARCH_ALL_REPORTS,
+        _FIRST_TRIAL[SHOW_STATEMENT],
+        _FIRST_TRIAL[SHOW_SUM],
+        _FIRST_TRIAL[SEARCH_PAGES],
+        _FIRST_TRIAL[READ_PAGE],
+        _try_lines(spec),
+        _submit(spec),
+    )
+
 
 # The tools of the conversation on the kind of company.
 KIND_SPECS: tuple[ToolSpec, ...] = (
@@ -303,10 +325,10 @@ def _largest(lines: tuple[Line, ...], days: tuple[date, ...], most: int) -> tupl
     return in_order(kept)
 
 
-def _chosen(desk: Desk, asked: str) -> tuple[tuple[Line, ...], str]:
+def _chosen(spec: FigureSpec, desk: Desk, asked: str) -> tuple[tuple[Line, ...], str]:
     """Return the lines ``show_lines_over_time`` is asked for, and what to call them."""
     if not asked:
-        return current_lines(desk.listed), "The lines under current liabilities."
+        return spec.place.lines(desk.listed), spec.place.head
     if ":" in asked:
         # Tags, as a tool showed them, a part in square brackets passed over:
         # every one is looked up, for the company as a whole and for each
@@ -334,10 +356,11 @@ def _chosen(desk: Desk, asked: str) -> tuple[tuple[Line, ...], str]:
     return matching[:MOST_LINES_OVER_TIME], head
 
 
-def debt_tools(desk: Desk, pages: Pages) -> dict[str, Tool]:
-    """Return the tools of the conversation on short-term debt that look and try.
+def figure_tools(spec: FigureSpec, desk: Desk, pages: Pages) -> dict[str, Tool]:
+    """Return the tools of the conversation on a figure that look and try.
 
     Args:
+        spec: The figure.
         desk: The company, laid out.
         pages: The company's saved pages, shared with the tool that gives
             the answer: a page is read when first asked for, and kept.
@@ -350,7 +373,7 @@ def debt_tools(desk: Desk, pages: Pages) -> dict[str, Tool]:
         return ToolOutput(census_text(lines, desk.days))
 
     def show_lines_over_time(arguments: Mapping[str, object]) -> ToolOutput:
-        lines, head = _chosen(desk, text_of(arguments, "lines"))
+        lines, head = _chosen(spec, desk, text_of(arguments, "lines"))
         return ToolOutput(over_time_text(lines, desk.days, head))
 
     def search_all_reports(arguments: Mapping[str, object]) -> ToolOutput:
@@ -359,9 +382,9 @@ def debt_tools(desk: Desk, pages: Pages) -> dict[str, Tool]:
         )
 
     def try_lines(arguments: Mapping[str, object]) -> ToolOutput:
-        answer, reasons = parse_answer(arguments)
+        answer, reasons = parse_answer(spec, arguments)
         judgement = judge(desk.filings, desk.listed, desk.days, answer, reasons, pages)
-        return ToolOutput(judgement_text(judgement, reasons))
+        return ToolOutput(judgement_text(spec.name, judgement, reasons))
 
     return {
         LIST_LINES: list_lines,

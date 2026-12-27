@@ -1,0 +1,138 @@
+"""An answer read and looked at: whether code keeps it (ADR 0139, 0140, 0141).
+
+Code reads the lines an answer names, raises its doubts, and keeps the
+answer where nothing refuses it and every doubt has a reason. The doubts
+come from two places, and are raised here in one order: those any figure
+has (``doubts``), and those that depend on where the figure's lines stand on
+a balance sheet (``place_doubts``). An answer says which figure it is of, so
+nothing else has to.
+
+Author: Emre Tezel
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+
+from pyvalue.poc.accept import page_refusals
+from pyvalue.poc.filings import CompanyFilings
+from pyvalue.poc.pages import Pages
+from pyvalue.poc2.doubts import (
+    Doubt,
+    counted_twice,
+    held_by_sums,
+    holes,
+    left_empty,
+    left_out,
+    lows,
+    names_nothing,
+    part_counted_twice,
+    parts_not_read,
+    quoted_and_none,
+    said_and_read,
+    unknown_lines,
+)
+from pyvalue.poc2.lines import Line
+from pyvalue.poc2.place_doubts import above_the_total, named_oddly, unnamed, unnamed_by_parts
+from pyvalue.poc2.reading import NO_MAPPING, Answer, DayRead, read_days
+
+
+@dataclass(frozen=True, slots=True)
+class Judgement:
+    """An answer, read and looked at.
+
+    Attributes:
+        days: The figure on every wanted day, as the answer gives it.
+        refusals: Why the answer cannot be kept, each in words; empty where
+            nothing refuses it.
+        doubts: The doubts the agent may answer with a reason.
+        unanswered: Those of them it has given no reason for.
+    """
+
+    days: tuple[DayRead, ...]
+    refusals: tuple[str, ...]
+    doubts: tuple[Doubt, ...]
+    unanswered: tuple[Doubt, ...]
+
+    @property
+    def kept(self) -> bool:
+        """Whether code keeps the answer: nothing refuses it, and every doubt has a reason."""
+        return not self.refusals and not self.unanswered
+
+
+def doubts_of(
+    filings: CompanyFilings, lines: Sequence[Line], days: Sequence[DayRead], answer: Answer
+) -> tuple[Doubt, ...]:
+    """Look at an answer that has been read, and say what is doubted about it.
+
+    Args:
+        filings: The company and its reports.
+        lines: Every line the agent is shown in a list: those the company
+            states a balance for as a whole (``lines.census``), and the
+            parts of those a balance sheet prints by parts only
+            (``lines.printed_by_parts``), where there are any.
+        days: The figure on every wanted day, as the answer gives it.
+        answer: The answer.
+
+    Returns:
+        The doubts that refuse the answer first, then those the agent may
+        answer with a reason.
+    """
+    holds = held_by_sums(filings)
+    name = answer.spec.name
+    # The checks of a line are of the company as a whole; the parts of a
+    # line printed by parts only have checks of their own.
+    whole = [line for line in lines if line.part is None]
+    by_parts = [line for line in lines if line.part is not None]
+    found = [
+        *left_empty(filings, days),
+        *said_and_read(days, answer),
+        *quoted_and_none(answer),
+        *unknown_lines(filings, whole, answer),
+        *counted_twice(holds, answer),
+        *part_counted_twice(days),
+        *names_nothing(filings, days, answer),
+        *above_the_total(whole, days, answer),
+        *unnamed(whole, holds, days, answer),
+        *unnamed_by_parts(by_parts, holds, days, answer),
+        *parts_not_read(filings, days, name),
+        *left_out(filings, days, answer),
+        *named_oddly(whole, answer),
+        *holes(days, name),
+        *lows(days, name),
+    ]
+    return tuple(sorted(found, key=lambda doubt: not doubt.refused))
+
+
+def judge(
+    filings: CompanyFilings,
+    lines: Sequence[Line],
+    days: Sequence[date],
+    answer: Answer,
+    reasons: Mapping[str, str],
+    pages: Pages,
+) -> Judgement:
+    """Read an answer, look at it, and say whether code keeps it.
+
+    Args:
+        filings: The company and its reports.
+        lines: Every line the agent is shown in a list (``doubts_of``).
+        days: The wanted days.
+        answer: The answer, which says which figure it is of.
+        reasons: The agent's reason for a doubt, by the doubt's key.
+        pages: The company's saved pages, where a quoted number is looked up.
+
+    Returns:
+        The reading, why the answer is refused, the doubts that ask for a
+        reason, and those still without one.
+    """
+    read = read_days(filings, days, answer)
+    found = doubts_of(filings, lines, read, answer)
+    quotes = page_refusals(filings, NO_MAPPING, answer.rows, (), answer.amounts, pages)
+    asked = tuple(doubt for doubt in found if not doubt.refused)
+    return Judgement(
+        days=read,
+        refusals=(*quotes, *(doubt.words for doubt in found if doubt.refused)),
+        doubts=asked,
+        unanswered=tuple(doubt for doubt in asked if not reasons.get(doubt.key, "").strip()),
+    )

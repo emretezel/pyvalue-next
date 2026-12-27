@@ -1,7 +1,7 @@
 # The second proof of concept
 
 - Status: phase 1 is built and was run on the sample of 16 on 2026-12-25 and 2026-12-26. What the runs found is below. The faults the runs showed in the exchange between agent and code were mended the same day (ADR 0140), and the sample run twice more: see "The exchange mended". Whether it is good enough to build on is the author's verdict, which is open. The decisions are in [ADR 0138](adr/0138-a-second-trial-the-agent-derives-every-figure.md) and [ADR 0139](adr/0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md); the phases and their status are kept in ADR 0139. The answer form, the tools and the doubts were changed after those runs, by [ADR 0140](adr/0140-in-the-second-trial-a-sum-is-a-sum-a-day-has-one-line-and-parts-are-shown.md); the tables of this file describe them as they are now.
-- A second figure, total debt, was planned on 2026-12-27 ([ADR 0141](adr/0141-the-second-trial-reads-total-debt-asked-directly-on-a-shorter-exchange.md)): asked directly in a conversation of its own, on 18 companies, after the exchange between agent and code is made shorter. Nothing of it is built yet; see "The second figure: total debt" at the end.
+- A second figure, total debt, was planned on 2026-12-27 ([ADR 0141](adr/0141-the-second-trial-reads-total-debt-asked-directly-on-a-shorter-exchange.md)): asked directly in a conversation of its own, on 18 companies, after the exchange between agent and code is made shorter. Its first two steps are done: the record, and the code that takes a figure's description. See "The second figure: total debt" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -60,7 +60,7 @@ How a line is read (ADR 0140):
 | Days without debt between two days with debt | `hole:<day>` | A reason |
 | A stretch of days under a tenth of the days on both sides | `low:<day>` | A reason |
 
-Which lines speak of borrowing is told by their printed names and the names of their tags, by word lists in `pyvalue.poc2.doubts`. The lists hold no tag, so they are not tied to one vocabulary. They are a first version, to be tuned on the eleven picked companies.
+Which lines speak of borrowing is told by their printed names and the names of their tags, by word lists in `pyvalue.poc2.borrowing`. The lists hold no tag, so they are not tied to one vocabulary. They are a first version, to be tuned on the eleven picked companies.
 
 ## What was seen while building it
 
@@ -279,13 +279,34 @@ What the new refusals and doubts did in `fifth` and `sixth`:
 
 ## The second figure: total debt
 
-Planned on 2026-12-27, and not built. The decisions, the steps and the status of each are in ADR 0141.
+Planned on 2026-12-27. The decisions, the steps and the status of each are in ADR 0141. Total debt itself is not built.
 
 | What | Decided |
 |---|---|
 | The figure | Total debt, which every gate that reads debt reads. The agent names every borrowing line, current and long-term, in one conversation. Short-term debt stays in the code and runs only when a run names it |
 | The companies | The 16, with Caterpillar and Sempra: 18 |
 | Before it is built | The code takes a figure's description in place of its one figure, and the exchange is made shorter, measured on short-term debt against the runs `fifth` and `sixth` |
+
+### A figure is a description the code is handed
+
+Built on 2026-12-27, step 2 of ADR 0141, with no change in what short-term debt gives.
+
+| What | Where |
+|---|---|
+| A figure: what it is called, its words and their version, and the place on a balance sheet its lines stand in | `FigureSpec` and `Place` in `pyvalue.poc2.figures`; `SHORT_TERM_DEBT` is the one described |
+| An answer says which figure it is of | `Answer.spec` in `pyvalue.poc2.reading`; the reading, the form and the doubts take the figure from it |
+| The doubts any figure has, those of a figure's place, and the words that tell a borrowing | `pyvalue.poc2.doubts`, `pyvalue.poc2.place_doubts`, `pyvalue.poc2.borrowing`; `pyvalue.poc2.judgement` raises them in one order |
+| A run asks for the figures it is told | `pyvalue poc2 run --figure NAME`, which may be repeated |
+| A run's files | Each figure on every wanted day in a file of its own, `short_term_debt.csv` as before; the lines, the quoted numbers and the doubts say which figure they are of; the score is `score_<figure>.csv` |
+| A saved answer | Named by the version of its own conversation's words. Short-term debt and the kind keep version 4, so the answers of the first runs are still found |
+
+How it was checked, with no request:
+
+| Check | Result |
+|---|---|
+| The 64 saved answers of the runs `third` to `sixth`, judged by the code before and after | The same on every day, every refusal and every doubt: the two files are byte for byte the same |
+| The words to the model and the forms of its tools, on short-term debt and on the kind | The same digests before and after; a test holds them to their version |
+| A second figure made up for the tests, long-term debt on the whole balance sheet | Read, doubted in its own words, run beside short-term debt and scored from its own file |
 
 ### Where the tokens go
 

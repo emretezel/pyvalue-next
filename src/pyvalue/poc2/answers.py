@@ -1,4 +1,4 @@
-"""The answers of a run, kept as files and read again with no request (ADR 0139).
+"""The answers of a run, kept as files and read again with no request (ADR 0139, 0141).
 
 Every conversation that ended is written down whole: what the model wrote as
 its answer, and the conversation that led to it, for whoever checks the run.
@@ -6,10 +6,12 @@ A later run of the same name finds the file and asks nothing: the answer is
 judged again by the code of the day from what the model wrote (ADR 0070: a
 saved answer is replayed, so a figure does not move without a new report).
 
-A file is named by everything that would change the answer: the prompt's
-version, the model and its settings, which conversation it is, and the
-reports the company has saved. A new report, or a change of the prompt,
-gives another name, and the company is asked again.
+A file is named by everything that would change the answer: the version of
+the conversation's words, the model and its settings, which conversation it
+is, and the reports the company has saved. A new report, or a change of the
+words, gives another name, and the company is asked again. Each conversation
+has a version of its own (ADR 0141): new words for one figure leave the
+answers on another found.
 
 A conversation the money limit ended is not written: it is held again once
 there is money.
@@ -29,7 +31,6 @@ from pyvalue.poc.agent.fixer import Verdict
 from pyvalue.poc.agent.loop import Talk
 from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.prompt import PROMPT_VERSION
 from pyvalue.poc2.work import Spent
 
 # The folder of a run's saved answers.
@@ -54,7 +55,7 @@ class Saved:
 
 
 def answer_file(
-    run_dir: Path, filings: CompanyFilings, what: str, model: str, settings: str
+    run_dir: Path, filings: CompanyFilings, what: str, version: str, model: str, settings: str
 ) -> Path:
     """Name the file of one conversation of one company.
 
@@ -62,12 +63,14 @@ def answer_file(
         run_dir: The run's folder.
         filings: The company and its reports.
         what: Which conversation: the figure, or the kind.
+        version: The version of that conversation's words.
         model: The model's name.
         settings: The run's settings that change an answer, such as the
             effort.
     """
     named_by = hashlib.sha256()
-    for part in (PROMPT_VERSION, model, settings, what):
+    # The order is the one the files of the first runs were named by.
+    for part in (version, model, settings, what):
         named_by.update(part.encode())
         named_by.update(b"\0")
     for report in filings.reports:
@@ -109,6 +112,7 @@ def save_answer(
     path: Path,
     filings: CompanyFilings,
     what: str,
+    version: str,
     model: str,
     settings: str,
     verdict: Verdict,
@@ -122,6 +126,7 @@ def save_answer(
         path: The file (``answer_file``).
         filings: The company and its reports.
         what: Which conversation.
+        version: The version of that conversation's words.
         model: The model's name.
         settings: The run's settings.
         verdict: How the conversation ended.
@@ -138,7 +143,7 @@ def save_answer(
         "what": what,
         "model": model,
         "settings": settings,
-        "prompt_version": PROMPT_VERSION,
+        "prompt_version": version,
         "verdict": verdict.value,
         "note": note,
         "arguments": None if arguments is None else dict(arguments),

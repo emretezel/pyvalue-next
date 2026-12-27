@@ -1,9 +1,9 @@
-"""A run of the second trial: some companies, two conversations each, and the files (ADR 0139).
+"""A run of the second trial: some companies, their conversations, and the files (ADR 0139, 0141).
 
-A company is read from its saved reports, laid out, and asked twice: what
-kind of company it is, and which lines its short-term debt is read from. A
-conversation that a run of the same name already held is not held again: its
-saved answer is judged again by code, with no request.
+A company is read from its saved reports, laid out, and asked what kind of
+company it is, and for each figure the run names, which lines the figure is
+read from. A conversation that a run of the same name already held is not
+held again: its saved answer is judged again by code, with no request.
 
 Companies are worked side by side, each by one agent, as in the first trial
 (ADR 0089). The files are written in the order the companies were given, so
@@ -29,16 +29,18 @@ from pyvalue.poc.filings import read_filings
 from pyvalue.poc.pages import Pages
 from pyvalue.poc2.answers import Saved, answer_file, load_answer, save_answer
 from pyvalue.poc2.errors import Poc2Error
+from pyvalue.poc2.figures import FigureSpec
+from pyvalue.poc2.prompt import KIND_VERSION
 from pyvalue.poc2.tools import Desk, desk_of
 from pyvalue.poc2.work import (
-    DEBT,
     KIND,
     MAX_TURNS,
-    DebtOutcome,
+    FigureOutcome,
     KindOutcome,
-    replay_debt,
+    Spent,
+    replay_figure,
     replay_kind,
-    work_debt,
+    work_figure,
     work_kind,
 )
 from pyvalue.side_by_side import work_side_by_side
@@ -69,6 +71,8 @@ class Run:
         name: The run's name, for the ledger.
         model: The model to ask.
         ledger: Where every request is written, and which says when to stop.
+        figures: The figures every company is asked for, in the order they
+            are asked.
         settings: The settings that change an answer, for the saved
             answers' names.
         max_turns: The most requests a conversation may take.
@@ -79,38 +83,42 @@ class Run:
     name: str
     model: Model
     ledger: Ledger
+    figures: tuple[FigureSpec, ...]
     settings: str = ""
     max_turns: int = MAX_TURNS
 
 
 @dataclass(frozen=True, slots=True)
 class CompanyWorked:
-    """One company, and how its two conversations ended.
+    """One company, and how its conversations ended.
 
     Attributes:
         company: The company.
-        days: The days short-term debt is wanted on.
+        days: The days a balance is wanted on.
         kind: How the conversation on its kind ended.
-        debt: How the conversation on its short-term debt ended.
+        figures: How the conversation on each figure ended, in the order the
+            figures were asked for.
     """
 
     company: Company
     days: tuple[date, ...]
     kind: KindOutcome
-    debt: DebtOutcome
+    figures: tuple[FigureOutcome, ...]
+
+    @property
+    def _all_spent(self) -> tuple[Spent, ...]:
+        """What each of its conversations took."""
+        return (self.kind.spent, *(each.spent for each in self.figures))
 
     @property
     def stopped_for_money(self) -> bool:
         """Whether the money limit ended one of its conversations."""
-        return self.kind.spent.stopped_for_money or self.debt.spent.stopped_for_money
+        return any(each.stopped_for_money for each in self._all_spent)
 
     @property
     def spent(self) -> Decimal:
         """What its conversations cost in this run: nothing for an answer replayed."""
-        return sum(
-            (each.cost for each in (self.kind.spent, self.debt.spent) if not each.replayed),
-            Decimal(0),
-        )
+        return sum((each.cost for each in self._all_spent if not each.replayed), Decimal(0))
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,7 +163,7 @@ class RunOutcome:
 
 def _kind(run: Run, desk: Desk, pages: Pages) -> KindOutcome:
     """Give the kind of one company: from its saved answer, else by asking."""
-    path = answer_file(run.folder, desk.filings, KIND, run.model.name, run.settings)
+    path = answer_file(run.folder, desk.filings, KIND, KIND_VERSION, run.model.name, run.settings)
     saved = load_answer(path)
     if saved is not None:
         replayed = _kind_again(desk, saved, pages)
@@ -167,6 +175,7 @@ def _kind(run: Run, desk: Desk, pages: Pages) -> KindOutcome:
             path,
             desk.filings,
             KIND,
+            KIND_VERSION,
             run.model.name,
             run.settings,
             outcome.verdict,
@@ -187,20 +196,25 @@ def _kind_again(desk: Desk, saved: Saved, pages: Pages) -> KindOutcome | None:
         return None
 
 
-def _debt(run: Run, desk: Desk, pages: Pages) -> DebtOutcome:
-    """Give the short-term debt of one company: from its saved answer, else by asking."""
-    path = answer_file(run.folder, desk.filings, DEBT, run.model.name, run.settings)
+def _figure(run: Run, spec: FigureSpec, desk: Desk, pages: Pages) -> FigureOutcome:
+    """Give one figure of one company: from its saved answer, else by asking."""
+    path = answer_file(
+        run.folder, desk.filings, spec.key, spec.version, run.model.name, run.settings
+    )
     saved = load_answer(path)
     if saved is not None:
-        replayed = _debt_again(desk, saved, pages)
+        replayed = _figure_again(spec, desk, saved, pages)
         if replayed is not None:
             return replayed
-    outcome = work_debt(desk, run.model, run.ledger, run.name, max_turns=run.max_turns, pages=pages)
+    outcome = work_figure(
+        spec, desk, run.model, run.ledger, run.name, max_turns=run.max_turns, pages=pages
+    )
     if not outcome.spent.stopped_for_money:
         save_answer(
             path,
             desk.filings,
-            DEBT,
+            spec.key,
+            spec.version,
             run.model.name,
             run.settings,
             outcome.verdict,
@@ -211,18 +225,18 @@ def _debt(run: Run, desk: Desk, pages: Pages) -> DebtOutcome:
     return outcome
 
 
-def _debt_again(desk: Desk, saved: Saved, pages: Pages) -> DebtOutcome | None:
-    """Judge a saved answer on short-term debt again; None where it is no answer in today's form."""
+def _figure_again(spec: FigureSpec, desk: Desk, saved: Saved, pages: Pages) -> FigureOutcome | None:
+    """Judge a saved answer on a figure again; None where it is no answer in today's form."""
     if saved.arguments is None:
-        return DebtOutcome(saved.verdict, note=saved.note, spent=saved.spent)
+        return FigureOutcome(spec, saved.verdict, note=saved.note, spent=saved.spent)
     try:
-        return replace(replay_debt(desk, saved.arguments, pages), spent=saved.spent)
+        return replace(replay_figure(spec, desk, saved.arguments, pages), spent=saved.spent)
     except ToolError:
         return None
 
 
 def work_company(run: Run, company: Company) -> CompanyWorked:
-    """Work one company: read its reports, and hold or replay its two conversations.
+    """Work one company: read its reports, and hold or replay its conversations.
 
     Args:
         run: What the run works every company with.
@@ -238,11 +252,11 @@ def work_company(run: Run, company: Company) -> CompanyWorked:
     if not filings.reports:
         raise Poc2Error(f"no yearly or quarterly report of {company.name} is saved")
     desk = desk_of(filings)
-    # One reading of a page serves both conversations.
+    # One reading of a page serves every conversation.
     pages = Pages()
     kind = _kind(run, desk, pages)
-    debt = _debt(run, desk, pages)
-    return CompanyWorked(company, desk.days, kind, debt)
+    figures = tuple(_figure(run, spec, desk, pages) for spec in run.figures)
+    return CompanyWorked(company, desk.days, kind, figures)
 
 
 def run_companies(
@@ -253,6 +267,7 @@ def run_companies(
     *,
     run: str,
     companies: Sequence[Company],
+    figures: Sequence[FigureSpec],
     settings: str = "",
     agents: int = AGENTS_SIDE_BY_SIDE,
     max_turns: int = MAX_TURNS,
@@ -267,6 +282,7 @@ def run_companies(
         ledger: Where every request is written, and which says when to stop.
         run: The run's name.
         companies: The companies, each once.
+        figures: The figures every company is asked for, each once.
         settings: The settings that change an answer, such as the effort.
         agents: How many companies are worked at the same time.
         max_turns: The most requests a conversation may take.
@@ -279,7 +295,7 @@ def run_companies(
     """
     started = time.monotonic()
     run_dir = out_dir / RUNS_FOLDER / run
-    setup = Run(sources_dir, run_dir, run, model, ledger, settings, max_turns)
+    setup = Run(sources_dir, run_dir, run, model, ledger, tuple(figures), settings, max_turns)
     done: dict[str, CompanyWorked] = {}
     failed: dict[str, Failed] = {}
 

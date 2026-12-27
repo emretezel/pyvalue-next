@@ -19,9 +19,10 @@ from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.pages import Pages
-from pyvalue.poc2.doubts import judge
+from pyvalue.poc2.figures import SHORT_TERM_DEBT
+from pyvalue.poc2.judgement import judge
 from pyvalue.poc2.lines import census
-from pyvalue.poc2.reading import FIGURE, Answer, wanted_days, years_of
+from pyvalue.poc2.reading import Answer, wanted_days, years_of
 
 CURRENT_PART: str = "us-gaap:LongTermDebtCurrent"
 TERM_LOAN: str = "alph:TermLoan"
@@ -30,7 +31,9 @@ CURRENT_TOTAL: str = "us-gaap:LiabilitiesCurrent"
 
 
 def _row(*tags: str, since: date | None = None, until: date | None = None) -> AgentRow:
-    return AgentRow(FIGURE, RowKind.READ_ANY, tuple(Term(tag, 1) for tag in tags), since, until)
+    return AgentRow(
+        SHORT_TERM_DEBT.figure, RowKind.READ_ANY, tuple(Term(tag, 1) for tag in tags), since, until
+    )
 
 
 @pytest.mark.regression
@@ -57,16 +60,18 @@ def test_a_line_that_states_nothing_on_the_days_it_is_named_for_refuses_the_answ
     days = wanted_days(filings, years_of(filings))
     lines = census(filings)
     wrong = Answer(
+        SHORT_TERM_DEBT,
         (
             _row(CURRENT_PART, until=date(2024, 12, 31)),
             _row(CURRENT_PART, TERM_LOAN, since=date(2025, 1, 1)),
-        )
+        ),
     )
     right = Answer(
+        SHORT_TERM_DEBT,
         (
             _row(CURRENT_PART, TERM_LOAN, until=date(2024, 12, 31)),
             _row(CURRENT_PART, since=date(2025, 1, 1)),
-        )
+        ),
     )
 
     refused = judge(filings, lines, days, wrong, {}, Pages())
@@ -88,6 +93,6 @@ def test_a_line_stated_on_some_of_its_days_is_no_mistake(
 ) -> None:
     """Commercial paper is printed in 2024 only, and one line may name it for both years."""
     days = wanted_days(poc2_alpha, years_of(poc2_alpha))
-    answer = Answer((_row("us-gaap:CommercialPaper", CURRENT_PART),))
+    answer = Answer(SHORT_TERM_DEBT, (_row("us-gaap:CommercialPaper", CURRENT_PART),))
 
     assert judge(poc2_alpha, census(poc2_alpha), days, answer, {}, Pages()).kept

@@ -133,7 +133,7 @@ Each step ends with the quality gate green and the work not committed (ADR 0139,
 | # | Step | Status |
 |---|---|---|
 | 1 | This record; the row for this phase in ADR 0139; the status in `docs/poc2.md` and `docs/architecture.md` | Done |
-| 2 | One figure becomes a figure's description, with no change of behaviour. The 64 saved answers of the runs `third` to `sixth` are judged again with no request: every day and every doubt as before | Not started |
+| 2 | One figure becomes a figure's description, with no change of behaviour. The 64 saved answers of the runs `third` to `sixth` are judged again with no request: every day and every doubt as before | Done on 2026-12-27: `FigureSpec` and `Place` in `pyvalue.poc2.figures`, with `SHORT_TERM_DEBT` the one figure described; an answer says which figure it is of. The module of the doubts is four: `doubts`, `place_doubts`, `borrowing` and `judgement`. The saved answers judge the same, byte for byte, and the words and the tools' forms have the digests they had. `pyvalue poc2 run --figure NAME` names the figures; where none is named it is short-term debt until total debt is built. 2,523 tests |
 | 3 | The shorter exchange: the opening's list, the search, what an answer gives. Then one run of the 16 on short-term debt, held against `fifth` and `sixth` | Not started |
 | 4 | Total debt: its words, what its opening shows, its doubts; the two companies added. Tested on a scripted model, with no request | Not started |
 | 5 | The blind readings of total debt, before any run | Not started |

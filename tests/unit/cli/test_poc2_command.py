@@ -17,6 +17,7 @@ from pyvalue.poc2 import (
     DRAWN,
     PICKED,
     SAMPLE,
+    SHORT_TERM_DEBT,
     Agreement,
     CompanyWorked,
     RunFiles,
@@ -25,7 +26,7 @@ from pyvalue.poc2 import (
 from pyvalue.poc2.kinds import Kind, KindAnswer
 from pyvalue.poc2.run import Failed
 from pyvalue.poc2.score import ScoredDay, ScoredKind
-from pyvalue.poc2.work import DebtOutcome, KindOutcome, Spent
+from pyvalue.poc2.work import FigureOutcome, KindOutcome, Spent
 
 _DEERE: Company = Company("Deere", "0000315189")
 
@@ -36,8 +37,10 @@ def _worked(*, left_out: bool = True, stopped_for_money: bool = False) -> Compan
     kind = KindOutcome(
         Verdict.KEPT, KindAnswer(Kind.LENDING_ARM, left_out, "its arm"), spent=Spent(turns=2)
     )
-    debt = DebtOutcome(Verdict.NOT_SETTLED if stopped_for_money else Verdict.KEPT, spent=spent)
-    return CompanyWorked(_DEERE, (), kind, debt)
+    debt = FigureOutcome(
+        SHORT_TERM_DEBT, Verdict.NOT_SETTLED if stopped_for_money else Verdict.KEPT, spent=spent
+    )
+    return CompanyWorked(_DEERE, (), kind, (debt,))
 
 
 def _stub(
@@ -59,13 +62,13 @@ def _stub(
         assert isinstance(name, str)
         return RunOutcome(DEFAULT_POC2_DIR / "runs" / name, companies, failed, 61.2)
 
-    def write(run_dir: Path, worked: object) -> RunFiles:
-        seen.update(written=worked)
+    def write(run_dir: Path, figures: object, worked: object) -> RunFiles:
+        seen.update(written=worked, written_figures=figures)
         return RunFiles(
             run_dir / "kinds.csv",
             run_dir / "lines.csv",
             run_dir / "page_amounts.csv",
-            run_dir / "short_term_debt.csv",
+            {"short_term_debt": run_dir / "short_term_debt.csv"},
             run_dir / "doubts.csv",
             run_dir / "outcomes.csv",
         )
@@ -95,6 +98,8 @@ def test_the_run_command_works_the_sample_on_the_agreed_setting_and_prints_its_c
         "claude-haiku-5-5-high",
     )
     assert seen["companies"] == SAMPLE
+    # Asked for no figure, a run asks for the one there is, and writes its file.
+    assert seen["figures"] == seen["written_figures"] == (SHORT_TERM_DEBT,)
     assert seen["settings"] == "the model's settings"
     assert seen["agents"] == 4
     places = seen["places"]
@@ -118,6 +123,34 @@ def test_the_run_command_works_the_sample_on_the_agreed_setting_and_prints_its_c
         f"Every conversation: {run_dir / 'outcomes.csv'}",
         "Time: 61 seconds",
     ]
+
+
+def test_the_run_command_asks_for_each_figure_named_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """ADR 0141: `--figure` may be given more than once, and a figure named twice is asked once."""
+    monkeypatch.chdir(tmp_path)
+    seen = _stub(monkeypatch, companies=(_worked(),))
+
+    status = main(
+        ["poc2", "run", "--sample", "--figure", "short_term_debt", "--figure", "short_term_debt"]
+    )
+
+    assert status == 0
+    assert seen["figures"] == (SHORT_TERM_DEBT,)
+    assert "Answers kept: 1 on the kind, 1 on short-term debt" in capsys.readouterr().out
+
+
+def test_the_commands_refuse_a_figure_the_trial_does_not_have(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Which figures there are is said in the error."""
+    monkeypatch.chdir(tmp_path)
+
+    for command in (["run", "--sample"], ["score", "--run", "first"]):
+        with pytest.raises(SystemExit):
+            main(["poc2", *command, "--figure", "revenue"])
+        assert "short_term_debt" in capsys.readouterr().err
 
 
 def test_the_run_command_takes_which_companies_a_model_a_name_and_a_limit(
@@ -208,25 +241,26 @@ def test_the_score_command_holds_a_run_against_the_blind_readings(
         ),
     )
 
-    def debt(readings: Path, folder: Path) -> tuple[ScoredDay, ...]:
-        seen.update(readings=readings, folder=folder)
+    def debt(figure: str, readings: Path, folder: Path) -> tuple[ScoredDay, ...]:
+        seen.update(figure=figure, readings=readings, folder=folder)
         return days
 
     def kind(readings: Path, folder: Path) -> tuple[ScoredKind, ...]:
         seen.update(kinds=readings)
         return kinds
 
-    monkeypatch.setattr("pyvalue.cli.app.score_debt", debt)
+    monkeypatch.setattr("pyvalue.cli.app.score_figure", debt)
     monkeypatch.setattr("pyvalue.cli.app.score_kinds", kind)
     monkeypatch.setattr(
         "pyvalue.cli.app.write_score",
-        lambda folder, *_: (folder / "score.csv", folder / "score_kinds.csv"),
+        lambda folder, figure, *_: (folder / f"score_{figure}.csv", folder / "score_kinds.csv"),
     )
 
     status = main(["poc2", "score", "--run", "first"])
 
     assert status == 0
     assert seen == {
+        "figure": "short_term_debt",
         "readings": Path("docs/readings/poc2-short-term-debt-80.csv"),
         "folder": run_dir,
         "kinds": Path("docs/readings/poc2-kinds-16.csv"),
@@ -241,7 +275,7 @@ def test_the_score_command_holds_a_run_against_the_blind_readings(
         "  agrees: 1",
         "  differs: 0",
         "  not_in_run: 0",
-        f"Every reading of short-term debt: {run_dir / 'score.csv'}",
+        f"Every reading of short-term debt: {run_dir / 'score_short_term_debt.csv'}",
         f"Every reading of the kind: {run_dir / 'score_kinds.csv'}",
     ]
 

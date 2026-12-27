@@ -1,18 +1,15 @@
-"""What code doubts about an answer, after it has read the lines named (ADR 0139, 0140).
+"""The doubts any figure has, after code has read the lines named (ADR 0139, 0140, 0141).
 
 An agent's wrong line is as silent as a mapping's: the amount it gives looks
 like any other. So every answer is read first and then looked at the way a
-reader of the balance sheet would look at it. Nothing here asks a model: the
-doubts cost no request.
+reader of the report would look at it. Nothing here asks a model: the doubts
+cost no request.
 
 - **Some doubts refuse the answer.** A day left empty, a line no report
   states, a line that states nothing on the days it is named for, a line
   counted twice through its own sum or beside a part of itself, a number
-  quoted for a day said to have none, more debt than there are current
-  liabilities. No reason can make these right.
-- **The others ask for a reason.** A line that speaks of borrowing and is
-  not named, a line named from outside the current liabilities, a line whose
-  name speaks of something else too, a hole in the series or a stretch far
+  quoted for a day said to have none. No reason can make these right.
+- **The others ask for a reason.** A hole in the series or a stretch far
   below the days beside it. Each may be right, and the agent says why; the
   reasons are kept for whoever checks the run.
 - **Three of them look at parts of the company** (ADR 0140), which a line
@@ -22,9 +19,9 @@ doubts cost no request.
   debt is printed by parts only, and an answer that read the smallest part
   alone on eight days was kept (the run `third`).
 
-Which lines speak of borrowing is told by their printed names and the names
-of their tags, not by a list of tags: a list holds for one vocabulary, and
-the trial is meant for every market (ADR 0138).
+The doubts that depend on where a figure's lines stand on a balance sheet
+are in ``place_doubts``; ``judgement`` puts both in their order and says
+whether an answer is kept.
 
 Author: Emre Tezel
 """
@@ -33,107 +30,15 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from pyvalue.poc.accept import page_refusals
 from pyvalue.poc.agent.views import millions
 from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.mapping import breakdown_key, tag_key
 from pyvalue.poc.overrides import AgentRow, RowKind
-from pyvalue.poc.pages import Pages
+from pyvalue.poc2.borrowing import about_the_debt
 from pyvalue.poc2.lines import Line
 from pyvalue.poc2.parts import amounts_on, by_tag_and_day, is_part_of, of_one_kind
-from pyvalue.poc2.reading import NO_MAPPING, Answer, DayRead, DayState, Part, read_days
+from pyvalue.poc2.reading import Answer, DayRead, DayState, Part
 from pyvalue.sources.xbrl import Fact
-
-# What a line that is borrowed money is called, in small letters: in its
-# printed name, or in its tag's name, which is written without spaces.
-_BORROWING: tuple[str, ...] = (
-    "borrow",
-    "debt",
-    "notes payable",
-    "note payable",
-    "notespayable",
-    "loan",
-    "commercial paper",
-    "commercialpaper",
-    "debenture",
-    "bonds",
-    "credit facilit",
-    "line of credit",
-    "lines of credit",
-    "lineofcredit",
-    "overdraft",
-    "current maturities",
-)
-
-# What makes such a name something else: money lent or invested, not owed.
-_NOT_OWED: tuple[str, ...] = (
-    "receivable",
-    "securities",
-    "investment",
-    "asset",
-    "held for sale",
-    "heldforsale",
-)
-
-# What says a borrowing is due within a year.
-_WITHIN_A_YEAR: tuple[str, ...] = (
-    "current",
-    "short-term",
-    "short term",
-    "shortterm",
-    "within one year",
-    "withinoneyear",
-    "next twelve months",
-    "nexttwelvemonths",
-    "commercial paper",
-    "commercialpaper",
-)
-
-# What says a borrowing is due later than a year. A balance sheet without a
-# current part prints its long-term borrowings among all its liabilities, and
-# they are not asked about.
-_LATER: tuple[str, ...] = ("long-term", "long term", "longterm", "noncurrent", "non-current")
-
-# What a note's line about debt is called when it is not the debt itself: its
-# long-term part, its fair value, what is left to draw, its interest.
-_NOT_THE_DEBT: tuple[str, ...] = (
-    "noncurrent",
-    "non-current",
-    "excluding current",
-    "net of current",
-    "less current",
-    "fair value",
-    "fairvalue",
-    "unamortized",
-    "discount",
-    "premium",
-    "issuance cost",
-    "interest",
-    "capacity",
-    "available",
-    "unused",
-    "maximum",
-    "weighted",
-    "repayment",
-    "proceeds",
-)
-
-# What a printed name speaks of that is no borrowing: a line that joins debt
-# with one of these is read whole only on purpose.
-_SOMETHING_ELSE: tuple[str, ...] = (
-    "lease",
-    "accrued",
-    "other",
-    "deferred",
-    "accounts payable",
-    "trade",
-    "deposit",
-    "derivative",
-    "customer",
-)
-
-# How many lines of the notes are asked about at the most: the largest first.
-MOST_NOTE_DOUBTS: int = 8
 
 # How many parts of the company the answer does not read are asked about at
 # the most: the largest first.
@@ -170,57 +75,14 @@ class Doubt:
     refused: bool = False
 
 
-@dataclass(frozen=True, slots=True)
-class Judgement:
-    """An answer, read and looked at.
-
-    Attributes:
-        days: Short-term debt on every wanted day, as the answer gives it.
-        refusals: Why the answer cannot be kept, each in words; empty where
-            nothing refuses it.
-        doubts: The doubts the agent may answer with a reason.
-        unanswered: Those of them it has given no reason for.
-    """
-
-    days: tuple[DayRead, ...]
-    refusals: tuple[str, ...]
-    doubts: tuple[Doubt, ...]
-    unanswered: tuple[Doubt, ...]
-
-    @property
-    def kept(self) -> bool:
-        """Whether code keeps the answer: nothing refuses it, and every doubt has a reason."""
-        return not self.refusals and not self.unanswered
-
-
-def speaks_of_borrowing(text: str) -> bool:
-    """Say whether a line's name, in small letters, is that of money owed to a lender."""
-    return any(word in text for word in _BORROWING) and not any(word in text for word in _NOT_OWED)
-
-
-def due_within_a_year(text: str) -> bool:
-    """Say whether a line's name, in small letters, says it is due within a year.
-
-    `noncurrent` holds the word `current` and means the opposite, so it is
-    taken out before the words are looked for.
-    """
-    cleared = text.replace("noncurrent", "").replace("non-current", "")
-    return any(word in cleared for word in _WITHIN_A_YEAR)
-
-
-def _due_later(text: str) -> bool:
-    """Say whether a line's name says it is due after a year, and nothing of it within one."""
-    return any(word in text for word in _LATER) and not due_within_a_year(text)
-
-
-def _listed(days: Sequence[date]) -> str:
+def listed(days: Sequence[date]) -> str:
     """Write some days, the first twelve and how many more."""
     shown = ", ".join(day.isoformat() for day in days[:_MOST_DAYS])
     more = len(days) - _MOST_DAYS
     return f"{shown} and {more} more" if more > 0 else shown
 
 
-def _holds(filings: CompanyFilings) -> dict[str, set[str]]:
+def held_by_sums(filings: CompanyFilings) -> dict[str, set[str]]:
     """Return, for every sum of a balance sheet, the lines added into it, however deep."""
     direct: dict[str, set[str]] = {}
     for report in filings.reports:
@@ -241,12 +103,12 @@ def _holds(filings: CompanyFilings) -> dict[str, set[str]]:
     return deep
 
 
-def _named(rows: Sequence[AgentRow]) -> set[str]:
+def named_whole(rows: Sequence[AgentRow]) -> set[str]:
     """Return the lines some rows name for the company as a whole."""
     return {tag_key(term.tag) for row in rows for term in row.terms if term.breakdown is None}
 
 
-def _empty(filings: CompanyFilings, days: Sequence[DayRead]) -> list[Doubt]:
+def left_empty(filings: CompanyFilings, days: Sequence[DayRead]) -> list[Doubt]:
     """Refuse an answer that leaves a wanted day without an amount and without a word."""
     empty = [each.day for each in days if each.state is DayState.EMPTY]
     if not empty:
@@ -264,7 +126,7 @@ def _empty(filings: CompanyFilings, days: Sequence[DayRead]) -> list[Doubt]:
         if report.pages_only
     ]
     words = (
-        f"{len(empty)} wanted days have no amount: {_listed(empty)}. Name a line a report states "
+        f"{len(empty)} wanted days have no amount: {listed(empty)}. Name a line a report states "
         "for them, quote the number from a page, say the company has none (a row 'none'), or "
         "say no report states it ('not_stated')."
     )
@@ -275,7 +137,7 @@ def _empty(filings: CompanyFilings, days: Sequence[DayRead]) -> list[Doubt]:
     return [Doubt("empty", words, refused=True)]
 
 
-def _said_and_read(days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
+def said_and_read(days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
     """Refuse a day answered 'not stated' that the lines named give an amount for."""
     said = {each.day for each in answer.not_stated}
     both = [each.day for each in days if each.state is DayState.READ and each.day in said]
@@ -284,14 +146,14 @@ def _said_and_read(days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
     return [
         Doubt(
             "stated",
-            f"'not_stated' names {_listed(both)}, and a line of the answer gives an amount "
+            f"'not_stated' names {listed(both)}, and a line of the answer gives an amount "
             "there. Take the days out of 'not_stated'.",
             refused=True,
         )
     ]
 
 
-def _quoted_and_none(answer: Answer) -> list[Doubt]:
+def quoted_and_none(answer: Answer) -> list[Doubt]:
     """Refuse a number quoted from a page for a day on which a line says the company has none.
 
     The day reads zero, and the quote is read by nothing. PayPal's agent
@@ -317,7 +179,7 @@ def _quoted_and_none(answer: Answer) -> list[Doubt]:
     return doubts
 
 
-def _unknown(filings: CompanyFilings, lines: Sequence[Line], answer: Answer) -> list[Doubt]:
+def unknown_lines(filings: CompanyFilings, lines: Sequence[Line], answer: Answer) -> list[Doubt]:
     """Refuse a line no report states a balance for."""
     known = {line.key for line in lines}
     doubts: list[Doubt] = []
@@ -346,7 +208,7 @@ def _unknown(filings: CompanyFilings, lines: Sequence[Line], answer: Answer) -> 
     return doubts
 
 
-def _twice(holds: Mapping[str, set[str]], answer: Answer) -> list[Doubt]:
+def counted_twice(holds: Mapping[str, set[str]], answer: Answer) -> list[Doubt]:
     """Refuse a row that counts money twice.
 
     A line written twice in one row is added twice. So is a sum of the
@@ -396,7 +258,7 @@ def _read_on(each: DayRead) -> set[tuple[str, str | None]]:
     }
 
 
-def _part_twice(days: Sequence[DayRead]) -> list[Doubt]:
+def part_counted_twice(days: Sequence[DayRead]) -> list[Doubt]:
     """Refuse a day that reads a line for a part of the company and for a part of that part.
 
     Ford's report for 2019 states its "Other" debt payable within one year,
@@ -420,7 +282,7 @@ def _part_twice(days: Sequence[DayRead]) -> list[Doubt]:
     return [
         Doubt(
             f"twice:{part}",
-            f"On {_listed(found)} the answer reads {whole} and {part}, which is a part of it: "
+            f"On {listed(found)} the answer reads {whole} and {part}, which is a part of it: "
             "the amount counts twice. Take the smaller part out of the line.",
             refused=True,
         )
@@ -428,7 +290,7 @@ def _part_twice(days: Sequence[DayRead]) -> list[Doubt]:
     ]
 
 
-def _names_nothing(filings: CompanyFilings, days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
+def names_nothing(filings: CompanyFilings, days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
     """Refuse a line that no report states on any of the days it is named for.
 
     A row read as a sum adds whichever of its lines a report states, and
@@ -465,132 +327,7 @@ def _names_nothing(filings: CompanyFilings, days: Sequence[DayRead], answer: Ans
     return doubts
 
 
-def _above(lines: Sequence[Line], days: Sequence[DayRead]) -> list[Doubt]:
-    """Refuse more short-term debt than the balance sheet has current liabilities."""
-    totals = [line for line in lines if line.is_current_total]
-    above: list[date] = []
-    for each in days:
-        if each.value is None:
-            continue
-        for total in totals:
-            stated = total.by_day.get(each.day)
-            if stated is not None and each.value > stated.value:
-                above.append(each.day)
-                break
-    if not above:
-        return []
-    return [
-        Doubt(
-            "above",
-            f"Short-term debt is more than the current liabilities on {_listed(above)}. A line "
-            "named is not a part of them, or is counted twice.",
-            refused=True,
-        )
-    ]
-
-
-def _on_a_wanted_day(line: Line, wanted: set[date]) -> int:
-    """Return a line's newest amount on a wanted day; 0 where it states none there."""
-    stated = [(day, each.value) for day, each in line.by_day.items() if day in wanted]
-    return max(stated)[1] if stated else 0
-
-
-def _unnamed(
-    lines: Sequence[Line], holds: Mapping[str, set[str]], days: Sequence[DayRead], answer: Answer
-) -> list[Doubt]:
-    """Ask about a line that speaks of borrowing due within a year and is not named.
-
-    A line under the current liabilities needs only to speak of borrowing: it
-    is due within a year by where it stands. A line of the notes has to say
-    so itself, and must not be something about the debt, such as its fair
-    value. A line that a named sum already holds, or that is the sum of
-    named lines, is counted, and is not asked about.
-    """
-    wanted = {each.day for each in days}
-    named = _named(answer.rows)
-    counted = set(named)
-    for total in named:
-        counted |= holds.get(total, set())
-    counted |= {total for total, parts in holds.items() if parts & named}
-    under: list[Doubt] = []
-    notes: list[tuple[int, Doubt]] = []
-    for line in lines:
-        if line.key in counted or line.is_current_total or not speaks_of_borrowing(line.text):
-            continue
-        newest = _on_a_wanted_day(line, wanted)
-        if not any(each.value for day, each in line.by_day.items() if day in wanted):
-            continue
-        told = f"{line.label} ({line.tag}), newest amount {millions(newest)} million"
-        if line.under_current:
-            if _due_later(line.text):
-                continue
-            under.append(
-                Doubt(
-                    f"unnamed:{line.tag}",
-                    f"The balance sheet prints {told} under its current liabilities, its name "
-                    "speaks of borrowing, and the answer does not name it.",
-                )
-            )
-        elif (
-            not line.on_sheet
-            and due_within_a_year(line.text)
-            and not any(word in line.text for word in _NOT_THE_DEBT)
-        ):
-            notes.append(
-                (
-                    newest,
-                    Doubt(
-                        f"note:{line.tag}",
-                        f"A note states {told}; its name speaks of borrowing due within a "
-                        "year, and the answer neither names it nor names a line that holds it.",
-                    ),
-                )
-            )
-    largest = sorted(notes, key=lambda each: (-abs(each[0]), each[1].key))
-    return under + [doubt for _, doubt in largest[:MOST_NOTE_DOUBTS]]
-
-
-def _unnamed_by_parts(
-    parts: Sequence[Line], holds: Mapping[str, set[str]], days: Sequence[DayRead], answer: Answer
-) -> list[Doubt]:
-    """Ask about a borrowing the balance sheet prints by parts only, of which no part is named.
-
-    Such a line states nothing for the company as a whole, so the doubt
-    about a line under the current liabilities never sees it: an answer of
-    'none' for Ford would be kept.
-    """
-    wanted = {each.day for each in days}
-    named = {tag_key(term.tag) for row in answer.rows for term in row.terms}
-    counted = set(named)
-    for total in _named(answer.rows):
-        counted |= holds.get(total, set())
-    by_tag: dict[str, list[Line]] = {}
-    for line in parts:
-        by_tag.setdefault(line.key, []).append(line)
-    doubts: list[Doubt] = []
-    for key, of_tag in sorted(by_tag.items()):
-        first = of_tag[0]
-        text = f"{first.label} {first.tag}".lower()
-        if key in counted or not speaks_of_borrowing(text) or _due_later(text):
-            continue
-        if not any(line.under_current for line in of_tag):
-            continue
-        largest = max(_on_a_wanted_day(line, wanted) for line in of_tag)
-        if not largest:
-            continue
-        doubts.append(
-            Doubt(
-                f"unnamed:{first.tag}",
-                f"The balance sheet prints {first.label} ({first.tag}) by parts of the company "
-                f"only, {len(of_tag)} of them in the list of lines, the largest newest amount "
-                f"{millions(largest)} million. Its name speaks of borrowing, and the answer "
-                "names none of its parts.",
-            )
-        )
-    return doubts
-
-
-def _parts_not_read(filings: CompanyFilings, days: Sequence[DayRead]) -> list[Doubt]:
+def parts_not_read(filings: CompanyFilings, days: Sequence[DayRead], name: str) -> list[Doubt]:
     """Ask about a part of the company that a report states beside what the answer reads.
 
     Two cases, both seen on the page by anyone who reads the line:
@@ -604,6 +341,11 @@ def _parts_not_read(filings: CompanyFilings, days: Sequence[DayRead]) -> list[Do
       as a whole, so the part cannot be inside the line: Amazon's term loan
       of 8,000 million under the tag of its short-term borrowings, of which
       the company as a whole states 1,100.
+
+    Args:
+        filings: The company and its reports.
+        days: The figure on every wanted day, as the answer gives it.
+        name: What the figure is called, for the doubt's words.
     """
     reports = {report.printed.report.filing: report for report in filings.reports}
     stated: dict[str, dict[tuple[str, date], tuple[Fact, ...]]] = {}
@@ -645,10 +387,10 @@ def _parts_not_read(filings: CompanyFilings, days: Sequence[DayRead]) -> list[Do
         doubts.append(
             Doubt(
                 f"part:{written}",
-                f"On {_listed(sorted(on))} the report the day is read from states {written}, "
+                f"On {listed(sorted(on))} the report the day is read from states {written}, "
                 f"{millions(on[first])} million on {first.isoformat()}, and the answer does "
                 f"not read it. {why} Name it in the line for those days where it is "
-                "short-term debt as well, or say why it is not.",
+                f"{name} as well, or say why it is not.",
             )
         )
     return doubts
@@ -667,7 +409,7 @@ def _is_beside_the_whole(fact: Fact, whole: int) -> bool:
     """
     if fact.breakdown is None or fact.value <= whole * _TIMES_THE_WHOLE:
         return False
-    return not any(word in fact.breakdown.lower() for word in _NOT_THE_DEBT)
+    return not about_the_debt(fact.breakdown.lower())
 
 
 _BESIDE_A_PART_READ: str = (
@@ -680,13 +422,13 @@ _MORE_THAN_THE_WHOLE: str = (
 )
 
 
-def _left_out(filings: CompanyFilings, days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
+def left_out(filings: CompanyFilings, days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
     """Ask about a line named for other days that states more on a day than all read there.
 
     The agent of the run `third` named Ford Credit's debt payable within one
     year, about 51,000 million, for some days, and for eight others a line
     that reads the "Other" part alone, 130 million. A line the answer itself
-    takes for short-term debt, stated on a day and larger than everything
+    takes for the figure, stated on a day and larger than everything
     read on it, is left out of that day or is no debt there, and the agent
     says which. A line that states less may be the same money under another
     tag, which the answer reads, and is not asked about: measured on the
@@ -717,51 +459,24 @@ def _left_out(filings: CompanyFilings, days: Sequence[DayRead], answer: Answer) 
             Doubt(
                 f"left:{written}",
                 f"The answer names {written} for other days. A report states it on "
-                f"{_listed([each[0] for each in left])} too, {millions(amount)} million on "
+                f"{listed([each[0] for each in left])} too, {millions(amount)} million on "
                 f"{day.isoformat()}, which is more than the {millions(read)} million the answer "
                 "reads there. Put it into the line that holds for those days, or say why it is "
-                "no short-term debt on them.",
+                f"no {answer.spec.name} on them.",
             )
         )
     return doubts
 
 
-def _named_oddly(lines: Sequence[Line], answer: Answer) -> list[Doubt]:
-    """Ask about a named line that stands outside the current liabilities, or is two things."""
-    by_key = {line.key: line for line in lines}
-    doubts: list[Doubt] = []
-    for key in sorted(_named(answer.rows)):
-        line = by_key.get(key)
-        if line is None:
-            continue
-        if not line.under_current:
-            where = "on the balance sheet outside" if line.on_sheet else "in a note, not under"
-            doubts.append(
-                Doubt(
-                    f"outside:{line.tag}",
-                    f"The answer names {line.label} ({line.tag}), which stands {where} the "
-                    "current liabilities. Say which line of the balance sheet holds this money, "
-                    "and that the answer does not count it twice. Where that line is the "
-                    "long-term debt, take the line out of the answer: the screen adds short-term "
-                    "and long-term debt.",
-                )
-            )
-        if any(word in line.label.lower() for word in _SOMETHING_ELSE):
-            doubts.append(
-                Doubt(
-                    f"mixed:{line.tag}",
-                    f"The answer names {line.label} ({line.tag}), whose name speaks of "
-                    "something besides borrowing. Say why the whole line is short-term debt.",
-                )
-            )
-    return doubts
-
-
-def _holes(days: Sequence[DayRead]) -> list[Doubt]:
+def holes(days: Sequence[DayRead], name: str) -> list[Doubt]:
     """Ask about days without debt that stand between two days with debt.
 
     A tag a company stopped using shows as such a hole: the line is there
     before and after, under two names, and the answer names one.
+
+    Args:
+        days: The figure on every wanted day, as the answer gives it.
+        name: What the figure is called, for the doubt's words.
     """
     doubts: list[Doubt] = []
     with_debt = [place for place, each in enumerate(days) if each.value]
@@ -773,7 +488,7 @@ def _holes(days: Sequence[DayRead]) -> list[Doubt]:
         doubts.append(
             Doubt(
                 f"hole:{between[0].day.isoformat()}",
-                f"Short-term debt is {millions(days[before].value)} million on "
+                f"{name.capitalize()} is {millions(days[before].value)} million on "
                 f"{days[before].day.isoformat()}, nothing from {between[0].day.isoformat()} to "
                 f"{between[-1].day.isoformat()}, and {millions(days[after].value)} million on "
                 f"{days[after].day.isoformat()}. Say whether the company had none in between, "
@@ -788,7 +503,7 @@ def _read_from(parts: Sequence[Part]) -> str:
     return " + ".join(part.written for part in parts) or "no line"
 
 
-def _lows(days: Sequence[DayRead]) -> list[Doubt]:
+def lows(days: Sequence[DayRead], name: str) -> list[Doubt]:
     """Ask about a stretch of days far below the days on both sides of it.
 
     A sum adds whichever of its lines a report states. So a report that tags
@@ -797,6 +512,10 @@ def _lows(days: Sequence[DayRead]) -> list[Doubt]:
     1,941 million of the 47,741 its page prints. Such a day stands under a
     tenth of the days beside it. A stretch of nothing but zero is a hole,
     which is asked about already.
+
+    Args:
+        days: The figure on every wanted day, as the answer gives it.
+        name: What the figure is called, for the doubt's words.
     """
     stated = [each for each in days if each.value is not None]
     doubts: list[Doubt] = []
@@ -820,7 +539,7 @@ def _lows(days: Sequence[DayRead]) -> list[Doubt]:
         doubts.append(
             Doubt(
                 f"low:{low[0].day.isoformat()}",
-                f"Short-term debt is {millions(before.value)} million on "
+                f"{name.capitalize()} is {millions(before.value)} million on "
                 f"{before.day.isoformat()}, {millions(first.value)} million on "
                 f"{first.day.isoformat()} and under a tenth of the days beside them from "
                 f"{low[0].day.isoformat()} to {low[-1].day.isoformat()}, and "
@@ -836,80 +555,3 @@ def _lows(days: Sequence[DayRead]) -> list[Doubt]:
         )
         place = end
     return doubts
-
-
-def doubts_of(
-    filings: CompanyFilings, lines: Sequence[Line], days: Sequence[DayRead], answer: Answer
-) -> tuple[Doubt, ...]:
-    """Look at an answer that has been read, and say what is doubted about it.
-
-    Args:
-        filings: The company and its reports.
-        lines: Every line the agent is shown in a list: those the company
-            states a balance for as a whole (``lines.census``), and the
-            parts of those a balance sheet prints by parts only
-            (``lines.printed_by_parts``), where there are any.
-        days: Short-term debt on every wanted day, as the answer gives it.
-        answer: The answer.
-
-    Returns:
-        The doubts that refuse the answer first, then those the agent may
-        answer with a reason.
-    """
-    holds = _holds(filings)
-    # The checks of a line are of the company as a whole; the parts of a
-    # line printed by parts only have checks of their own.
-    whole = [line for line in lines if line.part is None]
-    by_parts = [line for line in lines if line.part is not None]
-    found = [
-        *_empty(filings, days),
-        *_said_and_read(days, answer),
-        *_quoted_and_none(answer),
-        *_unknown(filings, whole, answer),
-        *_twice(holds, answer),
-        *_part_twice(days),
-        *_names_nothing(filings, days, answer),
-        *_above(whole, days),
-        *_unnamed(whole, holds, days, answer),
-        *_unnamed_by_parts(by_parts, holds, days, answer),
-        *_parts_not_read(filings, days),
-        *_left_out(filings, days, answer),
-        *_named_oddly(whole, answer),
-        *_holes(days),
-        *_lows(days),
-    ]
-    return tuple(sorted(found, key=lambda doubt: not doubt.refused))
-
-
-def judge(
-    filings: CompanyFilings,
-    lines: Sequence[Line],
-    days: Sequence[date],
-    answer: Answer,
-    reasons: Mapping[str, str],
-    pages: Pages,
-) -> Judgement:
-    """Read an answer, look at it, and say whether code keeps it.
-
-    Args:
-        filings: The company and its reports.
-        lines: Every line the agent is shown in a list (``doubts_of``).
-        days: The wanted days.
-        answer: The answer.
-        reasons: The agent's reason for a doubt, by the doubt's key.
-        pages: The company's saved pages, where a quoted number is looked up.
-
-    Returns:
-        The reading, why the answer is refused, the doubts that ask for a
-        reason, and those still without one.
-    """
-    read = read_days(filings, days, answer)
-    found = doubts_of(filings, lines, read, answer)
-    quotes = page_refusals(filings, NO_MAPPING, answer.rows, (), answer.amounts, pages)
-    asked = tuple(doubt for doubt in found if not doubt.refused)
-    return Judgement(
-        days=read,
-        refusals=(*quotes, *(doubt.words for doubt in found if doubt.refused)),
-        doubts=asked,
-        unanswered=tuple(doubt for doubt in asked if not reasons.get(doubt.key, "").strip()),
-    )

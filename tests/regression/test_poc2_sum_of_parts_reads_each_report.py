@@ -19,9 +19,10 @@ from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.pages import Pages
-from pyvalue.poc2.doubts import judge
+from pyvalue.poc2.figures import SHORT_TERM_DEBT
+from pyvalue.poc2.judgement import judge
 from pyvalue.poc2.lines import census
-from pyvalue.poc2.reading import FIGURE, Answer, DayState, read_days, wanted_days, years_of
+from pyvalue.poc2.reading import Answer, DayState, read_days, wanted_days, years_of
 
 DEBT: str = "us-gaap:DebtCurrent"
 
@@ -40,7 +41,14 @@ MILLION: int = 1_000_000
 def _one_line(*parts: str) -> Answer:
     """An answer of one line: short-term debt by some parts, added up, for every day."""
     return Answer(
-        (AgentRow(FIGURE, RowKind.READ_ANY, tuple(Term(DEBT, 1, part) for part in parts)),)
+        SHORT_TERM_DEBT,
+        (
+            AgentRow(
+                SHORT_TERM_DEBT.figure,
+                RowKind.READ_ANY,
+                tuple(Term(DEBT, 1, part) for part in parts),
+            ),
+        ),
     )
 
 

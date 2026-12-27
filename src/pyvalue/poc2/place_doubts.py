@@ -1,0 +1,236 @@
+"""The doubts that depend on where a figure's lines stand on a balance sheet (ADR 0139, 0141).
+
+A reader of the balance sheet knows where to look for a figure: short-term
+debt among the current liabilities. Four doubts follow from that place, and
+each reads it from the figure's description (``figures.Place``), so that a
+figure that stands elsewhere is looked at the same way:
+
+- more of the figure than the place's own sum, which refuses the answer;
+- a line that stands there, speaks of borrowing and is not named;
+- such a line that the balance sheet prints by parts of the company only;
+- a named line that stands elsewhere, or whose name speaks of two things.
+
+Which lines speak of borrowing is told by their names (``borrowing``).
+
+Author: Emre Tezel
+"""
+
+from collections.abc import Mapping, Sequence
+from datetime import date
+
+from pyvalue.poc.agent.views import millions
+from pyvalue.poc.mapping import tag_key
+from pyvalue.poc2.borrowing import (
+    about_the_debt,
+    due_later,
+    due_within_a_year,
+    speaks_of_borrowing,
+    speaks_of_something_else,
+)
+from pyvalue.poc2.doubts import Doubt, listed, named_whole
+from pyvalue.poc2.lines import Line
+from pyvalue.poc2.reading import Answer, DayRead
+
+# How many lines of the notes are asked about at the most: the largest first.
+MOST_NOTE_DOUBTS: int = 8
+
+
+def above_the_total(lines: Sequence[Line], days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
+    """Refuse more of a figure than the sum of the place its lines stand in.
+
+    More short-term debt than the balance sheet has current liabilities: a
+    line named is no part of them, or is counted twice.
+
+    Args:
+        lines: The lines the company states for itself as a whole.
+        days: The figure on every wanted day, as the answer gives it.
+        answer: The answer, which says which figure it is of.
+    """
+    spec = answer.spec
+    totals = [line for line in lines if spec.place.is_total(line)]
+    above: list[date] = []
+    for each in days:
+        if each.value is None:
+            continue
+        for total in totals:
+            stated = total.by_day.get(each.day)
+            if stated is not None and each.value > stated.value:
+                above.append(each.day)
+                break
+    if not above:
+        return []
+    return [
+        Doubt(
+            "above",
+            f"{spec.name.capitalize()} is more than the {spec.place.words} on {listed(above)}. "
+            "A line named is not a part of them, or is counted twice.",
+            refused=True,
+        )
+    ]
+
+
+def _on_a_wanted_day(line: Line, wanted: set[date]) -> int:
+    """Return a line's newest amount on a wanted day; 0 where it states none there."""
+    stated = [(day, each.value) for day, each in line.by_day.items() if day in wanted]
+    return max(stated)[1] if stated else 0
+
+
+def unnamed(
+    lines: Sequence[Line], holds: Mapping[str, set[str]], days: Sequence[DayRead], answer: Answer
+) -> list[Doubt]:
+    """Ask about a line that speaks of borrowing, stands where the figure does, and is not named.
+
+    A line in the figure's place needs only to speak of borrowing: for
+    short-term debt it is due within a year by standing under the current
+    liabilities. A line named long-term is passed over where the figure is
+    only what falls due within a year: a balance sheet without a current
+    part prints its long-term borrowings among all its liabilities.
+
+    For such a figure a line of the notes is asked about too. It has to say
+    itself that it is due within a year, and must not be something about the
+    debt, such as its fair value. A line that a named sum already holds, or
+    that is the sum of named lines, is counted, and is not asked about.
+
+    Args:
+        lines: The lines the company states for itself as a whole.
+        holds: For every sum of a balance sheet, the lines added into it.
+        days: The figure on every wanted day.
+        answer: The answer.
+    """
+    spec = answer.spec
+    wanted = {each.day for each in days}
+    named = named_whole(answer.rows)
+    counted = set(named)
+    for total in named:
+        counted |= holds.get(total, set())
+    counted |= {total for total, parts in holds.items() if parts & named}
+    under: list[Doubt] = []
+    notes: list[tuple[int, Doubt]] = []
+    for line in lines:
+        if line.key in counted or spec.place.is_total(line) or not speaks_of_borrowing(line.text):
+            continue
+        newest = _on_a_wanted_day(line, wanted)
+        if not any(each.value for day, each in line.by_day.items() if day in wanted):
+            continue
+        told = f"{line.label} ({line.tag}), newest amount {millions(newest)} million"
+        if spec.place.holds(line):
+            if spec.within_a_year and due_later(line.text):
+                continue
+            under.append(
+                Doubt(
+                    f"unnamed:{line.tag}",
+                    f"The balance sheet prints {told} under its {spec.place.words}, its name "
+                    "speaks of borrowing, and the answer does not name it.",
+                )
+            )
+        elif (
+            spec.within_a_year
+            and not line.on_sheet
+            and due_within_a_year(line.text)
+            and not about_the_debt(line.text)
+        ):
+            notes.append(
+                (
+                    newest,
+                    Doubt(
+                        f"note:{line.tag}",
+                        f"A note states {told}; its name speaks of borrowing due within a "
+                        "year, and the answer neither names it nor names a line that holds it.",
+                    ),
+                )
+            )
+    largest = sorted(notes, key=lambda each: (-abs(each[0]), each[1].key))
+    return under + [doubt for _, doubt in largest[:MOST_NOTE_DOUBTS]]
+
+
+def unnamed_by_parts(
+    parts: Sequence[Line], holds: Mapping[str, set[str]], days: Sequence[DayRead], answer: Answer
+) -> list[Doubt]:
+    """Ask about a borrowing the balance sheet prints by parts only, of which no part is named.
+
+    Such a line states nothing for the company as a whole, so the doubt
+    about a line in the figure's place never sees it: an answer of 'none'
+    for Ford would be kept.
+
+    Args:
+        parts: The parts of the lines a balance sheet prints by parts only.
+        holds: For every sum of a balance sheet, the lines added into it.
+        days: The figure on every wanted day.
+        answer: The answer.
+    """
+    spec = answer.spec
+    wanted = {each.day for each in days}
+    named = {tag_key(term.tag) for row in answer.rows for term in row.terms}
+    counted = set(named)
+    for total in named_whole(answer.rows):
+        counted |= holds.get(total, set())
+    by_tag: dict[str, list[Line]] = {}
+    for line in parts:
+        by_tag.setdefault(line.key, []).append(line)
+    doubts: list[Doubt] = []
+    for key, of_tag in sorted(by_tag.items()):
+        first = of_tag[0]
+        text = f"{first.label} {first.tag}".lower()
+        if key in counted or not speaks_of_borrowing(text):
+            continue
+        if spec.within_a_year and due_later(text):
+            continue
+        if not any(spec.place.holds(line) for line in of_tag):
+            continue
+        largest = max(_on_a_wanted_day(line, wanted) for line in of_tag)
+        if not largest:
+            continue
+        doubts.append(
+            Doubt(
+                f"unnamed:{first.tag}",
+                f"The balance sheet prints {first.label} ({first.tag}) by parts of the company "
+                f"only, {len(of_tag)} of them in the list of lines, the largest newest amount "
+                f"{millions(largest)} million. Its name speaks of borrowing, and the answer "
+                "names none of its parts.",
+            )
+        )
+    return doubts
+
+
+# What is said of a line named from outside the place of a figure that is
+# only what falls due within a year: the money may be the long-term debt's.
+_COUNTED_ELSEWHERE: str = (
+    " Where that line is the long-term debt, take the line out of the answer: the screen adds "
+    "short-term and long-term debt."
+)
+
+
+def named_oddly(lines: Sequence[Line], answer: Answer) -> list[Doubt]:
+    """Ask about a named line that stands outside the figure's place, or is two things.
+
+    Args:
+        lines: The lines the company states for itself as a whole.
+        answer: The answer.
+    """
+    spec = answer.spec
+    by_key = {line.key: line for line in lines}
+    doubts: list[Doubt] = []
+    for key in sorted(named_whole(answer.rows)):
+        line = by_key.get(key)
+        if line is None:
+            continue
+        if not spec.place.holds(line):
+            where = "on the balance sheet outside" if line.on_sheet else "in a note, not under"
+            doubts.append(
+                Doubt(
+                    f"outside:{line.tag}",
+                    f"The answer names {line.label} ({line.tag}), which stands {where} the "
+                    f"{spec.place.words}. Say which line of the balance sheet holds this money, "
+                    "and that the answer does not count it twice."
+                    + (_COUNTED_ELSEWHERE if spec.within_a_year else ""),
+                )
+            )
+        if speaks_of_something_else(line.label.lower()):
+            doubts.append(
+                Doubt(
+                    f"mixed:{line.tag}",
+                    f"The answer names {line.label} ({line.tag}), whose name speaks of "
+                    f"something besides borrowing. Say why the whole line is {spec.name}.",
+                )
+            )
+    return doubts

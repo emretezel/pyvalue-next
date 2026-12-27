@@ -1,9 +1,9 @@
-"""One company's two conversations, and what came of each (ADR 0139).
+"""One company's conversations, and what came of each (ADR 0139, 0141).
 
-The first conversation says what kind of company it is and whether it is
-left out; the second names the lines its short-term debt is read from. Both
-are held for every company, also for one the first leaves out, so that both
-are measured on the whole sample (decision 9).
+One conversation says what kind of company it is and whether it is left
+out; one for each figure asked for names the lines the figure is read from.
+All are held for every company, also for one the first leaves out, so that
+all are measured on the whole sample (ADR 0139, decision 9).
 
 A conversation is the first trial's loop (``pyvalue.poc.agent.loop.talk``),
 which knows nothing of figures: it sends, carries out the tools asked for,
@@ -12,7 +12,7 @@ The answer is judged by code, never by the model: it is kept where code's
 reading and its doubts let it stand.
 
 An answer can be judged again from what the model wrote, with no request
-(``replay_debt``, ``replay_kind``): a saved answer is read by the code of
+(``replay_figure``, ``replay_kind``): a saved answer is read by the code of
 the day, so a doubt added later holds for an answer given before it.
 
 Author: Emre Tezel
@@ -28,20 +28,21 @@ from pyvalue.poc.agent.fixer import Verdict
 from pyvalue.poc.agent.ledger import Ledger
 from pyvalue.poc.agent.loop import Stopped, Talk, Tool, ToolError, ToolOutput, talk
 from pyvalue.poc.pages import Pages
-from pyvalue.poc2.doubts import Judgement, judge
+from pyvalue.poc2.figures import FigureSpec
 from pyvalue.poc2.form import parse_answer, parse_kind
+from pyvalue.poc2.judgement import Judgement, judge
 from pyvalue.poc2.kinds import KindAnswer, kind_refusals
-from pyvalue.poc2.prompt import SYSTEM_DEBT, SYSTEM_KIND, debt_opening, kind_opening
-from pyvalue.poc2.reading import FIGURE, Answer
+from pyvalue.poc2.prompt import SYSTEM_KIND, figure_opening, kind_opening
+from pyvalue.poc2.reading import Answer
 from pyvalue.poc2.tools import (
     CANNOT_TELL,
-    DEBT_SPECS,
     KIND_SPECS,
     LINES,
     SUBMIT,
     SUBMIT_KIND,
     Desk,
-    debt_tools,
+    figure_specs,
+    figure_tools,
     kind_tools,
 )
 from pyvalue.poc2.views import judgement_text
@@ -54,8 +55,8 @@ MAX_ANSWERS: int = 3
 # From how many requests left the model is told that they are running out.
 _WARN_FROM: int = 4
 
-# What the two conversations are called in the ledger and the run's files.
-DEBT: str = FIGURE.value
+# What the conversation on the kind is called in the ledger and the run's
+# files. One on a figure is called by the figure (``FigureSpec.key``).
 KIND: str = "kind"
 
 # Why no answer came, in words for the run's files.
@@ -92,12 +93,13 @@ class Spent:
 
 
 @dataclass(frozen=True, slots=True)
-class DebtOutcome:
-    """How the conversation on short-term debt ended.
+class FigureOutcome:
+    """How the conversation on a figure ended.
 
     Attributes:
+        spec: The figure.
         verdict: Kept, refused, the model could not tell, or no answer came.
-        answer: The answer last given; empty where none was.
+        answer: The answer last given; None where none was.
         reasons: The agent's reasons, by the doubt's key.
         judgement: Code's reading of that answer and its doubts; None where
             no answer was given.
@@ -108,8 +110,9 @@ class DebtOutcome:
         spent: What the conversation took.
     """
 
+    spec: FigureSpec
     verdict: Verdict
-    answer: Answer = field(default_factory=Answer)
+    answer: Answer | None = None
     reasons: Mapping[str, str] = field(default_factory=dict)
     judgement: Judgement | None = None
     arguments: Mapping[str, object] | None = None
@@ -185,10 +188,13 @@ def _again(answers: int) -> str:
     return f"You may answer {left} more time{'s' if left > 1 else ''}."
 
 
-def replay_debt(desk: Desk, arguments: Mapping[str, object], pages: Pages) -> DebtOutcome:
-    """Judge an answer on short-term debt again from what the model wrote, with no request.
+def replay_figure(
+    spec: FigureSpec, desk: Desk, arguments: Mapping[str, object], pages: Pages
+) -> FigureOutcome:
+    """Judge an answer on a figure again from what the model wrote, with no request.
 
     Args:
+        spec: The figure.
         desk: The company, laid out.
         arguments: The arguments of the call that gave the answer.
         pages: The company's saved pages.
@@ -198,14 +204,15 @@ def replay_debt(desk: Desk, arguments: Mapping[str, object], pages: Pages) -> De
     """
     note = text_of(arguments, "reason")
     if arguments.get("answer") == CANNOT_TELL:
-        return DebtOutcome(Verdict.CANNOT_TELL, arguments=arguments, note=note)
-    answer, reasons = parse_answer(arguments)
+        return FigureOutcome(spec, Verdict.CANNOT_TELL, arguments=arguments, note=note)
+    answer, reasons = parse_answer(spec, arguments)
     judgement = judge(desk.filings, desk.listed, desk.days, answer, reasons, pages)
     verdict = Verdict.KEPT if judgement.kept else Verdict.REFUSED
-    return DebtOutcome(verdict, answer, reasons, judgement, arguments, note)
+    return FigureOutcome(spec, verdict, answer, reasons, judgement, arguments, note)
 
 
-def work_debt(
+def work_figure(
+    spec: FigureSpec,
     desk: Desk,
     model: Model,
     ledger: Ledger,
@@ -213,10 +220,11 @@ def work_debt(
     *,
     max_turns: int = MAX_TURNS,
     pages: Pages | None = None,
-) -> DebtOutcome:
-    """Hold the conversation on a company's short-term debt, and judge its answer.
+) -> FigureOutcome:
+    """Hold the conversation on one figure of a company, and judge its answer.
 
     Args:
+        spec: The figure.
         desk: The company, laid out.
         model: The model to ask.
         ledger: Where every request is written, and which says when to stop.
@@ -228,12 +236,12 @@ def work_debt(
         PocError: If the model cannot be asked, or the ledger not written.
     """
     pages = Pages() if pages is None else pages
-    last: list[DebtOutcome] = []
+    last: list[FigureOutcome] = []
 
     def submit(arguments: Mapping[str, object]) -> ToolOutput:
         if text_of(arguments, "answer") not in (LINES, CANNOT_TELL):
             raise ToolError(f"'answer' is {LINES} or {CANNOT_TELL}.")
-        outcome = replay_debt(desk, arguments, pages)
+        outcome = replay_figure(spec, desk, arguments, pages)
         last.append(outcome)
         if outcome.verdict is Verdict.CANNOT_TELL:
             return ToolOutput("Noted. The company goes to a person.", done=True)
@@ -243,24 +251,24 @@ def work_debt(
             return ToolOutput("Code refused the answer again. It goes to a person.", done=True)
         assert outcome.judgement is not None
         return ToolOutput(
-            f"{judgement_text(outcome.judgement, outcome.reasons)}\n{_again(len(last))}"
+            f"{judgement_text(spec.name, outcome.judgement, outcome.reasons)}\n{_again(len(last))}"
         )
 
     spent = _hold(
         model,
         ledger,
         run,
-        f"{desk.filings.company.number}-{DEBT}",
-        SYSTEM_DEBT,
-        DEBT_SPECS,
-        debt_opening(desk.filings, desk.listed, desk.days, max_turns),
-        {**debt_tools(desk, pages), SUBMIT: submit},
+        f"{desk.filings.company.number}-{spec.key}",
+        spec.system,
+        figure_specs(spec),
+        figure_opening(spec, desk.filings, desk.listed, desk.days, max_turns),
+        {**figure_tools(spec, desk, pages), SUBMIT: submit},
         max_turns,
     )
-    return _ended(last, spent, lambda note: DebtOutcome(Verdict.NOT_SETTLED, note=note))
+    return _ended(last, spent, lambda note: FigureOutcome(spec, Verdict.NOT_SETTLED, note=note))
 
 
-def _ended[Outcome: (DebtOutcome, KindOutcome)](
+def _ended[Outcome: (FigureOutcome, KindOutcome)](
     last: list[Outcome], spent: Spent, unsettled: Callable[[str], Outcome]
 ) -> Outcome:
     """Return how a conversation ended: its last answer, or that none came, with what it took."""

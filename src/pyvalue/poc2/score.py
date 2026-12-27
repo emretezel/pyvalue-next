@@ -1,12 +1,13 @@
-"""A run held against the blind readings (ADR 0139).
+"""A run held against the blind readings (ADR 0139, 0141).
 
 The blind readings are made before the first run, from the printed pages,
 by readers who see no tag and no amount of a run. This module holds a run's
 figures against them and says, reading by reading, whether the two agree.
 
-- **Short-term debt**: a reading is an amount on a day, or that the company
-  has none, or that no report states it. Two amounts agree within 5%, the
-  author's tolerance of 2026-12-20.
+- **A figure**: a reading is an amount on a day, or that the company has
+  none, or that no report states it. Two amounts agree within 5%, the
+  author's tolerance of 2026-12-20. A file of readings may hold several
+  figures; one is scored at a time.
 - **The kind of company**: a reading is the kind and whether the company is
   left out. Whether it is left out is what counts: two readers may call a
   company ordinary or a small lending arm, and both keep it.
@@ -24,8 +25,8 @@ from pathlib import Path
 
 from pyvalue.csv_file import read_csv, write_csv
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.output import DEBT_FILE, DEBT_HEADER, KINDS_FILE, KINDS_HEADER
-from pyvalue.poc2.reading import FIGURE, DayState
+from pyvalue.poc2.output import DAYS_HEADER, KINDS_FILE, KINDS_HEADER, days_file
+from pyvalue.poc2.reading import DayState
 
 # The blind readings, as the first trial's are laid out (`docs/readings/`).
 READINGS_HEADER: tuple[str, ...] = (
@@ -51,7 +52,7 @@ KIND_READINGS_HEADER: tuple[str, ...] = (
     "read_on",
 )
 
-# What a reading of short-term debt expects.
+# What a reading of a figure expects.
 AMOUNT: str = "amount"
 NONE: str = "none"
 NOT_STATED: str = "not_stated"
@@ -59,7 +60,6 @@ NOT_STATED: str = "not_stated"
 # How far two amounts may be apart and agree (the author, 2026-12-20).
 TOLERANCE: Decimal = Decimal("0.05")
 
-SCORE_FILE: str = "score.csv"
 KIND_SCORE_FILE: str = "score_kinds.csv"
 
 _SCORE_HEADER: tuple[str, ...] = (
@@ -96,7 +96,7 @@ class Agreement(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class ScoredDay:
-    """One reading of short-term debt, and the run beside it.
+    """One reading of a figure, and the run beside it.
 
     Attributes:
         company: The company's name.
@@ -183,26 +183,39 @@ def agrees(expected: str, read: int | None, state: str, run: int | None) -> bool
     return abs(run - read) <= TOLERANCE * abs(read)
 
 
-def score_debt(readings: Path, run_dir: Path) -> tuple[ScoredDay, ...]:
-    """Hold a run's short-term debt against the blind readings.
+def score_file(run_dir: Path, figure: str) -> Path:
+    """Name the file of one figure's score.
 
     Args:
-        readings: The file of the readings.
+        run_dir: The run's folder.
+        figure: What names the figure: `short_term_debt`.
+    """
+    return run_dir / f"score_{figure}.csv"
+
+
+def score_figure(figure: str, readings: Path, run_dir: Path) -> tuple[ScoredDay, ...]:
+    """Hold one figure of a run against the blind readings of it.
+
+    Args:
+        figure: What names the figure: `short_term_debt`.
+        readings: The file of the readings. Its readings of other figures
+            are passed over.
         run_dir: The run's folder.
 
     Returns:
-        One row a reading of short-term debt, in the order of the file.
+        One row a reading of the figure, in the order of the file.
 
     Raises:
         Poc2Error: If a file cannot be read, or a reading is not one.
     """
     in_run: dict[tuple[str, str], tuple[str, int | None]] = {}
-    for where, row in read_csv(run_dir / DEBT_FILE, DEBT_HEADER, Poc2Error, "the run's figures"):
+    rows = read_csv(days_file(run_dir, figure), DAYS_HEADER, Poc2Error, "the run's figures")
+    for where, row in rows:
         in_run[(row[1], row[2])] = (row[3], _whole(row[4], where))
     scored: list[ScoredDay] = []
     for where, row in read_csv(readings, READINGS_HEADER, Poc2Error, "the blind readings"):
-        company, number, figure, _, _, day, expected, amount, label, filing, _, _ = row
-        if figure != FIGURE.value:
+        company, number, read_figure, _, _, day, expected, amount, label, filing, _, _ = row
+        if read_figure != figure:
             continue
         if expected not in (AMOUNT, NONE, NOT_STATED):
             raise Poc2Error(f"{where}: '{expected}' is not amount, none or not_stated")
@@ -264,20 +277,26 @@ def _yes_no(value: bool | None) -> str:
 
 
 def write_score(
-    run_dir: Path, days: tuple[ScoredDay, ...], kinds: tuple[ScoredKind, ...]
+    run_dir: Path, figure: str, days: tuple[ScoredDay, ...], kinds: tuple[ScoredKind, ...]
 ) -> tuple[Path, Path]:
     """Write the two files of a score into the run's folder.
 
+    Args:
+        run_dir: The run's folder.
+        figure: What names the figure the days are of.
+        days: The figure's readings, scored.
+        kinds: The readings of the kind of company, scored.
+
     Returns:
-        The file of short-term debt, and the file of the kinds.
+        The file of the figure, and the file of the kinds.
 
     Raises:
         Poc2Error: If a file cannot be written.
     """
-    debt_file = run_dir / SCORE_FILE
+    figure_file = score_file(run_dir, figure)
     kind_file = run_dir / KIND_SCORE_FILE
     write_csv(
-        debt_file,
+        figure_file,
         _SCORE_HEADER,
         [
             [
@@ -313,4 +332,4 @@ def write_score(
         ],
         Poc2Error,
     )
-    return debt_file, kind_file
+    return figure_file, kind_file

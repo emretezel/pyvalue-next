@@ -9,13 +9,13 @@ import pytest
 
 from pyvalue.csv_file import write_csv
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.output import DEBT_FILE, DEBT_HEADER, KINDS_FILE, KINDS_HEADER
+from pyvalue.poc2.output import DAYS_HEADER, KINDS_FILE, KINDS_HEADER, days_file
 from pyvalue.poc2.score import (
     KIND_READINGS_HEADER,
     READINGS_HEADER,
     Agreement,
     agrees,
-    score_debt,
+    score_figure,
     score_kinds,
     write_score,
 )
@@ -39,6 +39,10 @@ def _reading(day: str, expected: str, amount: str, number: str = "0000001001") -
     ]
 
 
+# The figure these tests score.
+_FIGURE: str = "short_term_debt"
+
+
 def _day(day: str, state: str, amount: str) -> list[str]:
     """One day of a run's figures."""
     return ["Alpha", "0000001001", day, state, amount, "", "", ""]
@@ -48,7 +52,7 @@ def _files(tmp_path: Path, readings: list[list[str]], run: list[list[str]]) -> t
     readings_file = tmp_path / "readings.csv"
     run_dir = tmp_path / "run"
     write_csv(readings_file, READINGS_HEADER, readings, Poc2Error)
-    write_csv(run_dir / DEBT_FILE, DEBT_HEADER, run, Poc2Error)
+    write_csv(days_file(run_dir, _FIGURE), DAYS_HEADER, run, Poc2Error)
     return readings_file, run_dir
 
 
@@ -75,7 +79,7 @@ def test_each_reading_is_marked_against_the_runs_figure(tmp_path: Path) -> None:
         ],
     )
 
-    scored = score_debt(readings, run_dir)
+    scored = score_figure(_FIGURE, readings, run_dir)
 
     assert [(each.day, each.verdict) for each in scored] == [
         ("2025-12-31", Agreement.AGREES),
@@ -116,7 +120,7 @@ def test_a_reading_that_is_none_is_refused(tmp_path: Path) -> None:
     ):
         readings, run_dir = _files(tmp_path, [bad], [])
         with pytest.raises(Poc2Error, match=message):
-            score_debt(readings, run_dir)
+            score_figure(_FIGURE, readings, run_dir)
 
 
 def test_the_kinds_agree_where_both_leave_the_company_out_or_both_keep_it(
@@ -160,6 +164,29 @@ def test_the_kinds_agree_where_both_leave_the_company_out_or_both_keep_it(
     assert scored[3].run_left_out is None
 
 
+def test_each_figure_is_scored_from_its_own_file(tmp_path: Path) -> None:
+    """ADR 0141: a run holds a file for each figure, and a reading says which it is of."""
+    other = ["Alpha", "0000001001", "long_term_debt", "day", "", "2025-12-31", "amount", "400"]
+    readings, run_dir = _files(
+        tmp_path,
+        [_reading("2025-12-31", "amount", "100"), [*other, "", "", "", ""]],
+        [_day("2025-12-31", "read", "100")],
+    )
+    write_csv(
+        days_file(run_dir, "long_term_debt"),
+        DAYS_HEADER,
+        [_day("2025-12-31", "read", "380")],
+        Poc2Error,
+    )
+
+    short = score_figure(_FIGURE, readings, run_dir)
+    long = score_figure("long_term_debt", readings, run_dir)
+
+    assert [(each.read, each.run, each.verdict) for each in short] == [(100, 100, Agreement.AGREES)]
+    assert [(each.read, each.run, each.verdict) for each in long] == [(400, 380, Agreement.AGREES)]
+    assert days_file(run_dir, "long_term_debt").name == "long_term_debt.csv"
+
+
 def test_the_score_is_written_into_the_runs_folder(tmp_path: Path) -> None:
     """One file for short-term debt and one for the kinds."""
     readings, run_dir = _files(
@@ -170,9 +197,11 @@ def test_the_score_is_written_into_the_runs_folder(tmp_path: Path) -> None:
     write_csv(run_dir / KINDS_FILE, KINDS_HEADER, [], Poc2Error)
 
     debt_file, kind_file = write_score(
-        run_dir, score_debt(readings, run_dir), score_kinds(kinds, run_dir)
+        run_dir, _FIGURE, score_figure(_FIGURE, readings, run_dir), score_kinds(kinds, run_dir)
     )
 
+    # Named by the figure, so that two figures of one run do not share a file.
+    assert debt_file == run_dir / "score_short_term_debt.csv"
     assert debt_file.read_text(encoding="utf-8").splitlines() == [
         "company,number,day,expected,read,run_state,run,verdict,label,filing",
         "Alpha,0000001001,2025-12-31,amount,100,read,100,agrees,"

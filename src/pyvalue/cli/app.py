@@ -8,7 +8,7 @@ Author: Emre Tezel
 
 import argparse
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -48,14 +48,16 @@ from pyvalue.poc2 import DEFAULT_LIMIT as POC2_LIMIT
 from pyvalue.poc2 import (
     DEFAULT_POC2_DIR,
     DRAWN,
+    FIGURES,
     KNOWN,
     PICKED,
     RUNS_FOLDER,
     SAMPLE,
+    SHORT_TERM_DEBT,
     Agreement,
     named,
     run_companies,
-    score_debt,
+    score_figure,
     score_kinds,
     write_run,
     write_score,
@@ -427,13 +429,22 @@ def _poc_fix(arguments: argparse.Namespace) -> int:
     return 1 if outcome.failed or outcome.stopped_for_money else 0
 
 
-# Where the blind readings of the second trial's sample are kept (ADR 0139).
-POC2_READINGS: Path = Path("docs/readings/poc2-short-term-debt-80.csv")
+# Where the blind readings of the second trial's sample are kept (ADR 0139):
+# those of each figure, by what names the figure, and those of the kinds.
+POC2_READINGS: Mapping[str, Path] = {
+    SHORT_TERM_DEBT.key: Path("docs/readings/poc2-short-term-debt-80.csv"),
+}
 POC2_KIND_READINGS: Path = Path("docs/readings/poc2-kinds-16.csv")
+
+# The figure a run asks for and a score is of, where the command names none.
+POC2_FIGURE: str = SHORT_TERM_DEBT.key
 
 
 def _poc2_run(arguments: argparse.Namespace) -> int:
-    """Hold the second trial's two conversations for some companies, and write the run's files."""
+    """Hold the second trial's conversations for some companies, and write the run's files."""
+    # Each figure once, in the order the command names them.
+    asked: Sequence[str] = arguments.figure or [POC2_FIGURE]
+    figures = tuple(FIGURES[name] for name in dict.fromkeys(asked))
     if arguments.company:
         companies: Sequence[Company] = named(arguments.company)
     else:
@@ -450,21 +461,24 @@ def _poc2_run(arguments: argparse.Namespace) -> int:
             ledger,
             run=run,
             companies=companies,
+            figures=figures,
             settings=model.settings,
             agents=arguments.agents,
             progress=bar.update,
         )
     finally:
         bar.finish()
-    files = write_run(outcome.run_dir, outcome.companies)
+    files = write_run(outcome.run_dir, figures, outcome.companies)
 
     worked = outcome.companies
     print(f"Run: {run}, on {arguments.model} at effort {arguments.effort}")
     print(f"Companies worked: {len(worked):,}, failed: {len(outcome.failed):,}")
     for verdict in Verdict:
-        kinds = sum(1 for each in worked if each.kind.verdict is verdict)
-        debts = sum(1 for each in worked if each.debt.verdict is verdict)
-        print(f"Answers {verdict.value}: {kinds:,} on the kind, {debts:,} on short-term debt")
+        counts = [f"{sum(1 for each in worked if each.kind.verdict is verdict):,} on the kind"]
+        for place, spec in enumerate(figures):
+            given = sum(1 for each in worked if each.figures[place].verdict is verdict)
+            counts.append(f"{given:,} on {spec.name}")
+        print(f"Answers {verdict.value}: {', '.join(counts)}")
     left_out = [
         each.company.name for each in worked if each.kind.answer and each.kind.answer.left_out
     ]
@@ -475,7 +489,8 @@ def _poc2_run(arguments: argparse.Namespace) -> int:
     print(f"Spent in all, of the limit of USD {ledger.limit:.2f}: USD {ledger.spent:.2f}")
     print(f"The kinds: {files.kinds}")
     print(f"The lines: {files.lines}")
-    print(f"Short-term debt on every wanted day: {files.debt}")
+    for spec in figures:
+        print(f"{spec.name.capitalize()} on every wanted day: {files.days[spec.key]}")
     print(f"The doubts and the reasons: {files.doubts}")
     print(f"Every conversation: {files.outcomes}")
     print(f"Time: {outcome.seconds:,.0f} seconds")
@@ -493,18 +508,20 @@ def _poc2_run(arguments: argparse.Namespace) -> int:
 def _poc2_score(arguments: argparse.Namespace) -> int:
     """Hold a run of the second trial against the blind readings."""
     run_dir = DEFAULT_POC2_DIR / RUNS_FOLDER / arguments.run_name
-    days = score_debt(arguments.readings, run_dir)
+    spec = FIGURES[arguments.figure]
+    readings: Path = arguments.readings or POC2_READINGS[spec.key]
+    days = score_figure(spec.key, readings, run_dir)
     kinds = score_kinds(arguments.kinds, run_dir)
-    debt_file, kind_file = write_score(run_dir, days, kinds)
+    figure_file, kind_file = write_score(run_dir, spec.key, days, kinds)
 
     print(f"Run: {arguments.run_name}")
-    print(f"Readings of short-term debt: {len(days):,}")
+    print(f"Readings of {spec.name}: {len(days):,}")
     for verdict in Agreement:
         print(f"  {verdict.value}: {sum(1 for each in days if each.verdict is verdict):,}")
     print(f"Readings of the kind of company: {len(kinds):,}")
     for verdict in Agreement:
         print(f"  {verdict.value}: {sum(1 for each in kinds if each.verdict is verdict):,}")
-    print(f"Every reading of short-term debt: {debt_file}")
+    print(f"Every reading of {spec.name}: {figure_file}")
     print(f"Every reading of the kind: {kind_file}")
     return 0
 
@@ -518,11 +535,12 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
     names = ", ".join(company.name for company in KNOWN)
     run = commands.add_parser(
         "run",
-        help="ask a model what kind a company is and which lines its short-term debt is read from",
+        help="ask a model what kind a company is and which lines a figure of it is read from",
         description=(
-            "Read the saved reports of some companies and hold two conversations with a model "
-            "of the Claude API for each: one decides what kind of company it is and whether it "
-            "is left out, the other names the lines its short-term debt is read from. The model "
+            "Read the saved reports of some companies and hold conversations with a model of "
+            "the Claude API for each: one decides what kind of company it is and whether it is "
+            "left out, and one for each figure asked for names the lines the figure is read "
+            "from. The model "
             "types no amount: code reads the amounts on every balance-sheet day of ten fiscal "
             "years, raises its doubts, and keeps an answer only where nothing refuses it and "
             f"every doubt has a reason. Everything is written under {DEFAULT_POC2_DIR}/"
@@ -575,6 +593,16 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
         metavar="N",
         help=f"how many companies are worked at the same time (default: {POC2_AGENTS})",
     )
+    run.add_argument(
+        "--figure",
+        action="append",
+        choices=list(FIGURES),
+        metavar="NAME",
+        help=(
+            "a figure to ask every company for; may be given more than once "
+            f"(one of: {', '.join(FIGURES)}; default: {POC2_FIGURE})"
+        ),
+    )
     # Which companies a run works. One of the four has to be said: a run
     # spends money, and which companies it touches is never a default.
     which = run.add_mutually_exclusive_group(required=True)
@@ -612,7 +640,7 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
         "score",
         help="hold a run of the second trial against the blind readings",
         description=(
-            "Hold a run's short-term debt and its kinds of company against the blind readings: "
+            "Hold one figure of a run and its kinds of company against the blind readings: "
             "figures read from the printed pages before the first run. Two amounts agree "
             "within 5%. Each reading is marked as agreeing, differing, or not in the run, and "
             "the marks are written into the run's folder. No model is asked."
@@ -622,11 +650,22 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
         "--run", dest="run_name", required=True, metavar="NAME", help="the run to hold against them"
     )
     score.add_argument(
+        "--figure",
+        choices=list(FIGURES),
+        default=POC2_FIGURE,
+        metavar="NAME",
+        help=f"the figure to score (one of: {', '.join(FIGURES)}; default: {POC2_FIGURE})",
+    )
+    score.add_argument(
         "--readings",
         type=Path,
-        default=POC2_READINGS,
+        default=None,
         metavar="PATH",
-        help=f"the blind readings of short-term debt (default: {POC2_READINGS})",
+        help=(
+            "the blind readings of the figure (default: "
+            + ", ".join(f"{path} for {figure}" for figure, path in POC2_READINGS.items())
+            + ")"
+        ),
     )
     score.add_argument(
         "--kinds",

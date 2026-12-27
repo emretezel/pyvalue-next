@@ -1,4 +1,4 @@
-"""What the agent is shown, as text (ADR 0139, 0140).
+"""What the agent is shown, as text (ADR 0139, 0140, 0141).
 
 Each view answers one question the agent has, across all of a company's
 reports at once, so that it need not open them one at a time:
@@ -21,7 +21,7 @@ from pyvalue.poc.agent.views import millions
 from pyvalue.poc.filings import CompanyFilings, Report, label_of
 from pyvalue.poc.mapping import tag_key
 from pyvalue.poc.pages import PageError, Pages
-from pyvalue.poc2.doubts import Judgement
+from pyvalue.poc2.judgement import Judgement
 from pyvalue.poc2.lines import Line, alternatives, found, matches
 from pyvalue.poc2.reading import DayRead, DayState
 from pyvalue.sources import SourceError
@@ -119,14 +119,19 @@ def over_time_text(lines: Sequence[Line], days: Sequence[date], head: str) -> st
     return "\n".join(out)
 
 
-def days_text(days: Sequence[DayRead]) -> str:
-    """Show short-term debt on every wanted day, with the lines that gave it."""
+def days_text(name: str, days: Sequence[DayRead]) -> str:
+    """Show a figure on every wanted day, with the lines that gave it.
+
+    Args:
+        name: What the figure is called.
+        days: The figure on every wanted day.
+    """
     words: Mapping[DayState, str] = {
         DayState.NONE: "0 (the company has none)",
         DayState.NOT_STATED: "- (no report states it)",
         DayState.EMPTY: "- (NO AMOUNT, AND NOTHING SAID)",
     }
-    out = ["day | short-term debt, in millions | read from | report"]
+    out = [f"day | {name}, in millions | read from | report"]
     for each in days:
         if each.state is not DayState.READ:
             out.append(f"{each.day.isoformat()} | {words[each.state]} | |")
@@ -141,16 +146,17 @@ def days_text(days: Sequence[DayRead]) -> str:
     return "\n".join(out)
 
 
-def judgement_text(judgement: Judgement, reasons: Mapping[str, str]) -> str:
+def judgement_text(name: str, judgement: Judgement, reasons: Mapping[str, str]) -> str:
     """Write what an answer gives and what code makes of it, for the model.
 
     Args:
+        name: What the figure is called.
         judgement: The answer, read and looked at.
         reasons: The agent's reasons so far, by the doubt's key.
     """
     out = [
         "Code would keep this answer." if judgement.kept else "Code would not keep this answer.",
-        days_text(judgement.days),
+        days_text(name, judgement.days),
     ]
     if judgement.refusals:
         out.append("Refused, and no reason mends these:")

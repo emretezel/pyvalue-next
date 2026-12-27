@@ -9,24 +9,31 @@ Author: Emre Tezel
 import json
 from collections.abc import Callable, Sequence
 from dataclasses import replace
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Protocol
 
 import pytest
 
-from pyvalue.poc.agent.conversation import Model, Reply, ToolCall, ToolResult, Usage
+from pyvalue.poc.agent.conversation import Model, Reply, ToolCall, ToolResult, ToolSpec, Usage
 from pyvalue.poc.agent.fixer import Verdict
 from pyvalue.poc.agent.ledger import Ledger
 from pyvalue.poc.companies import Company
 from pyvalue.poc.filings import CompanyFilings
+from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
 from pyvalue.poc2.answers import answer_file, load_answer
 from pyvalue.poc2.errors import Poc2Error
+from pyvalue.poc2.figures import SHORT_TERM_DEBT, FigureSpec
+from pyvalue.poc2.judgement import Judgement
 from pyvalue.poc2.output import write_run
-from pyvalue.poc2.run import RunOutcome, run_companies
+from pyvalue.poc2.reading import Answer
+from pyvalue.poc2.run import CompanyWorked, RunOutcome, run_companies
+from pyvalue.poc2.work import FigureOutcome, KindOutcome
 
 COMMERCIAL_PAPER: str = "us-gaap:CommercialPaper"
 CURRENT_PART: str = "us-gaap:LongTermDebtCurrent"
+LONG_TERM: str = "us-gaap:LongTermDebtNoncurrent"
 _USAGE: Usage = Usage(1_000, 100, 0, 0)
 _ALPHA: Company = Company("Alpha", "0000001001")
 _BETA: Company = Company("Beta", "0000002002")
@@ -36,6 +43,7 @@ _GAMMA: Company = Company("Gamma", "0000003003")
 class _Scripted(Model, Protocol):
     """What the ``scripted`` fixture makes: a model that also keeps what it was sent."""
 
+    opened: list[tuple[str, tuple[ToolSpec, ...]]]
     sent: list[str | tuple[ToolResult, ...]]
 
 
@@ -77,6 +85,10 @@ def _play(opening: str, turn: int, sent: str | Sequence[ToolResult]) -> Reply:
     return Reply("", (ToolCall("call", "submit", debt),), "tool_use", _USAGE)
 
 
+# The figures every run of these tests asks for.
+_FIGURES: tuple[FigureSpec, ...] = (SHORT_TERM_DEBT,)
+
+
 def _never(opening: str, turn: int, sent: str | Sequence[ToolResult]) -> Reply:
     """A model that must not be asked."""
     raise AssertionError("a saved answer was asked for again")
@@ -114,6 +126,7 @@ def _run(
         ledger,
         run="trial",
         companies=companies,
+        figures=_FIGURES,
         settings=settings,
         agents=2,
         progress=progress,
@@ -133,13 +146,13 @@ def test_each_company_is_asked_twice_and_the_runs_files_are_written(
         companies=(_BETA, _ALPHA),
         progress=lambda done, of: progress.append((done, of)),
     )
-    files = write_run(outcome.run_dir, outcome.companies)
+    files = write_run(outcome.run_dir, _FIGURES, outcome.companies)
 
     assert outcome.run_dir == tmp_path / "runs" / "trial"
     assert [each.company for each in outcome.companies] == [_BETA, _ALPHA]
     assert outcome.failed == ()
     assert {each.kind.verdict for each in outcome.companies} == {Verdict.KEPT}
-    assert {each.debt.verdict for each in outcome.companies} == {Verdict.KEPT}
+    assert {each.figures[0].verdict for each in outcome.companies} == {Verdict.KEPT}
     assert sorted(progress) == [(1, 2), (2, 2)]
     # Four conversations of one request each.
     assert outcome.spent == ledger.spent > 0
@@ -152,11 +165,13 @@ def test_each_company_is_asked_twice_and_the_runs_files_are_written(
         "Beta,0000002002,kept,ordinary,no,it makes and sells machines,,,,,"
     )
     assert rows(files.lines) == [
-        "company,number,read,tags,since,until",
-        f"Beta,0000002002,sum,+{COMMERCIAL_PAPER} +{CURRENT_PART},,",
-        f"Alpha,0000001001,sum,+{COMMERCIAL_PAPER} +{CURRENT_PART},,",
+        "company,number,figure,read,tags,since,until",
+        f"Beta,0000002002,short_term_debt,sum,+{COMMERCIAL_PAPER} +{CURRENT_PART},,",
+        f"Alpha,0000001001,short_term_debt,sum,+{COMMERCIAL_PAPER} +{CURRENT_PART},,",
     ]
-    debt = rows(files.debt)
+    # One file a figure, named by the figure.
+    assert files.days == {"short_term_debt": outcome.run_dir / "short_term_debt.csv"}
+    debt = rows(files.days["short_term_debt"])
     assert debt[0] == "company,number,day,state,amount,lines,filing,reason"
     # Eight wanted days a company, each with the lines that gave it.
     assert len(debt) == 17
@@ -164,14 +179,137 @@ def test_each_company_is_asked_twice_and_the_runs_files_are_written(
         f"Beta,0000002002,2024-03-31,read,50000000,{COMMERCIAL_PAPER} + {CURRENT_PART},"
     )
     assert debt[-1].startswith(f"Alpha,0000001001,2025-12-31,read,25000000,{CURRENT_PART},")
-    assert rows(files.amounts) == ["company,number,filing,day,scale,numbers,amount"]
-    assert rows(files.doubts) == ["company,number,doubt,words,reason"]
+    assert rows(files.amounts) == ["company,number,figure,filing,day,scale,numbers,amount"]
+    assert rows(files.doubts) == ["company,number,figure,doubt,words,reason"]
     outcomes = rows(files.outcomes)
     assert outcomes[1].startswith("Beta,0000002002,kind,kept,,,1,1000,100,0,0,")
     assert outcomes[2].startswith(
         "Beta,0000002002,short_term_debt,kept,the two borrowings under current liabilities,,1,"
     )
     assert outcomes[1].endswith(",no")
+
+
+def test_a_run_holds_a_conversation_for_each_figure_and_writes_a_file_for_each(
+    tmp_path: Path,
+    on_disk: CompanyFilings,
+    scripted: Scripted,
+    poc2_second_figure: FigureSpec,
+) -> None:
+    """ADR 0141: the kind, then every figure asked for, each with its own words and its own file."""
+    figures = (SHORT_TERM_DEBT, poc2_second_figure)
+
+    def play(opening: str, turn: int, sent: str | Sequence[ToolResult]) -> Reply:
+        if "its long-term debt is read from" not in opening:
+            return _play(opening, turn, sent)
+        long_term: dict[str, object] = {
+            "answer": "lines",
+            "lines": [
+                {
+                    "read": "sum",
+                    "tags": [{"tag": LONG_TERM, "sign": "+", "part": ""}],
+                    "since": "",
+                    "until": "",
+                }
+            ],
+            "page_amounts": [],
+            "not_stated": [],
+            # The two borrowings under the current liabilities are not long-term debt.
+            "reasons": [
+                {"doubt": f"unnamed:{tag}", "reason": "due within a year"}
+                for tag in (COMMERCIAL_PAPER, CURRENT_PART)
+            ],
+            "reason": "the long-term debt of the balance sheet",
+        }
+        return Reply("", (ToolCall("call", "submit", long_term),), "tool_use", _USAGE)
+
+    model = scripted(play)
+    ledger = Ledger(tmp_path / "ledger.csv", Decimal(55))
+    outcome = run_companies(
+        tmp_path / "sources",
+        tmp_path,
+        model,
+        ledger,
+        run="trial",
+        companies=(_ALPHA,),
+        figures=figures,
+        agents=1,
+    )
+    files = write_run(outcome.run_dir, figures, outcome.companies)
+
+    (worked,) = outcome.companies
+    assert [each.spec for each in worked.figures] == list(figures)
+    assert [each.verdict for each in worked.figures] == [Verdict.KEPT, Verdict.KEPT]
+    # Three conversations, each opened under its own words.
+    assert [system for system, _ in model.opened][1:] == [
+        SHORT_TERM_DEBT.system,
+        poc2_second_figure.system,
+    ]
+
+    def rows(path: Path) -> list[str]:
+        return path.read_text(encoding="utf-8").splitlines()
+
+    assert set(files.days) == {"short_term_debt", "long_term_debt"}
+    assert files.days["long_term_debt"] == outcome.run_dir / "long_term_debt.csv"
+    assert rows(files.days["short_term_debt"])[1].startswith("Alpha,0000001001,2024-03-31,read,50")
+    assert rows(files.days["long_term_debt"])[1].startswith(
+        f"Alpha,0000001001,2024-03-31,read,400000000,{LONG_TERM},"
+    )
+    # The lines and the doubts say which figure they are of.
+    assert rows(files.lines)[1:] == [
+        f"Alpha,0000001001,short_term_debt,sum,+{COMMERCIAL_PAPER} +{CURRENT_PART},,",
+        f"Alpha,0000001001,long_term_debt,sum,+{LONG_TERM},,",
+    ]
+    assert {row.split(",")[2] for row in rows(files.doubts)[1:]} == {"long_term_debt"}
+    assert [row.split(",")[2] for row in rows(files.outcomes)[1:]] == [
+        "kind",
+        "short_term_debt",
+        "long_term_debt",
+    ]
+    # Each conversation has its own saved answer, and its own case in the ledger.
+    saved = sorted(path.name.split("-")[1] for path in (outcome.run_dir / "answers").iterdir())
+    assert saved == ["kind", "long_term_debt", "short_term_debt"]
+    cases = [row.split(",")[2] for row in rows(tmp_path / "ledger.csv")[1:]]
+    assert cases == ["0000001001-kind", "0000001001-short_term_debt", "0000001001-long_term_debt"]
+
+    # A second run of the same name asks nothing for either figure.
+    again = run_companies(
+        tmp_path / "sources",
+        tmp_path,
+        scripted(_never),
+        ledger,
+        run="trial",
+        companies=(_ALPHA,),
+        figures=figures,
+        agents=1,
+    )
+    assert [each.spent.replayed for each in again.companies[0].figures] == [True, True]
+
+
+def test_a_number_quoted_from_a_page_is_written_with_its_figure(tmp_path: Path) -> None:
+    """The file of the quoted numbers says which figure each is of (ADR 0141)."""
+    quote = PageAmount(
+        SHORT_TERM_DEBT.figure,
+        "0001001001-25-000001",
+        None,
+        date(2024, 12, 31),
+        (PrintedNumber("annual-report.htm", 7, "190", 1),),
+        Scale.MILLIONS,
+    )
+    debt = FigureOutcome(
+        SHORT_TERM_DEBT,
+        Verdict.KEPT,
+        Answer(SHORT_TERM_DEBT, amounts=(quote,)),
+        judgement=Judgement((), (), (), ()),
+    )
+    worked = CompanyWorked(_ALPHA, (), KindOutcome(Verdict.NOT_SETTLED), (debt,))
+
+    files = write_run(tmp_path, _FIGURES, (worked,))
+
+    assert files.amounts.read_text(encoding="utf-8").splitlines() == [
+        "company,number,figure,filing,day,scale,numbers,amount",
+        "Alpha,0000001001,short_term_debt,0001001001-25-000001,2024-12-31,millions,"
+        "+annual-report.htm#7=190,190000000",
+    ]
 
 
 def test_a_second_run_of_the_same_name_asks_nothing_and_judges_the_saved_answers_again(
@@ -184,13 +322,13 @@ def test_a_second_run_of_the_same_name_asks_nothing_and_judges_the_saved_answers
     second, ledger = _run(tmp_path, scripted(_never))
 
     worked = second.companies[0]
-    assert (worked.kind.verdict, worked.debt.verdict) == (Verdict.KEPT, Verdict.KEPT)
-    assert worked.debt.judgement == first.companies[0].debt.judgement
+    assert (worked.kind.verdict, worked.figures[0].verdict) == (Verdict.KEPT, Verdict.KEPT)
+    assert worked.figures[0].judgement == first.companies[0].figures[0].judgement
     # Nothing was spent again; what the saved conversation took is still told.
     assert second.spent == 0
     assert ledger.spent == spent
-    assert worked.debt.spent.replayed and worked.debt.spent.turns == 1
-    files = write_run(second.run_dir, second.companies)
+    assert worked.figures[0].spent.replayed and worked.figures[0].spent.turns == 1
+    files = write_run(second.run_dir, _FIGURES, second.companies)
     assert files.outcomes.read_text(encoding="utf-8").splitlines()[2].endswith(",yes")
 
 
@@ -205,11 +343,13 @@ def test_a_saved_answer_is_named_by_what_would_change_it(
 
     assert len(again.sent) == 2
     run_dir = tmp_path / "runs" / "trial"
-    one = answer_file(run_dir, on_disk, "kind", "claude-opus-5-5", "effort=high")
-    other = answer_file(run_dir, on_disk, "kind", "claude-opus-5-5", "effort=max")
+    one = answer_file(run_dir, on_disk, "kind", "4", "claude-opus-5-5", "effort=high")
+    other = answer_file(run_dir, on_disk, "kind", "4", "claude-opus-5-5", "effort=max")
     fewer = replace(on_disk, reports=on_disk.reports[:-1])
     assert one != other
-    assert one != answer_file(run_dir, fewer, "kind", "claude-opus-5-5", "effort=high")
+    assert one != answer_file(run_dir, fewer, "kind", "4", "claude-opus-5-5", "effort=high")
+    # New words are another file too, and each conversation has its own version.
+    assert one != answer_file(run_dir, on_disk, "kind", "5", "claude-opus-5-5", "effort=high")
     assert one.name.startswith("0000001001-kind-") and one.is_file() and other.is_file()
 
 
@@ -219,7 +359,14 @@ def test_a_saved_answer_holds_the_conversation_for_a_person_to_read(
     """What was sent, what the model asked for, and what it took."""
     _run(tmp_path, scripted(_play))
     run_dir = tmp_path / "runs" / "trial"
-    path = answer_file(run_dir, on_disk, "short_term_debt", "claude-opus-5-5", "effort=high")
+    path = answer_file(
+        run_dir,
+        on_disk,
+        "short_term_debt",
+        SHORT_TERM_DEBT.version,
+        "claude-opus-5-5",
+        "effort=high",
+    )
 
     content = json.loads(path.read_text(encoding="utf-8"))
     saved = load_answer(path)
@@ -249,8 +396,8 @@ def test_a_conversation_that_ended_without_an_answer_is_not_held_again(
     for outcome in (first, second):
         worked = outcome.companies[0]
         assert worked.kind.verdict is Verdict.NOT_SETTLED
-        assert worked.debt.note == "the model ended its turn twice without an answer"
-    files = write_run(second.run_dir, second.companies)
+        assert worked.figures[0].note == "the model ended its turn twice without an answer"
+    files = write_run(second.run_dir, _FIGURES, second.companies)
     assert files.kinds.read_text(encoding="utf-8").splitlines()[1] == (
         "Alpha,0000001001,not_settled,,,the model ended its turn twice without an answer,,,,,"
     )
@@ -278,10 +425,10 @@ def test_a_run_the_money_limit_ends_saves_nothing_it_could_not_finish(
     # The first request took the ledger past its limit: the kind was
     # answered with it, and the second conversation never began.
     assert worked.kind.verdict is Verdict.KEPT
-    assert worked.debt.verdict is Verdict.NOT_SETTLED
+    assert worked.figures[0].verdict is Verdict.NOT_SETTLED
     assert stopped.stopped_for_money
     again = scripted(_play)
     resumed, _ = _run(tmp_path, again)
-    assert resumed.companies[0].debt.verdict is Verdict.KEPT
+    assert resumed.companies[0].figures[0].verdict is Verdict.KEPT
     # Only the conversation that was not finished is held.
     assert len(again.sent) == 1

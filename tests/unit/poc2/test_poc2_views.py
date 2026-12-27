@@ -14,9 +14,10 @@ from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.pages import Pages
-from pyvalue.poc2.doubts import judge
+from pyvalue.poc2.figures import SHORT_TERM_DEBT
+from pyvalue.poc2.judgement import judge
 from pyvalue.poc2.lines import census, current_lines, in_order, printed_by_parts
-from pyvalue.poc2.reading import FIGURE, Answer, NotStated, wanted_days, years_of
+from pyvalue.poc2.reading import Answer, NotStated, wanted_days, years_of
 from pyvalue.poc2.views import (
     census_text,
     days_text,
@@ -112,17 +113,24 @@ def test_the_figure_is_shown_day_by_day_with_the_lines_that_gave_it(
     """Zero, not stated and nothing said are three different things, and are written so."""
     rows = (
         AgentRow(
-            FIGURE,
+            SHORT_TERM_DEBT.figure,
             RowKind.READ_ANY,
             (Term(COMMERCIAL_PAPER, 1), Term(CURRENT_PART, 1)),
             None,
             date(2025, 8, 31),
         ),
-        AgentRow(FIGURE, RowKind.NOT_PRINTED, (), date(2025, 9, 1), None),
+        AgentRow(SHORT_TERM_DEBT.figure, RowKind.NOT_PRINTED, (), date(2025, 9, 1), None),
     )
-    judgement = judge(poc2_alpha, census(poc2_alpha), _days(poc2_alpha), Answer(rows), {}, Pages())
+    judgement = judge(
+        poc2_alpha,
+        census(poc2_alpha),
+        _days(poc2_alpha),
+        Answer(SHORT_TERM_DEBT, rows),
+        {},
+        Pages(),
+    )
 
-    text = days_text(judgement.days).splitlines()
+    text = days_text(SHORT_TERM_DEBT.name, judgement.days).splitlines()
 
     filing = poc2_alpha.reports[0].printed.report.filing
     assert text[0] == "day | short-term debt, in millions | read from | report"
@@ -138,26 +146,43 @@ def test_what_code_makes_of_an_answer_is_told_with_its_refusals_and_its_doubts(
 ) -> None:
     """What refuses the answer is set apart from what asks for a reason."""
     lines, days = census(poc2_alpha), _days(poc2_alpha)
-    row = AgentRow(FIGURE, RowKind.READ_ANY, (Term(CURRENT_PART, 1),), date(2024, 6, 1))
+    row = AgentRow(
+        SHORT_TERM_DEBT.figure, RowKind.READ_ANY, (Term(CURRENT_PART, 1),), date(2024, 6, 1)
+    )
     not_stated = (NotStated(date(2024, 3, 31), "looked"),)
     key = f"unnamed:{COMMERCIAL_PAPER}"
     # The line named from June is stated in March too, on the day said not to be stated.
     left = f"left:{CURRENT_PART}"
 
-    asked = judge(poc2_alpha, lines, days, Answer((row,), not_stated=not_stated), {}, Pages())
-    empty = judge(poc2_alpha, lines, days, Answer(), {}, Pages())
+    asked = judge(
+        poc2_alpha, lines, days, Answer(SHORT_TERM_DEBT, (row,), not_stated=not_stated), {}, Pages()
+    )
+    empty = judge(poc2_alpha, lines, days, Answer(SHORT_TERM_DEBT), {}, Pages())
     reasons = {key: "it is inside the current part", left: "a facility repaid in April"}
     answered = judge(
-        poc2_alpha, lines, days, Answer((row,), not_stated=not_stated), reasons, Pages()
+        poc2_alpha,
+        lines,
+        days,
+        Answer(SHORT_TERM_DEBT, (row,), not_stated=not_stated),
+        reasons,
+        Pages(),
     )
 
-    assert judgement_text(asked, {}).startswith("Code would not keep this answer.")
-    assert "2024-03-31 | - (no report states it) | |" in judgement_text(asked, {})
-    assert f"- {key}: The balance sheet prints CommercialPaper" in judgement_text(asked, {})
-    assert f"- {left}: The answer names {CURRENT_PART} for other days." in judgement_text(asked, {})
-    assert "Refused, and no reason mends these:" in judgement_text(empty, {})
-    assert "(NO AMOUNT, AND NOTHING SAID)" in judgement_text(empty, {})
-    told = judgement_text(answered, reasons)
+    assert judgement_text(SHORT_TERM_DEBT.name, asked, {}).startswith(
+        "Code would not keep this answer."
+    )
+    assert "2024-03-31 | - (no report states it) | |" in judgement_text(
+        SHORT_TERM_DEBT.name, asked, {}
+    )
+    assert f"- {key}: The balance sheet prints CommercialPaper" in judgement_text(
+        SHORT_TERM_DEBT.name, asked, {}
+    )
+    assert f"- {left}: The answer names {CURRENT_PART} for other days." in judgement_text(
+        SHORT_TERM_DEBT.name, asked, {}
+    )
+    assert "Refused, and no reason mends these:" in judgement_text(SHORT_TERM_DEBT.name, empty, {})
+    assert "(NO AMOUNT, AND NOTHING SAID)" in judgement_text(SHORT_TERM_DEBT.name, empty, {})
+    told = judgement_text(SHORT_TERM_DEBT.name, answered, reasons)
     assert told.startswith("Code would keep this answer.")
     assert f"- {key} (reason given):" in told
 

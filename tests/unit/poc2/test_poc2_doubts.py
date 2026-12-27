@@ -1,4 +1,7 @@
-"""Tests for ``pyvalue.poc2.doubts``: what code doubts about an answer it has read.
+"""Tests for what code doubts about an answer it has read, as ``judgement.judge`` raises it.
+
+The doubts any figure has (``pyvalue.poc2.doubts``) and those of the place a
+figure's lines stand in (``pyvalue.poc2.place_doubts``), on short-term debt.
 
 Author: Emre Tezel
 """
@@ -13,9 +16,10 @@ from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
 from pyvalue.poc.pages import Pages
-from pyvalue.poc2.doubts import Judgement, due_within_a_year, judge, speaks_of_borrowing
+from pyvalue.poc2.figures import SHORT_TERM_DEBT
+from pyvalue.poc2.judgement import Judgement, judge
 from pyvalue.poc2.lines import census
-from pyvalue.poc2.reading import FIGURE, Answer, DayState, NotStated, Where, wanted_days, years_of
+from pyvalue.poc2.reading import Answer, DayState, NotStated, Where, wanted_days, years_of
 
 COMMERCIAL_PAPER: str = "us-gaap:CommercialPaper"
 CURRENT_PART: str = "us-gaap:LongTermDebtCurrent"
@@ -33,7 +37,9 @@ type MakeCompany = Callable[..., CompanyFilings]
 
 
 def _sum(*tags: str, since: date | None = None, until: date | None = None) -> AgentRow:
-    return AgentRow(FIGURE, RowKind.READ_ANY, tuple(Term(tag, 1) for tag in tags), since, until)
+    return AgentRow(
+        SHORT_TERM_DEBT.figure, RowKind.READ_ANY, tuple(Term(tag, 1) for tag in tags), since, until
+    )
 
 
 def _judge(
@@ -52,7 +58,7 @@ def test_an_answer_that_names_every_borrowing_under_current_liabilities_is_kept(
     poc2_alpha: CompanyFilings,
 ) -> None:
     """Nothing refuses it and nothing is doubted."""
-    judgement = _judge(poc2_alpha, Answer((_sum(COMMERCIAL_PAPER, CURRENT_PART),)))
+    judgement = _judge(poc2_alpha, Answer(SHORT_TERM_DEBT, (_sum(COMMERCIAL_PAPER, CURRENT_PART),)))
 
     assert judgement.kept
     assert judgement.refusals == ()
@@ -64,7 +70,7 @@ def test_a_wanted_day_without_an_amount_and_without_a_word_refuses_the_answer(
     poc2_alpha: CompanyFilings,
 ) -> None:
     """The agent is told the days and the reports that show them."""
-    judgement = _judge(poc2_alpha, Answer())
+    judgement = _judge(poc2_alpha, Answer(SHORT_TERM_DEBT))
 
     assert not judgement.kept
     assert len(judgement.refusals) == 1
@@ -78,6 +84,7 @@ def test_a_day_said_to_be_not_stated_that_a_named_line_gives_refuses_the_answer(
 ) -> None:
     """The two contradict each other."""
     answer = Answer(
+        SHORT_TERM_DEBT,
         (_sum(COMMERCIAL_PAPER, CURRENT_PART),),
         not_stated=(NotStated(date(2025, 3, 31), "not in the quarterly report"),),
     )
@@ -90,7 +97,9 @@ def test_a_day_said_to_be_not_stated_that_a_named_line_gives_refuses_the_answer(
 
 def test_a_line_no_report_states_refuses_the_answer(poc2_alpha: CompanyFilings) -> None:
     """A tag the model made up, or wrote wrongly."""
-    judgement = _judge(poc2_alpha, Answer((_sum(CURRENT_PART, "us-gaap:DebtCurent"),)))
+    judgement = _judge(
+        poc2_alpha, Answer(SHORT_TERM_DEBT, (_sum(CURRENT_PART, "us-gaap:DebtCurent"),))
+    )
 
     assert any(
         "No report states a balance for us-gaap:DebtCurent" in reason
@@ -115,8 +124,8 @@ def test_a_sum_named_beside_a_line_added_into_it_refuses_the_answer(
         sums={CURRENT_TOTAL: (DEBT_DUE, PAYABLES), DEBT_DUE: (COMMERCIAL_PAPER, CURRENT_PART)},
     )
 
-    twice = _judge(filings, Answer((_sum(DEBT_DUE, COMMERCIAL_PAPER),)))
-    once = _judge(filings, Answer((_sum(DEBT_DUE),)))
+    twice = _judge(filings, Answer(SHORT_TERM_DEBT, (_sum(DEBT_DUE, COMMERCIAL_PAPER),)))
+    once = _judge(filings, Answer(SHORT_TERM_DEBT, (_sum(DEBT_DUE),)))
 
     assert any("the amount would count twice" in reason for reason in twice.refusals)
     # The sum alone is the figure, and its parts are not asked about.
@@ -126,7 +135,7 @@ def test_a_sum_named_beside_a_line_added_into_it_refuses_the_answer(
 
 def test_a_line_written_twice_in_one_row_refuses_the_answer(poc2_alpha: CompanyFilings) -> None:
     """It would be added twice."""
-    judgement = _judge(poc2_alpha, Answer((_sum(CURRENT_PART, CURRENT_PART),)))
+    judgement = _judge(poc2_alpha, Answer(SHORT_TERM_DEBT, (_sum(CURRENT_PART, CURRENT_PART),)))
 
     assert any("more than once" in reason for reason in judgement.refusals)
 
@@ -135,7 +144,7 @@ def test_more_debt_than_current_liabilities_refuses_the_answer(
     poc2_alpha: CompanyFilings,
 ) -> None:
     """Long-term debt named as short-term debt is larger than every current liability together."""
-    judgement = _judge(poc2_alpha, Answer((_sum(LONG_TERM),)))
+    judgement = _judge(poc2_alpha, Answer(SHORT_TERM_DEBT, (_sum(LONG_TERM),)))
 
     assert any("more than the current liabilities" in reason for reason in judgement.refusals)
 
@@ -144,7 +153,7 @@ def test_a_borrowing_under_current_liabilities_that_is_not_named_is_asked_about(
     poc2_alpha: CompanyFilings,
 ) -> None:
     """The agent mends it or says why; with a reason the answer is kept."""
-    answer = Answer((_sum(CURRENT_PART),))
+    answer = Answer(SHORT_TERM_DEBT, (_sum(CURRENT_PART),))
 
     asked = _judge(poc2_alpha, answer)
     answered = _judge(
@@ -174,7 +183,7 @@ def test_long_term_debt_on_a_sheet_without_a_current_part_is_not_asked_about(
         sums={LIABILITIES: (BORROWINGS, LONG_TERM)},
     )
 
-    assert _judge(filings, Answer((_sum(BORROWINGS),))).kept
+    assert _judge(filings, Answer(SHORT_TERM_DEBT, (_sum(BORROWINGS),))).kept
 
 
 def test_a_note_that_states_a_borrowing_due_within_a_year_is_asked_about(
@@ -195,7 +204,7 @@ def test_a_note_that_states_a_borrowing_due_within_a_year_is_asked_about(
         sums={CURRENT_TOTAL: (PAYABLES,)},
     )
 
-    judgement = _judge(filings, Answer((_sum(CURRENT_PART),)))
+    judgement = _judge(filings, Answer(SHORT_TERM_DEBT, (_sum(CURRENT_PART),)))
 
     # The other borrowing of the note is asked about, and the line named
     # from a note is asked about too: which line of the sheet holds it?
@@ -213,7 +222,9 @@ def test_a_named_line_whose_name_speaks_of_something_else_is_asked_about(
         sums={CURRENT_TOTAL: (BORROWINGS,)},
     )
 
-    assert _keys(_judge(filings, Answer((_sum(BORROWINGS),)))) == [f"mixed:{BORROWINGS}"]
+    assert _keys(_judge(filings, Answer(SHORT_TERM_DEBT, (_sum(BORROWINGS),)))) == [
+        f"mixed:{BORROWINGS}"
+    ]
 
 
 def test_days_without_debt_between_days_with_debt_are_asked_about(
@@ -235,28 +246,14 @@ def test_days_without_debt_between_days_with_debt_are_asked_about(
         NotStated(date(2025, 9, 30), "looked"),
     )
 
-    holed = _judge(filings, Answer((_sum(BORROWINGS),), not_stated=not_stated))
-    whole = _judge(filings, Answer((_sum(BORROWINGS, OLD_TAG),)))
+    holed = _judge(filings, Answer(SHORT_TERM_DEBT, (_sum(BORROWINGS),), not_stated=not_stated))
+    whole = _judge(filings, Answer(SHORT_TERM_DEBT, (_sum(BORROWINGS, OLD_TAG),)))
 
     assert "hole:2025-06-30" in _keys(holed)
     assert "nothing from 2025-06-30 to 2025-09-30" in holed.doubts[-1].words
     # Both names of the line: no hole, and nothing left unnamed.
     assert whole.kept
     assert [each.value for each in whole.days] == [9_000_000] * 4
-
-
-def test_the_words_that_tell_a_borrowing_and_when_it_is_due() -> None:
-    """Printed names and the names of tags, in small letters."""
-    assert speaks_of_borrowing("short-term borrowings us-gaap:shorttermborrowings")
-    assert speaks_of_borrowing("notes payable own:notespayable")
-    assert speaks_of_borrowing("current maturities of long-term obligations")
-    # Money lent or invested is not owed.
-    assert not speaks_of_borrowing("loans receivable us-gaap:loansreceivable")
-    assert not speaks_of_borrowing("available-for-sale debt securities")
-    assert not speaks_of_borrowing("accounts payable us-gaap:accountspayablecurrent")
-    assert due_within_a_year("current portion of long-term debt")
-    # 'Noncurrent' holds the word 'current' and means the opposite.
-    assert not due_within_a_year("long-term debt us-gaap:longtermdebtnoncurrent")
 
 
 def test_a_year_end_only_a_report_in_pages_states_is_quoted_from_its_page(
@@ -284,7 +281,7 @@ def test_a_year_end_only_a_report_in_pages_states_is_quoted_from_its_page(
     rows = (_sum(CURRENT_PART),)
     # Line 7 of the page prints 190, in millions.
     quote = PageAmount(
-        FIGURE,
+        SHORT_TERM_DEBT.figure,
         "0001001001-25-000001",
         None,
         date(2024, 12, 31),
@@ -292,14 +289,16 @@ def test_a_year_end_only_a_report_in_pages_states_is_quoted_from_its_page(
         Scale.MILLIONS,
     )
 
-    without = judge(filings, lines, days, Answer(rows), {}, Pages())
-    quoted = judge(filings, lines, days, Answer(rows, (quote,)), {}, Pages())
+    without = judge(filings, lines, days, Answer(SHORT_TERM_DEBT, rows), {}, Pages())
+    quoted = judge(filings, lines, days, Answer(SHORT_TERM_DEBT, rows, (quote,)), {}, Pages())
     misquoted = judge(
         filings,
         lines,
         days,
         Answer(
-            rows, (replace(quote, numbers=(PrintedNumber("annual-report-2015.htm", 7, "191", 1),)),)
+            SHORT_TERM_DEBT,
+            rows,
+            (replace(quote, numbers=(PrintedNumber("annual-report-2015.htm", 7, "191", 1),)),),
         ),
         {},
         Pages(),
@@ -339,11 +338,12 @@ def test_a_line_stated_only_for_a_part_of_the_company_is_named_with_its_part(
     filings = poc_filings([report])
 
     def row(breakdown: str) -> AgentRow:
-        return AgentRow(FIGURE, RowKind.READ_ANY, (Term(BORROWINGS, 1, breakdown),))
+        return AgentRow(SHORT_TERM_DEBT.figure, RowKind.READ_ANY, (Term(BORROWINGS, 1, breakdown),))
 
-    named = _judge(filings, Answer((row(part),)))
+    named = _judge(filings, Answer(SHORT_TERM_DEBT, (row(part),)))
     unknown = _judge(
-        filings, Answer((row("us-gaap:ShortTermDebtTypeAxis=us-gaap:LineOfCreditMember"),))
+        filings,
+        Answer(SHORT_TERM_DEBT, (row("us-gaap:ShortTermDebtTypeAxis=us-gaap:LineOfCreditMember"),)),
     )
 
     assert named.kept

@@ -13,6 +13,7 @@ Author: Emre Tezel
 import pytest
 
 from pyvalue.poc.agent.loop import ToolError
+from pyvalue.poc2.figures import SHORT_TERM_DEBT
 from pyvalue.poc2.form import parse_answer
 
 DEBT: str = "us-gaap:DebtCurrent"
@@ -49,7 +50,7 @@ def test_a_line_meant_to_be_added_to_another_is_refused_and_told_why() -> None:
     other = _line("2025-09-30", "2025-12-31", OTHER_2025)
 
     with pytest.raises(ToolError) as refused:
-        parse_answer(_answer(both, other))
+        parse_answer(SHORT_TERM_DEBT, _answer(both, other))
 
     words = str(refused.value)
     assert "Lines 1 and 2 both hold for 2025-09-30 to 2025-12-31" in words
@@ -62,7 +63,7 @@ def test_the_same_parts_in_one_line_are_an_answer() -> None:
     """What the agent meant, written as the form asks."""
     whole = _line("2025-01-01", "2025-12-31", MAKER_2025, BANK_2025, OTHER_2025)
 
-    answer, _ = parse_answer(_answer(whole))
+    answer, _ = parse_answer(SHORT_TERM_DEBT, _answer(whole))
 
     assert len(answer.rows) == 1
     assert len(answer.rows[0].terms) == 3

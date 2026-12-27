@@ -1,0 +1,50 @@
+"""Tests for ``pyvalue.poc2.borrowing``: which lines speak of borrowed money, by their names.
+
+Author: Emre Tezel
+"""
+
+from pyvalue.poc2.borrowing import (
+    about_the_debt,
+    due_later,
+    due_within_a_year,
+    speaks_of_borrowing,
+    speaks_of_something_else,
+)
+
+
+def test_the_words_that_tell_a_borrowing_and_when_it_is_due() -> None:
+    """Printed names and the names of tags, in small letters."""
+    assert speaks_of_borrowing("short-term borrowings us-gaap:shorttermborrowings")
+    assert speaks_of_borrowing("notes payable own:notespayable")
+    assert speaks_of_borrowing("current maturities of long-term obligations")
+    # Money lent or invested is not owed.
+    assert not speaks_of_borrowing("loans receivable us-gaap:loansreceivable")
+    assert not speaks_of_borrowing("available-for-sale debt securities")
+    assert not speaks_of_borrowing("accounts payable us-gaap:accountspayablecurrent")
+    assert due_within_a_year("current portion of long-term debt")
+    # 'Noncurrent' holds the word 'current' and means the opposite.
+    assert not due_within_a_year("long-term debt us-gaap:longtermdebtnoncurrent")
+
+
+def test_a_line_is_due_later_only_where_nothing_of_it_is_due_within_a_year() -> None:
+    """A balance sheet without a current part prints its long-term borrowings among the rest."""
+    assert due_later("long-term debt us-gaap:longtermdebtnoncurrent")
+    assert due_later("senior notes, non-current")
+    # The current part of a long-term debt is due within the year.
+    assert not due_later("current portion of long-term debt")
+    assert not due_later("short-term borrowings")
+
+
+def test_what_is_about_a_debt_is_not_the_debt() -> None:
+    """Its fair value, what is left to draw, its interest: a note states them beside the debt."""
+    assert about_the_debt("short-term debt, fair value us-gaap:shorttermdebtfairvalue")
+    assert about_the_debt("line of credit, unused capacity")
+    assert about_the_debt("long-term debt, excluding current maturities")
+    assert not about_the_debt("commercial paper us-gaap:commercialpaper")
+
+
+def test_a_name_that_speaks_of_something_besides_borrowing() -> None:
+    """A line that joins debt with a lease or an accrual is read whole only on purpose."""
+    assert speaks_of_something_else("current portion of debt and finance lease obligations")
+    assert speaks_of_something_else("accrued expenses and other")
+    assert not speaks_of_something_else("commercial paper")

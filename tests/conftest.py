@@ -23,6 +23,7 @@ from pyvalue.poc.agent.conversation import Conversation, Reply, ToolResult, Tool
 from pyvalue.poc.companies import Company
 from pyvalue.poc.filings import CompanyFilings, Report, as_read
 from pyvalue.poc.mapping import PlainMapping, Reading, Term
+from pyvalue.poc2.figures import FigureSpec, Place
 from pyvalue.sources.sec import PrintedReport, SavedReport, Statement, StatementKind
 from pyvalue.sources.sec.folder import Kind
 from pyvalue.sources.sec.index import Filing
@@ -811,6 +812,36 @@ def poc2_by_parts(poc2_company: Poc2Company) -> CompanyFilings:
         },
         labels={_POC_SHORT_DEBT: "Debt payable within one year"},
         sums={_POC_CURRENT_LIABILITIES: (_POC_SHORT_DEBT, _POC2_PAYABLES)},
+    )
+
+
+@pytest.fixture
+def poc2_second_figure() -> FigureSpec:
+    """A second figure, made up from the first, to put through the code a figure is handed to.
+
+    Long-term debt, whose lines stand anywhere on a balance sheet and are
+    not only what falls due within a year. The trial asks for no such
+    figure (ADR 0141); it is here so that the seam is tested by a figure
+    that differs from short-term debt in every way a figure can.
+    """
+    sheet = Place(
+        words="liabilities",
+        opening_head="THE LINES OF THE BALANCE SHEETS.",
+        head="The lines of the balance sheets.",
+        lines=lambda lines: tuple(line for line in lines if line.on_sheet),
+        holds=lambda line: line.on_sheet,
+        is_total=lambda line: line.tag == "us-gaap:Liabilities",
+    )
+    return FigureSpec(
+        figure=Figure.LONG_TERM_DEBT,
+        name="long-term debt",
+        version="1",
+        meaning="Borrowed money the company has to repay after more than a year.",
+        system="You work out the long-term debt of one company.",
+        place=sheet,
+        within_a_year=False,
+        printed_apart="notes and bonds",
+        tag_example="us-gaap:LongTermDebtNoncurrent",
     )
 
 

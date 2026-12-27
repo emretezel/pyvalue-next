@@ -14,8 +14,8 @@ from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc2.errors import Poc2Error
+from pyvalue.poc2.figures import SHORT_TERM_DEBT
 from pyvalue.poc2.reading import (
-    FIGURE,
     Answer,
     DayState,
     NotStated,
@@ -47,12 +47,14 @@ type PocFilings = Callable[[Sequence[Report]], CompanyFilings]
 
 def _sum(*tags: str, since: date | None = None, until: date | None = None) -> AgentRow:
     """A row that reads short-term debt as some tags added up."""
-    return AgentRow(FIGURE, RowKind.READ_ANY, tuple(Term(tag, 1) for tag in tags), since, until)
+    return AgentRow(
+        SHORT_TERM_DEBT.figure, RowKind.READ_ANY, tuple(Term(tag, 1) for tag in tags), since, until
+    )
 
 
 def _none(since: date | None = None, until: date | None = None) -> AgentRow:
     """A row that says the company has no short-term debt."""
-    return AgentRow(FIGURE, RowKind.NOT_PRINTED, (), since, until)
+    return AgentRow(SHORT_TERM_DEBT.figure, RowKind.NOT_PRINTED, (), since, until)
 
 
 def _days(filings: CompanyFilings) -> tuple[date, ...]:
@@ -136,7 +138,11 @@ def test_one_balance_sheet_written_under_two_days_is_one_wanted_day(
 
 def test_short_term_debt_is_the_named_lines_added_up(poc2_alpha: CompanyFilings) -> None:
     """Whichever of the lines a report states: commercial paper is printed in 2024 only."""
-    read = read_days(poc2_alpha, _days(poc2_alpha), Answer((_sum(COMMERCIAL_PAPER, CURRENT_PART),)))
+    read = read_days(
+        poc2_alpha,
+        _days(poc2_alpha),
+        Answer(SHORT_TERM_DEBT, (_sum(COMMERCIAL_PAPER, CURRENT_PART),)),
+    )
 
     assert [each.value for each in read] == [50_000_000] * 4 + [25_000_000] * 4
     assert {each.state for each in read} == {DayState.READ}
@@ -155,7 +161,7 @@ def test_a_line_of_a_note_is_read_and_said_to_stand_in_a_note(poc2_company: Make
         {2025: {PAYABLES: (60, 60, 60, 60)}}, notes={2025: {CURRENT_PART: (7, 7, 7, 9)}}
     )
 
-    read = read_days(filings, _days(filings), Answer((_sum(CURRENT_PART),)))
+    read = read_days(filings, _days(filings), Answer(SHORT_TERM_DEBT, (_sum(CURRENT_PART),)))
 
     assert [each.value for each in read] == [7_000_000, 7_000_000, 7_000_000, 9_000_000]
     assert {part.where for each in read for part in each.parts} == {Where.NOTE}
@@ -165,7 +171,10 @@ def test_a_company_without_such_debt_has_zero_and_not_a_missing_amount(
     poc2_alpha: CompanyFilings,
 ) -> None:
     """'None' is an answer; it holds only for the days it names."""
-    answer = Answer((_none(until=date(2024, 6, 30)), _sum(CURRENT_PART, since=date(2024, 7, 1))))
+    answer = Answer(
+        SHORT_TERM_DEBT,
+        (_none(until=date(2024, 6, 30)), _sum(CURRENT_PART, since=date(2024, 7, 1))),
+    )
 
     read = read_days(poc2_alpha, _days(poc2_alpha), answer)
 
@@ -184,9 +193,11 @@ def test_a_day_without_an_amount_is_not_stated_or_empty_and_never_zero(
     days = _days(filings)
     rows = (_sum(CURRENT_PART),)
 
-    silent = read_days(filings, days, Answer(rows))
+    silent = read_days(filings, days, Answer(SHORT_TERM_DEBT, rows))
     said = read_days(
-        filings, days, Answer(rows, not_stated=(NotStated(days[0], "the note is yearly"),))
+        filings,
+        days,
+        Answer(SHORT_TERM_DEBT, rows, not_stated=(NotStated(days[0], "the note is yearly"),)),
     )
 
     assert (silent[0].state, silent[0].value) == (DayState.EMPTY, None)
@@ -197,9 +208,9 @@ def test_a_day_without_an_amount_is_not_stated_or_empty_and_never_zero(
 def test_an_answer_is_about_short_term_debt_and_reads_it_or_says_there_is_none() -> None:
     """Another figure's row, or a row that speaks of a plain load, is no answer here."""
     with pytest.raises(Poc2Error, match="is no answer for short_term_debt"):
-        Answer((AgentRow(Figure.CASH, RowKind.READ_ANY, (Term(PAYABLES, 1),)),))
+        Answer(SHORT_TERM_DEBT, (AgentRow(Figure.CASH, RowKind.READ_ANY, (Term(PAYABLES, 1),)),))
     with pytest.raises(Poc2Error, match="of the kind as_loaded is no answer"):
-        Answer((AgentRow(FIGURE, RowKind.AS_LOADED),))
+        Answer(SHORT_TERM_DEBT, (AgentRow(SHORT_TERM_DEBT.figure, RowKind.AS_LOADED),))
 
 
 @settings(max_examples=25, suppress_health_check=[HealthCheck.function_scoped_fixture])
@@ -226,7 +237,7 @@ def test_the_amount_is_the_sum_of_the_named_lines(
     days = _days(filings)
     both = _sum(COMMERCIAL_PAPER, CURRENT_PART)
 
-    once = read_days(filings, days, Answer((both,)))
+    once = read_days(filings, days, Answer(SHORT_TERM_DEBT, (both,)))
 
     expected = [(first + second) * 1_000_000 for first, second in zip(paper, part, strict=True)]
     assert [each.value for each in once] == expected
@@ -251,9 +262,9 @@ def test_an_answer_whose_lines_share_a_day_is_always_refused(
 
     if share:
         with pytest.raises(Poc2Error, match="Lines 1 and 2 both hold for"):
-            Answer(rows)
+            Answer(SHORT_TERM_DEBT, rows)
     else:
-        answer = Answer(rows)
+        answer = Answer(SHORT_TERM_DEBT, rows)
         for day in (first[0], first[1], second[0], second[1]):
             if day is not None:
                 assert sum(row.covers(day) for row in answer.rows) == 1
@@ -264,18 +275,20 @@ def test_lines_that_share_days_are_told_which_days() -> None:
     since, until = date(2019, 3, 31), date(2020, 12, 31)
     with pytest.raises(Poc2Error, match="Lines 1 and 3 both hold for 2019-03-31 to 2020-12-31"):
         Answer(
+            SHORT_TERM_DEBT,
             (
                 _sum(CURRENT_PART, since=date(2017, 12, 31), until=until),
                 _none(until=date(2017, 12, 30)),
                 _sum(COMMERCIAL_PAPER, since=since, until=until),
-            )
+            ),
         )
     with pytest.raises(Poc2Error, match="both hold for the first day to the newest day"):
-        Answer((_sum(CURRENT_PART), _sum(COMMERCIAL_PAPER)))
+        Answer(SHORT_TERM_DEBT, (_sum(CURRENT_PART), _sum(COMMERCIAL_PAPER)))
     with pytest.raises(Poc2Error, match="both hold for 2021-07-31\\."):
         Answer(
+            SHORT_TERM_DEBT,
             (
                 _sum(CURRENT_PART, until=date(2021, 7, 31)),
                 _sum(COMMERCIAL_PAPER, since=date(2021, 7, 31)),
-            )
+            ),
         )

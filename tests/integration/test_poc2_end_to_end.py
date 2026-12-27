@@ -20,7 +20,15 @@ from pyvalue.poc.agent.conversation import Model, Reply, ToolCall, ToolResult, U
 from pyvalue.poc.agent.fixer import Verdict
 from pyvalue.poc.agent.ledger import Ledger
 from pyvalue.poc.companies import Company
-from pyvalue.poc2 import Agreement, Poc2Error, run_companies, score_debt, score_kinds, write_run
+from pyvalue.poc2 import (
+    SHORT_TERM_DEBT,
+    Agreement,
+    Poc2Error,
+    run_companies,
+    score_figure,
+    score_kinds,
+    write_run,
+)
 from pyvalue.poc2.score import KIND_READINGS_HEADER, READINGS_HEADER
 
 type SaveSample = Callable[[Path, str, date, str, Mapping[bytes, bytes]], Path]
@@ -74,16 +82,31 @@ def test_a_saved_report_is_worked_scored_and_replayed_to_the_same_bytes(
     ledger = Ledger(tmp_path / "poc2" / "ledger.csv", Decimal(55))
 
     def run(model: Model) -> dict[str, bytes]:
+        figures = (SHORT_TERM_DEBT,)
         outcome = run_companies(
-            sources, tmp_path / "poc2", model, ledger, run="first", companies=(_ALPHA,), agents=1
+            sources,
+            tmp_path / "poc2",
+            model,
+            ledger,
+            run="first",
+            companies=(_ALPHA,),
+            figures=figures,
+            agents=1,
         )
         assert outcome.failed == ()
         (worked,) = outcome.companies
-        assert (worked.kind.verdict, worked.debt.verdict) == (Verdict.KEPT, Verdict.KEPT)
-        files = write_run(outcome.run_dir, outcome.companies)
+        (debt,) = worked.figures
+        assert (worked.kind.verdict, debt.verdict) == (Verdict.KEPT, Verdict.KEPT)
+        files = write_run(outcome.run_dir, figures, outcome.companies)
         return {
             path.name: path.read_bytes()
-            for path in (files.kinds, files.lines, files.amounts, files.debt, files.doubts)
+            for path in (
+                files.kinds,
+                files.lines,
+                files.amounts,
+                *files.days.values(),
+                files.doubts,
+            )
         }
 
     first = run(scripted(_play))
@@ -92,7 +115,7 @@ def test_a_saved_report_is_worked_scored_and_replayed_to_the_same_bytes(
     # The sample report's balance sheet is of 31 December 2025.
     debt = first["short_term_debt.csv"].decode().splitlines()
     assert debt[-1] == "Alpha,0000001001,2025-12-31,none,0,,,"
-    assert first["lines.csv"].decode().splitlines()[1] == "Alpha,0000001001,none,,,"
+    assert first["lines.csv"].decode().splitlines()[1] == "Alpha,0000001001,short_term_debt,none,,,"
     assert (
         first["kinds.csv"].decode().splitlines()[1].startswith("Alpha,0000001001,kept,ordinary,no,")
     )
@@ -116,7 +139,8 @@ def test_a_saved_report_is_worked_scored_and_replayed_to_the_same_bytes(
         [["Alpha", _ALPHA.number, "ordinary", "no", "sells equipment", "2026-12-25"]],
         Poc2Error,
     )
-    assert [each.verdict for each in score_debt(readings, run_dir)] == [Agreement.AGREES]
+    scored = score_figure(SHORT_TERM_DEBT.key, readings, run_dir)
+    assert [each.verdict for each in scored] == [Agreement.AGREES]
     assert [each.verdict for each in score_kinds(kinds, run_dir)] == [Agreement.AGREES]
 
     # A second run asks nothing, spends nothing and writes the same bytes.

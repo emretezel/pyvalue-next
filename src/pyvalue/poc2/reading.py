@@ -1,4 +1,4 @@
-"""Short-term debt as the agent's lines give it, on every day that is wanted (ADR 0139, 0140).
+"""A figure as the agent's lines give it, on every day that is wanted (ADR 0139, 0140, 0141).
 
 The agent names lines and types no amount (ADR 0070). This module is the
 other half: which days a figure is wanted on, and what the lines named give
@@ -18,6 +18,9 @@ on each.
 - **A day without an amount is one of three things**, and they are never
   mixed up: the company has no such debt (zero), no report states the figure
   for the day (no amount, and counted), or the answer is not finished.
+- **An answer is an answer to one figure** (ADR 0141), and holds which: the
+  rows it is read by are rows of that figure, and nothing else has to be
+  told which figure is read.
 
 Author: Emre Tezel
 """
@@ -33,11 +36,8 @@ from pyvalue.poc.mapping import PlainMapping
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.page_amounts import PageAmount
 from pyvalue.poc2.errors import Poc2Error
+from pyvalue.poc2.figures import FigureSpec
 from pyvalue.sources.sec import StatementKind
-from pyvalue.statements.figures import Figure
-
-# The one figure of the first phase (ADR 0139, decision 1).
-FIGURE: Figure = Figure.SHORT_TERM_DEBT
 
 # No plain mapping: every amount is read by a row of the agent (ADR 0138).
 NO_MAPPING: PlainMapping = {}
@@ -93,9 +93,10 @@ class NotStated:
 
 @dataclass(frozen=True, slots=True)
 class Answer:
-    """What the agent says short-term debt is read from.
+    """What the agent says a figure is read from.
 
     Attributes:
+        spec: The figure the answer is of.
         rows: The lines, as rows of the first trial's kind: tags added up
             (``read_any``), tags that are only together the figure
             (``read_all``), or that the company has none (``not_printed``).
@@ -105,17 +106,19 @@ class Answer:
         not_stated: The days no report states the figure for.
     """
 
+    spec: FigureSpec
     rows: tuple[AgentRow, ...] = ()
     amounts: tuple[PageAmount, ...] = ()
     not_stated: tuple[NotStated, ...] = ()
 
     def __post_init__(self) -> None:
         """Refuse what is no answer: another figure, a kind not used here, lines that overlap."""
+        figure = self.spec.figure
         for row in self.rows:
-            if row.figure is not FIGURE or row.kind not in _KINDS:
+            if row.figure is not figure or row.kind not in _KINDS:
                 raise Poc2Error(
                     f"a row of {row.figure.value} of the kind {row.kind.value} is no answer for "
-                    f"{FIGURE.value}"
+                    f"{figure.value}"
                 )
         for place, row in enumerate(self.rows, start=1):
             for other_place, other in enumerate(self.rows[place:], start=place + 1):
@@ -123,14 +126,14 @@ class Answer:
                 if shared is not None:
                     raise Poc2Error(
                         f"Lines {place} and {other_place} both hold for {shared}. Each day is "
-                        "read from one line: put every tag that makes short-term debt on those "
+                        f"read from one line: put every tag that makes {self.spec.name} on those "
                         "days into one line, or end one line before the other starts. A line "
                         "neither adds to another nor replaces it."
                     )
         for amount in self.amounts:
-            if amount.figure is not FIGURE:
+            if amount.figure is not figure:
                 raise Poc2Error(
-                    f"a page amount of {amount.figure.value} is no answer for {FIGURE.value}"
+                    f"a page amount of {amount.figure.value} is no answer for {figure.value}"
                 )
 
     def row_for(self, day: date) -> AgentRow | None:
@@ -174,7 +177,7 @@ class Part:
 
 @dataclass(frozen=True, slots=True)
 class DayRead:
-    """Short-term debt on one wanted day.
+    """A figure on one wanted day.
 
     Attributes:
         day: The day.
@@ -198,7 +201,7 @@ def years_of(filings: CompanyFilings) -> Loaded:
 
 
 def wanted_days(filings: CompanyFilings, loaded: Loaded) -> tuple[date, ...]:
-    """List the days short-term debt is wanted on, the oldest first.
+    """List the days a balance is wanted on, the oldest first.
 
     Every day a balance sheet of the company shows, and the last day of
     every closed fiscal year, from the day the oldest of the ten newest
@@ -252,7 +255,7 @@ def _part(filings: CompanyFilings, source: Source) -> Part:
 
 
 def read_days(filings: CompanyFilings, days: Sequence[date], answer: Answer) -> tuple[DayRead, ...]:
-    """Read short-term debt on every wanted day by the agent's answer.
+    """Read a figure on every wanted day by the agent's answer to it.
 
     Args:
         filings: The company and its reports.
@@ -271,7 +274,7 @@ def read_days(filings: CompanyFilings, days: Sequence[date], answer: Answer) -> 
             # The company has no such debt: zero, and not a missing amount.
             read.append(DayRead(day, DayState.NONE, 0))
             continue
-        amount = loaded.on_day(FIGURE, day)
+        amount = loaded.on_day(answer.spec.figure, day)
         if amount is None:
             state = DayState.NOT_STATED if day in not_stated else DayState.EMPTY
             read.append(DayRead(day, state, None))
