@@ -7,8 +7,9 @@ doubts cost no request.
 
 - **Some doubts refuse the answer.** A day left empty, a line no report
   states, a line that states nothing on the days it is named for, a line
-  counted twice through its own sum or beside a part of itself, more debt
-  than there are current liabilities. No reason can make these right.
+  counted twice through its own sum or beside a part of itself, a number
+  quoted for a day said to have none, more debt than there are current
+  liabilities. No reason can make these right.
 - **The others ask for a reason.** A line that speaks of borrowing and is
   not named, a line named from outside the current liabilities, a line whose
   name speaks of something else too, a hole in the series or a stretch far
@@ -36,7 +37,7 @@ from pyvalue.poc.accept import page_refusals
 from pyvalue.poc.agent.views import millions
 from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.mapping import breakdown_key, tag_key
-from pyvalue.poc.overrides import AgentRow
+from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.pages import Pages
 from pyvalue.poc2.lines import Line
 from pyvalue.poc2.parts import amounts_on, by_tag_and_day, is_part_of, of_one_kind
@@ -288,6 +289,32 @@ def _said_and_read(days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
             refused=True,
         )
     ]
+
+
+def _quoted_and_none(answer: Answer) -> list[Doubt]:
+    """Refuse a number quoted from a page for a day on which a line says the company has none.
+
+    The day reads zero, and the quote is read by nothing. PayPal's agent
+    quoted the 800 million drawn under a credit agreement on 2017-09-30 and
+    let its line 'none' run to that day: the day read zero, and the answer
+    was kept (the run `hard-1`, ADR 0140). A day has one answer.
+    """
+    doubts: list[Doubt] = []
+    for amount in answer.amounts:
+        row = answer.row_for(amount.last_day)
+        if row is None or row.kind is not RowKind.NOT_PRINTED:
+            continue
+        day = amount.last_day.isoformat()
+        doubts.append(
+            Doubt(
+                f"quoted:{day}",
+                f"'page_amounts' quotes a number for {day}, and a line read as 'none' holds "
+                "for that day: the day reads zero and the quote is not read. End the 'none' "
+                "line the day before, or take the quote out.",
+                refused=True,
+            )
+        )
+    return doubts
 
 
 def _unknown(filings: CompanyFilings, lines: Sequence[Line], answer: Answer) -> list[Doubt]:
@@ -837,6 +864,7 @@ def doubts_of(
     found = [
         *_empty(filings, days),
         *_said_and_read(days, answer),
+        *_quoted_and_none(answer),
         *_unknown(filings, whole, answer),
         *_twice(holds, answer),
         *_part_twice(days),

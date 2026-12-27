@@ -56,6 +56,7 @@ A maker with a bank arm prints its short-term debt by the two parts only. Its re
 | `left:<tag>` | A line the answer names for other days is stated on this day, with more than all the answer reads there | Asks for a reason | Ford in the run `third`: 51,179 stated, 130 read |
 | `unnamed:<tag>` (widened) | A balance sheet prints a borrowing by parts only, among its current liabilities, and the answer names none of its parts | Asks for a reason | An answer of "none" for Ford would have been kept |
 | `low:<day>` | A stretch of days under a tenth of the days on both sides of it. The words say which lines each is read from | Asks for a reason | Ford 2016-03-31: the report tags 1,941 of the 47,741 its page prints |
+| `quoted:<day>` | A number is quoted from a page for a day on which a line read as `none` holds: the day reads zero, and nothing reads the quote | Refuses | PayPal 2017-09-30 in the run `hard-1`: 800 million quoted, zero read |
 
 A part is "a part of that part" where it names every axis and member the other names, and more. Two parts are "of the same kind" where they name the same axes with another member. A part whose name speaks of a fair value, of what is left to draw or of interest is not the debt, and is not asked about.
 
@@ -76,7 +77,7 @@ A part is "a part of that part" where it names every axis and member the other n
 | 3 | The answer form of the second trial: `sum` as decided, lines that overlap refused, the words to the model | Done: `sum` is `read_any`; `Answer` refuses lines that share a day; a line is told "no report states it" only where none does; the words to the model are version 4 |
 | 4 | The tools: parts in the list of lines, over time and in the search | Done: `printed_by_parts` and `parts_of` in `pyvalue.poc2.lines`. On the sample the lists gain 19 rows at Ford, 2 at McDonald's and at PulteGroup, 1 at Deere and at Intuit, none at the eleven others; Ford's opening words grow from 45,700 to 55,400 characters |
 | 5 | The checks | Done: in `pyvalue.poc2.doubts`, with `pyvalue.poc2.parts` to tell parts apart. 2,500 tests |
-| 6 | The saved answers of `third` and `fourth` judged again with no request, then the runs, recorded in `docs/poc2.md` | Not started |
+| 6 | The saved answers of `third` and `fourth` judged again with no request, then the runs, recorded in `docs/poc2.md` | Done on 2026-12-26: four runs, USD 3.83. Ford and Amazon read the same in both runs of the sixteen and as the page gives them; two runs differ on 21 of 672 days, 18 of them Monster Beverage's few millions. A refusal was added from the first run (`quoted:`), and a check for a borrowing a note states by a part only was measured and taken out |
 
 ## What changed while it was built
 
@@ -88,16 +89,18 @@ The saved answers of the runs `third` and `fourth` were judged again with the ne
 | A check on a stretch of days far below both sides (`low:`) | None: measured on the saved runs, it is raised on swings that are true | Built | Decision 1 itself needs it. A sum now reads a report that tags one part of a line alone, where before it read nothing and the day was refused as empty: Ford's 2016-03-31 would read 1,941 million, kept without a word. On the saved answers it is raised five times at ADP and once each at Amazon and Monster Beverage, as measured before; each costs the agent a sentence |
 | A borrowing stated only by a part and not named | Asked about like a note's line | Two narrower checks: a part with more than twice the line as a whole, and a line a balance sheet prints by parts only with no part named | Ford states 328 balances by a part, its debt by every kind and segment. The first form of "more than the whole" was raised 15 times on the saved answers and was right once: the others were a fair value, the amount to repay beside the amount carried, a segment before what the group owes itself |
 
+A fifth check came from the first run with the new form (`hard-1`): a quote for a day a line of `none` holds for (`quoted:`). It is the rule "one day, one line" for a quoted number.
+
 A fourth thing was a mistake of the plan: `twice:` was to refuse a line that names a part and a part of that part. Ford's reports since September 2025 spell a part with one axis less than those before, so by their names the older spelling is a part of the newer, and an answer has to name both. The check looks at what a day reads from one report.
 
 ## How it is measured
 
-| Measure | Before |
-|---|---|
-| Readings of short-term debt that agree with the blind readings, of 80 | 69 and 67 |
-| Days on which two runs of the sixteen differ, of 672 | 34 |
-| Ford's conversation: requests, and cost | 19 to 20, USD 0.33 |
-| The new doubts raised, and whether each was right | none raised |
+| Measure | Before | After (the runs `fifth` and `sixth`) |
+|---|---|---|
+| Readings of short-term debt that agree with the blind readings, of 80 | 69 and 67 | 69 and 67: the same readings differ, by the rule of prompt 2 |
+| Days on which two runs of the sixteen differ, of 672 | 34 | 21; without Monster Beverage's few millions, 3 where there were 13 |
+| Ford's conversation: requests, and cost | 19 to 20, USD 0.33 | 12 and 7, USD 0.19 and 0.17 |
+| The new doubts raised, and whether each was right | none raised | In `docs/poc2.md`: every one answered with a reason that names the page; one refusal mended a wrong day at PayPal |
 
 The saved answers judged again, before any run:
 
@@ -105,7 +108,7 @@ The saved answers judged again, before any run:
 |---|---|---|
 | Refused for lines that share a day | Ford, PayPal, McDonald's, Intuit | Deere, McDonald's |
 | Days whose amount changes, of 672 | none | none |
-| New doubts that find a miss | Amazon's term loan (`part:`); Amazon 2022-03-31, said to be not stated, where two named lines state 13,481 million (`left:`) | PayPal 2026-03-31, read as none, where a named line states 1,394 million (`left:`) |
+| New doubts that find a miss | Amazon's term loan (`part:`); Amazon 2022-03-31, said to be not stated, where two named lines state 13,481 million (`left:`) | PayPal 2026-03-31, said to be not stated, where a named line states 1,394 million (`left:`) |
 | New doubts to be answered with a reason | `low:` five times at ADP, once at Amazon and at Monster Beverage; `part:` once at Coeur Mining | `low:` five times at ADP, once at Amazon; `part:` once at Coeur Mining |
 
 Ford's one-line answer, which both runs gave first and which read no day, now reads 33 of the 44 days as the run `fourth` ended with them. Code names what is left: five days with no amount since a new spelling of September 2025, the "Other" part counted twice on three days, Ford Credit not read on three days of 2018, and 2016-03-31 far below the days beside it.
@@ -135,6 +138,8 @@ The saved answers of `third` and `fourth` are judged again first, with no reques
 - **A short name for each part**, so that the agent need not write a long breakdown. Not done: a part written otherwise than a report writes it is refused since the run `picked-2`, and a short name would make a saved answer harder for a person to read.
 
 ## Not decided here
+
+- A borrowing that only a sentence of a note states, inside another current line: PayPal's bank overdraft, its drawing under the Paidy agreement. A check for it was measured: raised about 30 times a run on the sample and right once. What finds it is the agent's search, which is not the same twice.
 
 - Running each company twice and treating a difference as a doubt.
 - A stronger model for the companies that cost most.

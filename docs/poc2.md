@@ -1,6 +1,6 @@
 # The second proof of concept
 
-- Status: phase 1 is built and was run on the sample of 16 on 2026-12-25 and 2026-12-26. What the runs found is below. Whether it is good enough to build on is the author's verdict, which is open. The decisions are in [ADR 0138](adr/0138-a-second-trial-the-agent-derives-every-figure.md) and [ADR 0139](adr/0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md); the phases and their status are kept in ADR 0139. The answer form, the tools and the doubts were changed after those runs, by [ADR 0140](adr/0140-in-the-second-trial-a-sum-is-a-sum-a-day-has-one-line-and-parts-are-shown.md); the tables of this file describe them as they are now.
+- Status: phase 1 is built and was run on the sample of 16 on 2026-12-25 and 2026-12-26. What the runs found is below. The faults the runs showed in the exchange between agent and code were mended the same day (ADR 0140), and the sample run twice more: see "The exchange mended". Whether it is good enough to build on is the author's verdict, which is open. The decisions are in [ADR 0138](adr/0138-a-second-trial-the-agent-derives-every-figure.md) and [ADR 0139](adr/0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md); the phases and their status are kept in ADR 0139. The answer form, the tools and the doubts were changed after those runs, by [ADR 0140](adr/0140-in-the-second-trial-a-sum-is-a-sum-a-day-has-one-line-and-parts-are-shown.md); the tables of this file describe them as they are now.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -47,6 +47,7 @@ How a line is read (ADR 0140):
 | A day that reads a line for a part of the company and for a part of that part | `twice:<tag[part]>` | Refused |
 | A named line that no report states on any day it is named for | `unused:<tag>` | Refused |
 | Two lines that hold for the same day | told when the answer is read | Refused |
+| A number quoted from a page for a day a line of "none" holds for | `quoted:<day>` | Refused |
 | More short-term debt than current liabilities | `above` | Refused |
 | A borrowing under current liabilities that is not named; one printed by parts only, of which no part is named | `unnamed:<tag>` | A reason |
 | The report a day is read from states the line for another part of the same kind too, and the answer does not read it | `part:<tag[part]>` | A reason; at most eight, the largest first |
@@ -168,14 +169,14 @@ What the differing days are, read against the page where it says so:
 | Ford | 2016-03-31 | "Not stated" against 47,741 million | The amount: the note prints 1,941, 11,914, 13,655 and 20,231, which `second` quoted from the page |
 | Ford | Eight quarter ends of 2019 and 2020, in `third` | 130 million, or nothing, against about 54,000 | Not read on the page. Every other day of Ford is about 50,000 million; its debt payable within a year is stated only by parts whose names changed in those years |
 | PulteGroup | All 44 days, in `second` | All its debt against its financial-services debt | The smaller. Mended by prompt 3: `third` and `fourth` agree on every day |
-| PayPal | 2026-03-31 | 1,594 against 2,157 million | Probably the smaller: the page prints a current portion of 1,394 and commercial paper of 200. Where the other 563 stands was not found |
+| PayPal | 2026-03-31 | 1,594 against 2,157 million | The larger. The page prints a current portion of 1,394 and commercial paper of 200, and says 563 million drawn under the Paidy credit agreement "was recorded in accrued expenses and other current liabilities". (First written here as "probably the smaller"; corrected on 2026-12-26, when the sentence was found) |
 | Monster Beverage | 5 and 21 days | "Not stated", a few millions, or none | Too small to matter: at most 10 million |
 
 **None of the wrong days of Amazon and Ford is among the 80 blind readings.** Code kept each of those answers, and five days a company did not find them. Holding two runs against each other did.
 
 ### Against the first trial
 
-The year-end amounts of `picked-2` and `drawn-1` beside the first trial's (`data/poc/all-us-adr-0137/years.csv`), at the 13 companies both read: 97 of 115 agree within 5%. Of the 18 that differ, 16 are ADP and Deere, where the second trial counts borrowings the first left out and the blind readers count too: obligations under reverse repurchase agreements and commercial paper at ADP, short-term securitization borrowings at Deere. The other two are Amazon at the end of 2020, where the second trial adds 725 million of commercial paper, not read on the page, and PayPal at the end of 2023, where the page prints the second trial's 1,249 million.
+The year-end amounts of `picked-2` and `drawn-1` beside the first trial's (`data/poc/all-us-adr-0137/years.csv`), at the 13 companies both read: 97 of 115 agree within 5%. Of the 18 that differ, 16 are ADP and Deere, where the second trial counts borrowings the first left out and the blind readers count too: obligations under reverse repurchase agreements and commercial paper at ADP, short-term securitization borrowings at Deere. The other two are Amazon at the end of 2020, where the second trial adds 725 million of commercial paper, not read on the page, and PayPal at the end of 2023, where the first trial's 1,609 million is right: the page prints a current portion of 1,249 and states "a short-term borrowing of $359 million due to a bank overdraft, which was recorded in accrued expenses". (First written here as the second trial's 1,249 being right; corrected on 2026-12-26. Four of the five later runs read 1,608.)
 
 ### The cost
 
@@ -196,7 +197,80 @@ A request whose prompt passes 100,000 tokens costs five times as much on Haiku 5
 - **Where the debt is stated in notes or only by parts, Haiku's answer is not the same twice**, and a wrong one is kept: Amazon's term loan, Ford's parts. No doubt of today raises them.
 - **Five blind days a company are too few to find a wrong stretch.** Two runs held against each other found every fault in this record.
 
-Not built, and Claude's proposals for what follows: a doubt for a stretch of days that stands far below or above its neighbours (Ford's 130 between two 50,000s); a doubt for a borrowing stated only for a part of the company that the answer does not name (Amazon's term loan); two runs of a company held against each other as a check of its own; a stronger model for the companies whose debt is in notes and parts; and opening words short enough to keep a conversation under 100,000 tokens.
+Claude's proposals at that point: a doubt for a stretch of days that stands far below its neighbours (Ford's 130 between two 50,000s); a doubt for a borrowing stated only for a part of the company that the answer does not name (Amazon's term loan); two runs of a company held against each other as a check of its own; a stronger model for the companies whose debt is in notes and parts; and opening words short enough to keep a conversation under 100,000 tokens. The first two are built, with more, in the next section. The last three are not.
+
+## The exchange mended
+
+The author asked on 2026-12-26 where the two Ford conversations parted, and then for an improvement of "protocol/tools/checks between the agent and the code". Both saved conversations were read again. What they showed, and what was decided, is in ADR 0140. In short:
+
+| Fault | What the agent met | Mended by |
+|---|---|---|
+| A `sum` that named a part of the company read only a report that states every tag of it | Both agents first gave one line with every spelling of Ford's parts. It read none of 44 days | `sum` adds whichever tags a report states, parts included |
+| Code said "no report states it" of parts the reports do state | The agent of `fourth` concluded that parts need a window of days, and both cut the answer into seven to nine stretches | The refusal asks what the reports state |
+| Of two lines for a day the later was read, in silence | The agent of `third` meant a third part to be added; eight days read 130 million | Lines that share a day are refused |
+| A line printed by parts only was in no list | Nine balance sheets opened one by one | Such a line is listed once for each part |
+| No check looked at a part | The answer was kept | Checks on parts, and one on a stretch far below both sides |
+
+### The saved answers judged again, with no request
+
+Before any run the 32 saved answers of `third` and `fourth` were judged by the new code.
+
+| | `third` | `fourth` |
+|---|---|---|
+| Refused for lines that share a day | Ford, PayPal, McDonald's, Intuit | Deere, McDonald's |
+| Days whose amount changes, of 672 | none | none |
+| A new doubt that finds a miss | Amazon's term loan of 8,000 million; Amazon 2022-03-31, said to be not stated, where two named lines state 13,481 million | PayPal 2026-03-31, said to be not stated, where a named line states 1,394 million |
+
+It also found a fault of the change itself, at no cost. Read from the newest report that states one of the tags, Amazon's year-ends fell: 1,880 million became 1,155 on the last day of 2020, because the report for 2021 states that day again without the commercial paper of the note in the report for 2020. A day is now read from the report that states the most of the tags named.
+
+### The runs
+
+All on Claude Haiku 5.5 at high effort, words to the model version 4, USD 3.83; the ledger stands at USD 12.53 of 55. Code kept every answer.
+
+| Run | Companies | Kind agrees | Short-term debt agrees with the reader's first reading | Cost |
+|---|---|---|---|---|
+| `ford-1` | Ford | – | – | 0.12 |
+| `hard-1` | Amazon, PayPal, Monster Beverage, McDonald's, ADP | – | – | 0.97 |
+| `fifth` | All 16 | 16 of 16 | 69 of 80 | 1.59 |
+| `sixth` | All 16 | 16 of 16 | 67 of 80 | 1.15 |
+
+| Measure | `third` and `fourth` | `fifth` and `sixth` |
+|---|---|---|
+| Days on which the two runs differ, of 672 | 34: Monster Beverage 21, Ford 8, Amazon 3, McDonald's 1, PayPal 1 | 21: Monster Beverage 18, Charles Schwab 2, PayPal 1 |
+| The same, without Monster Beverage, whose borrowings are at most 11 million | 13 | 3 |
+| Ford: requests and cost of the conversation | 20 and 19; USD 0.34 and 0.33 | 12 and 7; USD 0.19 and 0.17. All 44 days the same in both, and the same as `fourth` |
+| Amazon: lines in the answer | 6 and 7 | 1 and 4. All 44 days the same in both, the term loan read |
+| Requests of the 16 conversations on short-term debt | 170 and 145 | 140 and 112 |
+| Their cost | USD 1.99 and 1.87 | USD 1.55 and 1.12 |
+| Times code told an agent that days were left empty | 12 and 10 | 2 and 2 |
+| Companies whose lines are written the same in both runs | 4 | 6 |
+| Readings that agree with the blind readers' first reading, of 80 | 69 and 67 | 69 and 67 |
+
+The readings that differ from the blind readers are the ones of before: eleven in both runs follow the rule of prompt 2 (McDonald's 4, Charles Schwab 4, PulteGroup 2, Northern Trust 1), and `sixth` says "none" for Monster Beverage's two small borrowings.
+
+What the new refusals and doubts did in `fifth` and `sixth`:
+
+| Check | Raised | What came of it |
+|---|---|---|
+| Lines that share a day | Never: no agent wrote such lines, told that they are refused | |
+| A quote under a line of "none" (`quoted:`) | Once: PayPal in `sixth`, 800 million on 2017-09-30 | Mended in the next request. Added after `hard-1`, where the same slip was kept and the day read zero |
+| A stretch far below both sides (`low:`) | 7 and 6: ADP five times, Amazon once, Monster Beverage once | Every one a true swing by the agent's reason, which names the page: ADP's commercial paper and repurchase obligations repaid at a quarter end. In `ford-1` it sent the agent to the page for 2016-03-31, which reads 47,741 million |
+| A line named for other days that states more (`left:`) | Once in each: McDonald's 2025-12-31, 725 million | The agent's reason: the report classifies it as long-term debt. That is the rule of prompt 2 |
+| A part with more than twice the line as a whole (`part:`) | Once in each: Coeur Mining, 94.5 million on two days of 2015 and 2016 | Not named, with a reason that differs between the runs (a disclosure of fair value; inside long-term debt). Not read on the page |
+
+### What is left
+
+| What | Where | Why no check sees it |
+|---|---|---|
+| A borrowing that only a sentence or a part in a note states, inside accrued expenses | PayPal: the bank overdraft of 359 million at the end of 2023 is left out in `sixth`; the 563 million drawn under the Paidy agreement on 2026-03-31 is left out in `fifth` and in `sixth`, and read in `hard-1`. Monster Beverage: `sixth` says "none" | A check for a borrowing due within a year that a note states for a part only was built and measured: it finds the overdraft, is raised about 30 times a run at ten companies, and is right that once. It was taken out |
+| Two runs of a company that leaves the screen | Charles Schwab, two quarter ends of 2026 | The company is left out, so its debt reaches no gate. Its balance sheet has no current part |
+| Two runs agree and both are wrong | PayPal 2026-03-31, 1,594 million where the page gives 2,157 | Holding two runs against each other finds a difference, not a shared miss |
+
+### What these runs say
+
+- **The faults the author asked about are gone.** Ford and Amazon read the same in every run since, and right where the page was read. Ford's conversation costs half.
+- **Judging saved answers again is the cheapest test there is.** It found the fault in the choice of report and measured every new check before a request was made.
+- **What is left is finding, not form.** A borrowing that a company mentions in one sentence of a note is found in some conversations and not in others. That is the model's thoroughness, which a stronger model or a second conversation would address, and which no check of today sees.
 
 ## What is not built
 
