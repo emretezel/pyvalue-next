@@ -70,7 +70,7 @@ A part is "a part of that part" where it names every axis and member the other n
 | # | Step | Status |
 |---|---|---|
 | 1 | This record, and the pointer in ADR 0139 | Done |
-| 2 | A kind of row in the first trial that adds whichever of its lines a report states, parts included. The first trial's kinds are unchanged | Not started |
+| 2 | A kind of row in the first trial that adds whichever of its lines a report states, parts included. The first trial's kinds are unchanged | Done: `RowKind.READ_ANY` in `pyvalue.poc.overrides`; the first trial's form lists `FIRST_TRIAL_KINDS` |
 | 3 | The answer form of the second trial: `sum` as decided, lines that overlap refused, the words to the model | Not started |
 | 4 | The tools: parts in the list of lines, over time and in the search | Not started |
 | 5 | The checks | Not started |

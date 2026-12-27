@@ -280,7 +280,7 @@ _ROWS = st.builds(
     lambda figure, kind, tags, since: AgentRow(
         figure,
         kind,
-        tuple(tags) if kind in (RowKind.READ_AS, RowKind.READ_ALL) else (),
+        tuple(tags) if kind in (RowKind.READ_AS, RowKind.READ_ALL, RowKind.READ_ANY) else (),
         since,
         # A row that says quarters are missing names its last day (ADR 0092).
         date(2025, 12, 31) if kind is RowKind.QUARTERS_MISSING else None,

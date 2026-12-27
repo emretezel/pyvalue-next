@@ -26,7 +26,7 @@ from datetime import date
 from pyvalue.poc.agent.loop import ToolError
 from pyvalue.poc.errors import PocError
 from pyvalue.poc.mapping import Term
-from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.overrides import FIRST_TRIAL_KINDS, AgentRow, RowKind
 from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
 from pyvalue.statements.figures import STATEMENT_FIGURES, Figure
 
@@ -43,7 +43,7 @@ _ROW: Mapping[str, object] = {
         },
         "kind": {
             "type": "string",
-            "enum": [kind.value for kind in RowKind],
+            "enum": [kind.value for kind in FIRST_TRIAL_KINDS],
             "description": (
                 "read_all: the figure is all the tags named together, and where a report "
                 "leaves one out the figure has no amount there. read_as: the figure is "

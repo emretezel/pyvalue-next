@@ -11,6 +11,7 @@ import pytest
 from pyvalue.poc.errors import PocError
 from pyvalue.poc.mapping import Reading, Term
 from pyvalue.poc.overrides import (
+    FIRST_TRIAL_KINDS,
     ROWS_FILE,
     AgentRow,
     RowKind,
@@ -338,6 +339,25 @@ def test_a_row_says_whether_it_counts_only_with_every_one_of_its_tags() -> None:
         assert AgentRow(Figure.COST_OF_REVENUE, kind, with_a_part).reading == Reading(
             with_a_part, 2
         )
+
+
+def test_a_row_of_the_second_trial_adds_whichever_tags_are_stated_also_for_a_part() -> None:
+    """ADR 0140: every spelling of a part in one row, and a report states only its own."""
+    tags = (Term("us-gaap:OtherCost", 1), Term("us-gaap:Cost", 1))
+    with_a_part = (Term("us-gaap:OtherCost", 1), Term("us-gaap:Cost", 1, _PRODUCT))
+
+    assert AgentRow(Figure.COST_OF_REVENUE, RowKind.READ_ANY, tags).reading == Reading(tags, 1)
+    assert AgentRow(Figure.COST_OF_REVENUE, RowKind.READ_ANY, with_a_part).reading == Reading(
+        with_a_part, 1
+    )
+    with pytest.raises(PocError, match="names at least one"):
+        AgentRow(Figure.CASH, RowKind.READ_ANY)
+
+
+def test_no_answer_of_the_first_trial_can_give_the_second_trials_kind() -> None:
+    """The first trial's rows stay as they were decided: its form lists the kinds it had."""
+    assert RowKind.READ_ANY not in FIRST_TRIAL_KINDS
+    assert set(FIRST_TRIAL_KINDS) == set(RowKind) - {RowKind.READ_ANY}
 
 
 def test_a_row_that_reads_tags_names_at_least_one_and_no_other_row_names_any() -> None:

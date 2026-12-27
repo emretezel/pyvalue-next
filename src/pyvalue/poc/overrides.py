@@ -5,7 +5,7 @@ names lines of the company's own filings and holds no amount: code computes
 every amount from the tagged data, so the agent can choose a wrong line and
 cannot invent a number.
 
-There are five kinds, two of which read the figure from tags:
+There are six kinds, three of which read the figure from tags:
 
 - ``read_all``: the figure is the tags the row names together, each added or
   taken away: revenue less its cost lines, the parts of a breakdown. It
@@ -21,7 +21,13 @@ There are five kinds, two of which read the figure from tags:
   In both, a company's own tag is named like any other, and a tag may be
   named for a part of the company, where a report gives the line only by a
   breakdown: cost of equipment by product. A row that names a part counts
-  only where every one of its tags is stated, whichever kind it is.
+  only where every one of its tags is stated, whichever of the two it is.
+- ``read_any``: as ``read_as``, and for a part of the company too: the
+  figure is whichever of the tags a report states, added up, also where a
+  tag is named for a part. It is the second trial's (ADR 0140), whose agent
+  names every spelling a company has given a part in one row; a report
+  states its own spelling and no other, so a row that needed them all would
+  read nothing. No answer of the first trial can give it.
 - ``not_printed``: the company states no such line, and the figure has no
   amount. A cost-of-revenue tag on a line labelled "Cost of equipment" is
   taken out this way.
@@ -100,13 +106,21 @@ class RowKind(StrEnum):
 
     READ_AS = "read_as"
     READ_ALL = "read_all"
+    READ_ANY = "read_any"
     NOT_PRINTED = "not_printed"
     AS_LOADED = "as_loaded"
     QUARTERS_MISSING = "quarters_missing"
 
 
 # The kinds that read the figure from tags.
-_READS: frozenset[RowKind] = frozenset({RowKind.READ_AS, RowKind.READ_ALL})
+_READS: frozenset[RowKind] = frozenset({RowKind.READ_AS, RowKind.READ_ALL, RowKind.READ_ANY})
+
+# The kinds an answer of the first trial may give, in the order its form
+# lists them. ``read_any`` is the second trial's alone (ADR 0140): the first
+# trial's rows are kept as they were decided.
+FIRST_TRIAL_KINDS: tuple[RowKind, ...] = tuple(
+    kind for kind in RowKind if kind is not RowKind.READ_ANY
+)
 
 # The kinds that change no amount: they settle a question the check raised,
 # and the plain mapping goes on reading the figure.
@@ -172,14 +186,15 @@ class AgentRow:
     def reading(self) -> Reading:
         """A row that reads its figure from tags, as a way to read the figure.
 
-        ``read_all``, and any row that names a part of the company, counts
-        in a report only where the report states every one of its tags.
-        ``read_as`` adds whichever of its tags a report states. The two are
-        what the plain mapping tells apart for each of its ways by how many
-        tags a report must state.
+        ``read_all``, and a ``read_as`` row that names a part of the
+        company, counts in a report only where the report states every one
+        of its tags. ``read_as`` adds whichever of its tags a report states,
+        and ``read_any`` does so for a part as well (ADR 0140). The two ways
+        are what the plain mapping tells apart for each of its ways by how
+        many tags a report must state.
         """
-        every = self.kind is RowKind.READ_ALL or any(
-            term.breakdown is not None for term in self.terms
+        every = self.kind is RowKind.READ_ALL or (
+            self.kind is RowKind.READ_AS and any(term.breakdown is not None for term in self.terms)
         )
         terms = self.counted_terms
         return Reading(terms, len(terms) if every else 1)
