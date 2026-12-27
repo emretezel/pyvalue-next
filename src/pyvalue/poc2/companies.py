@@ -1,14 +1,16 @@
-"""The companies of the second trial's first phase: a sample of sixteen (ADR 0139).
+"""The companies of the second trial: sixteen, and two more for total debt (ADR 0139, 0141).
 
 They are written down because they were chosen. Eleven were picked for a
 difficulty known beforehand, and the prompt and the tools are tuned on them.
 Five were drawn, and are run once with the prompt frozen: a measure nothing
-was tuned to.
+was tuned to. Total debt is tried on these sixteen and on two more, picked
+for what is hard about total debt; short-term debt's sample stays the
+sixteen it was.
 
 Author: Emre Tezel
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from pyvalue.poc.companies import COMPANIES, Company
 from pyvalue.poc2.errors import Poc2Error
@@ -51,9 +53,39 @@ DRAWN: tuple[Company, ...] = (
 # The whole sample, the picked first.
 SAMPLE: tuple[Company, ...] = PICKED + DRAWN
 
-# Every company a run can be asked for by name: the sample, and the first
-# trial's companies, on one of which the conversation is first tried live.
-KNOWN: tuple[Company, ...] = SAMPLE + COMPANIES
+# The two the author added for total debt on 2026-12-27 (ADR 0141), each
+# with why. They are picked, and so tuned on.
+ADDED_FOR_TOTAL_DEBT: tuple[Company, ...] = (
+    # Its debt is printed by business, and its total debt was wrong in every
+    # state of the first trial.
+    Company("Caterpillar", "0000018230"),
+    # 8,155 million of debt stands inside its liabilities held for sale at
+    # the end of 2025 (ADR 0110).
+    Company("Sempra", "0001032208"),
+)
+
+# The companies a figure is tried on, as the picked and the drawn, by what
+# names the figure.
+PICKED_FOR: Mapping[str, tuple[Company, ...]] = {
+    "short_term_debt": PICKED,
+    "total_debt": PICKED + ADDED_FOR_TOTAL_DEBT,
+}
+
+
+def picked_for(figures: Sequence[str]) -> tuple[Company, ...]:
+    """Return the companies picked for some figures, each once, in the order they were picked.
+
+    Args:
+        figures: What names the figures a run asks for.
+    """
+    picked = [company for figure in figures for company in PICKED_FOR[figure]]
+    return tuple(dict.fromkeys(picked))
+
+
+# Every company a run can be asked for by name: the sample, the two added,
+# and the first trial's companies, on one of which the conversation is first
+# tried live. Each once: Caterpillar is among the first trial's too.
+KNOWN: tuple[Company, ...] = tuple(dict.fromkeys(SAMPLE + ADDED_FOR_TOTAL_DEBT + COMPANIES))
 
 
 def named(names: Sequence[str]) -> tuple[Company, ...]:

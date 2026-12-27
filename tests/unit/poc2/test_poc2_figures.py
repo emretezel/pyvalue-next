@@ -1,7 +1,7 @@
 """Tests for ``pyvalue.poc2.figures``: a figure is a description the code is handed (ADR 0141).
 
-The trial has one figure when this is written. Its words are held to what
-the first runs were asked with, and a second figure, made up from the first
+The words of short-term debt are held to their version, and a second figure,
+made up from the first
 (``poc2_second_figure``), is put through the form, the reading, the doubts,
 the tools and the opening: the seam is tested before a figure is built on it.
 
@@ -90,9 +90,9 @@ _LONG_TERM_LINE: Mapping[str, object] = {
 }
 
 
-def test_short_term_debt_is_the_one_figure_and_says_where_its_lines_stand() -> None:
+def test_short_term_debt_is_a_figure_and_says_where_its_lines_stand() -> None:
     """What the code of the first phase held in constants is the first description."""
-    assert FIGURES == {"short_term_debt": SHORT_TERM_DEBT}
+    assert FIGURES["short_term_debt"] is SHORT_TERM_DEBT
     assert (SHORT_TERM_DEBT.figure, SHORT_TERM_DEBT.key) == (
         Figure.SHORT_TERM_DEBT,
         "short_term_debt",

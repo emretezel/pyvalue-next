@@ -10,6 +10,10 @@ figure that stands elsewhere is looked at the same way:
 - such a line that the balance sheet prints by parts of the company only;
 - a named line that stands elsewhere, or whose name speaks of two things.
 
+A fifth is of a figure that is all a company owes: the liabilities of a
+business held for sale, which hold its borrowings on no line of debt (ADR
+0110).
+
 Which lines speak of borrowing is told by their names (``borrowing``).
 
 Author: Emre Tezel
@@ -19,17 +23,20 @@ from collections.abc import Mapping, Sequence
 from datetime import date
 
 from pyvalue.poc.agent.views import millions
+from pyvalue.poc.checks import HELD_FOR_SALE_ONE_IN
 from pyvalue.poc.mapping import tag_key
 from pyvalue.poc2.borrowing import (
     about_the_debt,
     due_later,
     due_within_a_year,
+    liabilities_held_for_sale,
+    of_a_business_held_for_sale,
     speaks_of_borrowing,
     speaks_of_something_else,
 )
 from pyvalue.poc2.doubts import Doubt, listed, named_whole
 from pyvalue.poc2.lines import Line
-from pyvalue.poc2.reading import Answer, DayRead
+from pyvalue.poc2.reading import Answer, DayRead, DayState
 
 # How many lines of the notes are asked about at the most: the largest first.
 MOST_NOTE_DOUBTS: int = 8
@@ -234,3 +241,54 @@ def named_oddly(lines: Sequence[Line], answer: Answer) -> list[Doubt]:
                 )
             )
     return doubts
+
+
+def held_for_sale(lines: Sequence[Line], days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
+    """Ask about the liabilities of a business held for sale that may hold borrowings (ADR 0110).
+
+    A company that sells a business moves all its liabilities, borrowings
+    among them, into one line, "liabilities held for sale", and its lines of
+    debt no longer hold them. They are still owed: Sempra's debt at the end
+    of 2025 is 43,176 million with them and 35,021 without. Where that line
+    is a fifth of the debt read or more, as in the first trial, the agent
+    names the note's lines that state those borrowings, or says that the
+    line holds none.
+
+    Only a figure that is all a company owes is asked. A day whose amount is
+    quoted from a page was read by the agent there, and a day that reads a
+    line of the business held for sale already counts it.
+
+    Args:
+        lines: The lines the company states for itself as a whole.
+        days: The figure on every wanted day, as the answer gives it.
+        answer: The answer.
+    """
+    spec = answer.spec
+    if spec.within_a_year:
+        return []
+    held = [
+        line for line in lines if liabilities_held_for_sale(line.tag) and spec.place.holds(line)
+    ]
+    found: list[tuple[date, int, int]] = []
+    for each in days:
+        if each.state not in (DayState.READ, DayState.NONE) or each.value is None:
+            continue
+        if any(part.value is None or of_a_business_held_for_sale(part.tag) for part in each.parts):
+            continue
+        amount = sum(line.by_day[each.day].value for line in held if each.day in line.by_day)
+        if amount > 0 and amount * HELD_FOR_SALE_ONE_IN >= each.value:
+            found.append((each.day, amount, each.value))
+    if not found:
+        return []
+    day, amount, read = found[0]
+    return [
+        Doubt(
+            f"held:{day.isoformat()}",
+            f"On {listed([each[0] for each in found])} the balance sheet prints liabilities held "
+            f"for sale, {millions(amount)} million on {day.isoformat()}, a fifth or more of the "
+            f"{spec.name} read there ({millions(read)} million). The borrowings of a business "
+            "held for sale stand inside that line and on no line of debt, and are still owed. "
+            "Name the lines of the note that state them for those days, or say that the line "
+            "holds no borrowing.",
+        )
+    ]

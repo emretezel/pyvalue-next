@@ -18,11 +18,14 @@ from pyvalue.poc2 import (
     PICKED,
     SAMPLE,
     SHORT_TERM_DEBT,
+    TOTAL_DEBT,
     Agreement,
     CompanyWorked,
     RunFiles,
     RunOutcome,
 )
+from pyvalue.poc2.companies import ADDED_FOR_TOTAL_DEBT
+from pyvalue.poc2.figures import FigureSpec
 from pyvalue.poc2.kinds import Kind, KindAnswer
 from pyvalue.poc2.run import Failed
 from pyvalue.poc2.score import ScoredDay, ScoredKind
@@ -31,14 +34,16 @@ from pyvalue.poc2.work import FigureOutcome, KindOutcome, Spent
 _DEERE: Company = Company("Deere", "0000315189")
 
 
-def _worked(*, left_out: bool = True, stopped_for_money: bool = False) -> CompanyWorked:
-    """Deere, left out for its lending arm, with its short-term debt kept."""
+def _worked(
+    *, left_out: bool = True, stopped_for_money: bool = False, spec: FigureSpec = TOTAL_DEBT
+) -> CompanyWorked:
+    """Deere, left out for its lending arm, with one figure of it kept."""
     spent = Spent(turns=3, cost=Decimal("0.0412"), stopped_for_money=stopped_for_money)
     kind = KindOutcome(
         Verdict.KEPT, KindAnswer(Kind.LENDING_ARM, left_out, "its arm"), spent=Spent(turns=2)
     )
     debt = FigureOutcome(
-        SHORT_TERM_DEBT, Verdict.NOT_SETTLED if stopped_for_money else Verdict.KEPT, spent=spent
+        spec, Verdict.NOT_SETTLED if stopped_for_money else Verdict.KEPT, spent=spent
     )
     return CompanyWorked(_DEERE, (), kind, (debt,))
 
@@ -62,13 +67,13 @@ def _stub(
         assert isinstance(name, str)
         return RunOutcome(DEFAULT_POC2_DIR / "runs" / name, companies, failed, 61.2)
 
-    def write(run_dir: Path, figures: object, worked: object) -> RunFiles:
+    def write(run_dir: Path, figures: tuple[FigureSpec, ...], worked: object) -> RunFiles:
         seen.update(written=worked, written_figures=figures)
         return RunFiles(
             run_dir / "kinds.csv",
             run_dir / "lines.csv",
             run_dir / "page_amounts.csv",
-            {"short_term_debt": run_dir / "short_term_debt.csv"},
+            {spec.key: run_dir / f"{spec.key}.csv" for spec in figures},
             run_dir / "doubts.csv",
             run_dir / "outcomes.csv",
         )
@@ -82,7 +87,11 @@ def _stub(
 def test_the_run_command_works_the_sample_on_the_agreed_setting_and_prints_its_counts_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Claude Haiku 5.5 at high effort (ADR 0138), a ledger of its own with USD 55."""
+    """Claude Haiku 5.5 at high effort (ADR 0138), a ledger of its own with USD 55.
+
+    Asked for no figure, a run asks for total debt, which the gates of the
+    screen read, on the 18 companies it is tried on (ADR 0141).
+    """
     monkeypatch.chdir(tmp_path)
     seen = _stub(monkeypatch, companies=(_worked(),))
 
@@ -97,9 +106,8 @@ def test_the_run_command_works_the_sample_on_the_agreed_setting_and_prints_its_c
         64_000,
         "claude-haiku-5-5-high",
     )
-    assert seen["companies"] == SAMPLE
-    # Asked for no figure, a run asks for the one there is, and writes its file.
-    assert seen["figures"] == seen["written_figures"] == (SHORT_TERM_DEBT,)
+    assert seen["companies"] == PICKED + ADDED_FOR_TOTAL_DEBT + DRAWN
+    assert seen["figures"] == seen["written_figures"] == (TOTAL_DEBT,)
     assert seen["settings"] == "the model's settings"
     assert seen["agents"] == 4
     places = seen["places"]
@@ -109,16 +117,16 @@ def test_the_run_command_works_the_sample_on_the_agreed_setting_and_prints_its_c
     assert lines == [
         "Run: claude-haiku-5-5-high, on claude-haiku-5-5 at effort high",
         "Companies worked: 1, failed: 0",
-        "Answers kept: 1 on the kind, 1 on short-term debt",
-        "Answers refused: 0 on the kind, 0 on short-term debt",
-        "Answers cannot_tell: 0 on the kind, 0 on short-term debt",
-        "Answers not_settled: 0 on the kind, 0 on short-term debt",
+        "Answers kept: 1 on the kind, 1 on total debt",
+        "Answers refused: 0 on the kind, 0 on total debt",
+        "Answers cannot_tell: 0 on the kind, 0 on total debt",
+        "Answers not_settled: 0 on the kind, 0 on total debt",
         "Companies left out: 1 (Deere)",
         "Spent in this run: USD 0.04",
         "Spent in all, of the limit of USD 55.00: USD 0.00",
         f"The kinds: {run_dir / 'kinds.csv'}",
         f"The lines: {run_dir / 'lines.csv'}",
-        f"Short-term debt on every wanted day: {run_dir / 'short_term_debt.csv'}",
+        f"Total debt on every wanted day: {run_dir / 'total_debt.csv'}",
         f"The doubts and the reasons: {run_dir / 'doubts.csv'}",
         f"Every conversation: {run_dir / 'outcomes.csv'}",
         "Time: 61 seconds",
@@ -130,7 +138,7 @@ def test_the_run_command_asks_for_each_figure_named_once(
 ) -> None:
     """ADR 0141: `--figure` may be given more than once, and a figure named twice is asked once."""
     monkeypatch.chdir(tmp_path)
-    seen = _stub(monkeypatch, companies=(_worked(),))
+    seen = _stub(monkeypatch, companies=(_worked(spec=SHORT_TERM_DEBT),))
 
     status = main(
         ["poc2", "run", "--sample", "--figure", "short_term_debt", "--figure", "short_term_debt"]
@@ -138,7 +146,27 @@ def test_the_run_command_asks_for_each_figure_named_once(
 
     assert status == 0
     assert seen["figures"] == (SHORT_TERM_DEBT,)
+    # The sample of short-term debt is the sixteen it was.
+    assert seen["companies"] == SAMPLE
     assert "Answers kept: 1 on the kind, 1 on short-term debt" in capsys.readouterr().out
+
+
+def test_a_run_of_two_figures_works_the_companies_of_both(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The figures in the order they are named, and each company once."""
+    monkeypatch.chdir(tmp_path)
+    seen = _stub(monkeypatch)
+
+    status = main(
+        ["poc2", "run", "--picked", "--figure", "short_term_debt", "--figure", "total_debt"]
+    )
+
+    assert status == 0
+    assert seen["figures"] == (SHORT_TERM_DEBT, TOTAL_DEBT)
+    assert seen["companies"] == PICKED + ADDED_FOR_TOTAL_DEBT
+    out = capsys.readouterr().out
+    assert "Answers kept: 0 on the kind, 0 on short-term debt, 0 on total debt" in out
 
 
 def test_the_commands_refuse_a_figure_the_trial_does_not_have(
@@ -160,7 +188,10 @@ def test_the_run_command_takes_which_companies_a_model_a_name_and_a_limit(
     monkeypatch.chdir(tmp_path)
     seen = _stub(monkeypatch)
 
+    # Total debt is tuned on the eleven and on the two added for it.
     assert main(["poc2", "run", "--picked"]) == 0
+    assert seen["companies"] == PICKED + ADDED_FOR_TOTAL_DEBT
+    assert main(["poc2", "run", "--picked", "--figure", "short_term_debt"]) == 0
     assert seen["companies"] == PICKED
     assert main(["poc2", "run", "--drawn"]) == 0
     assert seen["companies"] == DRAWN
@@ -260,14 +291,14 @@ def test_the_score_command_holds_a_run_against_the_blind_readings(
 
     assert status == 0
     assert seen == {
-        "figure": "short_term_debt",
-        "readings": Path("docs/readings/poc2-short-term-debt-80.csv"),
+        "figure": "total_debt",
+        "readings": Path("docs/readings/poc2-total-debt-90.csv"),
         "folder": run_dir,
         "kinds": Path("docs/readings/poc2-kinds-16.csv"),
     }
     assert capsys.readouterr().out.splitlines() == [
         "Run: first",
-        "Readings of short-term debt: 2",
+        "Readings of total debt: 2",
         "  agrees: 1",
         "  differs: 1",
         "  not_in_run: 0",
@@ -275,9 +306,17 @@ def test_the_score_command_holds_a_run_against_the_blind_readings(
         "  agrees: 1",
         "  differs: 0",
         "  not_in_run: 0",
-        f"Every reading of short-term debt: {run_dir / 'score_short_term_debt.csv'}",
+        f"Every reading of total debt: {run_dir / 'score_total_debt.csv'}",
         f"Every reading of the kind: {run_dir / 'score_kinds.csv'}",
     ]
+
+    # Another figure is scored against its own readings.
+    assert main(["poc2", "score", "--run", "first", "--figure", "short_term_debt"]) == 0
+    assert (seen["figure"], seen["readings"]) == (
+        "short_term_debt",
+        Path("docs/readings/poc2-short-term-debt-80.csv"),
+    )
+    assert "Readings of short-term debt: 2" in capsys.readouterr().out
 
 
 def test_a_run_that_is_not_there_is_one_line_and_status_one(

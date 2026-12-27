@@ -8,16 +8,17 @@ from, and code reads the amounts, raises its doubts and keeps the answer.
 The first phase is one figure, short-term debt, and a second conversation
 that decides what kind of company it is: one whose invested capital says
 nothing is left out whole (ADR 0139). A figure is a description the code is
-handed (``figures``), so that a second figure is no second copy of the code
+handed (``figures``), so that a second figure is no second copy of the code.
+The second is total debt, which the gates of the screen read, asked directly
 (ADR 0141). It is still a proof of concept, kept plain, until the author
 merges it into the production part of the tree.
 
 Author: Emre Tezel
 """
 
-from pyvalue.poc2.companies import DRAWN, KNOWN, PICKED, SAMPLE, named
+from pyvalue.poc2.companies import DRAWN, KNOWN, PICKED, SAMPLE, named, picked_for
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.figures import FIGURES, SHORT_TERM_DEBT, FigureSpec
+from pyvalue.poc2.figures import FIGURES, SHORT_TERM_DEBT, TOTAL_DEBT, FigureSpec
 from pyvalue.poc2.output import RunFiles, write_run
 from pyvalue.poc2.run import (
     AGENTS_SIDE_BY_SIDE,
@@ -43,6 +44,7 @@ __all__ = [
     "RUNS_FOLDER",
     "SAMPLE",
     "SHORT_TERM_DEBT",
+    "TOTAL_DEBT",
     "Agreement",
     "CompanyWorked",
     "FigureSpec",
@@ -50,6 +52,7 @@ __all__ = [
     "RunFiles",
     "RunOutcome",
     "named",
+    "picked_for",
     "run_companies",
     "score_figure",
     "score_kinds",

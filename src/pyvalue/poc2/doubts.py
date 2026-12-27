@@ -12,6 +12,8 @@ cost no request.
 - **The others ask for a reason.** A hole in the series or a stretch far
   below the days beside it. Each may be right, and the agent says why; the
   reasons are kept for whoever checks the run.
+- **One looks at the amounts of the lines named** (ADR 0141): a line that
+  is the sum of others named with it is a total beside its parts.
 - **Three of them look at parts of the company** (ADR 0140), which a line
   may be stated for: a part the report states beside one the answer reads,
   a part that states more than the line as a whole, and a line named for
@@ -29,6 +31,7 @@ Author: Emre Tezel
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from itertools import combinations
 
 from pyvalue.poc.agent.views import millions
 from pyvalue.poc.filings import CompanyFilings
@@ -56,6 +59,19 @@ _TIMES_BELOW: int = 10
 
 # How many days one doubt lists before it says how many more there are.
 _MOST_DAYS: int = 12
+
+# A line is the sum of others where it is within one part in this many of
+# them added up: totals are printed rounded, and a sum of rounded parts may
+# be one off in its last figure.
+_SUM_WITHIN_ONE_IN: int = 10_000
+
+# On how many days a line has to be the sum of the same others before it is
+# asked about: one day may be chance.
+_DAYS_A_SUM: int = 2
+
+# Among how many of the lines named beside it, the largest, a sum is looked
+# for: every choice of them is tried.
+_MOST_PARTS_OF_A_SUM: int = 12
 
 
 @dataclass(frozen=True, slots=True)
@@ -554,4 +570,82 @@ def lows(days: Sequence[DayRead], name: str) -> list[Doubt]:
             )
         )
         place = end
+    return doubts
+
+
+def _a_sum_among(parts: Sequence[Part]) -> tuple[Part, tuple[Part, ...]] | None:
+    """Find, among the lines one day is read from, one that is some of the others added up.
+
+    Returns:
+        The line that is a sum and the lines it is the sum of, the fewest
+        that add up to it; None where no line of the day is such a sum.
+    """
+    stated = [part for part in parts if part.value]
+    for total in sorted(stated, key=lambda part: -abs(part.value or 0)):
+        others = sorted(
+            (part for part in stated if part is not total), key=lambda part: -abs(part.value or 0)
+        )[:_MOST_PARTS_OF_A_SUM]
+        for size in range(1, len(others) + 1):
+            for chosen in combinations(others, size):
+                added = sum(part.value or 0 for part in chosen)
+                whole = total.value or 0
+                if abs(added - whole) * _SUM_WITHIN_ONE_IN <= abs(whole):
+                    return total, chosen
+    return None
+
+
+def sum_beside_its_parts(days: Sequence[DayRead], name: str) -> list[Doubt]:
+    """Ask about a line read on a day that is the sum of other lines read on the same day.
+
+    A company states the same debt several ways: its long-term debt
+    "including current portion" beside the current portion, a note's total
+    of debt beside the lines of the balance sheet. Where a balance sheet's
+    own sums say so the answer is refused (``counted_twice``); a note has no
+    such sums, so the amounts are asked. A day that reads a line and the
+    lines that make it up counts the money twice, with nothing to see: all
+    of them are borrowings by their names (ADR 0141).
+
+    What a day reads is asked, and not what the answer names. A day is read
+    from one report, and a line that changed its tag over the years is named
+    under every tag it has had: two reports state the same amount for a day
+    under two tags, and only one of them is read.
+
+    Two different borrowings of the same amount are told the same way, which
+    is why this asks for a reason and does not refuse.
+
+    Args:
+        days: The figure on every wanted day, as the answer gives it.
+        name: What the figure is called, for the doubt's words.
+    """
+    # For each line read as a sum: the lines it is the sum of, and the days.
+    found: dict[str, dict[tuple[str, ...], list[tuple[date, int]]]] = {}
+    for each in days:
+        sum_of = _a_sum_among(each.parts)
+        if sum_of is None:
+            continue
+        total, parts = sum_of
+        of = tuple(sorted(part.written for part in parts))
+        found.setdefault(total.written, {}).setdefault(of, []).append((each.day, total.value or 0))
+    doubts: list[Doubt] = []
+    for total_written, by_parts in sorted(found.items()):
+        on = sorted(day for stated in by_parts.values() for day in stated)
+        if len(on) < _DAYS_A_SUM:
+            continue
+        # The lines it is most often the sum of are the ones named; where it
+        # is the sum of others on other days, that is said.
+        parts_written, most = max(by_parts.items(), key=lambda each: (len(each[1]), each[0]))
+        others = "the others added up" if len(parts_written) > 1 else "the other"
+        more = "" if len(by_parts) == 1 else " On the other days it is the sum of other lines read."
+        day, amount = most[0]
+        doubts.append(
+            Doubt(
+                f"adds:{total_written}",
+                f"On {listed([each[0] for each in on])} the answer reads {total_written} beside "
+                f"lines it is the sum of, from the same report. On {day.isoformat()} it states "
+                f"{millions(amount)} million, and beside it are read "
+                f"{' and '.join(parts_written)}, of which it is {others}.{more} A total read "
+                f"beside its parts counts the money twice. Take the total or its parts out of "
+                f"the line, or say why they are different {name}.",
+            )
+        )
     return doubts

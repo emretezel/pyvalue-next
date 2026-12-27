@@ -105,6 +105,11 @@ class Line:
         return name_of(self.tag) in CURRENT_TOTALS
 
     @property
+    def is_liabilities_total(self) -> bool:
+        """Whether the line is the sum of all the liabilities."""
+        return name_of(self.tag) in _ALL_TOTALS
+
+    @property
     def written(self) -> str:
         """The line as a tool shows it: its tag, with its part in square brackets."""
         return self.tag if self.part is None else f"{self.tag}[{self.part}]"

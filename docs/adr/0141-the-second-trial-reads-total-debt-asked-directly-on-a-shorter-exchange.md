@@ -120,7 +120,7 @@ The doubts that hold for any figure are as they are: a day left empty, a line no
 | `unnamed:<tag>` | A line on the liabilities side of a balance sheet whose name speaks of borrowing, which the answer neither names nor reads through a named sum. A line named long-term is no longer passed over | Asks for a reason |
 | `outside:<tag>` | A named line that no balance sheet shows among its liabilities | Asks for a reason: which line of the balance sheet holds the money |
 | `mixed:<tag>` | As for short-term debt | Asks for a reason |
-| `adds:<tag>` (new) | A named line that equals the sum of other named lines on every day all of them are stated: a total beside its parts, where no sum of a balance sheet says so | Asks for a reason at first; it becomes a refusal if the runs show it is never wrong |
+| `adds:<tag>` (new) | A line read on a day that is the sum of other lines read on the same day, from the same report, on two days or more: a total beside its parts, where no sum of a balance sheet says so. It is raised for any figure | Asks for a reason at first; it becomes a refusal if the runs show it is never wrong |
 | `held:<day>` (new) | Liabilities held for sale of a fifth of the debt read or more (ADR 0110) | Asks for a reason, or for the note's debt lines |
 | `note:<tag>` | Not carried over. A debt note states many lines about the debt that are not the debt | Added only if a run shows a miss it would have caught |
 
@@ -135,7 +135,7 @@ Each step ends with the quality gate green and the work not committed (ADR 0139,
 | 1 | This record; the row for this phase in ADR 0139; the status in `docs/poc2.md` and `docs/architecture.md` | Done |
 | 2 | One figure becomes a figure's description, with no change of behaviour. The 64 saved answers of the runs `third` to `sixth` are judged again with no request: every day and every doubt as before | Done on 2026-12-27: `FigureSpec` and `Place` in `pyvalue.poc2.figures`, with `SHORT_TERM_DEBT` the one figure described; an answer says which figure it is of. The module of the doubts is four: `doubts`, `place_doubts`, `borrowing` and `judgement`. The saved answers judge the same, byte for byte, and the words and the tools' forms have the digests they had. `pyvalue poc2 run --figure NAME` names the figures; where none is named it is short-term debt until total debt is built. 2,523 tests |
 | 3 | The shorter exchange: the opening's list, the search, what an answer gives. Then one run of the 16 on short-term debt, held against `fifth` and `sixth` | Done on 2026-12-27: `can_be_debt` in `pyvalue.poc2.figures` and `Line.asset_or_equity` in `pyvalue.poc2.lines`; `days_text` and `search_text` in `pyvalue.poc2.views`; the words on short-term debt are version 5. The run `seventh`, USD 1.23: no agreement is lost, 13 of the 16 companies cost less than half, and three long conversations keep the run's cost where it was. The results are below. 2,530 tests |
-| 4 | Total debt: its words, what its opening shows, its doubts; the two companies added. Tested on a scripted model, with no request | Not started |
+| 4 | Total debt: its words, what its opening shows, its doubts; the two companies added. Tested on a scripted model, with no request | Done on 2026-12-28: `TOTAL_DEBT` and the place `LIABILITIES` in `pyvalue.poc2.figures`, the words of every figure made from one text; `sum_beside_its_parts` in `pyvalue.poc2.doubts` and `held_for_sale` in `pyvalue.poc2.place_doubts`; Caterpillar and Sempra in `pyvalue.poc2.companies`. A run asks for total debt where it names no figure. No request was made: what a naive answer gives at the 18 companies is under "Total debt tried with no request". 2,548 tests |
 | 5 | The blind readings of total debt, before any run | Not started |
 | 6 | The runs: the 13 picked to tune the words, then all 18 twice with the words frozen; recorded in `docs/poc2.md` | Not started |
 
@@ -181,6 +181,22 @@ The 64 saved answers of the runs `third` to `sixth` judge as before: the views c
 | The search | A sentence several reports print word for word is shown once, with the reports | So, and each page a line was found on is named once, under a short name the lines call it by | Shown once with its report, page and line written out at every place, the 60 searches were 1,073,321 characters where they had been 1,072,150: the places cost what the sentences saved |
 | Which lines the opening lists | The liabilities side of a balance sheet, and the lines of notes whose name speaks of borrowing | A line of a balance sheet unless a sheet adds it into its assets or its equity; a line of a note whose name speaks of borrowing or of a repurchase agreement | A line no sum of a balance sheet holds is listed and not left out; and the one line of an answer that the words of a borrowing did not tell is a broker's repurchase agreements |
 | The words to the model on short-term debt | Not named in the plan | Version 5 | They said the opening shows every line. An agent told so would take a line that is not listed for a line that is not there |
+| The doubt of a total beside its parts (`adds`) | A named line that equals the sum of other named lines on every day all of them are stated | A line a day reads that is the sum of other lines the same day reads, from one report | A line that changed its tag is named under every tag it has had, as the rules say, and a later report states an earlier day again under the newer tag. The first form asked about Deere's long-term borrowings and four more such lines, of Deere and of Caterpillar, which are never both read on a day |
+| What the opening on total debt shows on every wanted day | The liabilities side of the balance sheets | The lines among the liabilities whose name speaks of borrowing, the liabilities of a business held for sale, and the sum of the liabilities | Sempra prints 103 lines among its liabilities: 39,000 characters on every wanted day. Each of them is in the list, with its newest amount |
+| The words that tell a borrowing | Not named in the plan | Notes sold to lenders are told too: senior, convertible and subordinated notes. They are told as due later than a year | PulteGroup and Northern Trust print "Senior Notes" as a line of the balance sheet, which was no borrowing by the words. Told as due later, they change nothing for short-term debt: the 64 saved answers judge as before |
+| The companies of `--picked` and `--sample` | Not named in the plan | Those of the figures a run asks for: 13 and 18 for total debt, 11 and 16 for short-term debt | The sample of short-term debt stays the 16 it was |
+
+### Total debt tried with no request
+
+On 2026-12-28, before any reading and any run, code judged a naive answer at each of the 18 companies: one line that adds up every line of the balance sheets whose name speaks of borrowing. It is what an agent that did not think would give, and what code says of it shows what the doubts catch.
+
+| What | Result |
+|---|---|
+| The 18 openings | 247,756 characters, 13,800 a company; Sempra's is the longest, 31,008 |
+| `held` | Raised at Sempra from 2025-09-30 on, where the balance sheet prints 11,175 million of liabilities held for sale beside 50,420 million of debt read; and at Coeur Mining on 2016-12-31 |
+| `adds` | Raised at six companies, each a total read beside its parts or the same debt under two tags in one report: Intuit's long-term debt beside its current and its later part, Caterpillar's short-term borrowings beside those of its two businesses, HP, Charles Schwab, ADP and Monster Beverage. Not raised for a line that only changed its tag |
+| `above` | Refuses the naive answer at CoStar Group, PulteGroup and Intuit, where it is more than the liabilities |
+| The 64 saved answers on short-term debt | Judge as before: the new doubts and the new words raise nothing there |
 
 ### What the run says
 

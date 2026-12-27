@@ -19,7 +19,16 @@ from pyvalue.poc.pages import Pages
 from pyvalue.poc2.figures import SHORT_TERM_DEBT
 from pyvalue.poc2.judgement import judge
 from pyvalue.poc2.lines import census, current_lines, in_order, printed_by_parts
-from pyvalue.poc2.reading import Answer, NotStated, wanted_days, years_of
+from pyvalue.poc2.reading import (
+    Answer,
+    DayRead,
+    DayState,
+    NotStated,
+    Part,
+    Where,
+    wanted_days,
+    years_of,
+)
 from pyvalue.poc2.views import (
     census_text,
     days_text,
@@ -148,6 +157,24 @@ def test_the_figure_is_shown_day_by_day_with_the_lines_that_gave_it(
     # Commercial paper is gone in 2025: the day reads the one line a report states.
     assert text[8].startswith("2025-03-31 | 25 | L2 25 | ")
     assert text[-1] == "2025-12-31 | 0 (the company has none) | |"
+
+
+def test_a_number_quoted_from_a_page_is_written_where_the_day_reads_it() -> None:
+    """It holds for one day, and has no line to give a short name."""
+    days = (
+        DayRead(
+            date(2024, 12, 31),
+            DayState.READ,
+            190_000_000,
+            (Part("annual-report.htm line 7", None, Where.PAGE),),
+            "0001001001-25-000001",
+        ),
+    )
+
+    assert days_text(SHORT_TERM_DEBT.name, days).splitlines() == [
+        "day | short-term debt, in millions | read from | report",
+        "2024-12-31 | 190 | annual-report.htm line 7 | 0001001001-25-000001",
+    ]
 
 
 def test_the_short_names_leave_nothing_out_of_what_the_days_were_read_from(

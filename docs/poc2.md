@@ -1,7 +1,7 @@
 # The second proof of concept
 
 - Status: phase 1 is built and was run on the sample of 16 on 2026-12-25 and 2026-12-26. What the runs found is below. The faults the runs showed in the exchange between agent and code were mended the same day (ADR 0140), and the sample run twice more: see "The exchange mended". Whether it is good enough to build on is the author's verdict, which is open. The decisions are in [ADR 0138](adr/0138-a-second-trial-the-agent-derives-every-figure.md) and [ADR 0139](adr/0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md); the phases and their status are kept in ADR 0139. The answer form, the tools and the doubts were changed after those runs, by [ADR 0140](adr/0140-in-the-second-trial-a-sum-is-a-sum-a-day-has-one-line-and-parts-are-shown.md); the tables of this file describe them as they are now.
-- A second figure, total debt, was planned on 2026-12-27 ([ADR 0141](adr/0141-the-second-trial-reads-total-debt-asked-directly-on-a-shorter-exchange.md)): asked directly in a conversation of its own, on 18 companies, after the exchange between agent and code is made shorter. Its first three steps are done: the record, the code that takes a figure's description, and the shorter exchange. See "The second figure: total debt" at the end.
+- A second figure, total debt, was planned on 2026-12-27 ([ADR 0141](adr/0141-the-second-trial-reads-total-debt-asked-directly-on-a-shorter-exchange.md)): asked directly in a conversation of its own, on 18 companies, after the exchange between agent and code is made shorter. Its first four steps are done: the record, the code that takes a figure's description, the shorter exchange, and total debt itself, built and not yet read or run. See "The second figure: total debt" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -60,6 +60,8 @@ How a line is read (ADR 0140):
 | A named line whose printed name speaks of something else too | `mixed:<tag>` | A reason |
 | Days without debt between two days with debt | `hole:<day>` | A reason |
 | A stretch of days under a tenth of the days on both sides | `low:<day>` | A reason |
+| A line read on a day that is the sum of other lines read on the same day, on two days or more: a total beside its parts (ADR 0141) | `adds:<tag>` | A reason |
+| For total debt: liabilities held for sale of a fifth of the debt read or more, which hold borrowings on no line of debt (ADR 0110, ADR 0141) | `held:<day>` | A reason |
 
 Which lines speak of borrowing is told by their printed names and the names of their tags, by word lists in `pyvalue.poc2.borrowing`. The lists hold no tag, so they are not tied to one vocabulary. They are a first version, to be tuned on the eleven picked companies.
 
@@ -280,7 +282,7 @@ What the new refusals and doubts did in `fifth` and `sixth`:
 
 ## The second figure: total debt
 
-Planned on 2026-12-27. The decisions, the steps and the status of each are in ADR 0141. Total debt itself is not built.
+Planned on 2026-12-27. The decisions, the steps and the status of each are in ADR 0141. Total debt is built since 2026-12-28; no model has been asked for it.
 
 | What | Decided |
 |---|---|
@@ -308,6 +310,21 @@ How it was checked, with no request:
 | The 64 saved answers of the runs `third` to `sixth`, judged by the code before and after | The same on every day, every refusal and every doubt: the two files are byte for byte the same |
 | The words to the model and the forms of its tools, on short-term debt and on the kind | The same digests before and after; a test holds them to their version |
 | A second figure made up for the tests, long-term debt on the whole balance sheet | Read, doubted in its own words, run beside short-term debt and scored from its own file |
+
+### Total debt, built
+
+Built on 2026-12-28, step 4 of ADR 0141, with no request made.
+
+| What | How |
+|---|---|
+| The figure | `TOTAL_DEBT` in `pyvalue.poc2.figures`: every borrowing of the balance sheet, the part due within a year and the part due later. Its words are version 1; the rules of naming lines are the same text as short-term debt's |
+| Where its lines stand | Among all the liabilities: every line a balance sheet prints outside its assets and its equity. Total debt may not be more than the sum of the liabilities, where a balance sheet prints it: 11 of the 18 do |
+| What the opening shows on every wanted day | The lines among the liabilities whose name speaks of borrowing, the liabilities of a business held for sale, and the sum of the liabilities |
+| Its doubts | Those of any figure; a borrowing among the liabilities that is not named, also one named long-term; a line named from a note; and the two new ones, `adds` and `held` |
+| The companies | `pyvalue poc2 run --picked` works 13 for total debt and `--sample` 18: the 16, Caterpillar and Sempra |
+| The command | A run asks for total debt where it names no figure; `--figure short_term_debt` asks for short-term debt |
+
+A naive answer, one line adding up every line whose name speaks of borrowing, was judged at the 18 companies with no request. `held` is raised at Sempra from 2025-09-30 on and at Coeur Mining; `adds` at six companies, each a total read beside its parts; `above` refuses three. A line that only changed its tag over the years raises nothing. The table is in ADR 0141.
 
 ### The shorter exchange
 

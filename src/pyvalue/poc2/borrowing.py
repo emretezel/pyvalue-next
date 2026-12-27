@@ -12,6 +12,10 @@ text handed in is in small letters.
 Author: Emre Tezel
 """
 
+import re
+
+from pyvalue.poc2.lines import name_of
+
 # What a line that is borrowed money is called, in small letters: in its
 # printed name, or in its tag's name, which is written without spaces.
 _BORROWING: tuple[str, ...] = (
@@ -31,6 +35,14 @@ _BORROWING: tuple[str, ...] = (
     "lineofcredit",
     "overdraft",
     "current maturities",
+    # Notes sold to lenders, which a balance sheet prints under these names
+    # alone: PulteGroup's and Northern Trust's "Senior Notes" (ADR 0141).
+    "senior notes",
+    "seniornotes",
+    "convertible notes",
+    "convertiblenotes",
+    "subordinated notes",
+    "subordinatednotes",
 )
 
 # What makes such a name something else: money lent or invested, not owed.
@@ -60,7 +72,21 @@ _WITHIN_A_YEAR: tuple[str, ...] = (
 # What says a borrowing is due later than a year. A balance sheet without a
 # current part prints its long-term borrowings among all its liabilities, and
 # they are not asked about.
-_LATER: tuple[str, ...] = ("long-term", "long term", "longterm", "noncurrent", "non-current")
+# Notes sold to lenders run for years: the part of them that falls due within
+# a year is printed as their current portion, which says so.
+_LATER: tuple[str, ...] = (
+    "long-term",
+    "long term",
+    "longterm",
+    "noncurrent",
+    "non-current",
+    "senior notes",
+    "seniornotes",
+    "convertible notes",
+    "convertiblenotes",
+    "subordinated notes",
+    "subordinatednotes",
+)
 
 # What a note's line about debt is called when it is not the debt itself: its
 # long-term part, its fair value, what is left to draw, its interest.
@@ -143,6 +169,32 @@ def about_the_debt(text: str) -> bool:
 def speaks_of_a_repurchase_agreement(text: str) -> bool:
     """Say whether a name is of money taken, or given, against securities to be bought back."""
     return any(word in text for word in _REPURCHASE_AGREEMENT)
+
+
+# How a balance sheet's line of the liabilities of a business held for sale
+# is named, whatever its vocabulary: the liabilities of a disposal group, or
+# liabilities held for sale. The first trial tells the line the same way
+# (ADR 0110, ``pyvalue.poc.checks``).
+_LIABILITIES_HELD_FOR_SALE: re.Pattern[str] = re.compile(
+    r"disposalgroup\w*liabilit|liabilit\w*disposalgroup|liabilit\w*heldforsale|heldforsale\w*liabilit"
+)
+
+# What a line of a business held for sale is called, of whatever kind.
+_HELD_FOR_SALE: tuple[str, ...] = ("heldforsale", "disposalgroup")
+
+
+def liabilities_held_for_sale(tag: str) -> bool:
+    """Say whether a tag is the liabilities of a business the company holds for sale.
+
+    Args:
+        tag: The tag as a report writes it, with or without its vocabulary.
+    """
+    return _LIABILITIES_HELD_FOR_SALE.search(name_of(tag).lower()) is not None
+
+
+def of_a_business_held_for_sale(tag: str) -> bool:
+    """Say whether a tag is a line of a business the company holds for sale, of whatever kind."""
+    return any(word in name_of(tag).lower() for word in _HELD_FOR_SALE)
 
 
 def speaks_of_something_else(text: str) -> bool:

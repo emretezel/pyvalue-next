@@ -30,10 +30,17 @@ from pyvalue.poc2.doubts import (
     parts_not_read,
     quoted_and_none,
     said_and_read,
+    sum_beside_its_parts,
     unknown_lines,
 )
 from pyvalue.poc2.lines import Line
-from pyvalue.poc2.place_doubts import above_the_total, named_oddly, unnamed, unnamed_by_parts
+from pyvalue.poc2.place_doubts import (
+    above_the_total,
+    held_for_sale,
+    named_oddly,
+    unnamed,
+    unnamed_by_parts,
+)
 from pyvalue.poc2.reading import NO_MAPPING, Answer, DayRead, read_days
 
 
@@ -100,6 +107,8 @@ def doubts_of(
         *named_oddly(whole, answer),
         *holes(days, name),
         *lows(days, name),
+        *sum_beside_its_parts(days, name),
+        *held_for_sale(whole, days, answer),
     ]
     return tuple(sorted(found, key=lambda doubt: not doubt.refused))
 

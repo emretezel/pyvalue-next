@@ -141,30 +141,34 @@ _LIST_LINES: ToolSpec = ToolSpec(
     _words_schema("Empty for every line. Else: " + _SEARCH_WORDS),
 )
 
-_SHOW_LINES_OVER_TIME: ToolSpec = ToolSpec(
-    SHOW_LINES_OVER_TIME,
-    "Show lines on every wanted day, quarter ends included, one row a line and one column a "
-    "day, each amount from the newest report that states the day. Use it to see where a tag "
-    "starts and stops, and whether two tags are the same line under two names. Asked for a "
-    "tag, it shows the parts of the company the tag is stated for as well, each as tag[part]: "
-    "use it to see every way a company has spelled a part over the years.",
-    {
-        "type": "object",
-        "properties": {
-            "lines": {
-                "type": "string",
-                "description": (
-                    "Empty for the lines under current liabilities. Tags separated by spaces, "
-                    "as a tool showed them and without a part, for those lines and their parts "
-                    "wherever a report states them, in a statement or a note. Or words, for "
-                    "the lines that match: " + _SEARCH_WORDS
-                ),
-            }
+
+def _show_lines_over_time(spec: FigureSpec) -> ToolSpec:
+    """Return the tool that shows lines on every wanted day, for a figure."""
+    return ToolSpec(
+        SHOW_LINES_OVER_TIME,
+        "Show lines on every wanted day, quarter ends included, one row a line and one column a "
+        "day, each amount from the newest report that states the day. Use it to see where a tag "
+        "starts and stops, and whether two tags are the same line under two names. Asked for a "
+        "tag, it shows the parts of the company the tag is stated for as well, each as "
+        "tag[part]: use it to see every way a company has spelled a part over the years.",
+        {
+            "type": "object",
+            "properties": {
+                "lines": {
+                    "type": "string",
+                    "description": (
+                        f"Empty for {spec.place.shown}. Tags separated by spaces, "
+                        "as a tool showed them and without a part, for those lines and their "
+                        "parts wherever a report states them, in a statement or a note. Or "
+                        "words, for the lines that match: " + _SEARCH_WORDS
+                    ),
+                }
+            },
+            "required": ["lines"],
+            "additionalProperties": False,
         },
-        "required": ["lines"],
-        "additionalProperties": False,
-    },
-)
+    )
+
 
 _SEARCH_ALL_REPORTS: ToolSpec = ToolSpec(
     SEARCH_ALL_REPORTS,
@@ -292,7 +296,7 @@ def figure_specs(spec: FigureSpec) -> tuple[ToolSpec, ...]:
     """
     return (
         _LIST_LINES,
-        _SHOW_LINES_OVER_TIME,
+        _show_lines_over_time(spec),
         _SEARCH_ALL_REPORTS,
         _FIRST_TRIAL[SHOW_STATEMENT],
         _FIRST_TRIAL[SHOW_SUM],
@@ -330,7 +334,7 @@ def _largest(lines: tuple[Line, ...], days: tuple[date, ...], most: int) -> tupl
 def _chosen(spec: FigureSpec, desk: Desk, asked: str) -> tuple[tuple[Line, ...], str]:
     """Return the lines ``show_lines_over_time`` is asked for, and what to call them."""
     if not asked:
-        return spec.place.lines(desk.listed), spec.place.head
+        return spec.place.lines(desk.listed), f"{spec.place.shown.capitalize()}."
     if ":" in asked:
         # Tags, as a tool showed them, a part in square brackets passed over:
         # every one is looked up, for the company as a whole and for each

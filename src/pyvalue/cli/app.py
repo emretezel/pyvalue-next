@@ -52,10 +52,11 @@ from pyvalue.poc2 import (
     KNOWN,
     PICKED,
     RUNS_FOLDER,
-    SAMPLE,
     SHORT_TERM_DEBT,
+    TOTAL_DEBT,
     Agreement,
     named,
+    picked_for,
     run_companies,
     score_figure,
     score_kinds,
@@ -432,12 +433,19 @@ def _poc_fix(arguments: argparse.Namespace) -> int:
 # Where the blind readings of the second trial's sample are kept (ADR 0139):
 # those of each figure, by what names the figure, and those of the kinds.
 POC2_READINGS: Mapping[str, Path] = {
+    TOTAL_DEBT.key: Path("docs/readings/poc2-total-debt-90.csv"),
     SHORT_TERM_DEBT.key: Path("docs/readings/poc2-short-term-debt-80.csv"),
 }
 POC2_KIND_READINGS: Path = Path("docs/readings/poc2-kinds-16.csv")
 
-# The figure a run asks for and a score is of, where the command names none.
-POC2_FIGURE: str = SHORT_TERM_DEBT.key
+# How many companies total debt is tried on beyond the sample of short-term debt.
+_POC2_ADDED: tuple[Company, ...] = tuple(
+    company for company in picked_for([TOTAL_DEBT.key]) if company not in PICKED
+)
+
+# The figure a run asks for and a score is of, where the command names none:
+# total debt, which the gates of the screen read (ADR 0141).
+POC2_FIGURE: str = TOTAL_DEBT.key
 
 
 def _poc2_run(arguments: argparse.Namespace) -> int:
@@ -448,7 +456,10 @@ def _poc2_run(arguments: argparse.Namespace) -> int:
     if arguments.company:
         companies: Sequence[Company] = named(arguments.company)
     else:
-        companies = {"picked": PICKED, "drawn": DRAWN}.get(arguments.which, SAMPLE)
+        # The picked are those of the figures asked for: total debt is tried
+        # on two companies more than short-term debt (ADR 0141).
+        picked = picked_for([spec.key for spec in figures])
+        companies = {"picked": picked, "drawn": DRAWN}.get(arguments.which, picked + DRAWN)
     ledger = Ledger(DEFAULT_POC2_DIR / POC2_LEDGER_FILE, arguments.limit_usd)
     model = ClaudeModel(arguments.model, arguments.effort, arguments.max_tokens)
     run: str = arguments.run_name or model.run_name
@@ -618,14 +629,20 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
         dest="which",
         action="store_const",
         const="sample",
-        help=f"work the whole sample of {len(SAMPLE)} companies",
+        help=(
+            "work the whole sample of the figures asked for: "
+            f"{len(PICKED) + len(DRAWN)} companies, and {len(_POC2_ADDED)} more for total debt"
+        ),
     )
     which.add_argument(
         "--picked",
         dest="which",
         action="store_const",
         const="picked",
-        help=f"work the {len(PICKED)} companies of the sample that were picked, which are tuned on",
+        help=(
+            f"work the companies of the sample that were picked, which are tuned on: "
+            f"{len(PICKED)}, and {len(_POC2_ADDED)} more for total debt"
+        ),
     )
     which.add_argument(
         "--drawn",

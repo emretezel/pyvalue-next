@@ -827,7 +827,7 @@ def poc2_second_figure() -> FigureSpec:
     sheet = Place(
         words="liabilities",
         opening_head="THE LINES OF THE BALANCE SHEETS.",
-        head="The lines of the balance sheets.",
+        shown="the lines of the balance sheets",
         lines=lambda lines: tuple(line for line in lines if line.on_sheet),
         holds=lambda line: line.on_sheet,
         is_total=lambda line: line.tag == "us-gaap:Liabilities",
