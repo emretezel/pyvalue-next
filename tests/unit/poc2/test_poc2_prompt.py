@@ -3,7 +3,16 @@
 Author: Emre Tezel
 """
 
-from pyvalue.poc2.prompt import MEANING, PROMPT_VERSION, SYSTEM_DEBT, SYSTEM_KIND, budget_words
+from pyvalue.poc.filings import CompanyFilings
+from pyvalue.poc2.prompt import (
+    MEANING,
+    PROMPT_VERSION,
+    SYSTEM_DEBT,
+    SYSTEM_KIND,
+    budget_words,
+    debt_opening,
+)
+from pyvalue.poc2.tools import desk_of
 
 
 def test_the_model_is_told_what_short_term_debt_is_and_what_it_is_for() -> None:
@@ -52,6 +61,23 @@ def test_the_model_is_told_that_a_sum_is_a_sum_and_a_day_has_one_line() -> None:
     assert "Each day is read from one line." in SYSTEM_DEBT
     assert "a line neither adds to another nor replaces it" in SYSTEM_DEBT
     assert "Name every tag the line has had in one line read as 'sum'" in SYSTEM_DEBT
+
+
+def test_the_model_is_shown_a_line_printed_by_parts_and_told_how_to_name_it(
+    poc2_by_parts: CompanyFilings,
+) -> None:
+    """ADR 0140: the opening words hold the parts, on every wanted day and in the list."""
+    desk = desk_of(poc2_by_parts)
+    part = "us-gaap:DebtCurrent[us-gaap:StatementBusinessSegmentsAxis=alph:BankMember]"
+
+    opening = debt_opening(desk.filings, desk.listed, desk.days, 32)
+
+    assert "is in both lists once for each part, as tag[part] and marked 'by part'" in SYSTEM_DEBT
+    assert "name every spelling in the one line read as 'sum'" in SYSTEM_DEBT
+    assert "Never name a part and a part of that part" in SYSTEM_DEBT
+    # Once on every wanted day, and once in the list of every line.
+    assert opening.count(f"| {part} | current liabilities, by part |") == 2
+    assert f"| {part} | current liabilities, by part | 900 | 900 | 900 | 900 | - |" in opening
 
 
 def test_the_model_is_told_the_kinds_and_that_negative_equity_is_none() -> None:

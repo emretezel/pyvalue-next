@@ -1,4 +1,4 @@
-"""The tools of the second trial's two conversations (ADR 0139).
+"""The tools of the second trial's two conversations (ADR 0139, 0140).
 
 A model has these and nothing else: no file, no shell and no web. What sets
 them apart from the first trial's is their reach. Each of the new ones
@@ -42,10 +42,19 @@ from pyvalue.poc.pages import Pages
 from pyvalue.poc2.doubts import judge
 from pyvalue.poc2.form import ANSWER_PROPERTIES, parse_answer
 from pyvalue.poc2.kinds import kinds_listed
-from pyvalue.poc2.lines import Line, census, current_lines, found
+from pyvalue.poc2.lines import (
+    Line,
+    census,
+    current_lines,
+    found,
+    in_order,
+    parts_of,
+    printed_by_parts,
+)
 from pyvalue.poc2.reading import wanted_days, years_of
 from pyvalue.poc2.views import (
     MOST_LINES_OVER_TIME,
+    MOST_PARTS_OVER_TIME,
     census_text,
     judgement_text,
     over_time_text,
@@ -74,19 +83,29 @@ class Desk:
         filings: The company and its reports.
         loaded: Its fiscal years, read with no figure.
         days: The days short-term debt is wanted on, the oldest first.
-        lines: Every line the company states a balance for.
+        lines: Every line the company states a balance for, as a whole.
+        parts: The parts of every line a balance sheet prints by parts of
+            the company only, each a line of its own (ADR 0140).
     """
 
     filings: CompanyFilings
     loaded: Loaded
     days: tuple[date, ...]
     lines: tuple[Line, ...]
+    parts: tuple[Line, ...] = ()
+
+    @property
+    def listed(self) -> tuple[Line, ...]:
+        """Every line the agent is shown in a list: those of the whole company and the parts."""
+        return in_order((*self.lines, *self.parts))
 
 
 def desk_of(filings: CompanyFilings) -> Desk:
     """Lay a company's reports out for its conversations: years, wanted days and lines."""
     loaded = years_of(filings)
-    return Desk(filings, loaded, wanted_days(filings, loaded), census(filings))
+    return Desk(
+        filings, loaded, wanted_days(filings, loaded), census(filings), printed_by_parts(filings)
+    )
 
 
 def _words_schema(description: str) -> Mapping[str, object]:
@@ -110,8 +129,9 @@ _LIST_LINES: ToolSpec = ToolSpec(
     "List every line the company states a balance for, over all its reports and for the "
     "company as a whole: its printed name, its tag, whether it stands under current "
     "liabilities, elsewhere on a balance sheet or in a note only, the first and the last day "
-    "it is stated on, on how many wanted days, and its newest amount. With words, only the "
-    "lines that match. The whole list is in the opening words already.",
+    "it is stated on, on how many wanted days, and its newest amount. A line a balance sheet "
+    "prints by parts of the company only is listed once for each part, as tag[part]. With "
+    "words, only the lines that match. The whole list is in the opening words already.",
     _words_schema("Empty for every line. Else: " + _SEARCH_WORDS),
 )
 
@@ -119,7 +139,9 @@ _SHOW_LINES_OVER_TIME: ToolSpec = ToolSpec(
     SHOW_LINES_OVER_TIME,
     "Show lines on every wanted day, quarter ends included, one row a line and one column a "
     "day, each amount from the newest report that states the day. Use it to see where a tag "
-    "starts and stops, and whether two tags are the same line under two names.",
+    "starts and stops, and whether two tags are the same line under two names. Asked for a "
+    "tag, it shows the parts of the company the tag is stated for as well, each as tag[part]: "
+    "use it to see every way a company has spelled a part over the years.",
     {
         "type": "object",
         "properties": {
@@ -127,8 +149,9 @@ _SHOW_LINES_OVER_TIME: ToolSpec = ToolSpec(
                 "type": "string",
                 "description": (
                     "Empty for the lines under current liabilities. Tags separated by spaces, "
-                    "as a tool showed them, for those lines wherever a report states them, in "
-                    "a statement or a note. Or words, for the lines that match: " + _SEARCH_WORDS
+                    "as a tool showed them and without a part, for those lines and their parts "
+                    "wherever a report states them, in a statement or a note. Or words, for "
+                    "the lines that match: " + _SEARCH_WORDS
                 ),
             }
         },
@@ -267,21 +290,44 @@ KIND_SPECS: tuple[ToolSpec, ...] = (
 )
 
 
+def _largest(lines: tuple[Line, ...], days: tuple[date, ...], most: int) -> tuple[Line, ...]:
+    """Return the lines with the largest amount on a wanted day, in the order of the list."""
+    wanted = set(days)
+
+    def size(line: Line) -> int:
+        return max(
+            (abs(each.value) for day, each in line.by_day.items() if day in wanted), default=0
+        )
+
+    kept = sorted(lines, key=lambda line: (-size(line), line.written))[:most]
+    return in_order(kept)
+
+
 def _chosen(desk: Desk, asked: str) -> tuple[tuple[Line, ...], str]:
     """Return the lines ``show_lines_over_time`` is asked for, and what to call them."""
     if not asked:
-        return current_lines(desk.lines), "The lines under current liabilities."
+        return current_lines(desk.listed), "The lines under current liabilities."
     if ":" in asked:
-        # Tags, as a tool showed them: every one is looked up, and one that
-        # no report states is told back by its absence from the rows.
-        keys = {tag_key(tag) for tag in asked.replace(",", " ").split()}
-        chosen = tuple(line for line in desk.lines if line.key in keys)
-        missing = sorted(keys - {line.key for line in chosen})
+        # Tags, as a tool showed them, a part in square brackets passed over:
+        # every one is looked up, for the company as a whole and for each
+        # part a report states it for. A tag stated by parts only is not "no
+        # report states a balance": Ford's debt payable within one year is on
+        # every one of its balance sheets (ADR 0140).
+        keys = {tag_key(tag.partition("[")[0]) for tag in asked.replace(",", " ").split()}
+        whole = tuple(line for line in desk.lines if line.key in keys)
+        parts = parts_of(desk.filings, keys)
+        shown = _largest(parts, desk.days, MOST_PARTS_OVER_TIME)
+        missing = sorted(keys - {line.key for line in (*whole, *parts)})
         head = "The lines asked for."
+        if parts:
+            head += (
+                f" {len(shown)} of the {len(parts)} parts of the company they are stated for "
+                "are shown, the largest, each as tag[part]."
+            )
         if missing:
             head += f" No report states a balance for: {', '.join(missing)}."
-        return chosen, head
-    matching = found(desk.lines, asked)
+        return in_order((*whole, *shown)), head
+    matching = found(desk.listed, asked)
     head = f"{len(matching)} lines with '{asked}'."
     if len(matching) > MOST_LINES_OVER_TIME:
         head += f" The first {MOST_LINES_OVER_TIME} are shown."
@@ -300,7 +346,7 @@ def debt_tools(desk: Desk, pages: Pages) -> dict[str, Tool]:
 
     def list_lines(arguments: Mapping[str, object]) -> ToolOutput:
         words = text_of(arguments, "words")
-        lines = found(desk.lines, words) if words else desk.lines
+        lines = found(desk.listed, words) if words else desk.listed
         return ToolOutput(census_text(lines, desk.days))
 
     def show_lines_over_time(arguments: Mapping[str, object]) -> ToolOutput:

@@ -8,12 +8,14 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.pages import Pages
 from pyvalue.poc2.doubts import judge
-from pyvalue.poc2.lines import census, current_lines
+from pyvalue.poc2.lines import census, current_lines, in_order, printed_by_parts
 from pyvalue.poc2.reading import FIGURE, Answer, NotStated, wanted_days, years_of
 from pyvalue.poc2.views import (
     census_text,
@@ -35,6 +37,17 @@ ASSETS: str = "us-gaap:Assets"
 CASH: str = "us-gaap:CashAndCashEquivalentsAtCarryingValue"
 BORROWINGS: str = "us-gaap:ShortTermBorrowings"
 BY_KIND_OF_DEBT: str = "us-gaap:ShortTermDebtTypeAxis=us-gaap:CommercialPaperMember"
+
+# The parts the made-up maker's short-term debt is printed by, as its reports
+# of 2024 spell them and as those of 2025 do (``conftest.poc2_by_parts``).
+DEBT: str = "us-gaap:DebtCurrent"
+_BY_SEGMENT: str = "us-gaap:StatementBusinessSegmentsAxis"
+_SEGMENTS: str = "srt:ConsolidationItemsAxis=us-gaap:OperatingSegmentsMember"
+MAKER_2024: str = f"{_BY_SEGMENT}=alph:MakerMember"
+BANK_2024: str = f"{_BY_SEGMENT}=alph:BankMember"
+MAKER_2025: str = f"{_SEGMENTS}|{_BY_SEGMENT}=alph:MakerMember"
+BANK_2025: str = f"{_SEGMENTS}|{_BY_SEGMENT}=alph:BankMember"
+OTHER_2025: str = f"{_SEGMENTS}|{_BY_SEGMENT}=us-gaap:AllOtherSegmentsMember"
 
 type MakeCompany = Callable[..., CompanyFilings]
 
@@ -203,7 +216,7 @@ def test_a_search_finds_a_balance_stated_only_for_a_part_of_the_company(
 
     text = search_text(filings, Pages(), census(filings), _days(filings), "commercialpaper")
 
-    assert "Balances stated only for a part of the company: 1." in text
+    assert "Balances stated only for a part of the company: 1, those of a line" in text
     assert f"ShortTermBorrowings | {BORROWINGS}[{BY_KIND_OF_DEBT}] | 2025-12-31 | 12" in text
 
 
@@ -277,3 +290,52 @@ def test_the_profile_states_the_industry_the_parts_and_a_line_given_only_by_a_br
         "alph:EquipmentMember | 700 | 80",
         "alph:FinancialServicesMember | 300 | 120",
     ]
+
+
+def test_the_list_of_lines_shows_a_line_printed_by_parts_once_for_each_part(
+    poc2_by_parts: CompanyFilings,
+) -> None:
+    """ADR 0140: as an answer names it, the tag and the part in square brackets."""
+    days = _days(poc2_by_parts)
+    listed = in_order((*census(poc2_by_parts), *printed_by_parts(poc2_by_parts)))
+
+    text = census_text(listed, days)
+    over_time = over_time_text(current_lines(listed), days, "Under current liabilities.")
+
+    assert text.startswith(
+        "2 lines state a balance for the company as a whole, over all its reports. Amounts in "
+        "millions. 5 more rows, marked 'by part', are the parts of lines a balance sheet prints "
+        "by parts of the company only"
+    )
+    assert (
+        f"Debt payable within one year | {DEBT}[{MAKER_2024}] | current liabilities, by part | "
+        "2024-03-31 | 2024-12-31 | 4 of 8 | 100"
+    ) in text
+    assert (
+        f"Debt payable within one year | {DEBT}[{OTHER_2025}] | current liabilities, by part | "
+        "- | - | - | - | - | - | 5 | 5"
+    ) in over_time
+    # A company without such a line is told nothing about parts.
+    assert "by part" not in census_text(census(poc2_by_parts), days)
+
+
+def test_a_search_lists_the_parts_a_balance_sheet_prints_first_and_then_the_largest(
+    poc2_by_parts: CompanyFilings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fifteen by the alphabet left Ford's two parts out, of 328."""
+    lines, days = census(poc2_by_parts), _days(poc2_by_parts)
+
+    text = search_text(poc2_by_parts, Pages(), lines, days, "debtcurrent").splitlines()
+    monkeypatch.setattr("pyvalue.poc2.views.MOST_PARTS_FOUND", 2)
+    cut = search_text(poc2_by_parts, Pages(), lines, days, "debtcurrent")
+
+    head = text.index("printed name | tag[part] | newest day | amount")
+    assert text[head - 1].startswith("Balances stated only for a part of the company: 5,")
+    assert [row.rpartition(" | ")[2] for row in text[head + 1 : head + 6]] == [
+        "950",
+        "900",
+        "110",
+        "100",
+        "5",
+    ]
+    assert "and 3 more: use narrower words, or show_lines_over_time with the tag" in cut

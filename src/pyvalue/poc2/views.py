@@ -1,4 +1,4 @@
-"""What the agent is shown, as text (ADR 0139).
+"""What the agent is shown, as text (ADR 0139, 0140).
 
 Each view answers one question the agent has, across all of a company's
 reports at once, so that it need not open them one at a time:
@@ -34,14 +34,19 @@ MOST_LINES_FOUND: int = 30
 MOST_HITS_A_REPORT: int = 3
 MOST_HITS: int = 90
 
-# The most balances stated only by a part that a search shows.
-MOST_PARTS_FOUND: int = 15
+# The most balances stated only by a part that a search shows: those a
+# balance sheet prints first, then the largest. Fifteen by the alphabet left
+# out the two parts Ford's debt is printed by, of 328 (ADR 0140).
+MOST_PARTS_FOUND: int = 30
 
 # How much of one printed line a search shows.
 HIT_CHARACTERS: int = 220
 
 # The most lines ``over_time_text`` shows for some words.
 MOST_LINES_OVER_TIME: int = 30
+
+# The most parts of the company it shows for the tags asked for, the largest.
+MOST_PARTS_OVER_TIME: int = 20
 
 # The most parts of a company a profile lists, the largest first.
 MOST_PARTS: int = 12
@@ -55,10 +60,12 @@ _PART_AXES: tuple[str, ...] = ("Segment", "ConsolidationItems")
 
 
 def _stands(line: Line) -> str:
-    """Say where a line stands, in words."""
+    """Say where a line stands, in words, and whether it is one part of the company's."""
     if line.under_current:
-        return "current liabilities"
-    return "balance sheet" if line.on_sheet else "note only"
+        where = "current liabilities"
+    else:
+        where = "balance sheet" if line.on_sheet else "note only"
+    return where if line.part is None else f"{where}, by part"
 
 
 def census_text(lines: Sequence[Line], days: Sequence[date]) -> str:
@@ -69,15 +76,22 @@ def census_text(lines: Sequence[Line], days: Sequence[date]) -> str:
         days: The wanted days.
     """
     wanted = set(days)
+    by_part = sum(1 for line in lines if line.part is not None)
     out = [
-        f"{len(lines)} lines state a balance for the company as a whole, over all its reports. "
-        "Amounts in millions.",
+        f"{len(lines) - by_part} lines state a balance for the company as a whole, over all its "
+        "reports. Amounts in millions."
+        + (
+            f" {by_part} more rows, marked 'by part', are the parts of lines a balance sheet "
+            "prints by parts of the company only: the tag, and the part in square brackets."
+            if by_part
+            else ""
+        ),
         "printed name | tag | stands | first day | last day | wanted days stated | newest amount",
     ]
     for line in lines:
         stated = sorted(line.by_day)
         out.append(
-            f"{line.label} | {line.tag} | {_stands(line)} | {stated[0].isoformat()} | "
+            f"{line.label} | {line.written} | {_stands(line)} | {stated[0].isoformat()} | "
             f"{stated[-1].isoformat()} | {len(wanted & set(stated))} of {len(wanted)} | "
             f"{millions(line.by_day[stated[-1]].value)}"
         )
@@ -101,7 +115,7 @@ def over_time_text(lines: Sequence[Line], days: Sequence[date], head: str) -> st
     for line in lines:
         cells = (line.by_day.get(day) for day in days)
         amounts = " | ".join(millions(None if cell is None else cell.value) for cell in cells)
-        out.append(f"{line.label} | {line.tag} | {_stands(line)} | {amounts}")
+        out.append(f"{line.label} | {line.written} | {_stands(line)} | {amounts}")
     return "\n".join(out)
 
 
@@ -191,23 +205,39 @@ def _by_part(filings: CompanyFilings, wanted: Sequence[Sequence[str]]) -> list[s
     the company's lines, and a row may still read it, by naming the part.
     """
     newest: dict[tuple[str, str], tuple[str, str, date, int]] = {}
+    on_sheet: set[tuple[str, str]] = set()
     # The oldest report first, so that the newest has the last word.
     for report in filings.reports:
+        shown = report.view.lines.get(StatementKind.BALANCE_SHEET, frozenset())
         for (key, part, first_day, day), fact in report.parts.items():
             if first_day is not None or fact.breakdown is None:
                 continue
             label = label_of(report, fact.tag)
             if matches(f"{label} {fact.tag} {fact.breakdown}".lower(), wanted):
                 newest[(key, part)] = (label, f"{fact.tag}[{fact.breakdown}]", day, fact.value)
+                if fact.tag in shown:
+                    on_sheet.add((key, part))
     if not newest:
         return []
     out = [
-        f"Balances stated only for a part of the company: {len(newest)}. A line names such a "
-        "one by its tag and, as 'part', what stands in the square brackets.",
+        f"Balances stated only for a part of the company: {len(newest)}, those of a line a "
+        "balance sheet prints first, then the largest. A line names such a one by its tag and, "
+        "as 'part', what stands in the square brackets.",
         "printed name | tag[part] | newest day | amount",
     ]
-    for label, written, day, value in sorted(newest.values())[:MOST_PARTS_FOUND]:
+    # What a balance sheet prints before what a note states, and the large
+    # before the small: the parts a figure is printed by are few and large.
+    ordered = sorted(
+        newest.items(),
+        key=lambda each: (each[0] not in on_sheet, -abs(each[1][3]), each[1][0], each[1][1]),
+    )
+    for _, (label, written, day, value) in ordered[:MOST_PARTS_FOUND]:
         out.append(f"{label} | {written} | {day.isoformat()} | {millions(value)}")
+    if len(ordered) > MOST_PARTS_FOUND:
+        out.append(
+            f"and {len(ordered) - MOST_PARTS_FOUND} more: use narrower words, or "
+            "show_lines_over_time with the tag, which shows a tag's parts on every wanted day."
+        )
     return out
 
 

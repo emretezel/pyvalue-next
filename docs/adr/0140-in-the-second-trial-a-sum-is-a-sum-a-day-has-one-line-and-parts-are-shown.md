@@ -61,7 +61,7 @@ A part is "a part of that part" where it names every axis and member the other n
 
 | Tool | What changes |
 |---|---|
-| The opening words, `list_lines` | A line a balance sheet prints only by parts is listed once for each part, as `tag[part]`, marked "by part". Measured on the sample: at most 19 more rows under current liabilities (Ford 19, PulteGroup 19, the others 0 to 5) |
+| The opening words, `list_lines` | A line a balance sheet prints only by parts is listed once for each part, as `tag[part]`, marked "by part". Only a line that some balance sheet adds into its current liabilities is listed so, or into all its liabilities where it has no current part: Ford prints 27 lines by parts, its common stock by class among them. Measured on the sample: at most 19 more rows (Ford) |
 | `show_lines_over_time` | Asked for a tag, it shows the tag's parts on every wanted day as well, in place of "No report states a balance" |
 | `search_all_reports` | The balances by part that it finds are listed with those a balance sheet prints first, then by amount, 30 of them, with how many more there are |
 
@@ -72,7 +72,7 @@ A part is "a part of that part" where it names every axis and member the other n
 | 1 | This record, and the pointer in ADR 0139 | Done |
 | 2 | A kind of row in the first trial that adds whichever of its lines a report states, parts included. The first trial's kinds are unchanged | Done: `RowKind.READ_ANY` in `pyvalue.poc.overrides`; the first trial's form lists `FIRST_TRIAL_KINDS` |
 | 3 | The answer form of the second trial: `sum` as decided, lines that overlap refused, the words to the model | Done: `sum` is `read_any`; `Answer` refuses lines that share a day; a line is told "no report states it" only where none does; the words to the model are version 4 |
-| 4 | The tools: parts in the list of lines, over time and in the search | Not started |
+| 4 | The tools: parts in the list of lines, over time and in the search | Done: `printed_by_parts` and `parts_of` in `pyvalue.poc2.lines`. On the sample the lists gain 19 rows at Ford, 2 at McDonald's and at PulteGroup, 1 at Deere and at Intuit, none at the eleven others; Ford's opening words grow from 45,700 to 55,400 characters |
 | 5 | The checks | Not started |
 | 6 | The saved answers of `third` and `fourth` judged again with no request, then the runs, recorded in `docs/poc2.md` | Not started |
 

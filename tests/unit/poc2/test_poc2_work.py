@@ -267,6 +267,36 @@ def test_the_tools_show_every_line_and_any_line_on_every_wanted_day(
         tools[SHOW_LINES_OVER_TIME]({})
 
 
+def test_the_tools_show_a_line_printed_by_parts_with_its_parts(
+    poc2_by_parts: CompanyFilings,
+) -> None:
+    """ADR 0140: asked for Ford's debt, the tool said that no report states a balance."""
+    debt = "us-gaap:DebtCurrent"
+    maker = "us-gaap:StatementBusinessSegmentsAxis=alph:MakerMember"
+    desk = desk_of(poc2_by_parts)
+    tools = debt_tools(desk, Pages())
+
+    under = tools[SHOW_LINES_OVER_TIME]({"lines": ""}).text
+    by_tag = tools[SHOW_LINES_OVER_TIME]({"lines": debt}).text
+    as_written = tools[SHOW_LINES_OVER_TIME]({"lines": f"{debt}[{maker}]"}).text
+    listed = tools[LIST_LINES]({"words": ""}).text
+
+    assert len(desk.parts) == 5 and len(desk.listed) == len(desk.lines) + 5
+    # Payables, the five parts and the sum of the current liabilities.
+    assert under.count("\n") == 8
+    assert by_tag.startswith(
+        "The lines asked for. 5 of the 5 parts of the company they are stated for are shown, "
+        "the largest, each as tag[part]. Amounts in millions;"
+    )
+    assert "No report states a balance" not in by_tag
+    assert (
+        f"| {debt}[{maker}] | current liabilities, by part | 100 | 100 | 100 | 100 | - | - | - | -"
+    ) in by_tag
+    # A tag written with its part is the tag: every part of it is shown.
+    assert as_written == by_tag
+    assert "5 more rows, marked 'by part'" in listed
+
+
 def test_the_tools_search_every_report_and_try_an_answer(poc2_alpha: CompanyFilings) -> None:
     """Trying changes nothing and ends nothing."""
     tools = debt_tools(desk_of(poc2_alpha), Pages())

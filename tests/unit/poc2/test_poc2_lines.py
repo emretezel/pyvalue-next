@@ -7,13 +7,17 @@ from collections.abc import Callable
 from datetime import date
 
 from pyvalue.poc.filings import CompanyFilings
+from pyvalue.poc.mapping import tag_key
 from pyvalue.poc2.lines import (
     alternatives,
     census,
     current_lines,
     found,
+    in_order,
     matches,
     name_of,
+    parts_of,
+    printed_by_parts,
     under_current,
 )
 
@@ -26,6 +30,18 @@ DEBT_DUE: str = "alph:DebtDueWithinOneYear"
 LIABILITIES: str = "us-gaap:Liabilities"
 DEPOSITS: str = "us-gaap:Deposits"
 NOTE_LINE: str = "us-gaap:ShortTermBorrowings"
+BY_KIND_OF_DEBT: str = "us-gaap:ShortTermDebtTypeAxis=us-gaap:CommercialPaperMember"
+
+# The parts the made-up maker's short-term debt is printed by, as its reports
+# of 2024 spell them and as those of 2025 do (``conftest.poc2_by_parts``).
+DEBT: str = "us-gaap:DebtCurrent"
+_BY_SEGMENT: str = "us-gaap:StatementBusinessSegmentsAxis"
+_SEGMENTS: str = "srt:ConsolidationItemsAxis=us-gaap:OperatingSegmentsMember"
+MAKER_2024: str = f"{_BY_SEGMENT}=alph:MakerMember"
+BANK_2024: str = f"{_BY_SEGMENT}=alph:BankMember"
+MAKER_2025: str = f"{_SEGMENTS}|{_BY_SEGMENT}=alph:MakerMember"
+BANK_2025: str = f"{_SEGMENTS}|{_BY_SEGMENT}=alph:BankMember"
+OTHER_2025: str = f"{_SEGMENTS}|{_BY_SEGMENT}=us-gaap:AllOtherSegmentsMember"
 
 type MakeCompany = Callable[..., CompanyFilings]
 
@@ -149,3 +165,65 @@ def test_lines_are_found_by_their_printed_name_or_their_tag(poc2_alpha: CompanyF
     ]
     assert found(lines, "dividends") == ()
     assert name_of(CURRENT_TOTAL) == "LiabilitiesCurrent"
+
+
+def test_a_line_printed_by_parts_only_is_listed_once_for_each_part(
+    poc2_by_parts: CompanyFilings,
+) -> None:
+    """ADR 0140: Ford's debt payable within one year is on every balance sheet, by parts."""
+    parts = printed_by_parts(poc2_by_parts)
+
+    # The company as a whole states no such balance, so the list of its
+    # lines alone would leave the debt out.
+    assert DEBT not in {line.tag for line in census(poc2_by_parts)}
+    assert {line.part for line in parts} == {
+        MAKER_2024,
+        BANK_2024,
+        MAKER_2025,
+        BANK_2025,
+        OTHER_2025,
+    }
+    assert all(line.tag == DEBT and line.under_current and line.on_sheet for line in parts)
+    assert all(line.label == "Debt payable within one year" for line in parts)
+    by_part = {line.part: line for line in parts}
+    assert by_part[MAKER_2024].written == f"{DEBT}[{MAKER_2024}]"
+    assert sorted(by_part[MAKER_2024].by_day) == [
+        date(2024, 3, 31),
+        date(2024, 6, 30),
+        date(2024, 9, 30),
+        date(2024, 12, 31),
+    ]
+    assert {each.value for each in by_part[BANK_2025].by_day.values()} == {950_000_000}
+    # The third part is printed from the third quarter of 2025 on.
+    assert sorted(by_part[OTHER_2025].by_day) == [date(2025, 9, 30), date(2025, 12, 31)]
+
+
+def test_a_part_is_found_by_its_name_and_listed_beside_the_lines_of_the_whole_company(
+    poc2_by_parts: CompanyFilings,
+) -> None:
+    """A search looks in the part too; the list keeps the lines under current liabilities first."""
+    parts = printed_by_parts(poc2_by_parts)
+    listed = in_order((*census(poc2_by_parts), *parts))
+
+    assert {line.part for line in found(parts, "bankmember")} == {BANK_2024, BANK_2025}
+    assert [line.tag for line in listed[:6]] == [PAYABLES, DEBT, DEBT, DEBT, DEBT, DEBT]
+    assert listed[-1].tag == CURRENT_TOTAL
+    assert len(current_lines(listed)) == 7
+
+
+def test_a_part_stated_beside_the_whole_line_is_no_line_of_the_list(
+    poc2_company: MakeCompany,
+) -> None:
+    """A company states hundreds of balances by a part in its notes: a tag's parts are asked for."""
+    filings = poc2_company(
+        {2025: {NOTE_LINE: (40, 40, 40, 40), PAYABLES: (1, 1, 1, 1)}},
+        parts={2025: {NOTE_LINE: {BY_KIND_OF_DEBT: (12, 12, 12, 12)}}},
+    )
+
+    asked = parts_of(filings, {tag_key(NOTE_LINE)})
+
+    assert printed_by_parts(filings) == ()
+    assert [(line.written, len(line.by_day)) for line in asked] == [
+        (f"{NOTE_LINE}[{BY_KIND_OF_DEBT}]", 4)
+    ]
+    assert parts_of(filings, {tag_key(PAYABLES)}) == ()

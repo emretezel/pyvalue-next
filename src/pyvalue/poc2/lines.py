@@ -1,4 +1,4 @@
-"""Every line a company states a balance for, across all its reports (ADR 0139).
+"""Every line a company states a balance for, across all its reports (ADR 0139, 0140).
 
 The agent decides which lines a figure is read from. It can decide well only
 from the whole list: a search finds what it thinks to look for, and a
@@ -9,10 +9,17 @@ its debt there and nowhere else.
 A line is one tag for the company as a whole. Its amount on a day is what
 the newest report that states the day gives, as the load reads it.
 
+Some balance sheets print a line by parts of the company only: Ford its debt
+payable within one year, for its car business and for Ford Credit. Such a
+line states no balance for the company as a whole, so it is listed once for
+each part, the part written as an answer names it (``printed_by_parts``).
+Left out of the list, it made the agent open the balance sheets one by one
+(ADR 0140).
+
 Author: Emre Tezel
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
@@ -56,6 +63,9 @@ class Line:
             liabilities; into all its liabilities where the sheet has no
             current part.
         by_day: Its amount on each day a report states it for.
+        part: The part of the company the line is stated for, as the newest
+            report writes it; None for the company as a whole.
+        part_key: What the part is matched by (``mapping.breakdown_key``).
     """
 
     key: str
@@ -64,6 +74,8 @@ class Line:
     on_sheet: bool
     under_current: bool
     by_day: Mapping[date, Stated]
+    part: str | None = None
+    part_key: str | None = None
 
     @property
     def is_current_total(self) -> bool:
@@ -71,9 +83,14 @@ class Line:
         return name_of(self.tag) in CURRENT_TOTALS
 
     @property
+    def written(self) -> str:
+        """The line as a tool shows it: its tag, with its part in square brackets."""
+        return self.tag if self.part is None else f"{self.tag}[{self.part}]"
+
+    @property
     def text(self) -> str:
-        """The words a search looks in: the printed name and the tag, in small letters."""
-        return f"{self.label} {self.tag}".lower()
+        """The words a search looks in: the printed name, the tag and the part, in small letters."""
+        return f"{self.label} {self.written}".lower()
 
 
 def name_of(tag: str) -> str:
@@ -137,10 +154,14 @@ def census(filings: CompanyFilings) -> tuple[Line, ...]:
             if fact.tag in shown:
                 on_sheet.add(key)
             by_day.setdefault(key, {})[day] = Stated(fact.value, filing)
-    lines = [
+    return in_order(
         Line(key, tags[key], labels[key], key in on_sheet, key in current, by_day[key])
         for key in tags
-    ]
+    )
+
+
+def in_order(lines: Iterable[Line]) -> tuple[Line, ...]:
+    """Put lines in the order of the list: where they stand first, then their printed name."""
     return tuple(
         sorted(
             lines,
@@ -149,9 +170,102 @@ def census(filings: CompanyFilings) -> tuple[Line, ...]:
                 not line.on_sheet,
                 line.label.lower(),
                 line.key,
+                line.part_key or "",
             ),
         )
     )
+
+
+def _lines_by_part(
+    filings: CompanyFilings, wanted: Callable[[Report], Callable[[str, date], bool]]
+) -> tuple[Line, ...]:
+    """Gather balances the reports state for a part of the company, as lines.
+
+    Args:
+        filings: The company and its reports, the oldest first.
+        wanted: For a report, what says whether a tag's parts on a day are
+            gathered: by what the tag is matched by, and the day.
+    """
+    tags: dict[tuple[str, str], str] = {}
+    labels: dict[tuple[str, str], str] = {}
+    parts: dict[tuple[str, str], str] = {}
+    on_sheet: set[tuple[str, str]] = set()
+    current: set[tuple[str, str]] = set()
+    by_day: dict[tuple[str, str], dict[date, Stated]] = {}
+    # The oldest report first, as in ``census``.
+    for report in filings.reports:
+        filing = report.printed.report.filing
+        sheet = statement_labels(report, StatementKind.BALANCE_SHEET)
+        shown = report.view.lines.get(StatementKind.BALANCE_SHEET, frozenset())
+        under = under_current(report)
+        keep = wanted(report)
+        for (key, part_key, first_day, day), fact in report.parts.items():
+            if first_day is not None or fact.breakdown is None or not keep(key, day):
+                continue
+            line = (key, part_key)
+            tags[line] = fact.tag
+            labels[line] = sheet.get(fact.tag) or label_of(report, fact.tag)
+            parts[line] = fact.breakdown
+            if fact.tag in shown:
+                on_sheet.add(line)
+            if key in under:
+                current.add(line)
+            by_day.setdefault(line, {})[day] = Stated(fact.value, filing)
+    return in_order(
+        Line(
+            line[0],
+            tags[line],
+            labels[line],
+            line in on_sheet,
+            line in current,
+            by_day[line],
+            parts[line],
+            line[1],
+        )
+        for line in tags
+    )
+
+
+def printed_by_parts(filings: CompanyFilings) -> tuple[Line, ...]:
+    """List the parts of every liability a balance sheet prints by parts of the company only.
+
+    One line for each part, on the days a balance sheet shows the line and
+    states no amount for the company as a whole. Only a line some balance
+    sheet adds into its current liabilities is listed, or into all its
+    liabilities where it has no current part: short-term debt is such a
+    line, and Ford prints 27 lines by parts, its common stock by class
+    among them, which would add 97 rows where 19 are of use.
+
+    A balance stated by a part in a note, beside the line's amount for the
+    whole company, is not here either: a company states hundreds of those
+    (Ford 328), and a search finds them.
+    """
+    # By the tag and not by the report: Ford's balance sheets before 2018
+    # have no current part, and print the same line by the same parts.
+    liabilities = {key for report in filings.reports for key in under_current(report)}
+
+    def wanted(report: Report) -> Callable[[str, date], bool]:
+        shown = {
+            tag_key(tag) for tag in report.view.lines.get(StatementKind.BALANCE_SHEET, frozenset())
+        }
+        only = {
+            (key, day)
+            for (key, first_day, day) in report.only_by_part
+            if first_day is None and key in shown and key in liabilities
+        }
+        return lambda key, day: (key, day) in only
+
+    return _lines_by_part(filings, wanted)
+
+
+def parts_of(filings: CompanyFilings, keys: Collection[str]) -> tuple[Line, ...]:
+    """List every part some tags are stated for, on a statement or in a note.
+
+    Args:
+        filings: The company and its reports.
+        keys: The tags, each by what it is matched by (``mapping.tag_key``).
+    """
+    return _lines_by_part(filings, lambda report: lambda key, day: key in keys)
 
 
 def current_lines(lines: Sequence[Line]) -> tuple[Line, ...]:

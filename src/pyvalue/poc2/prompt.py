@@ -53,6 +53,8 @@ The opening words give you the whole picture at once:
 - every report of the company, tagged or in pages only;
 - every line its balance sheets print under current liabilities, on every wanted day;
 - every line it states a balance for anywhere, notes included, with the days it is stated on.
+A line a balance sheet prints by parts of the company only, such as a maker's debt and its \
+lending arm's, is in both lists once for each part, as tag[part] and marked 'by part'.
 Decide from these lists. The tools show more: one report's statement as printed \
 (show_statement), any line on every wanted day (show_lines_over_time), one search of every \
 report's tagged lines and printed pages (search_all_reports), a report's pages (search_pages, \
@@ -84,6 +86,11 @@ RULES
 line read as 'sum': a report states the tag of its day and no other. The list of every line \
 shows the first and the last day each tag is stated on. Use 'since' and 'until' only where \
 what makes the figure changes, such as years in which the company has none.
+- A line printed by parts only has no amount for the company as a whole. Name each part that \
+is short-term debt: the tag, and as 'part' what stands in the square brackets. A company \
+spells its parts otherwise over the years, and the list has a row for each spelling: name \
+every spelling in the one line read as 'sum'. Never name a part and a part of that part, \
+which names one more thing after a |: the money would count twice.
 - Never name a sum and a line added into it. A note often states again, under another tag, \
 money that a line of the balance sheet already holds: commercial paper inside short-term \
 borrowings. Name the line of the balance sheet, and the note's line only where the balance \
@@ -182,7 +189,8 @@ def debt_opening(
 
     Args:
         filings: The company and its reports.
-        lines: Every line the company states a balance for.
+        lines: Every line the company states a balance for, and the parts of
+            those a balance sheet prints by parts only (``Desk.listed``).
         days: The wanted days, the oldest first.
         max_turns: The most requests the conversation may take.
     """

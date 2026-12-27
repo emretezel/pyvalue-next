@@ -253,7 +253,7 @@ def work_debt(
         f"{desk.filings.company.number}-{DEBT}",
         SYSTEM_DEBT,
         DEBT_SPECS,
-        debt_opening(desk.filings, desk.lines, desk.days, max_turns),
+        debt_opening(desk.filings, desk.listed, desk.days, max_turns),
         {**debt_tools(desk, pages), SUBMIT: submit},
         max_turns,
     )
