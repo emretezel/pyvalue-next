@@ -64,11 +64,33 @@ The doubts any figure has hold as they are. Those of a figure's place take equit
 | # | Step | Status |
 |---|---|---|
 | 1 | This record | Done on 2026-12-28 |
-| 2 | A figure's side of the balance sheet is one of three: owed, owned, the owners'. No change for debt and cash | To do |
-| 3 | Equity: its words, names, place, companies and the doubt `balance`. Tested on a scripted model | To do |
-| 4 | The 22 openings and a naive answer judged by code, with no request | To do |
+| 2 | A figure's side of the balance sheet is one of three: owed, owned, the owners'. No change for debt and cash | Done on 2026-12-28: `Side` in `pyvalue.poc2.lines`. The openings on both debts and on cash and 265 saved answers of 20 runs, judged before and after: byte for byte the same |
+| 3 | Equity: its words, names, place, companies and the doubt `balance`. Tested on a scripted model | Done on 2026-12-28: `pyvalue.poc2.equity`; Coherent and S&P Global in `pyvalue.poc2.companies`; `off_balance` in `pyvalue.poc2.place_doubts`. `pyvalue poc2 run --figure total_equity`. What was changed beside the plan is under "Changed while it was built" |
+| 4 | The 22 openings and a naive answer judged by code, with no request | Done on 2026-12-28; the results are under "Equity tried with no request" |
 | 5 | The blind readings, before any run | To do |
 | 6 | The runs: the 17 picked to tune the words, then the 22 twice with the words frozen; recorded in `docs/poc2.md` | To do |
+
+### Changed while it was built
+
+| Seen | Changed |
+|---|---|
+| The statement of equity tags retained earnings as a part of equity, 44,595 million at McDonald's where the whole is below 10,000 | The doubt about a part larger than the whole is not asked of equity |
+| McDonald's equity fell below zero in 2016 and was taken for a line gone missing | A stretch of days below zero is not `low` |
+| The check for a line left out on a day failed with an error where equity is below zero and the line is not stated | Mended, with a regression test. Debt and cash could not meet it |
+| Airbnb's balance sheet of the end of 2019 is only in a report in pages. Its preferred stock, 3,232 million, stands beside an equity of 808 million below zero | The doubt `no_sheet` of cash is asked of equity too. The plan had left it to cash |
+| The words of `low` spoke of borrowings for every figure | They name the figure. One saved answer on cash reads its doubt in other words; its judgement is the same |
+
+### Equity tried with no request
+
+Three made-up answers at each of the 22 companies, each one line read as a sum.
+
+| Answer | Found |
+|---|---|
+| The total stated on every day, with every line between the liabilities and equity | Kept with no doubt at 18. The four others are right to ask: PayPal, CoStar Group and Coherent, whose total stated on every day lacks the minority shareholders on some, and Airbnb, whose oldest day is in pages |
+| That total alone | Asked about at Deere, Ford, Sempra, S&P Global and Coherent, which print a line between the two, and at PayPal, CoStar Group and Airbnb as above |
+| Both totals added up | Kept at none of the ten companies that state both. Nine are refused; ADP, which prints no sum of the two, is asked for a reason under three keys |
+
+The doubt `balance` was raised at no right answer. An opening is 6,000 characters on average, that of cash 5,877.
 
 ## How it is measured
 

@@ -23,6 +23,7 @@ from pyvalue.poc2.borrowing import (
     speaks_of_something_else,
 )
 from pyvalue.poc2.cash import CASH
+from pyvalue.poc2.equity import EQUITY
 from pyvalue.poc2.lines import Line, current_lines
 from pyvalue.poc2.spec import FigureSpec, Naming, Place
 from pyvalue.statements.figures import Figure
@@ -382,4 +383,6 @@ TOTAL_DEBT: FigureSpec = FigureSpec(
 
 # Every figure a run can be asked for, by what names it. Total debt is what
 # the gates of the screen read (`docs/qarp-screen.md`), and is the first.
-FIGURES: Mapping[str, FigureSpec] = {spec.key: spec for spec in (TOTAL_DEBT, SHORT_TERM_DEBT, CASH)}
+FIGURES: Mapping[str, FigureSpec] = {
+    spec.key: spec for spec in (TOTAL_DEBT, SHORT_TERM_DEBT, CASH, EQUITY)
+}

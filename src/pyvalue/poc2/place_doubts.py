@@ -12,9 +12,10 @@ figure that stands elsewhere is looked at the same way:
 
 A fifth is of a figure that is all a company owes: the liabilities of a
 business held for sale, which hold its borrowings on no line of debt (ADR
-0110). A sixth is of a figure among the assets: a day whose balance sheet no
-report tags, of which other statements may state one line and not the rest
-(ADR 0143).
+0110). A sixth is of a figure among the assets or of the owners' share: a day
+whose balance sheet no report tags, of which other statements may state one
+line and not the rest (ADR 0143). A seventh is of the owners' share alone:
+total assets less total liabilities is another amount (ADR 0144).
 
 Which lines speak of the figure is told by their names, in the way the
 figure's description says (``spec.Naming``).
@@ -27,7 +28,7 @@ from datetime import date
 
 from pyvalue.poc.agent.views import millions
 from pyvalue.poc.checks import HELD_FOR_SALE_ONE_IN
-from pyvalue.poc.filings import CompanyFilings
+from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import tag_key
 from pyvalue.poc2.borrowing import (
     about_the_debt,
@@ -37,11 +38,22 @@ from pyvalue.poc2.borrowing import (
     of_a_business_held_for_sale,
 )
 from pyvalue.poc2.doubts import Doubt, listed, named_whole
-from pyvalue.poc2.lines import Line, Side
+from pyvalue.poc2.lines import (
+    ASSETS_TOTALS,
+    BOTH_SIDES_TOTALS,
+    LIABILITIES_TOTALS,
+    Line,
+    Side,
+    name_of,
+)
 from pyvalue.poc2.reading import Answer, DayRead, DayState
 
 # How many lines of the notes are asked about at the most: the largest first.
 MOST_NOTE_DOUBTS: int = 8
+
+# How far equity may be from total assets less total liabilities: each of the
+# amounts is printed rounded, mostly to a million.
+_ROUNDED_BY: int = 2_000_000
 
 
 def above_the_total(lines: Sequence[Line], days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
@@ -308,8 +320,8 @@ def no_tagged_sheet(
     1,061 million of securities, so the sum read the cash alone and nothing
     looked wrong (the run `cash-picked-1`, ADR 0143).
 
-    Only a figure among the assets is asked: the saved answers on the debts
-    were judged without this doubt.
+    A debt is not asked: the saved answers on the debts were judged without
+    this doubt.
 
     Args:
         filings: The company and its reports.
@@ -317,7 +329,7 @@ def no_tagged_sheet(
         answer: The answer.
     """
     spec = answer.spec
-    if spec.place.side is not Side.OWNED:
+    if spec.place.side is Side.OWED:
         return []
     on_a_sheet = {day for report in filings.reports for day in report.view.balance_days}
     found = [
@@ -340,4 +352,68 @@ def no_tagged_sheet(
             "the amount is whole.",
         )
         for day in found
+    ]
+
+
+def _assets_less_liabilities(report: Report, day: date) -> int | None:
+    """Return what one report's balance sheet leaves its owners on a day.
+
+    None where the report does not state both sums for the day. Total assets
+    and the sum of the liabilities and equity are one amount, so either
+    serves.
+    """
+    sums: dict[bool, int] = {}
+    for (_, first_day, on), fact in report.facts.items():
+        if first_day is not None or on != day:
+            continue
+        name = name_of(fact.tag)
+        if name in LIABILITIES_TOTALS:
+            sums[False] = fact.value
+        elif name in ASSETS_TOTALS or name in BOTH_SIDES_TOTALS:
+            sums[True] = fact.value
+    return sums[True] - sums[False] if len(sums) == 2 else None
+
+
+def off_balance(filings: CompanyFilings, days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
+    """Ask about equity that is not total assets less total liabilities (ADR 0144).
+
+    A total that leaves the minority shareholders out, two totals added up, a
+    line between the liabilities and equity that is not named, or one named
+    twice: each shows as a difference. Both sums are taken from the report
+    the day is read from. A later report may restate a day's equity, and is
+    then no measure for the sums an earlier one printed.
+
+    Where the report states no sum of its liabilities nothing is asked, nor
+    of a day quoted from a page. Days that are read from the same lines are
+    asked about together.
+
+    Args:
+        filings: The company and its reports.
+        days: The figure on every wanted day, as the answer gives it.
+        answer: The answer.
+    """
+    if answer.spec.place.side is not Side.OWNERS:
+        return []
+    reports = {report.printed.report.filing: report for report in filings.reports}
+    off: dict[tuple[str, ...], list[tuple[date, int, int]]] = {}
+    for each in days:
+        report = reports.get(each.filing)
+        if report is None or each.value is None or any(part.value is None for part in each.parts):
+            continue
+        left = _assets_less_liabilities(report, each.day)
+        if left is not None and abs(left - each.value) > _ROUNDED_BY:
+            lines = tuple(sorted(part.written for part in each.parts))
+            off.setdefault(lines, []).append((each.day, each.value, left))
+    return [
+        Doubt(
+            f"balance:{on[0][0].isoformat()}",
+            f"On {listed([each[0] for each in on])} {answer.spec.name}, read from "
+            f"{' + '.join(lines)}, is not total assets less total liabilities. On "
+            f"{on[0][0].isoformat()} it is {millions(on[0][1])} million, and the same report's "
+            f"balance sheet leaves {millions(on[0][2])} million: "
+            f"{millions(abs(on[0][2] - on[0][1]))} million "
+            f"{'is missing' if on[0][2] > on[0][1] else 'is too much'}. A line is left out or "
+            "counted twice, or the total of liabilities leaves something out: say which.",
+        )
+        for lines, on in sorted(off.items(), key=lambda each: each[1][0][0])
     ]

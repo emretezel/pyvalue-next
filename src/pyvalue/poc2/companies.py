@@ -74,12 +74,23 @@ ADDED_FOR_CASH: tuple[Company, ...] = (
     Company("Insulet", "0001145197"),
 )
 
+# The two the author added for equity on 2026-12-28 (ADR 0144), picked and so
+# tuned on: none of the others has preferred stock between its liabilities
+# and its equity on a balance sheet, and few have redeemable interests there.
+ADDED_FOR_EQUITY: tuple[Company, ...] = (
+    # Convertible preferred stock, 2,505 million in its report for 2026.
+    Company("Coherent", "0000820318"),
+    # Redeemable minority interests, 1,080 million growing to 4,917.
+    Company("S&P Global", "0000064040"),
+)
+
 # The companies a figure is tried on, as the picked and the drawn, by what
 # names the figure.
 PICKED_FOR: Mapping[str, tuple[Company, ...]] = {
     "short_term_debt": PICKED,
     "total_debt": PICKED + ADDED_FOR_TOTAL_DEBT,
     "cash": PICKED + ADDED_FOR_TOTAL_DEBT + ADDED_FOR_CASH,
+    "total_equity": PICKED + ADDED_FOR_TOTAL_DEBT + ADDED_FOR_CASH + ADDED_FOR_EQUITY,
 }
 
 
@@ -97,7 +108,7 @@ def picked_for(figures: Sequence[str]) -> tuple[Company, ...]:
 # and the first trial's companies, on one of which the conversation is first
 # tried live. Each once: Caterpillar is among the first trial's too.
 KNOWN: tuple[Company, ...] = tuple(
-    dict.fromkeys(SAMPLE + ADDED_FOR_TOTAL_DEBT + ADDED_FOR_CASH + COMPANIES)
+    dict.fromkeys(SAMPLE + ADDED_FOR_TOTAL_DEBT + ADDED_FOR_CASH + ADDED_FOR_EQUITY + COMPANIES)
 )
 
 

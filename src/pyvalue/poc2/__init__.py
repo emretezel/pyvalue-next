@@ -18,6 +18,7 @@ Author: Emre Tezel
 
 from pyvalue.poc2.cash import CASH
 from pyvalue.poc2.companies import DRAWN, KNOWN, PICKED, SAMPLE, named, picked_for
+from pyvalue.poc2.equity import EQUITY
 from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.figures import FIGURES, SHORT_TERM_DEBT, TOTAL_DEBT
 from pyvalue.poc2.output import RunFiles, write_run
@@ -40,6 +41,7 @@ __all__ = [
     "DEFAULT_LIMIT",
     "DEFAULT_POC2_DIR",
     "DRAWN",
+    "EQUITY",
     "FIGURES",
     "KNOWN",
     "LEDGER_FILE",

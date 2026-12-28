@@ -38,9 +38,10 @@ from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.mapping import breakdown_key, tag_key
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc2.borrowing import about_the_debt
-from pyvalue.poc2.lines import Line
+from pyvalue.poc2.lines import Line, Side
 from pyvalue.poc2.parts import amounts_on, by_tag_and_day, is_part_of, of_one_kind
 from pyvalue.poc2.reading import Answer, DayRead, DayState, Part
+from pyvalue.poc2.spec import FigureSpec
 from pyvalue.sources.xbrl import Fact
 
 # How many parts of the company the answer does not read are asked about at
@@ -343,7 +344,9 @@ def names_nothing(filings: CompanyFilings, days: Sequence[DayRead], answer: Answ
     return doubts
 
 
-def parts_not_read(filings: CompanyFilings, days: Sequence[DayRead], name: str) -> list[Doubt]:
+def parts_not_read(
+    filings: CompanyFilings, days: Sequence[DayRead], spec: FigureSpec
+) -> list[Doubt]:
     """Ask about a part of the company that a report states beside what the answer reads.
 
     Two cases, both seen on the page by anyone who reads the line:
@@ -356,13 +359,16 @@ def parts_not_read(filings: CompanyFilings, days: Sequence[DayRead], name: str) 
     - The report states the line for a part with more than for the company
       as a whole, so the part cannot be inside the line: Amazon's term loan
       of 8,000 million under the tag of its short-term borrowings, of which
-      the company as a whole states 1,100.
+      the company as a whole states 1,100. This is not asked of equity: its parts are
+      retained earnings and the shares bought back, one above the whole and
+      the other below zero (ADR 0144).
 
     Args:
         filings: The company and its reports.
         days: The figure on every wanted day, as the answer gives it.
-        name: What the figure is called, for the doubt's words.
+        spec: The figure.
     """
+    inside_the_whole = spec.place.side is not Side.OWNERS
     reports = {report.printed.report.filing: report for report in filings.reports}
     stated: dict[str, dict[tuple[str, date], tuple[Fact, ...]]] = {}
     # Each part once, with its amount on each day: two parts the answer reads
@@ -389,7 +395,7 @@ def parts_not_read(filings: CompanyFilings, days: Sequence[DayRead], name: str) 
                 if (key, breakdown_key(fact.breakdown)) in read:
                     continue
                 if part.breakdown is None:
-                    if _is_beside_the_whole(fact, part.value):
+                    if inside_the_whole and _is_beside_the_whole(fact, part.value):
                         note(fact, each.day, _MORE_THAN_THE_WHOLE.format(whole=part.written))
                 elif of_one_kind(fact.breakdown, part.breakdown):
                     note(fact, each.day, _BESIDE_A_PART_READ)
@@ -406,7 +412,7 @@ def parts_not_read(filings: CompanyFilings, days: Sequence[DayRead], name: str) 
                 f"On {listed(sorted(on))} the report the day is read from states {written}, "
                 f"{millions(on[first])} million on {first.isoformat()}, and the answer does "
                 f"not read it. {why} Name it in the line for those days where it is "
-                f"{name} as well, or say why it is not.",
+                f"{spec.name} as well, or say why it is not.",
             )
         )
     return doubts
@@ -465,7 +471,8 @@ def left_out(filings: CompanyFilings, days: Sequence[DayRead], answer: Answer) -
             for each in days
             if each.state is not DayState.EMPTY
             and line not in _read_on(each)
-            and stated.get(each.day, 0) > (each.value or 0)
+            and each.day in stated
+            and stated[each.day] > (each.value or 0)
         ]
         if not left:
             continue
@@ -519,7 +526,7 @@ def _read_from(parts: Sequence[Part]) -> str:
     return " + ".join(part.written for part in parts) or "no line"
 
 
-def lows(days: Sequence[DayRead], name: str) -> list[Doubt]:
+def lows(days: Sequence[DayRead], spec: FigureSpec) -> list[Doubt]:
     """Ask about a stretch of days far below the days on both sides of it.
 
     A sum adds whichever of its lines a report states. So a report that tags
@@ -527,19 +534,21 @@ def lows(days: Sequence[DayRead], name: str) -> list[Doubt]:
     alone, with no word: Ford's report for the first quarter of 2016 tags
     1,941 million of the 47,741 its page prints. Such a day stands under a
     tenth of the days beside it. A stretch of nothing but zero is a hole,
-    which is asked about already.
+    which is asked about already. An amount below zero is no part of a line:
+    equity falls below zero where a company buys back its shares.
 
     Args:
         days: The figure on every wanted day, as the answer gives it.
-        name: What the figure is called, for the doubt's words.
+        spec: The figure.
     """
+    fell = "borrowings" if spec.place.side is Side.OWED else spec.name
     stated = [each for each in days if each.value is not None]
     doubts: list[Doubt] = []
     place = 1
     while place < len(stated) - 1:
         before = stated[place - 1]
         end = place
-        while end < len(stated) - 1 and (stated[end].value or 0) * _TIMES_BELOW < (
+        while end < len(stated) - 1 and 0 <= (stated[end].value or 0) * _TIMES_BELOW < (
             before.value or 0
         ):
             end += 1
@@ -555,14 +564,14 @@ def lows(days: Sequence[DayRead], name: str) -> list[Doubt]:
         doubts.append(
             Doubt(
                 f"low:{low[0].day.isoformat()}",
-                f"{name.capitalize()} is {millions(before.value)} million on "
+                f"{spec.name.capitalize()} is {millions(before.value)} million on "
                 f"{before.day.isoformat()}, {millions(first.value)} million on "
                 f"{first.day.isoformat()} and under a tenth of the days beside them from "
                 f"{low[0].day.isoformat()} to {low[-1].day.isoformat()}, and "
                 f"{millions(after.value)} million on {after.day.isoformat()}. On "
                 f"{first.day.isoformat()} it is read from {_read_from(first.parts)}; on "
                 f"{before.day.isoformat()} from {_read_from(before.parts)}. Say whether the "
-                "borrowings fell so, or a line or a part is missing on those days. A report "
+                f"{fell} fell so, or a line or a part is missing on those days. A report "
                 "may tag one part of a line and print the rest untagged: then let no line hold "
                 "for that day, with 'until' the day before it and 'since' the day after, and "
                 "quote the whole figure from the report's page in 'page_amounts'. Look at the "

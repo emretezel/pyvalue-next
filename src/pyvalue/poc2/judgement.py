@@ -39,6 +39,7 @@ from pyvalue.poc2.place_doubts import (
     held_for_sale,
     named_oddly,
     no_tagged_sheet,
+    off_balance,
     unnamed,
     unnamed_by_parts,
 )
@@ -103,14 +104,15 @@ def doubts_of(
         *above_the_total(whole, days, answer),
         *unnamed(whole, holds, days, answer),
         *unnamed_by_parts(by_parts, holds, days, answer),
-        *parts_not_read(filings, days, name),
+        *parts_not_read(filings, days, answer.spec),
         *left_out(filings, days, answer),
         *named_oddly(whole, answer),
         *holes(days, name),
-        *lows(days, name),
+        *lows(days, answer.spec),
         *sum_beside_its_parts(days, name),
         *held_for_sale(whole, days, answer),
         *no_tagged_sheet(filings, days, answer),
+        *off_balance(filings, days, answer),
     ]
     return tuple(sorted(found, key=lambda doubt: not doubt.refused))
 

@@ -44,7 +44,7 @@ CURRENT_TOTALS: frozenset[str] = frozenset({"LiabilitiesCurrent", "CurrentLiabil
 
 # The sum of all liabilities, for a balance sheet that has no current part:
 # a bank's, a broker's, an insurer's.
-_ALL_TOTALS: frozenset[str] = frozenset({"Liabilities"})
+LIABILITIES_TOTALS: frozenset[str] = frozenset({"Liabilities"})
 
 # The sum of everything a company owns.
 ASSETS_TOTALS: frozenset[str] = frozenset({"Assets"})
@@ -142,12 +142,17 @@ class Line:
     @property
     def is_liabilities_total(self) -> bool:
         """Whether the line is the sum of all the liabilities."""
-        return name_of(self.tag) in _ALL_TOTALS
+        return name_of(self.tag) in LIABILITIES_TOTALS
 
     @property
     def is_assets_total(self) -> bool:
         """Whether the line is the sum of everything the company owns."""
         return name_of(self.tag) in ASSETS_TOTALS
+
+    @property
+    def is_equity_total(self) -> bool:
+        """Whether the line is a total of equity, with or without the minority shareholders'."""
+        return name_of(self.tag) in _EQUITY_TOTALS
 
     @property
     def is_both_sides_total(self) -> bool:
@@ -191,7 +196,7 @@ def under_current(report: Report) -> frozenset[str]:
     Where the sheet has no current part, the lines it adds into all its
     liabilities. Each by what its tag is matched by.
     """
-    added = _added_into(report, CURRENT_TOTALS) or _added_into(report, _ALL_TOTALS)
+    added = _added_into(report, CURRENT_TOTALS) or _added_into(report, LIABILITIES_TOTALS)
     return frozenset(tag_key(tag) for tag in added)
 
 
@@ -237,7 +242,7 @@ def beside_equity(report: Report) -> frozenset[str]:
         if name_of(total) in BOTH_SIDES_TOTALS
         for part, _ in parts
     }
-    owed = _with_its_totals(report, CURRENT_TOTALS | _ALL_TOTALS)
+    owed = _with_its_totals(report, CURRENT_TOTALS | LIABILITIES_TOTALS)
     return frozenset(straight - owed - in_equity(report))
 
 
