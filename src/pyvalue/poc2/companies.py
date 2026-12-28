@@ -1,11 +1,11 @@
-"""The companies of the second trial: sixteen, and two more for total debt (ADR 0139, 0141).
+"""The companies of the second trial: sixteen, and more by figure (ADR 0139, 0141, 0143).
 
 They are written down because they were chosen. Eleven were picked for a
 difficulty known beforehand, and the prompt and the tools are tuned on them.
 Five were drawn, and are run once with the prompt frozen: a measure nothing
 was tuned to. Total debt is tried on these sixteen and on two more, picked
 for what is hard about total debt; short-term debt's sample stays the
-sixteen it was.
+sixteen it was. Cash is tried on those eighteen and on two more.
 
 Author: Emre Tezel
 """
@@ -64,11 +64,22 @@ ADDED_FOR_TOTAL_DEBT: tuple[Company, ...] = (
     Company("Sempra", "0001032208"),
 )
 
+# The two the author added for cash on 2026-12-28 (ADR 0143), picked and so
+# tuned on.
+ADDED_FOR_CASH: tuple[Company, ...] = (
+    # Its balance sheet prints cash for its trucks and for its financial
+    # services, and no amount for the company as a whole.
+    Company("PACCAR", "0000075362"),
+    # Its cash line holds restricted cash since 2021.
+    Company("Insulet", "0001145197"),
+)
+
 # The companies a figure is tried on, as the picked and the drawn, by what
 # names the figure.
 PICKED_FOR: Mapping[str, tuple[Company, ...]] = {
     "short_term_debt": PICKED,
     "total_debt": PICKED + ADDED_FOR_TOTAL_DEBT,
+    "cash": PICKED + ADDED_FOR_TOTAL_DEBT + ADDED_FOR_CASH,
 }
 
 
@@ -82,10 +93,12 @@ def picked_for(figures: Sequence[str]) -> tuple[Company, ...]:
     return tuple(dict.fromkeys(picked))
 
 
-# Every company a run can be asked for by name: the sample, the two added,
+# Every company a run can be asked for by name: the sample, those added,
 # and the first trial's companies, on one of which the conversation is first
 # tried live. Each once: Caterpillar is among the first trial's too.
-KNOWN: tuple[Company, ...] = tuple(dict.fromkeys(SAMPLE + ADDED_FOR_TOTAL_DEBT + COMPANIES))
+KNOWN: tuple[Company, ...] = tuple(
+    dict.fromkeys(SAMPLE + ADDED_FOR_TOTAL_DEBT + ADDED_FOR_CASH + COMPANIES)
+)
 
 
 def named(names: Sequence[str]) -> tuple[Company, ...]:

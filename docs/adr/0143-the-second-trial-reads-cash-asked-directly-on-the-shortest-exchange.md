@@ -81,10 +81,28 @@ The doubts any figure has hold as they are. Those of a figure's place take cash'
 |---|---|---|
 | 1 | This record | Done on 2026-12-28 |
 | 2 | The code no longer takes a figure for a debt: the names that tell its lines, its side of the balance sheet, the shape of its exchange. No change for debt | Done on 2026-12-28: `FigureSpec`, `Place` and `Naming` in `pyvalue.poc2.spec`; `printed_by_parts` lists a side of the balance sheet; `pyvalue poc2 run --no-kind`. The openings on both debts and the saved answers of eight runs, `third` to `seventh`, `debt-1`, `debt-2` and `stays-1`, judged before and after: byte for byte the same |
-| 3 | Cash: its words, names, place and companies. Tested on a scripted model | Not started |
-| 4 | The 20 openings and a naive answer judged by code, with no request | Not started |
+| 3 | Cash: its words, names, place and companies. Tested on a scripted model | Done on 2026-12-28: `pyvalue.poc2.cash`; PACCAR and Insulet in `pyvalue.poc2.companies`. `pyvalue poc2 run --figure cash` |
+| 4 | The 20 openings and a naive answer judged by code, with no request | Done on 2026-12-28; the results are under "Cash tried with no request" |
 | 5 | The blind readings, before any run | Not started |
 | 6 | The runs: the 15 picked to tune the words, then the 20 twice with the words frozen; recorded in `docs/poc2.md` | Not started |
+
+### Cash tried with no request
+
+A naive answer at each of the 20 companies: one line that adds up every line of the balance sheets whose name speaks of cash or securities that are free to spend.
+
+| What | Cash | Total debt |
+|---|---|---|
+| The words of the conversation, in characters | 4,715 | 8,184 |
+| The forms of its tools | 10,444 | 14,918 |
+| An opening, on average | 5,877, from 3,610 (Airbnb) to 8,620 (Northern Trust) | 13,800, over the 18 |
+
+| Seen | Changed before any request |
+|---|---|
+| Sempra's reports print its utilities' cash and what a new accounting rule moved, 24 parts: its opening was 17,875 characters | A part is listed only where a wanted day has no amount for the company as a whole: 5,412 |
+| PACCAR states its securities under some 50 kinds of security: 36,628 characters | A breakdown by kind of security, or by how its value was measured, is no part of the company, and is not shown: 6,179 |
+| CoStar Group's quarterly reports of 2022 to 2024 state only the total with restricted cash, which is zero there | The words say that this total stands in for cash on days no report states the cash line |
+
+The naive answer is refused at CoStar Group and Insulet (days with no amount) and at Northern Trust (a total beside its parts). The lines called long-term investments at PayPal, Intuit, CoStar Group and Insulet raise `mixed`.
 
 ## How it is measured
 

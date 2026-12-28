@@ -44,13 +44,12 @@ from pyvalue.poc.agent import (
     fix_companies,
 )
 from pyvalue.poc2 import AGENTS_SIDE_BY_SIDE as POC2_AGENTS
-from pyvalue.poc2 import DEFAULT_LIMIT as POC2_LIMIT
 from pyvalue.poc2 import (
+    CASH,
     DEFAULT_POC2_DIR,
     DRAWN,
     FIGURES,
     KNOWN,
-    PICKED,
     RUNS_FOLDER,
     SHORT_TERM_DEBT,
     TOTAL_DEBT,
@@ -63,6 +62,7 @@ from pyvalue.poc2 import (
     write_run,
     write_score,
 )
+from pyvalue.poc2 import DEFAULT_LIMIT as POC2_LIMIT
 from pyvalue.poc2 import LEDGER_FILE as POC2_LEDGER_FILE
 from pyvalue.sources import (
     DEFAULT_REPORTS_DIR,
@@ -435,12 +435,13 @@ def _poc_fix(arguments: argparse.Namespace) -> int:
 POC2_READINGS: Mapping[str, Path] = {
     TOTAL_DEBT.key: Path("docs/readings/poc2-total-debt-90.csv"),
     SHORT_TERM_DEBT.key: Path("docs/readings/poc2-short-term-debt-80.csv"),
+    CASH.key: Path("docs/readings/poc2-cash-100.csv"),
 }
 POC2_KIND_READINGS: Path = Path("docs/readings/poc2-kinds-18.csv")
 
-# How many companies total debt is tried on beyond the sample of short-term debt.
-_POC2_ADDED: tuple[Company, ...] = tuple(
-    company for company in picked_for([TOTAL_DEBT.key]) if company not in PICKED
+# How many companies were picked for each figure, for the help of the command.
+_POC2_PICKED: str = ", ".join(
+    f"{len(picked_for([figure]))} for {spec.name}" for figure, spec in FIGURES.items()
 )
 
 # The figure a run asks for and a score is of, where the command names none:
@@ -640,8 +641,8 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
         action="store_const",
         const="sample",
         help=(
-            "work the whole sample of the figures asked for: "
-            f"{len(PICKED) + len(DRAWN)} companies, and {len(_POC2_ADDED)} more for total debt"
+            "work the whole sample of the figures asked for: the picked companies and the "
+            f"{len(DRAWN)} drawn"
         ),
     )
     which.add_argument(
@@ -650,8 +651,7 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
         action="store_const",
         const="picked",
         help=(
-            f"work the companies of the sample that were picked, which are tuned on: "
-            f"{len(PICKED)}, and {len(_POC2_ADDED)} more for total debt"
+            f"work the companies of the sample that were picked, which are tuned on: {_POC2_PICKED}"
         ),
     )
     which.add_argument(

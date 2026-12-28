@@ -16,6 +16,7 @@ merges it into the production part of the tree.
 Author: Emre Tezel
 """
 
+from pyvalue.poc2.cash import CASH
 from pyvalue.poc2.companies import DRAWN, KNOWN, PICKED, SAMPLE, named, picked_for
 from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.figures import FIGURES, SHORT_TERM_DEBT, TOTAL_DEBT
@@ -35,6 +36,7 @@ from pyvalue.poc2.spec import FigureSpec
 
 __all__ = [
     "AGENTS_SIDE_BY_SIDE",
+    "CASH",
     "DEFAULT_LIMIT",
     "DEFAULT_POC2_DIR",
     "DRAWN",

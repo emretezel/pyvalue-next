@@ -87,7 +87,7 @@ def _doubts(judgement: Judgement) -> Mapping[str, str]:
 
 def test_total_debt_is_the_figure_a_run_asks_for_first() -> None:
     """The gates of the screen read total debt, and none reads short-term debt alone."""
-    assert list(FIGURES) == ["total_debt", "short_term_debt"]
+    assert list(FIGURES) == ["total_debt", "short_term_debt", "cash"]
     assert FIGURES["total_debt"] is TOTAL_DEBT
     assert (TOTAL_DEBT.figure, TOTAL_DEBT.name) == (Figure.TOTAL_DEBT, "total debt")
     assert not TOTAL_DEBT.within_a_year

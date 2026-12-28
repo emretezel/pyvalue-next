@@ -330,6 +330,30 @@ def printed_by_parts(filings: CompanyFilings, *, assets: bool = False) -> tuple[
     return tuple(replace(part, asset_or_equity=True) for part in parts) if assets else parts
 
 
+def never_whole(
+    parts: Sequence[Line], whole: Sequence[Line], days: Collection[date]
+) -> tuple[Line, ...]:
+    """Keep the parts of a line that lacks an amount for the company as a whole on a wanted day.
+
+    A report may print a line by parts only and another state the same day
+    whole. Sempra's reports print the cash of its two utilities, and of what
+    a new accounting rule moved, under 24 parts; its own cash is stated on
+    every day. Listed, they were two thirds of its opening on cash (ADR 0143).
+
+    Args:
+        parts: The parts (``printed_by_parts``).
+        whole: The lines of the company as a whole.
+        days: The wanted days.
+    """
+    stated = {line.key: line.by_day.keys() for line in whole}
+    lacking = {
+        part.key
+        for part in parts
+        if any(day in days and day not in stated.get(part.key, ()) for day in part.by_day)
+    }
+    return tuple(part for part in parts if part.key in lacking)
+
+
 def parts_of(filings: CompanyFilings, keys: Collection[str]) -> tuple[Line, ...]:
     """List every part some tags are stated for, on a statement or in a note.
 

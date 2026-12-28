@@ -51,6 +51,7 @@ from pyvalue.poc2.lines import (
     census,
     found,
     in_order,
+    never_whole,
     parts_of,
     printed_by_parts,
 )
@@ -91,7 +92,8 @@ class Desk:
         parts: The parts of every line a balance sheet prints by parts of
             the company only, each a line of its own (ADR 0140): of its
             liabilities.
-        asset_parts: The same of its assets (ADR 0143).
+        asset_parts: The same of its assets, where a wanted day has no
+            amount for the company as a whole (ADR 0143).
     """
 
     filings: CompanyFilings
@@ -114,13 +116,15 @@ class Desk:
 def desk_of(filings: CompanyFilings) -> Desk:
     """Lay a company's reports out for its conversations: years, wanted days and lines."""
     loaded = years_of(filings)
+    days = wanted_days(filings, loaded)
+    lines = census(filings)
     return Desk(
         filings,
         loaded,
-        wanted_days(filings, loaded),
-        census(filings),
+        days,
+        lines,
         printed_by_parts(filings),
-        printed_by_parts(filings, assets=True),
+        never_whole(printed_by_parts(filings, assets=True), lines, days),
     )
 
 
