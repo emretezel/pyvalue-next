@@ -12,7 +12,9 @@ figure that stands elsewhere is looked at the same way:
 
 A fifth is of a figure that is all a company owes: the liabilities of a
 business held for sale, which hold its borrowings on no line of debt (ADR
-0110).
+0110). A sixth is of a figure among the assets: a day whose balance sheet no
+report tags, of which other statements may state one line and not the rest
+(ADR 0143).
 
 Which lines speak of the figure is told by their names, in the way the
 figure's description says (``spec.Naming``).
@@ -25,6 +27,7 @@ from datetime import date
 
 from pyvalue.poc.agent.views import millions
 from pyvalue.poc.checks import HELD_FOR_SALE_ONE_IN
+from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.mapping import tag_key
 from pyvalue.poc2.borrowing import (
     about_the_debt,
@@ -292,4 +295,49 @@ def held_for_sale(lines: Sequence[Line], days: Sequence[DayRead], answer: Answer
             "Name the lines of the note that state them for those days, or say that the line "
             "holds no borrowing.",
         )
+    ]
+
+
+def no_tagged_sheet(
+    filings: CompanyFilings, days: Sequence[DayRead], answer: Answer
+) -> list[Doubt]:
+    """Ask about a day that tags give an amount for though no tagged balance sheet shows it.
+
+    Airbnb's balance sheet of the end of 2019 is only in a report in pages. A
+    later cash-flow statement tags the cash of that day and nothing tags its
+    1,061 million of securities, so the sum read the cash alone and nothing
+    looked wrong (the run `cash-picked-1`, ADR 0143).
+
+    Only a figure among the assets is asked: the saved answers on the debts
+    were judged without this doubt.
+
+    Args:
+        filings: The company and its reports.
+        days: The figure on every wanted day, as the answer gives it.
+        answer: The answer.
+    """
+    spec = answer.spec
+    if not spec.place.assets:
+        return []
+    on_a_sheet = {day for report in filings.reports for day in report.view.balance_days}
+    found = [
+        each.day
+        for each in days
+        if each.state is DayState.READ
+        and each.day not in on_a_sheet
+        and all(part.value is not None for part in each.parts)
+    ]
+    in_pages = ", ".join(
+        report.printed.report.filing for report in filings.reports if report.pages_only
+    )
+    return [
+        Doubt(
+            f"no_sheet:{day.isoformat()}",
+            f"No tagged balance sheet shows {day.isoformat()}: the amount read there comes from "
+            f"another statement, and other lines of {spec.name} may be missing. Find the day's "
+            f"balance sheet in the report in pages ({in_pages or 'none is saved'}), quote every "
+            f"number of {spec.name} in 'page_amounts' and let no line hold for the day, or say why "
+            "the amount is whole.",
+        )
+        for day in found
     ]

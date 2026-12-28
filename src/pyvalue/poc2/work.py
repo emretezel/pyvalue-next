@@ -229,13 +229,16 @@ def work_figure(
         model: The model to ask.
         ledger: Where every request is written, and which says when to stop.
         run: The run's name, for the ledger.
-        max_turns: The most requests the conversation may take.
+        max_turns: The most requests the conversation may take; fewer where
+            the figure's description says so.
         pages: The company's saved pages; read afresh when not given.
 
     Raises:
         PocError: If the model cannot be asked, or the ledger not written.
     """
     pages = Pages() if pages is None else pages
+    if spec.most_requests is not None:
+        max_turns = min(max_turns, spec.most_requests)
     last: list[FigureOutcome] = []
 
     def submit(arguments: Mapping[str, object]) -> ToolOutput:

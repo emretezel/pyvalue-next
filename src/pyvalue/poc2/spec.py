@@ -102,6 +102,10 @@ class FigureSpec:
             and there is no tool to try an answer, since giving one says
             what it reads and what is doubted. For a figure that mostly
             stands on the balance sheet.
+        most_requests: The most requests a conversation on it takes, where
+            that is fewer than a run allows; None for as many as the run
+            allows. A long conversation costs far more than its share: over
+            100,000 tokens a request costs five times as much.
     """
 
     figure: Figure
@@ -117,6 +121,7 @@ class FigureSpec:
     printed_apart: str
     tag_example: str
     short: bool = False
+    most_requests: int | None = None
 
     @property
     def key(self) -> str:

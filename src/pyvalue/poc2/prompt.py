@@ -135,6 +135,11 @@ def figure_opening(
             f" The company states a balance for {left} more lines, which are not listed "
             "here: list_lines with no words lists every line."
         )
+    # And it shows the notes' lines on every day too: without their amounts the
+    # first thing every conversation did was to ask for them.
+    rest = (
+        over_time_text(listed, days, head) if spec.short else f"{head}\n{census_text(listed, days)}"
+    )
     return "\n\n".join(
         (
             f"The company is {filings.company.name}. Name the lines its {spec.name} is read "
@@ -142,7 +147,7 @@ def figure_opening(
             f"{days[-1].isoformat()}.",
             "ITS REPORTS, the newest first:\n" + reports_list(filings),
             over_time_text(over_time, days, spec.place.opening_head),
-            f"{head}\n{census_text(listed, days)}",
+            rest,
             budget_words(max_turns),
         )
     )

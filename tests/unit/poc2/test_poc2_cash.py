@@ -11,6 +11,8 @@ Author: Emre Tezel
 import hashlib
 import json
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -19,9 +21,10 @@ import pytest
 from pyvalue.poc.agent.conversation import Model, Reply, ToolCall, ToolResult, Usage
 from pyvalue.poc.agent.fixer import Verdict
 from pyvalue.poc.agent.ledger import Ledger
-from pyvalue.poc.filings import CompanyFilings
+from pyvalue.poc.filings import CompanyFilings, Report, pages_only_report
 from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
 from pyvalue.poc.pages import Pages
 from pyvalue.poc2.cash import (
     ASSETS,
@@ -112,10 +115,10 @@ def test_the_words_on_cash_are_held_to_their_version() -> None:
         sort_keys=True,
     )
 
-    assert CASH.version == "1"
+    assert CASH.version == "3"
     assert (
         hashlib.sha256(CASH.system.encode()).hexdigest()
-        == "9ff82380eedc0f488a591cb6e490659af27850ff6b17531a1f94953863df1ed9"
+        == "06f68fbd55a177cd65681af94f65e898b69dcea46ba1b5d26ba8b32e58c40cdd"
     )
     assert (
         hashlib.sha256(told.encode()).hexdigest()
@@ -139,6 +142,9 @@ def test_cash_is_a_figure_a_run_can_ask_for_on_twenty_companies() -> None:
         ("us-gaap:marketablesecuritiesnoncurrent", True),
         ("investments us-gaap:longterminvestments", True),
         ("debt securities, held-to-maturity", True),
+        ("federal reserve and other central bank deposits", True),
+        ("interest-bearing deposits with banks", True),
+        ("interest-bearing deposits", False),
         ("restricted cash", False),
         ("cash and investments segregated for regulatory purposes", False),
         ("funds held for clients in cash", False),
@@ -170,6 +176,8 @@ def test_the_opening_shows_a_line_of_the_balance_sheet_once(alpha: CompanyFiling
         assert opening.count(f"| {tag} |") == 1
     # What the securities cost is not what they are carried at.
     assert f"| {COST} |" not in opening
+    # The line of a note has its amount on every day too.
+    assert f"| {NOTE} | note only | 30 | 30 | 30 | 30" in opening
     # The cost, total assets, the payables and the current liabilities.
     assert "The company states a balance for 4 more lines, which are not listed here" in opening
 
@@ -283,6 +291,70 @@ def test_a_part_is_not_shown_where_another_report_states_the_whole(
 def test_a_debt_can_never_be_cash(poc2_alpha: CompanyFilings) -> None:
     """No line of what is owed is shown on cash, whatever its name."""
     assert not any(can_be_cash(line) for line in desk_of(poc2_alpha).lines)
+
+
+def test_a_day_no_tagged_balance_sheet_shows_needs_a_reason_or_its_page(
+    poc_report: Callable[..., Report],
+    poc_filings: Callable[[Sequence[Report]], CompanyFilings],
+    save_pages_only: Callable[[Path, str], Path],
+    tmp_path: Path,
+) -> None:
+    """Airbnb's end of 2019: a later report tags its cash, and nothing its securities (ADR 0143)."""
+    first = pages_only_report(save_pages_only(tmp_path, "10-K"), "Alpha")
+    assert first is not None
+    tagged = poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {
+            (date(2024, 1, 1), date(2024, 12, 31)): {"us-gaap:Revenues": 4},
+            (date(2025, 1, 1), date(2025, 12, 31)): {"us-gaap:Revenues": 5},
+            (None, date(2025, 12, 31)): {MONEY: 25, SHORT_TERM: 60, TOTAL_ASSETS: 85},
+        },
+        # Outside the balance sheet, which is of the end of 2025 only.
+        notes={(None, date(2024, 12, 31)): {MONEY: 20}},
+        sums={TOTAL_ASSETS: (MONEY, SHORT_TERM)},
+    )
+    filings = poc_filings([first, tagged])
+    answer = _sum(Term(MONEY, 1), Term(SHORT_TERM, 1))
+    quote = PageAmount(
+        CASH.figure,
+        "0001001001-25-000001",
+        None,
+        date(2024, 12, 31),
+        (PrintedNumber("annual-report-2015.htm", 7, "190", 1),),
+        Scale.MILLIONS,
+    )
+    desk = desk_of(filings)
+
+    def judged(given: Answer) -> Judgement:
+        return judge(desk.filings, desk.listed(CASH), desk.days, given, {}, Pages())
+
+    (doubt,) = judged(answer).doubts
+    # A tag of a later report goes before the quote, so the line starts after the day.
+    later = replace(answer.rows[0], since=date(2025, 1, 1))
+    quoted = judged(replace(answer, rows=(later,), amounts=(quote,)))
+
+    assert doubt.key == "no_sheet:2024-12-31" and "0001001001-25-000001" in doubt.words
+    assert quoted.kept and quoted.days[0].value == 190_000_000
+
+
+def test_a_conversation_on_cash_takes_few_requests(
+    tmp_path: Path, alpha: CompanyFilings, scripted: Scripted
+) -> None:
+    """A long one costs far more than its share; a run may allow fewer, and no more."""
+
+    def play(opening: str, turn: int, told: str | Sequence[ToolResult]) -> Reply:
+        call = ToolCall("call", "list_lines", {"words": "cash"})
+        return Reply("", (call,), "tool_use", Usage(10, 10, 0, 0))
+
+    ledger = Ledger(tmp_path / "ledger.csv", Decimal(1))
+
+    outcome = work_figure(CASH, desk_of(alpha), scripted(play), ledger, "trial")
+    fewer = work_figure(CASH, desk_of(alpha), scripted(play), ledger, "less", max_turns=3)
+
+    assert CASH.most_requests == 12 and TOTAL_DEBT.most_requests is None
+    assert outcome.verdict is Verdict.NOT_SETTLED and outcome.spent.turns == 12
+    assert fewer.spent.turns == 3
 
 
 def _answer(tags: Sequence[str], reasons: Mapping[str, str]) -> Mapping[str, object]:

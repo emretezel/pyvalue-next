@@ -40,6 +40,15 @@ _CASH: tuple[str, ...] = (
     "timedeposit",
     "certificates of deposit",
     "certificatesofdeposit",
+    # Money a bank keeps with the central bank and with other banks, which it
+    # prints apart from its cash (Northern Trust). What its own customers
+    # deposit is a debt, and is called deposits alone.
+    "central bank deposits",
+    "centralbankdeposits",
+    "deposits with banks",
+    "deposits in banks",
+    "depositsinbanks",
+    "depositswithbanks",
     "available-for-sale",
     "available for sale",
     "availableforsale",
@@ -201,7 +210,8 @@ ASSETS: Place = Place(
 )
 
 _MEANING: str = (
-    "All the money the company could spend on the day: cash and cash equivalents, short-term "
+    "All the money the company could spend on the day: cash and cash equivalents, a bank's "
+    "deposits with other banks and the central bank, short-term "
     "investments (time deposits and securities), and long-term marketable securities (debt "
     "securities and funds it could sell, whenever they fall due). A lending arm's cash and "
     "securities count, and those of a business held for sale. Not cash: restricted cash printed "
@@ -228,12 +238,16 @@ it is, and a line that is not its own money less.
 WHAT YOU ARE SHOWN
 The opening words show every report; the lines of the balance sheets that speak of cash, \
 securities or investments, with their amount on every wanted day; and the lines that only a \
-note states. For most companies that is all you need: answer in your first reply, with \
-submit. Code reads your lines and keeps the answer, or shows you what they give on every day \
+note states, with theirs. Those two tables are every line of cash and securities there is: \
+list_lines, show_lines_over_time and show_statement would show you the same lines again. For \
+most companies the tables are all you need: answer in your first reply, with submit. Code reads \
+your lines and keeps the answer, or shows you what they give on every day \
 and its doubts, and you mend it. You may answer three times.
-Look further only where a line's name does not say what it holds or a day has no amount: \
-search_pages and read_page for what a report says of it, show_lines_over_time for any tag, \
-search_all_reports for every report at once. A search takes words, each found also inside \
+Look further only for a question the tables leave open, which you can name: what a line holds, \
+or a day with no amount. One or two calls of search_pages in one report mostly settle it, and \
+what holds in one year holds in the others unless the amounts jump. read_page shows the lines \
+around a finding, and search_all_reports searches every report at once. A search takes words, \
+each found also inside \
 longer words; | separates alternatives. There are no wildcard signs.
 
 HOW TO ANSWER
@@ -261,12 +275,18 @@ one line reads cash and another, for a stretch of days, reads that total in its 
 states its marketable securities apart, name the note's line and not the general one. Name the \
 general line whole only where the reports say that it is securities, or nearly all securities. \
 Where it is mostly stakes and nothing states the securities apart, leave it out.
+- The cash of a business held for sale counts without its restricted cash. A tag of cash \
+held for sale may hold both: where it is far more than the company's own cash, look at what \
+the page says it is made of.
+- A note's line of securities that also holds an insurance arm's, or pledged ones, is read \
+whole where no tag states the free part apart. Do not search for the split.
 - A line printed by parts of the company only, such as a maker's cash and its lending arm's, \
 is shown once for each part, as tag[part]. Name every part and every spelling of it: the tag, \
 and as 'part' what stands in the square brackets.
 - A day only a report in pages covers is mostly stated again by the next year's report. Quote \
-from a page, in 'page_amounts', only for a day no tag gives. A day no report states is \
-'not_stated', never 'none'.
+from a page, in 'page_amounts', only for a day no tag gives, or gives in part. Then quote every \
+number of that day, and let no line hold for it ('since' the next day): a tag goes before a \
+quote. A day no report states is 'not_stated', never 'none'.
 - Code asks for a reason under a key, and you can give it with your first answer: \
 'unnamed:<tag>' for a line of the balance sheet that is shown to you, is not restricted or \
 customers' money and that you do not name; 'mixed:<tag>' for a named line whose printed name \
@@ -278,7 +298,7 @@ named line that stands in a note only, saying which line of the balance sheet ho
 CASH: FigureSpec = FigureSpec(
     figure=Figure.CASH,
     name="cash",
-    version="1",
+    version="3",
     meaning=_MEANING,
     system=_SYSTEM,
     naming=Naming("cash or securities", speaks_of_cash, speaks_of_something_besides_cash),
@@ -289,4 +309,5 @@ CASH: FigureSpec = FigureSpec(
     printed_apart="cash, short-term investments and long-term marketable securities",
     tag_example="us-gaap:CashAndCashEquivalentsAtCarryingValue",
     short=True,
+    most_requests=12,
 )
