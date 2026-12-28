@@ -467,7 +467,9 @@ Part of this is the figure and not the exchange: cash mostly stands on the balan
 
 Coeur Mining, Sempra and HP cost most, up to USD 0.12, and hold every request over 100,000 tokens. Kroger, PulteGroup and, in one run each, Deere and Monster Beverage are answered in the first reply.
 
-### What is open on cash
+### What the author decided on cash
 
-- Whether securities an insurance arm holds, and those pledged, are cash. The rule to read such a line whole is Claude's. At Caterpillar it is 2,400 million on the newest day.
-- A line called long-term investments whose tag says securities and whose page says stakes (Intuit). A reason that rests on the tag's name alone is accepted today.
+On 2026-12-28, after the runs:
+
+- Securities an insurance arm holds, and those pledged, are counted as cash where no tag states the free part apart. At Caterpillar it is 2,400 million on the newest day. The blind readings stay as they were read, so Caterpillar and ADP go on differing from them.
+- A line called long-term investments whose tag says securities and whose page says stakes (Intuit). A reason that rests on the tag's name alone is accepted, and this is left as it is.

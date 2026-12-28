@@ -106,13 +106,13 @@ The naive answer is refused at CoStar Group and Insulet (days with no amount) an
 
 ### Changed by the runs
 
-The words are version 3 since the second run on the picked companies, and were frozen for the two full runs. All of this is Claude's.
+The words are version 3 since the second run on the picked companies, and were frozen for the two full runs. All of this is Claude's, but for what the author confirmed after.
 
 | Seen | Changed |
 |---|---|
 | The first thing most conversations did was to ask again for lines the opening listed, to see their amounts | The opening shows the lines of notes with their amount on every wanted day, and says that its two tables are every line there is |
 | Caterpillar took 19 requests and USD 0.18, a third of the first run | A conversation on cash takes 12 requests at the most (`FigureSpec.most_requests`) |
-| The agents looked long for the free part of securities an insurance arm holds or that are pledged | A note's line of securities is read whole where no tag states the free part apart |
+| The agents looked long for the free part of securities an insurance arm holds or that are pledged | A note's line of securities is read whole where no tag states the free part apart. The author confirmed it on 2026-12-28, after the runs |
 | Sempra's tag of cash held for sale holds 3,406 million of restricted cash at the end of 2025 | The words say that cash held for sale counts without its restricted cash |
 | Airbnb's balance sheet of the end of 2019 is only in a report in pages. A later report tags the day's cash, and nothing its 1,061 million of securities | A new doubt, `no_sheet:<day>`: a day read from tags that no tagged balance sheet shows. It is asked of a figure among the assets only, so debt's saved answers stand |
 | Northern Trust's deposits with the central bank and with other banks do not say "cash", and so were not shown | Those names count as cash, and the meaning of cash names them. The meaning was changed after the blind readings; the blind reader had counted those deposits |
