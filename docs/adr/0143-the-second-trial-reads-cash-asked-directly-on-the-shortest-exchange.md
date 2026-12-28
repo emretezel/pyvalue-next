@@ -1,0 +1,111 @@
+# ADR 0143: The second trial reads cash, asked directly, on the shortest exchange
+
+- **Status**: Accepted. Its steps and their status are in the table below.
+- **Date**: 2026-12-28
+- **Decided by**: The author, on 2026-12-28: decisions 1 to 3. The rest is Claude's proposal, approved with the plan and not looked at one by one.
+- Adds a phase to those of [ADR 0139](0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md). Its decision 9 (a run holds the conversation on the kind too) becomes a choice of the run.
+- Goes with: ADR 0141 (total debt, asked directly; its words and saved answers are unchanged), ADR 0048 (cash, short-term investments and long-term marketable securities are three things), ADR 0056 (restricted cash only where the balance sheet's own cash line holds it), ADR 0142.
+
+## Context
+
+The gates subtract cash from debt: in invested capital, in net debt and in the enterprise value. The second trial reads total debt and no cash. The author asked for it on 2026-12-28:
+
+> "Similar to how we just designed debt for poc2, plan cash figure. We want to optimise minimum token usage to maximum figure resutls. Do not agent run debt again, focus on cash."
+
+Measured that day on the saved reports of the 20 companies below, with no request:
+
+| What | Total debt | Cash |
+|---|---|---|
+| Where the lines are | The balance sheet, notes, sentences | Mostly one to three lines of the balance sheet, stated on every day |
+| The lines table and the list of an opening | 13,800 characters on average | About 1,500 to 7,700, by a rough filter of names |
+| A conversation, in the run `stays-1` | 4 to 26 requests; USD 2.20 for 18 companies | To be measured |
+| The forms of the tools | 14,900 characters, of which the answer's form is written twice: in `try_lines` and in `submit` | |
+
+## Decision
+
+| # | Decision | Decided by |
+|---|---|---|
+| 1 | **Cash is one figure, asked directly: cash and cash equivalents, short-term investments and long-term marketable securities.** Each line is named, so code can show the parts where a company prints them apart | The author, asked between that, cash with short-term investments, and cash alone |
+| 2 | **It is tried on 20 companies**: the 18 of total debt, with PACCAR and Insulet added | The author, asked between the 20 and the 18 |
+| 3 | **Debt is not asked again.** Its words, its forms and its saved answers stay as they are | The author |
+| 4 | **The conversation on cash is the shortest there is.** A line of the balance sheet is shown once, with its amount on every day; there is no tool to try an answer, since `submit` gives back what the answer reads and its doubts, up to three times; and pages are searched only where the balance sheet does not settle a line | Claude's proposal |
+| 5 | **A run may leave out the conversation on the kind of company** (`--no-kind`). The kinds are settled in `stays-1` | Claude's proposal |
+| 6 | **Cash is read blind before its first run**, five days a company, on the days read for total debt | Claude's proposal, as ADR 0139's decision 7 |
+
+### On a small example
+
+| Line of a made-up balance sheet | 2025 | Cash |
+|---|---|---|
+| Cash and cash equivalents | 100 | Yes |
+| Short-term investments | 60 | Yes |
+| Long-term marketable securities | 40 | Yes |
+| Stake in another company | 30 | No |
+| Restricted cash, a line of its own | 5 | No |
+| **Cash, as code reads it** | **200** | |
+
+### The companies added
+
+| Added | Why |
+|---|---|
+| PACCAR | Its balance sheet prints cash by business, trucks and financial services, and no amount for the company as a whole |
+| Insulet | Its cash line holds restricted cash since 2021 |
+
+They are picked, and so tuned on: 15 picked, and the five drawn as before.
+
+### What cash is
+
+| Case | Rule | Whose |
+|---|---|---|
+| Restricted cash as its own line, and the cash-flow statement's total that holds it | Out. Read whole only where the balance sheet's own cash line folds it in | ADR 0056 |
+| Money and securities held for customers, printed apart | Out | Claude's reading |
+| One line "Cash and short-term investments" (Caterpillar to 2019) | Read whole, never beside its part | Claude's reading |
+| "Long-term investments" that mix securities with stakes in companies (PayPal) | The note's marketable securities, and not the line. The whole line only where the report says it is all securities | Claude's reading, from ADR 0048 |
+| Stakes in other companies, loans, receivables | Out | ADR 0048 |
+| Securities set aside for a purpose: insurance claims, a pension or decommissioning trust, a pledge | Out, unless they stand inside a printed line of marketable securities, which is read whole | Claude's reading |
+| The cash of a lending arm, and of a business held for sale | In, as their debt is (ADR 0110, ADR 0141) | Claude's reading |
+
+### The doubts of cash
+
+The doubts any figure has hold as they are. Those of a figure's place take cash's form:
+
+| Key | For cash | What code does |
+|---|---|---|
+| `above` | More than total assets | Refuses |
+| `unnamed:<tag>` | A line among the assets whose name speaks of cash or marketable securities and that the answer does not name. Restricted and customers' lines are not asked about | Asks for a reason |
+| `outside:<tag>` | A named line that only a note states | Asks for a reason |
+| `mixed:<tag>` | A named line whose printed name speaks of restricted cash, customers or long-term investments | Asks for a reason |
+
+## The steps and their status
+
+| # | Step | Status |
+|---|---|---|
+| 1 | This record | Done on 2026-12-28 |
+| 2 | The code no longer takes a figure for a debt: the names that tell its lines, its side of the balance sheet, the shape of its exchange. No change for debt: the saved answers judge the same, byte for byte | Not started |
+| 3 | Cash: its words, names, place and companies. Tested on a scripted model | Not started |
+| 4 | The 20 openings and a naive answer judged by code, with no request | Not started |
+| 5 | The blind readings, before any run | Not started |
+| 6 | The runs: the 15 picked to tune the words, then the 20 twice with the words frozen; recorded in `docs/poc2.md` | Not started |
+
+## How it is measured
+
+| Measure | Against |
+|---|---|
+| Cash on 100 days, within 5% | The blind readings |
+| Two runs of the 20 | Each other, day by day |
+| Cash and cash equivalents alone, from the lines named | The first trial's year-ends, in `data/poc/all-us-adr-0137/years.csv` |
+| Requests, tokens and cost a company | Total debt's in `stays-1` |
+
+A measure that saves tokens and loses agreement is taken out. The ledger stands at USD 21.10 of 55.
+
+## Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| Three figures, one for each part | A company that prints two parts as one line has no answer for either, and the hunt for the split costs tokens. The lines named give the split where there is one |
+| Code proposes the answer and the agent confirms it | It makes a plain mapping again, and an agent shown an answer tends to agree with it |
+| Cash and total debt in one conversation | Debt would be asked again |
+
+## Not decided here
+
+- Whether the gates subtract all of it, a lending arm's cash among it.
+- The same shorter exchange for total debt: it would change its forms and have it asked again.
