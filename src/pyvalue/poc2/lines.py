@@ -7,7 +7,9 @@ states, the others standing in the notes. Amazon states the current part of
 its debt there and nowhere else.
 
 A line is one tag for the company as a whole. Its amount on a day is what
-the newest report that states the day gives, as the load reads it.
+the newest report whose balance sheet shows the day gives, as the load reads
+it (``Amounts``): what a later statement of equity says of the day counts
+only where no balance sheet shows it (ADR 0097, ADR 0144).
 
 Some balance sheets print a line by parts of the company only: Ford its debt
 payable within one year, for its car business and for Ford Credit. Such a
@@ -170,6 +172,36 @@ class Line:
         return f"{self.label} {self.written}".lower()
 
 
+class Amounts[Key]:
+    """The amount of each line on each day, as the load would read it.
+
+    Reports are put in the oldest first, and a newer one has the last word,
+    but a report whose balance sheet shows the day goes before one that
+    states the day elsewhere (ADR 0097). A 2019 report of McDonald's tags its
+    equity of 2018-03-31 as 4,718.8 million; the balance sheet of that day,
+    which is what is read, says 4,718.8 below zero. Shown the later amount,
+    an agent turned the sign of the right one (ADR 0144).
+    """
+
+    def __init__(self) -> None:
+        """Start with no amount."""
+        self._by_day: dict[Key, dict[date, Stated]] = {}
+        self._on_a_sheet: set[tuple[Key, date]] = set()
+
+    def put(self, key: Key, day: date, value: int, report: Report) -> None:
+        """Put in what a report states for a line on a day, no older than those before it."""
+        if day in report.view.balance_days:
+            self._on_a_sheet.add((key, day))
+        elif (key, day) in self._on_a_sheet:
+            return
+        filing = report.printed.report.filing
+        self._by_day.setdefault(key, {})[day] = Stated(value, filing)
+
+    def of(self, key: Key) -> Mapping[date, Stated]:
+        """Return a line's amount on each day a report states it for."""
+        return self._by_day.get(key, {})
+
+
 def name_of(tag: str) -> str:
     """Return a tag's name without its vocabulary: `LiabilitiesCurrent`."""
     return tag.rpartition(":")[2]
@@ -264,11 +296,10 @@ def census(filings: CompanyFilings) -> tuple[Line, ...]:
     not_owed: set[str] = set()
     equity: set[str] = set()
     beside: set[str] = set()
-    by_day: dict[str, dict[date, Stated]] = {}
+    amounts = Amounts[str]()
     # The oldest report first, so that a newer one has the last word on a
     # line's name and on a day two reports state.
     for report in filings.reports:
-        filing = report.printed.report.filing
         sheet = statement_labels(report, StatementKind.BALANCE_SHEET)
         shown = report.view.lines.get(StatementKind.BALANCE_SHEET, frozenset())
         current.update(under_current(report))
@@ -282,7 +313,7 @@ def census(filings: CompanyFilings) -> tuple[Line, ...]:
             labels[key] = sheet.get(fact.tag) or label_of(report, fact.tag)
             if fact.tag in shown:
                 on_sheet.add(key)
-            by_day.setdefault(key, {})[day] = Stated(fact.value, filing)
+            amounts.put(key, day, fact.value, report)
     return in_order(
         Line(
             key,
@@ -290,7 +321,7 @@ def census(filings: CompanyFilings) -> tuple[Line, ...]:
             labels[key],
             key in on_sheet,
             key in current,
-            by_day[key],
+            amounts.of(key),
             # A line some balance sheet adds into its liabilities is owed,
             # whatever another report's sums make of it.
             asset_or_equity=key in not_owed and key not in current,
@@ -332,10 +363,9 @@ def _lines_by_part(
     parts: dict[tuple[str, str], str] = {}
     on_sheet: set[tuple[str, str]] = set()
     current: set[tuple[str, str]] = set()
-    by_day: dict[tuple[str, str], dict[date, Stated]] = {}
+    amounts = Amounts[tuple[str, str]]()
     # The oldest report first, as in ``census``.
     for report in filings.reports:
-        filing = report.printed.report.filing
         sheet = statement_labels(report, StatementKind.BALANCE_SHEET)
         shown = report.view.lines.get(StatementKind.BALANCE_SHEET, frozenset())
         under = under_current(report)
@@ -351,7 +381,7 @@ def _lines_by_part(
                 on_sheet.add(line)
             if key in under:
                 current.add(line)
-            by_day.setdefault(line, {})[day] = Stated(fact.value, filing)
+            amounts.put(line, day, fact.value, report)
     return in_order(
         Line(
             line[0],
@@ -359,7 +389,7 @@ def _lines_by_part(
             labels[line],
             line in on_sheet,
             line in current,
-            by_day[line],
+            amounts.of(line),
             parts[line],
             line[1],
         )

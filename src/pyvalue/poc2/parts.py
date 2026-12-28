@@ -19,6 +19,7 @@ from datetime import date
 
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import Term, breakdown_key, tag_key
+from pyvalue.poc2.lines import Amounts
 from pyvalue.sources.xbrl import Fact
 
 
@@ -55,8 +56,8 @@ def of_one_kind(part: str, other: str) -> bool:
 def amounts_on(filings: CompanyFilings, term: Term, days: Sequence[date]) -> dict[date, int]:
     """Return what the reports state for one line an answer names, on each of some days.
 
-    The newest report that states the line for a day has the last word, as
-    in the load. A day no report states the line for is left out.
+    The amount is the one the load would read (``lines.Amounts``). A day no
+    report states the line for is left out.
 
     Args:
         filings: The company and its reports, the oldest first.
@@ -65,7 +66,7 @@ def amounts_on(filings: CompanyFilings, term: Term, days: Sequence[date]) -> dic
     """
     key = tag_key(term.tag)
     part = None if term.breakdown is None else breakdown_key(term.breakdown)
-    stated: dict[date, int] = {}
+    amounts = Amounts[str]()
     for report in filings.reports:
         for day in days:
             fact = (
@@ -74,8 +75,8 @@ def amounts_on(filings: CompanyFilings, term: Term, days: Sequence[date]) -> dic
                 else report.parts.get((key, part, None, day))
             )
             if fact is not None:
-                stated[day] = fact.value
-    return stated
+                amounts.put(key, day, fact.value, report)
+    return {day: stated.value for day, stated in amounts.of(key).items()}
 
 
 def by_tag_and_day(report: Report) -> dict[tuple[str, date], tuple[Fact, ...]]:

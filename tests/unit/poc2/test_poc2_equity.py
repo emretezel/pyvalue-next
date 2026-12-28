@@ -29,6 +29,7 @@ from pyvalue.poc2.companies import ADDED_FOR_EQUITY, DRAWN, picked_for
 from pyvalue.poc2.equity import EQUITY, OWNERS, speaks_of_an_interest
 from pyvalue.poc2.figures import FIGURES, TOTAL_DEBT
 from pyvalue.poc2.judgement import Judgement, judge
+from pyvalue.poc2.parts import amounts_on
 from pyvalue.poc2.prompt import figure_opening
 from pyvalue.poc2.reading import Answer
 from pyvalue.poc2.tools import SUBMIT, desk_of, figure_specs
@@ -123,10 +124,10 @@ def test_the_words_on_equity_are_held_to_their_version() -> None:
         sort_keys=True,
     )
 
-    assert EQUITY.version == "1"
+    assert EQUITY.version == "2"
     assert (
         hashlib.sha256(EQUITY.system.encode()).hexdigest()
-        == "ab351199f15637d87be32be9dccb1e1db0cd5739770464da3e57a773c2fa8075"
+        == "21b7e21d147328858737590f5f228c998fbabce8fe06f5e2afa2c720bb2e4988"
     )
     assert (
         hashlib.sha256(told.encode()).hexdigest()
@@ -381,3 +382,33 @@ def test_a_conversation_on_equity_is_mended_by_what_the_balance_says(
 
     assert outcome.verdict is Verdict.KEPT and outcome.spent.turns == 2
     assert "balance:2025-03-31" in sent[0] and "13 million is missing" in sent[0]
+
+
+@pytest.mark.regression
+def test_the_agent_is_shown_the_amount_that_is_read_and_not_a_later_notes(
+    poc_report: Callable[..., Report], poc_filings: Callable[[Sequence[Report]], CompanyFilings]
+) -> None:
+    """McDonald's 2018-03-31: a report of 2019 tags the day with the wrong sign (ADR 0144)."""
+    day, later = date(2024, 12, 31), date(2025, 12, 31)
+
+    def report(last: date, notes: dict[tuple[None, date], dict[str, int]]) -> Report:
+        return poc_report(
+            "10-K",
+            date(last.year + 1, 2, 1),
+            {
+                (date(last.year, 1, 1), last): {"us-gaap:Revenues": 5},
+                (None, last): {PARENT: -47, TOTAL_ASSETS: 300, LIABILITIES: 347, FOOT: 300},
+            },
+            notes=notes,
+        )
+
+    filings = poc_filings(
+        [report(day, {}), report(later, {(None, day): {PARENT: 47, REDEEMABLE: 6}})]
+    )
+    lines = {line.tag: line for line in desk_of(filings).lines}
+
+    assert lines[PARENT].by_day[day].value == -47_000_000
+    assert amounts_on(filings, Term(PARENT, 1), [day]) == {day: -47_000_000}
+    # What no balance sheet states for the day is still shown.
+    assert lines[REDEEMABLE].by_day[day].value == 6_000_000
+    assert _judge(filings, PARENT).days[0].value == -47_000_000

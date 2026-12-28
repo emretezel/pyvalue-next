@@ -199,6 +199,7 @@ once in a note, or change its tag over the years: name the balance sheet's tags,
 tag only for days no other tag gives.
 - Never name a part of the total of equity: common stock, retained earnings, treasury stock, \
 or preferred stock the total holds.
+- The sign of every tag is '+', also where equity is below zero: the amount is read below zero.
 - Check your lines on a few days: total assets less total liabilities, where both are stated.
 - A line printed by parts only, such as preferred stock by series, is shown once for each \
 part, as tag[part]. Name every part and every spelling of it: the tag, and as 'part' what \
@@ -219,7 +220,8 @@ they are right.
 EQUITY: FigureSpec = FigureSpec(
     figure=Figure.TOTAL_EQUITY,
     name="equity",
-    version="1",
+    # Version 2 says that an amount below zero keeps the sign '+'.
+    version="2",
     meaning=_MEANING,
     system=_SYSTEM,
     naming=Naming(
