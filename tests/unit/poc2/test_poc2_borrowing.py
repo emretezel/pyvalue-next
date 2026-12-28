@@ -7,6 +7,7 @@ from pyvalue.poc2.borrowing import (
     about_the_debt,
     due_later,
     due_within_a_year,
+    speaks_of_a_financing_obligation,
     speaks_of_a_repurchase_agreement,
     speaks_of_borrowing,
     speaks_of_something_else,
@@ -66,3 +67,12 @@ def test_a_name_that_speaks_of_something_besides_borrowing() -> None:
     assert speaks_of_something_else("current portion of debt and finance lease obligations")
     assert speaks_of_something_else("accrued expenses and other")
     assert not speaks_of_something_else("commercial paper")
+
+
+def test_a_financing_obligation_is_told_from_a_lease_and_from_what_is_still_to_be_paid() -> None:
+    """What is owed on a building the company is held to own (ADR 0142)."""
+    tell = speaks_of_a_financing_obligation
+    assert tell("financing obligations, current amzn:financingobligationscurrent")
+    assert not tell("financing obligations, future minimum payments due")
+    assert not tell("finance lease, liability us-gaap:financeleaseliability")
+    assert not tell("supplier finance program obligation us-gaap:supplierfinanceprogramobligation")

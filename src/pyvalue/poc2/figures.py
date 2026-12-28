@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 from pyvalue.poc2.borrowing import (
     liabilities_held_for_sale,
+    speaks_of_a_financing_obligation,
     speaks_of_a_repurchase_agreement,
     speaks_of_borrowing,
 )
@@ -183,6 +184,16 @@ def can_be_debt(line: Line) -> bool:
     return speaks_of_borrowing(line.text) or speaks_of_a_repurchase_agreement(line.text)
 
 
+def can_be_total_debt(line: Line) -> bool:
+    """Say whether a line can hold total debt: a debt, or a financing obligation of a note.
+
+    A financing obligation stands inside other liabilities, and only a note
+    states it (Amazon). It is total debt's alone (ADR 0142): short-term debt,
+    which no gate reads, keeps the list its runs were measured with.
+    """
+    return can_be_debt(line) or speaks_of_a_financing_obligation(line.text)
+
+
 # What short-term debt is. The lease rule is the first trial's (its prompt,
 # version 38), and the three figures of debt are the author's choice 1 of
 # 2026-12-07 (`docs/metric-inputs.md`).
@@ -292,6 +303,9 @@ _CAN_BE_DEBT: str = (
     "of the notes whose name speaks of borrowing"
 )
 
+# What can be total debt, in the words of its opening.
+_CAN_BE_TOTAL_DEBT: str = f"{_CAN_BE_DEBT} or of a financing obligation"
+
 _SHORT_TERM_PURPOSE: str = """\
 The screen adds short-term and long-term debt to the company's debt. From debt it reads the \
 capital in the business (debt plus equity less cash) and the net debt. A line left out makes a \
@@ -355,12 +369,16 @@ SHORT_TERM_DEBT: FigureSpec = FigureSpec(
 
 # What total debt is (ADR 0141). The first trial's meaning is "all
 # borrowings"; the lease rule is short-term debt's, and whether leases count
-# as debt stays the author's open choice (ADR 0048).
+# as debt stays the author's open choice (ADR 0048). Financing obligations
+# are debt by the author's decision of 2026-12-28 (ADR 0142).
 _TOTAL_MEANING: str = (
     "All the money the company has borrowed and still owes on the day, whenever it falls due: "
     "short-term borrowings, commercial paper, bank loans and overdrafts, notes, bonds, "
     "debentures, term loans and convertible notes, the part due within a year and the part due "
-    "later. A line the company prints as debt with its finance leases folded in is read whole. "
+    "later. Financing obligations are borrowings too: what the company owes on a building or "
+    "other asset it is held to own, though another paid for it, after a build-to-suit "
+    "arrangement or a sale and leaseback that did not count as a sale. "
+    "A line the company prints as debt with its finance leases folded in is read whole. "
     "Not borrowings: lease liabilities printed as a line of their own (a lease is no "
     "borrowing, also where the company counts it as indebtedness), trade payables, accrued "
     "expenses, customers' deposits, deferred revenue, and pension and tax liabilities."
@@ -392,6 +410,14 @@ and be stated in a note or a sentence. First look for a tagged line of a note in
 lines. Then search every report for a printed line. Where a number is printed and not tagged, \
 quote it by page and line in 'page_amounts', for that report's day. Where no report states \
 the figure for a day at all, name the day in 'not_stated' and say where you looked.
+- Financing obligations mostly stand inside accrued expenses and other long-term liabilities, \
+and only a note states them, often as a current and a long-term part: name both beside the \
+debt. Search every report for them: financing obligation | deemed owner | build-to-suit. A \
+report before 2019 may call them by another name, such as 'finance lease obligations' beside \
+'capital lease obligations': read what the note says of them, and count them where it says \
+that the company is the deemed owner. What still has to be paid with interest is not what is \
+owed, and neither is a building still under construction. Where a line of debt already folds \
+them in, do not name them again. Leases stay out.
 - The borrowings of a business the company holds for sale stand inside its liabilities held \
 for sale, on no line of debt. They are still owed: name the lines of the note that state \
 them, for the days the business is held for sale.
@@ -406,19 +432,20 @@ commercial paper | notes payable.
 TOTAL_DEBT: FigureSpec = FigureSpec(
     figure=Figure.TOTAL_DEBT,
     name="total debt",
-    version="1",
+    # Version 2 counts financing obligations (ADR 0142).
+    version="2",
     meaning=_TOTAL_MEANING,
     system=_system(
         "total debt",
         _TOTAL_MEANING,
         _TOTAL_PURPOSE,
         "every line its balance sheets print whose name speaks of borrowing",
-        _CAN_BE_DEBT,
+        _CAN_BE_TOTAL_DEBT,
         _TOTAL_RULES,
     ),
     place=LIABILITIES,
-    listed=can_be_debt,
-    listed_words=_CAN_BE_DEBT,
+    listed=can_be_total_debt,
+    listed_words=_CAN_BE_TOTAL_DEBT,
     within_a_year=False,
     printed_apart="short-term borrowings, the current portion of long-term debt and long-term debt",
     tag_example="us-gaap:LongTermDebtNoncurrent",

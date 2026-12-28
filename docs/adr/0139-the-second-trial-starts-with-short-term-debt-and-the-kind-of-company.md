@@ -6,6 +6,7 @@
 - Replaces the phases of ADR 0138 and its sentence that the second trial "needs no load, check, acceptance or tool of its own". The decisions of ADR 0138, 1 to 8, stand.
 - Changed by ADR 0140 in its answer form, its tools and its doubts: a sum is a sum also for a line stated by a part of the company, a day has one line, and a line printed only by parts is shown. The other decisions stand.
 - Followed by ADR 0141, which adds a phase: total debt as a second figure, asked directly, tried on the 16 and two more companies. A run then holds the conversation on the kind and those on the figures it names.
+- Changed by ADR 0142 in decision 3: a company with a genuine business of its own stays, also with a large lending arm or large stakes. A lender or an insurer is left out as before.
 - Goes with: ADR 0070 (the agent names where a number is, code reads it), ADR 0120 (a balance quoted from the page of a report without tagged statements), ADR 0039 and ADR 0082 (which businesses are kept out of the universe).
 
 ## Context
@@ -134,7 +135,7 @@ Each phase gets its own plan when the author asks for it. This table is kept up 
 | # | Phase | Ends with | Status |
 |---|---|---|---|
 | 1 | Short-term debt and the kind of company on the 16 | The figures against the blind readings, the kinds, the doubts, the cost, and what differs between two runs | Planned on 2026-12-25. All six steps done by 2026-12-26. The author's verdict is open |
-| 1b | Total debt, asked directly, on a shorter exchange between agent and code (ADR 0141) | Total debt against the blind readings and the first trial on 18 companies, and what the shorter exchange costs and keeps | All six steps of ADR 0141 done by 2026-12-28. The author's verdict is open |
+| 1b | Total debt, asked directly, on a shorter exchange between agent and code (ADR 0141) | Total debt against the blind readings and the first trial on 18 companies, and what the shorter exchange costs and keeps | All six steps of ADR 0141 done by 2026-12-28, and the author's two rules of ADR 0142 the same day. The author's verdict is open |
 | 2 | A figure of the income or the cash-flow statement, where a quarter is worked out from the year to date | To be planned | Not planned |
 | 3 | Tagged reports shown as pages only, the page reading measured against the hidden tags | To be planned | Not planned |
 | 4 | Every figure of a company, and the gates | To be planned | Not planned |

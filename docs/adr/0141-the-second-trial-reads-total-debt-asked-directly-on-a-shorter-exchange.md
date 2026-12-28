@@ -4,6 +4,7 @@
 - **Date**: 2026-12-27
 - **Decided by**: The author, on 2026-12-27, in the planning of that day: decisions 1 to 3. Decisions 4 to 8, the words for total debt, its doubts and the steps are Claude's proposal, approved with the plan and not yet looked at one by one.
 - Adds a phase to those of [ADR 0139](0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md). Its decisions stand, with two widened for the new figure: the sample (decision 6) and which conversations a run holds (decision 9).
+- Changed by ADR 0142 in what total debt is: financing obligations count. The sample's Deere, Ford, Caterpillar and Sempra stay in the screen.
 - Goes with: ADR 0138 (one figure of one company per conversation), ADR 0140 (how a line is read, and the checks on parts), ADR 0110 (debt is all the company owes on the day), ADR 0048 (figures that can be read two ways are kept apart).
 
 ## Context

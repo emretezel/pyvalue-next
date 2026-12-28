@@ -436,7 +436,7 @@ POC2_READINGS: Mapping[str, Path] = {
     TOTAL_DEBT.key: Path("docs/readings/poc2-total-debt-90.csv"),
     SHORT_TERM_DEBT.key: Path("docs/readings/poc2-short-term-debt-80.csv"),
 }
-POC2_KIND_READINGS: Path = Path("docs/readings/poc2-kinds-16.csv")
+POC2_KIND_READINGS: Path = Path("docs/readings/poc2-kinds-18.csv")
 
 # How many companies total debt is tried on beyond the sample of short-term debt.
 _POC2_ADDED: tuple[Company, ...] = tuple(

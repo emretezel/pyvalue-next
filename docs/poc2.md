@@ -2,6 +2,7 @@
 
 - Status: phase 1 is built and was run on the sample of 16 on 2026-12-25 and 2026-12-26. What the runs found is below. The faults the runs showed in the exchange between agent and code were mended the same day (ADR 0140), and the sample run twice more: see "The exchange mended". Whether it is good enough to build on is the author's verdict, which is open. The decisions are in [ADR 0138](adr/0138-a-second-trial-the-agent-derives-every-figure.md) and [ADR 0139](adr/0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md); the phases and their status are kept in ADR 0139. The answer form, the tools and the doubts were changed after those runs, by [ADR 0140](adr/0140-in-the-second-trial-a-sum-is-a-sum-a-day-has-one-line-and-parts-are-shown.md); the tables of this file describe them as they are now.
 - A second figure, total debt, was planned on 2026-12-27 ([ADR 0141](adr/0141-the-second-trial-reads-total-debt-asked-directly-on-a-shorter-exchange.md)): asked directly in a conversation of its own, on 18 companies, after the exchange between agent and code is made shorter. All its steps are done: total debt agrees with 87 and 89 of 90 blind readings in two runs of 18 companies. See "The second figure: total debt" at the end.
+- On 2026-12-28 the author decided that a company with a genuine business stays in the screen, and that financing obligations are debt ([ADR 0142](adr/0142-a-genuine-business-stays-and-financing-obligations-are-debt.md)). See "Genuine businesses stay, and financing obligations are debt". What this file says before of Deere, Ford, Caterpillar and Sempra being left out is how the runs before that decision went.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -77,7 +78,7 @@ Read from the saved reports on 2026-12-25, with no model asked:
 
 ## The blind readings
 
-Read on 2026-12-25, before any run (`docs/readings/poc2-short-term-debt-80.csv`, `docs/readings/poc2-kinds-16.csv`; `docs/readings/README.md` says how). 16 blind readers, one a company, about 1.7 million tokens in all, not on the ledger. Fifteen read before any run on the sample; Charles Schwab was read after its pages were fetched from the SEC, and before the agent was run on it.
+Read on 2026-12-25, before any run (`docs/readings/poc2-short-term-debt-80.csv`, `docs/readings/poc2-kinds-18.csv`; `docs/readings/README.md` says how). 16 blind readers, one a company, about 1.7 million tokens in all, not on the ledger. Fifteen read before any run on the sample; Charles Schwab was read after its pages were fetched from the SEC, and before the agent was run on it.
 
 | What | Count |
 |---|---|
@@ -345,6 +346,26 @@ What this changes at a gate was not worked out: the second trial works no gate y
 **The kind of company is not settled at the border.** Caterpillar is left out in every run, for its lending arm: a quarter of its assets and two thirds of its long-term debt. Sempra is left out in two runs of three, for its stake in Oncor: 16% of its assets and about a quarter of its invested capital. The runs measure the same shares and draw the line differently, since no size is given to the agent (ADR 0139, "Not decided here"). It matters more than any amount above: the whole company leaves the screen or stays.
 
 **The cost** of a conversation on total debt is about ten cents a company. Ford, PayPal, Sempra, Caterpillar and Monster Beverage cost most, USD 0.1 to 0.65, by their prompts over 100,000 tokens.
+
+### Genuine businesses stay, and financing obligations are debt
+
+The author's two rules of 2026-12-28 (ADR 0142), and one run of the 18 companies with them the same day: `stays-1`, USD 2.24; the ledger stands at USD 21.10 of 55. The words on the kind are version 5 and those on total debt version 2. Six companies were run first, and the words were not changed after them.
+
+| Measure | `stays-1` |
+|---|---|
+| Kinds as the author decided | 18 of 18. Left out: Northern Trust and Charles Schwab |
+| Deere, Ford, Caterpillar | `lending_arm`, and stay |
+| Sempra | `large_stakes`, and stays |
+| Readings of total debt that agree | 88 of 90 |
+| Days that differ by more than 5% from `debt-2`, of 760 | 34, all Amazon's, by the new rule |
+
+Amazon's total debt at the end of 2025 is 77,009 million, where it was 68,851. Kroger's, whose debt lines fold such obligations in, is as before.
+
+**The readings that differ.** Charles Schwab on 2026-09-30, as in every run. Amazon on 2017-06-30: 8,746 million where the page gives 11,819. The report of that quarter states the obligations under other tags, those of a capital lease, and the agent did not see it; the next quarter is the same case, read without them too. No doubt asks about a line that stops for two quarters and comes back.
+
+**What cannot be read.** From March 2019 to September 2020, and in March 2021, Amazon states only the payments to come, interest included. Those days, the year-end of 2019 among them, are without the obligations.
+
+One run was made with the new words, so how steady the kinds are from run to run is not measured.
 
 ### Total debt, built
 

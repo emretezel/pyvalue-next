@@ -21,7 +21,12 @@ from pyvalue.poc2.views import census_text, over_time_text, profile_text
 # The version of the words on the kind of company. A saved answer is named by
 # it: a change of those words makes every company be asked again. Each figure
 # has a version of its own (``figures.FigureSpec``).
-KIND_VERSION: str = "4"
+#
+# Version 5 is the author's rule of 2026-12-28 (ADR 0142): a company with a
+# genuine business of its own stays, whatever its lending arm or its stakes.
+# Before it, a large arm or a large stake left the company out, and the agent
+# drew that line differently from run to run.
+KIND_VERSION: str = "5"
 
 SYSTEM_KIND: str = """\
 You decide one thing about one company for a stock screen: what kind of business it is, as \
@@ -30,8 +35,9 @@ far as its invested capital goes, and whether it is left out.
 WHAT IT IS FOR
 The screen's first gate divides a company's after-tax operating profit by its invested \
 capital: debt plus equity less cash. Ask of the company: does that sum say how much capital \
-this business uses to earn its operating profit? For some kinds of business it does not, and \
-the gate would judge them by a number that means nothing.
+this business uses to earn its operating profit? For some kinds of business it does not. Your \
+answer names the kind, so that whoever reads the screen knows where the gate says little, and \
+leaves out the companies that have no place in the screen at all.
 
 THE KINDS
 - ordinary: the sum says it. Nearly every maker, seller and service company.
@@ -47,12 +53,25 @@ not touch the sum: that company is ordinary.
 income is not in its operating profit.
 
 WHETHER IT IS LEFT OUT
-Left out means the whole company leaves the screen, so leave one out only where the sum \
-clearly misleads. For the three kinds in the middle, look at how large the thing is beside \
-the whole: the arm's receivables and debt beside total assets and total debt, the customers' \
-money beside the cash, the stakes beside total assets. An arm, a float or a stake that is \
-small beside the whole changes little: such a company is ordinary. Say in your reason what \
-you measured.
+Left out means the whole company leaves the screen. What decides is the business itself, not \
+how badly the sum fits it. Judge it from how the company describes what it does, and from \
+what its revenue comes from.
+- A company with a genuine business of its own stays: it makes, builds, extracts, supplies or \
+sells goods or services. It stays also where the sum means little for it.
+- So a lending_arm stays, however large the arm's receivables and debt are, as long as the \
+arm is there to help sell what the company makes. A company that earns its living by lending \
+is no maker with an arm: it is a lender_or_insurer, and is left out.
+- A company of large_stakes stays where it runs a real business of its own beside the stakes. \
+It is left out only where holding the stakes is the business.
+- A company of client_money_in_cash is left out only where the customers' money is so large \
+beside the cash that the sum clearly misleads.
+
+THE KIND IS SAID ALSO WHERE THE COMPANY STAYS
+Look at how large the thing is beside the whole: the arm's receivables and debt beside total \
+assets and total debt, the customers' money beside the cash, the stakes beside total assets. \
+An arm, a float or a stake that is small beside the whole changes little: such a company is \
+ordinary. Where it is large, name its kind. Say in your reason what you measured, and what \
+the company's own business is.
 
 NOT YOUR CALL
 Negative or small equity, from buybacks or old losses, is no kind. Code sees it from the \

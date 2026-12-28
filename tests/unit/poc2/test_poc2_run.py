@@ -27,6 +27,7 @@ from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.figures import SHORT_TERM_DEBT, FigureSpec
 from pyvalue.poc2.judgement import Judgement
 from pyvalue.poc2.output import write_run
+from pyvalue.poc2.prompt import KIND_VERSION
 from pyvalue.poc2.reading import Answer
 from pyvalue.poc2.run import CompanyWorked, RunOutcome, run_companies
 from pyvalue.poc2.work import FigureOutcome, KindOutcome
@@ -343,13 +344,15 @@ def test_a_saved_answer_is_named_by_what_would_change_it(
 
     assert len(again.sent) == 2
     run_dir = tmp_path / "runs" / "trial"
-    one = answer_file(run_dir, on_disk, "kind", "4", "claude-opus-5-5", "effort=high")
-    other = answer_file(run_dir, on_disk, "kind", "4", "claude-opus-5-5", "effort=max")
+    one = answer_file(run_dir, on_disk, "kind", KIND_VERSION, "claude-opus-5-5", "effort=high")
+    other = answer_file(run_dir, on_disk, "kind", KIND_VERSION, "claude-opus-5-5", "effort=max")
     fewer = replace(on_disk, reports=on_disk.reports[:-1])
     assert one != other
-    assert one != answer_file(run_dir, fewer, "kind", "4", "claude-opus-5-5", "effort=high")
+    assert one != answer_file(
+        run_dir, fewer, "kind", KIND_VERSION, "claude-opus-5-5", "effort=high"
+    )
     # New words are another file too, and each conversation has its own version.
-    assert one != answer_file(run_dir, on_disk, "kind", "5", "claude-opus-5-5", "effort=high")
+    assert one != answer_file(run_dir, on_disk, "kind", "another", "claude-opus-5-5", "effort=high")
     assert one.name.startswith("0000001001-kind-") and one.is_file() and other.is_file()
 
 

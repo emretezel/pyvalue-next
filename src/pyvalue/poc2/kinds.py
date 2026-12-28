@@ -1,14 +1,19 @@
-"""What kind of company it is, and whether it is left out (ADR 0139).
+"""What kind of company it is, and whether it is left out (ADR 0139, 0142).
 
 Invested capital is debt plus equity less cash. For some kinds of business
 that sum does not say how much capital the business uses, and the gates
-that read it would judge the company by a number that means nothing. The
-author's decision of 2026-12-25 is that such a company is left out whole.
+that read it would judge the company by a number that means nothing. By
+the author's decisions of 2026-12-25 and 2026-12-28 a lender or an insurer
+is left out whole, and a company with a genuine business of its own stays,
+also with a large lending arm or large stakes: its kind then says that those
+gates mean little.
 
 The agent decides, on a principle and not on a threshold: it says the kind
 from a closed list, whether the company is left out, why, and a line of a
 report as evidence. Code checks what can be checked: that the answer is
 consistent with itself, and that the evidence is where the agent says.
+Whether a company with an arm is a genuine maker is the agent's call, and
+code holds no size and no rule against it (ADR 0142).
 
 Negative or near-zero equity is not a kind (decision 4): code sees it from
 the figures, and the gate's rule decides it when the gate is built.

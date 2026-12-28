@@ -5,7 +5,7 @@ Author: Emre Tezel
 
 from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc2.figures import SHORT_TERM_DEBT
-from pyvalue.poc2.prompt import KIND_VERSION, SYSTEM_KIND, budget_words, figure_opening
+from pyvalue.poc2.prompt import SYSTEM_KIND, budget_words, figure_opening
 from pyvalue.poc2.tools import desk_of
 
 # The words of the one figure there is, as the tests below read them.
@@ -55,7 +55,6 @@ def test_the_model_is_told_that_a_sum_is_a_sum_and_a_day_has_one_line() -> None:
     to be added to the first: the words did not say otherwise, and code did
     neither.
     """
-    assert KIND_VERSION == "4"
     assert "also where a tag is named for a part of the company" in SYSTEM_DEBT
     assert "Each day is read from one line." in SYSTEM_DEBT
     assert "a line neither adds to another nor replaces it" in SYSTEM_DEBT
@@ -101,3 +100,18 @@ def test_the_model_is_told_the_kinds_and_that_negative_equity_is_none() -> None:
     assert "- large_stakes:" in SYSTEM_KIND
     assert "Negative or small equity" in SYSTEM_KIND
     assert budget_words(32).startswith("You may make 32 requests in this conversation")
+
+
+def test_the_model_is_told_that_a_genuine_business_stays() -> None:
+    """The author's rule of 2026-12-28 (ADR 0142): the agent decides, and by no size.
+
+    Caterpillar was left out for its lending arm in three runs of three, and
+    Sempra for its stake in Oncor in two of three.
+    """
+    assert "What decides is the business itself" in SYSTEM_KIND
+    assert "A company with a genuine business of its own stays" in SYSTEM_KIND
+    assert "So a lending_arm stays, however large the arm's receivables and debt are" in SYSTEM_KIND
+    assert "A company of large_stakes stays where it runs a real business of its own" in SYSTEM_KIND
+    # A lender is still left out, and is not to be taken for a maker.
+    assert "Always left out." in SYSTEM_KIND
+    assert "A company that earns its living by lending is no maker with an arm" in SYSTEM_KIND

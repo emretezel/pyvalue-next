@@ -127,13 +127,15 @@ Since the author's answers of the same day, Liberty Media is not read by the tri
 
 The readers' brief was changed once for these: its sentence on finance leases had said they are never borrowings, where ADR 0048 keeps them in a line that folds them in, and it now says what ADR 0110 says of liabilities held for sale.
 
-## `poc2-short-term-debt-80.csv`, `poc2-kinds-16.csv`
+## `poc2-short-term-debt-80.csv`, `poc2-kinds-18.csv`
 
 The blind readings of the second trial's sample (ADR 0139), read on 2026-12-25 before any run of its agent, so that no reading can lean on a run. Each company was read by its own blind reader, a subagent of the session given the meaning of short-term debt, the kinds of company, and the printed pages of five reports written out as numbered lines of text, with no tag and no amount of a run.
 
 `poc2-short-term-debt-80.csv` holds short-term debt on five days at each of the 16 companies: the newest quarter end, the newest and the oldest fiscal year-end of the ten years, and two quarter ends drawn at random (seed 20261225 plus the company's SEC number); at HP the year-end of its report in pages only, fiscal 2017, in place of the oldest. The columns are those of `poc-sample-30.csv`; `period` is `day`, and `expected` is `amount`, `none` (the company has no borrowing due within a year, which is zero) or `not_stated` (the report states nowhere how much is due within a year). 64 are amounts, 14 `none` and two `not_stated`. Where two readings can be defended the note gives the second with its amount: a line that joins debt with finance leases, a securitisation or a repurchase borrowing, a current portion printed before or after issuance costs.
 
-`poc2-kinds-16.csv` holds the kind of each of the 16 and whether it is left out: `company`, `number`, `kind`, `left_out` (`yes` or `no`), `reason` with what the reader measured, `read_on`. Four are left out: Deere and Ford for their lending arms, Northern Trust and Charles Schwab as a bank and a broker with a bank.
+`poc2-kinds-18.csv` holds the kind of each company and whether it is left out: `company`, `number`, `kind`, `left_out` (`yes` or `no`), `reason` with what the reader measured, `read_on`. The blind readers left out four of the 16: Deere and Ford for their lending arms, Northern Trust and Charles Schwab as a bank and a broker with a bank.
+
+The file was `poc2-kinds-16.csv` until 2026-12-28. That day the author decided that a company with a genuine business stays (ADR 0142). Deere and Ford now read `no`, with the blind reader's reason kept behind the new one, and Caterpillar and Sempra were added on the author's word. These four rows are not blind.
 
 Fifteen companies were read first, and their rows were committed as `poc2-short-term-debt-75.csv` and `poc2-kinds-15.csv` before any run of the agent on the sample. Charles Schwab's reports had been saved before the pages were, so there was no page to read. On the author's word of 2026-12-25 its pages were fetched from the SEC that day and added to its saved filings, and it was then read like the others, before the agent was run on it. The fifteen earlier readings are unchanged in the two files.
 
@@ -155,5 +157,7 @@ Each company was read by its own blind reader, a subagent of the session given t
 | Amazon, 2025-12-31 and 2026-09-30 | Without "financing obligations" on buildings | With them, 8,158 and 9,726 million more |
 | ADP, three days | With obligations under reverse repurchase agreements | Without them |
 | Sempra, four days | With loans from affiliates it does not consolidate | Without them; 43,176 million at the end of 2025, the figure of ADR 0110 |
+
+Amazon's five amounts were changed on 2026-12-28, after the first runs: the author decided that financing obligations are debt (ADR 0142). They were added from the same pages, 1,835 to 9,726 million a day; the blind amount and note stay in the note. The rows of Amazon are no longer blind, and the table's row on it is how it was read first. The pages of all 90 readings were searched for such obligations, and no other amount changes.
 
 Held against the file above, total debt is below short-term debt on none of the 80 days both hold. `pyvalue poc2 score --run NAME` holds a run against this file.

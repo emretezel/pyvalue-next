@@ -138,8 +138,8 @@ def test_the_words_to_the_model_are_held_to_their_version() -> None:
     )
     # The conversation on the kind has words and a version of its own.
     assert (KIND_VERSION, _digest(SYSTEM_KIND)) == (
-        "4",
-        "c0deb84fb3a14b09593ce63d3030fc5bf9391765b7a4a777cb18341641d5c1ea",
+        "5",
+        "d317ea15375dea6992037c483ad28400e9823324321e6a14628cd49d78f36cfc",
     )
     assert _digest(_forms(KIND_SPECS)) == (
         "dd925e229b02bf8a5bf05d7f404524052b447dc4b0105ae6694fb396b3b59fc1"

@@ -96,8 +96,8 @@ def test_total_debt_is_the_figure_a_run_asks_for_first() -> None:
 def test_the_words_on_total_debt_are_held_to_their_version() -> None:
     """A change of the words is a change of their version (ADR 0141)."""
     assert (TOTAL_DEBT.version, _digest(TOTAL_DEBT.system)) == (
-        "1",
-        "43bab1be05f6db68dbb4f2c39bec09614e421b7b9961fec949004c410a3af591",
+        "2",
+        "59612ac4393056f7fdb40ec725c5e1b96e70b988a0d609716af8ed8e5973b957",
     )
     assert _digest(_forms(figure_specs(TOTAL_DEBT))) == (
         "76ff0cde319aa51c63aff12e31be585fba8c7515a3d28f4874656b2b7acc0d6e"
@@ -400,3 +400,38 @@ def test_a_conversation_on_total_debt_is_held_under_its_words_and_kept(
     assert opened[0].startswith("The company is Alpha. Name the lines its total debt is read from")
     rows = (tmp_path / "ledger.csv").read_text(encoding="utf-8").splitlines()
     assert rows[1].split(",")[2] == "0000001001-total_debt"
+
+
+def test_a_financing_obligation_is_total_debt_and_a_lease_is_not(
+    poc2_company: MakeCompany,
+) -> None:
+    """ADR 0142: Amazon states its financing obligations in a note alone.
+
+    The opening on total debt lists them, and not the payments to come,
+    which hold interest too. The opening on short-term debt is as it was.
+    """
+    obligation, payments, lease = (
+        "alph:FinancingObligationsNoncurrent",
+        "alph:FinancingObligationsFutureMinimumPaymentsDue",
+        "us-gaap:FinanceLeaseLiabilityNoncurrent",
+    )
+    filings = poc2_company(
+        {2025: {LONG_TERM: (90, 90, 90, 100)}},
+        notes={
+            2025: {
+                obligation: (12, 12, 12, 12),
+                payments: (15, 15, 15, 15),
+                lease: (20, 20, 20, 20),
+            }
+        },
+    )
+    lines = census(filings)
+
+    assert "Financing obligations are borrowings too" in TOTAL_DEBT.meaning
+    assert "Financing obligations mostly stand inside accrued expenses" in TOTAL_DEBT.system
+    assert "a lease is no borrowing" in TOTAL_DEBT.meaning
+    listed = {line.tag for line in lines if TOTAL_DEBT.listed(line)}
+    assert obligation in listed and not listed & {payments, lease}
+    assert obligation not in {line.tag for line in lines if SHORT_TERM_DEBT.listed(line)}
+    newest = _judge(filings, _sum(TOTAL_DEBT, LONG_TERM, obligation)).days[-1]
+    assert newest.value == 112_000_000

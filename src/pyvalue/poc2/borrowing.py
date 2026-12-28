@@ -1,4 +1,4 @@
-"""Which lines speak of borrowed money, told by their names (ADR 0139, 0141).
+"""Which lines speak of borrowed money, told by their names (ADR 0139, 0141, 0142).
 
 The doubts ask about a line that looks like a borrowing and is not named,
 and the opening of a conversation on a debt lists the lines of the notes
@@ -138,6 +138,14 @@ _REPURCHASE_AGREEMENT: tuple[str, ...] = (
 )
 
 
+# What is owed on a building the company is held to own, though another paid
+# for it: a loan in all but name, and debt by the author's decision of
+# 2026-12-28 (ADR 0142). The payments to come hold interest too, and are not
+# what is owed.
+_FINANCING_OBLIGATION: tuple[str, ...] = ("financing obligation", "financingobligation")
+_TO_BE_PAID: str = "payment"
+
+
 def speaks_of_borrowing(text: str) -> bool:
     """Say whether a line's name, in small letters, is that of money owed to a lender."""
     return any(word in text for word in _BORROWING) and not any(word in text for word in _NOT_OWED)
@@ -169,6 +177,11 @@ def about_the_debt(text: str) -> bool:
 def speaks_of_a_repurchase_agreement(text: str) -> bool:
     """Say whether a name is of money taken, or given, against securities to be bought back."""
     return any(word in text for word in _REPURCHASE_AGREEMENT)
+
+
+def speaks_of_a_financing_obligation(text: str) -> bool:
+    """Say whether a name, in small letters, is of what is owed under a financing obligation."""
+    return any(word in text for word in _FINANCING_OBLIGATION) and _TO_BE_PAID not in text
 
 
 # How a balance sheet's line of the liabilities of a business held for sale
