@@ -3,7 +3,7 @@
 - Status: phase 1 is built and was run on the sample of 16 on 2026-12-25 and 2026-12-26. What the runs found is below. The faults the runs showed in the exchange between agent and code were mended the same day (ADR 0140), and the sample run twice more: see "The exchange mended". Whether it is good enough to build on is the author's verdict, which is open. The decisions are in [ADR 0138](adr/0138-a-second-trial-the-agent-derives-every-figure.md) and [ADR 0139](adr/0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md); the phases and their status are kept in ADR 0139. The answer form, the tools and the doubts were changed after those runs, by [ADR 0140](adr/0140-in-the-second-trial-a-sum-is-a-sum-a-day-has-one-line-and-parts-are-shown.md); the tables of this file describe them as they are now.
 - A second figure, total debt, was planned on 2026-12-27 ([ADR 0141](adr/0141-the-second-trial-reads-total-debt-asked-directly-on-a-shorter-exchange.md)): asked directly in a conversation of its own, on 18 companies, after the exchange between agent and code is made shorter. All its steps are done: total debt agrees with 87 and 89 of 90 blind readings in two runs of 18 companies. See "The second figure: total debt" at the end.
 - On 2026-12-28 the author decided that a company with a genuine business stays in the screen, and that financing obligations are debt ([ADR 0142](adr/0142-a-genuine-business-stays-and-financing-obligations-are-debt.md)). See "Genuine businesses stay, and financing obligations are debt". What this file says before of Deere, Ford, Caterpillar and Sempra being left out is how the runs before that decision went.
-- A third figure, cash, was planned the same day ([ADR 0143](adr/0143-the-second-trial-reads-cash-asked-directly-on-the-shortest-exchange.md)): cash, short-term investments and long-term marketable securities as one figure, on 20 companies. The steps and their status are in that record.
+- A third figure, cash, was planned the same day ([ADR 0143](adr/0143-the-second-trial-reads-cash-asked-directly-on-the-shortest-exchange.md)): cash, short-term investments and long-term marketable securities as one figure, on 20 companies. All its steps are done: cash agrees with 91 and 92 of 100 blind readings in two runs of 20 companies, at two cents a company. See "The third figure: cash" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -418,3 +418,56 @@ Measured on 2026-12-27 on the ledger and the saved conversations of `fifth` and 
 - **The opening is 35% of what is sent, and the list of every line is most of the opening**: 46,751 of 54,658 characters a company. The lines that can be debt are 14% of the rows of that list as it was built, and hold every line of the company as a whole that the agents named in four runs.
 - **Two tools repeat themselves.** A third of the printed lines `search_all_reports` shows are a sentence another report prints word for word, and 85% of the rows of `try_lines` are the names of the lines, written again on every day.
 - **The model's own earlier replies are 36 to 38% of what a conversation grows by**, and the API does not let them be taken out.
+
+## The third figure: cash
+
+Cash is cash and cash equivalents, short-term investments and long-term marketable securities, asked directly as one figure (ADR 0143, which holds its rules and what the runs changed). Its description is `pyvalue.poc2.cash`. Four runs on 2026-12-28, Claude Haiku 5.5 at high effort, USD 1.63; the ledger stands at USD 22.72 of 55. Debt was not asked again.
+
+| Measure | `cash-picked-1` | `cash-picked-2` | `cash-1` | `cash-2` |
+|---|---|---|---|---|
+| Version of the words | 1 | 2 | 3 | 3 |
+| Companies | 15 picked | 15 picked | 20 | 20 |
+| Answers kept | 14 | 15 | 20 | 20 |
+| Readings that agree | 64 of 75 | 63 of 75 | 91 of 100 | 92 of 100 |
+| Of them at the five drawn companies, on which nothing was tuned | – | – | 23 of 25 | 23 of 25 |
+| Of them on the newest day | – | – | 17 of 20 | 17 of 20 |
+| Cost | USD 0.53 | USD 0.24 | USD 0.39 | USD 0.47 |
+
+### The readings of cash that differ
+
+| Company | Days | The run reads | The blind reader reads |
+|---|---|---|---|
+| Caterpillar | 4, the newest among them | Cash with every debt security: 11,923 million on 2026-09-30 | Without the securities held mainly by its insurance arm: 9,501. The reader's second reading, with every security, is within 5% of the run |
+| ADP | 2, the newest among them | The lines of marketable securities whole: 3,522 | Without the securities pledged under reverse repurchase agreements: 3,327. The run's amount is the second reading |
+| Coeur Mining | 1, in 2021 | With shares in two mining companies: 225 | Without them: 85. The run's amount is the second reading. The words say that stakes are no cash |
+| Intuit | 1, the newest | With the line of long-term investments: 5,692 | Without it: 5,321. The report says it is mostly stakes in private companies. Wrong: the agent trusted the tag, which says debt securities, and did not look at the page |
+| Airbnb | 1, in one run of two | Cash alone, 2,014, quoted from the page | With its securities: 3,074. Wrong: the new doubt sent the agent to the page, and it left out the line below |
+
+Caterpillar's days are also uneven: on 2018-03-31 and 2018-06-30 the run reads its cash without the securities, which it counts on the days around them.
+
+### Two runs of cash
+
+816 of 848 days are the same, 21 more are within 5%, and 11 differ by more: five at Caterpillar (time deposits only a note states, named in one run), two at HP, two at Sempra, one each at Airbnb and McDonald's. HP's two runs take two tags of its cash from 2023 on, of which one holds restricted cash; which of the two its balance sheet prints was not looked up on the page.
+
+### Cash against the first trial
+
+The first trial reads cash and cash equivalents apart. Set against the same part of the runs' answers, at the 18 companies both read: 188 of 192 year-ends agree within 5% in each run. The four are McDonald's 2016 and Sempra's 2018, 2019 and 2025, where the second trial counts the cash of a business held for sale and the first does not.
+
+### What cash costs
+
+| A company, on average | Total debt, `stays-1` | Cash, `cash-1` | Cash, `cash-2` |
+|---|---|---|---|
+| Requests | 10.4 | 4.8 | 4.5 |
+| Tokens written by the model | 42,000 | 20,800 | 20,100 |
+| Tokens read from the cache | 843,000 | 140,000 | 149,000 |
+| Requests over 100,000 tokens, in the whole run | 71 of 188 | 2 of 95 | 8 of 90 |
+| Cost | USD 0.122 | USD 0.020 | USD 0.023 |
+
+Part of this is the figure and not the exchange: cash mostly stands on the balance sheet, and debt is hunted for in notes. What the exchange saved by itself can be read from the two runs of the picked companies: showing the notes' amounts in the opening, with a limit of 12 requests and the shorter rules, took the cost from USD 0.53 to 0.24.
+
+Coeur Mining, Sempra and HP cost most, up to USD 0.12, and hold every request over 100,000 tokens. Kroger, PulteGroup and, in one run each, Deere and Monster Beverage are answered in the first reply.
+
+### What is open on cash
+
+- Whether securities an insurance arm holds, and those pledged, are cash. The rule to read such a line whole is Claude's. At Caterpillar it is 2,400 million on the newest day.
+- A line called long-term investments whose tag says securities and whose page says stakes (Intuit). A reason that rests on the tag's name alone is accepted today.

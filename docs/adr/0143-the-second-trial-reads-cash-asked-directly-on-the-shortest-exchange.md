@@ -84,7 +84,7 @@ The doubts any figure has hold as they are. Those of a figure's place take cash'
 | 3 | Cash: its words, names, place and companies. Tested on a scripted model | Done on 2026-12-28: `pyvalue.poc2.cash`; PACCAR and Insulet in `pyvalue.poc2.companies`. `pyvalue poc2 run --figure cash` |
 | 4 | The 20 openings and a naive answer judged by code, with no request | Done on 2026-12-28; the results are under "Cash tried with no request" |
 | 5 | The blind readings, before any run | Done on 2026-12-28: 100 readings in `docs/readings/poc2-cash-100.csv`, committed before any model was asked for cash |
-| 6 | The runs: the 15 picked to tune the words, then the 20 twice with the words frozen; recorded in `docs/poc2.md` | Not started |
+| 6 | The runs: the 15 picked to tune the words, then the 20 twice with the words frozen; recorded in `docs/poc2.md` | Done on 2026-12-28: four runs, USD 1.63. Cash agrees with 91 and 92 of 100 blind readings in the two full runs, at two cents a company. What was changed between the runs is under "Changed by the runs" |
 
 ### Cash tried with no request
 
@@ -104,6 +104,19 @@ A naive answer at each of the 20 companies: one line that adds up every line of 
 
 The naive answer is refused at CoStar Group and Insulet (days with no amount) and at Northern Trust (a total beside its parts). The lines called long-term investments at PayPal, Intuit, CoStar Group and Insulet raise `mixed`.
 
+### Changed by the runs
+
+The words are version 3 since the second run on the picked companies, and were frozen for the two full runs. All of this is Claude's.
+
+| Seen | Changed |
+|---|---|
+| The first thing most conversations did was to ask again for lines the opening listed, to see their amounts | The opening shows the lines of notes with their amount on every wanted day, and says that its two tables are every line there is |
+| Caterpillar took 19 requests and USD 0.18, a third of the first run | A conversation on cash takes 12 requests at the most (`FigureSpec.most_requests`) |
+| The agents looked long for the free part of securities an insurance arm holds or that are pledged | A note's line of securities is read whole where no tag states the free part apart |
+| Sempra's tag of cash held for sale holds 3,406 million of restricted cash at the end of 2025 | The words say that cash held for sale counts without its restricted cash |
+| Airbnb's balance sheet of the end of 2019 is only in a report in pages. A later report tags the day's cash, and nothing its 1,061 million of securities | A new doubt, `no_sheet:<day>`: a day read from tags that no tagged balance sheet shows. It is asked of a figure among the assets only, so debt's saved answers stand |
+| Northern Trust's deposits with the central bank and with other banks do not say "cash", and so were not shown | Those names count as cash, and the meaning of cash names them. The meaning was changed after the blind readings; the blind reader had counted those deposits |
+
 ## How it is measured
 
 | Measure | Against |
@@ -113,7 +126,7 @@ The naive answer is refused at CoStar Group and Insulet (days with no amount) an
 | Cash and cash equivalents alone, from the lines named | The first trial's year-ends, in `data/poc/all-us-adr-0137/years.csv` |
 | Requests, tokens and cost a company | Total debt's in `stays-1` |
 
-A measure that saves tokens and loses agreement is taken out. The ledger stands at USD 21.10 of 55.
+A measure that saves tokens and loses agreement is taken out. The ledger stood at USD 21.10 of 55 before the runs and stands at USD 22.72 after them.
 
 ## Alternatives considered
 
