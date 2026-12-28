@@ -67,7 +67,7 @@ The doubts any figure has hold as they are. Those of a figure's place take equit
 | 2 | A figure's side of the balance sheet is one of three: owed, owned, the owners'. No change for debt and cash | Done on 2026-12-28: `Side` in `pyvalue.poc2.lines`. The openings on both debts and on cash and 265 saved answers of 20 runs, judged before and after: byte for byte the same |
 | 3 | Equity: its words, names, place, companies and the doubt `balance`. Tested on a scripted model | Done on 2026-12-28: `pyvalue.poc2.equity`; Coherent and S&P Global in `pyvalue.poc2.companies`; `off_balance` in `pyvalue.poc2.place_doubts`. `pyvalue poc2 run --figure total_equity`. What was changed beside the plan is under "Changed while it was built" |
 | 4 | The 22 openings and a naive answer judged by code, with no request | Done on 2026-12-28; the results are under "Equity tried with no request" |
-| 5 | The blind readings, before any run | To do |
+| 5 | The blind readings, before any run | Done on 2026-12-28: 110 readings in `docs/readings/poc2-equity-110.csv`, committed before any model was asked for equity. No day drawn at Coherent has its preferred stock, so the balance check alone tells on it there |
 | 6 | The runs: the 17 picked to tune the words, then the 22 twice with the words frozen; recorded in `docs/poc2.md` | To do |
 
 ### Changed while it was built

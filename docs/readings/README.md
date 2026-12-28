@@ -181,3 +181,11 @@ The notes give a second reading where another is fair. The ones that change the 
 | Kroger, three days | The cash line alone | With securities only a table of fair values states, 7 to 32% more |
 | PayPal, 2020-03-31 | Without its listed stakes in companies | With them, 11% more |
 | Ford, 2022-06-30 | The line of marketable securities whole | Without its shares in Rivian, 5% less |
+
+## `poc2-equity-110.csv`
+
+The blind readings of equity (ADR 0144), read on 2026-12-28 before any model was asked for it. Five days at each of 22 companies: at the 20 of the file above the same days and the same reports; at Coherent and S&P Global the newest quarter end, the newest and the oldest fiscal year-end of the ten years, and two quarter ends drawn at random (seed 20261225 plus the company's SEC number). The columns are the same. All 110 are amounts, some below zero: HP on four days, McDonald's on four.
+
+Four blind readers, subagents of the session, read five or six companies each. They were given the meaning of equity and the printed pages of the reports as numbered lines of text, with no tag and no amount of a run. One said that its context named companies with redeemable minority interests (Deere, Ford, Sempra); none had seen an amount. Code confirmed that each number the readings add up stands on the line its reader named, and that they add up.
+
+Each reader took total assets less every liability printed as a check. It is the reading on 107 days, and within 2 million on three of McDonald's, which prints no total of its liabilities and rounds each line. No reader gave a second reading. A line between the liabilities and equity was counted at Deere (three days), Ford (one), Airbnb (the end of 2019), Sempra (three) and S&P Global (five). At Coherent none of the five days has an amount there: its preferred stock is read on none of them.
