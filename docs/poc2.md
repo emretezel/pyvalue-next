@@ -282,7 +282,7 @@ What the new refusals and doubts did in `fifth` and `sixth`:
 
 ## The second figure: total debt
 
-Planned on 2026-12-27. The decisions, the steps and the status of each are in ADR 0141. Total debt is built since 2026-12-28; no model has been asked for it.
+Planned on 2026-12-27. The decisions, the steps and the status of each are in ADR 0141. Total debt is built since 2026-12-28, and was read blind that day at all 18 companies before any model was asked for it (`docs/readings/poc2-total-debt-90.csv`).
 
 | What | Decided |
 |---|---|

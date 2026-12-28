@@ -138,3 +138,22 @@ The blind readings of the second trial's sample (ADR 0139), read on 2026-12-25 b
 Fifteen companies were read first, and their rows were committed as `poc2-short-term-debt-75.csv` and `poc2-kinds-15.csv` before any run of the agent on the sample. Charles Schwab's reports had been saved before the pages were, so there was no page to read. On the author's word of 2026-12-25 its pages were fetched from the SEC that day and added to its saved filings, and it was then read like the others, before the agent was run on it. The fifteen earlier readings are unchanged in the two files.
 
 `pyvalue poc2 score --run NAME` holds a run against the two files.
+
+## `poc2-total-debt-90.csv`
+
+The blind readings of total debt (ADR 0141), read on 2026-12-28 before any model was asked for it. Five days at each of 18 companies: at the 16 of the file above the same days and the same reports; at Caterpillar and Sempra the newest quarter end, the newest and the oldest fiscal year-end of the ten years, and two quarter ends drawn at random by the same seed. The columns are the same. 85 are amounts and five `none`.
+
+Each company was read by its own blind reader, a subagent of the session given the meaning of total debt as the model is told it, how to read it, and the printed pages of the five reports as numbered lines of text, with no tag and no amount of a run. The readers of ADP and McDonald's ran on Claude Fable 5.2 and the other sixteen on Claude Opus: the first sixteen stopped at a usage limit before they had written a reading, and fresh readers took their place. PayPal's reader listed the names of the files the readings were written to, which its brief did not allow, and by its own word opened none.
+
+41 notes give a second reading with its amount. The ones that change the amount most:
+
+| Where | First reading | Second reading |
+|---|---|---|
+| Kroger, all five days | The two debt lines whole, finance leases folded in | The note's debt without leases, 6 to 16% less |
+| Charles Schwab, 2026-09-30 | With 7,700 million of repurchase agreements inside a line of payables | The balance sheet's debt lines alone, 40,021 million |
+| Northern Trust, all five days | With federal funds purchased and repurchase agreements | Without them |
+| Amazon, 2025-12-31 and 2026-09-30 | Without "financing obligations" on buildings | With them, 8,158 and 9,726 million more |
+| ADP, three days | With obligations under reverse repurchase agreements | Without them |
+| Sempra, four days | With loans from affiliates it does not consolidate | Without them; 43,176 million at the end of 2025, the figure of ADR 0110 |
+
+Held against the file above, total debt is below short-term debt on none of the 80 days both hold. `pyvalue poc2 score --run NAME` holds a run against this file.
