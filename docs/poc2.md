@@ -4,6 +4,7 @@
 - A second figure, total debt, was planned on 2026-12-27 ([ADR 0141](adr/0141-the-second-trial-reads-total-debt-asked-directly-on-a-shorter-exchange.md)): asked directly in a conversation of its own, on 18 companies, after the exchange between agent and code is made shorter. All its steps are done: total debt agrees with 87 and 89 of 90 blind readings in two runs of 18 companies. See "The second figure: total debt" at the end.
 - On 2026-12-28 the author decided that a company with a genuine business stays in the screen, and that financing obligations are debt ([ADR 0142](adr/0142-a-genuine-business-stays-and-financing-obligations-are-debt.md)). See "Genuine businesses stay, and financing obligations are debt". What this file says before of Deere, Ford, Caterpillar and Sempra being left out is how the runs before that decision went.
 - A third figure, cash, was planned the same day ([ADR 0143](adr/0143-the-second-trial-reads-cash-asked-directly-on-the-shortest-exchange.md)): cash, short-term investments and long-term marketable securities as one figure, on 20 companies. All its steps are done: cash agrees with 91 and 92 of 100 blind readings in two runs of 20 companies, at two cents a company. See "The third figure: cash" at the end.
+- A fourth figure, equity, was planned the same day ([ADR 0144](adr/0144-the-second-trial-reads-equity-asked-directly-and-checked-by-the-balance.md)): all that belongs to owners, on 22 companies. All its steps are done: equity agrees with all 110 blind readings in two runs, at a third of a cent a company. With debt and cash it completes invested capital. See "The fourth figure: equity" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -64,6 +65,7 @@ How a line is read (ADR 0140):
 | A stretch of days under a tenth of the days on both sides | `low:<day>` | A reason |
 | A line read on a day that is the sum of other lines read on the same day, on two days or more: a total beside its parts (ADR 0141) | `adds:<tag>` | A reason |
 | For total debt: liabilities held for sale of a fifth of the debt read or more, which hold borrowings on no line of debt (ADR 0110, ADR 0141) | `held:<day>` | A reason |
+| For equity: it is not total assets less total liabilities (ADR 0144) | `balance:<day>` | A reason |
 
 Which lines speak of borrowing is told by their printed names and the names of their tags, by word lists in `pyvalue.poc2.borrowing`. The lists hold no tag, so they are not tied to one vocabulary. They are a first version, to be tuned on the eleven picked companies.
 
@@ -473,3 +475,41 @@ On 2026-12-28, after the runs:
 
 - Securities an insurance arm holds, and those pledged, are counted as cash where no tag states the free part apart. At Caterpillar it is 2,400 million on the newest day. The blind readings stay as they were read, so Caterpillar and ADP go on differing from them.
 - A line called long-term investments whose tag says securities and whose page says stakes (Intuit). A reason that rests on the tag's name alone is accepted, and this is left as it is.
+
+## The fourth figure: equity
+
+Equity is the total of equity with the minority shareholders' part, the redeemable minority interests and the preferred stock printed between the liabilities and equity (ADR 0144, which holds its rules and what the runs changed). Its description is `pyvalue.poc2.equity`. Five runs on 2026-12-28, Claude Haiku 5.5 at high effort, USD 0.33; the ledger stands at USD 23.05 of 55. Debt and cash were not asked again.
+
+| Measure | `equity-picked-1` | `equity-picked-2` | `equity-picked-3` | `equity-1` | `equity-2` |
+|---|---|---|---|---|---|
+| Version of the words | 1 | 2 | 3 | 3 | 3 |
+| Companies | 17 picked | 17 picked | 17 picked | 22 | 22 |
+| Answers kept | 17 | 17 | 17 | 22 | 22 |
+| Readings that agree | 85 of 85 | 84 of 85 | 85 of 85 | 110 of 110 | 110 of 110 |
+| Of them at the five drawn companies, on which nothing was tuned | – | – | – | 25 of 25 | 25 of 25 |
+| Cost | USD 0.07 | USD 0.07 | USD 0.06 | USD 0.06 | USD 0.06 |
+
+The first run agreed with every reading and was still wrong on a day no one had read: McDonald's on 2018-03-31, 4,718.8 million above zero for below. It was found by reading the agent's note, not by a measure. Two more checks therefore look at every day:
+
+- **The balance sheet's own sum.** On 631 of the 934 days a balance sheet states total liabilities, and equity in `equity-1` is total assets less total liabilities on all of them, to 0.1 million. The other 303 days are of seven companies that print no such total (McDonald's, Amazon, Monster Beverage, HP, Coeur Mining, Sempra, PACCAR) and Airbnb's day in pages.
+- **The two full runs** give the same amount on all 934 days.
+
+### Equity against the first trial
+
+The first trial reads the total of equity alone. Of its year-ends and newest days, 234 are at the 20 companies both read: 214 agree within 5%, and the other 20 differ by exactly what stands between the liabilities and equity. They are twelve at S&P Global (920 to 5,024 million), five at Coherent (726 to 2,483), two at Sempra (3,206 and 3,392) and Airbnb's end of 2019 (3,232).
+
+### What equity costs
+
+| A company, on average | Cash, `cash-2` | Equity, `equity-1` | Equity, `equity-2` |
+|---|---|---|---|
+| Requests | 4.5 | 1.2 | 1.3 |
+| Tokens written by the model | 20,100 | 4,900 | 4,700 |
+| Tokens read from the cache | 149,000 | 10,700 | 12,600 |
+| Cost | USD 0.023 | USD 0.003 | USD 0.003 |
+
+18 of the 22 companies are answered in the first reply.
+
+### What is not shown by this
+
+- The blind days at Coherent miss its preferred stock. It was read on the page for one quarter end, 2021-03-31, and the balance check covers the rest.
+- No company of the sample prints preferred stock by series only, or has a mandatorily redeemable one among its liabilities apart from Sempra. Those are covered by made-up tests.

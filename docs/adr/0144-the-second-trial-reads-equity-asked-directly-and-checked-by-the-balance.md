@@ -52,7 +52,7 @@ The doubts any figure has hold as they are. Those of a figure's place take equit
 
 | Key | For equity | What code does |
 |---|---|---|
-| `balance:<day>` | The report the day is read from states total liabilities and total assets, and the equity read is not their difference, beyond rounding | Asks for a reason |
+| `balance:<day>` | The report the day is read from states total liabilities and total assets, and the equity read is not their difference, beyond rounding. Where that report prints no balance sheet of the day, the sums are those of the newest report that does | Asks for a reason |
 | `unnamed:<tag>` | A line of the owners' side whose name speaks of a total of equity, minority interests, redeemable interests or preferred stock, that the answer neither names nor holds in a named total | Asks for a reason |
 | `outside:<tag>` | A named line that only a note states, or that stands among the assets or liabilities | Asks for a reason |
 | `above` | More than total liabilities and equity | Refuses |
@@ -68,7 +68,7 @@ The doubts any figure has hold as they are. Those of a figure's place take equit
 | 3 | Equity: its words, names, place, companies and the doubt `balance`. Tested on a scripted model | Done on 2026-12-28: `pyvalue.poc2.equity`; Coherent and S&P Global in `pyvalue.poc2.companies`; `off_balance` in `pyvalue.poc2.place_doubts`. `pyvalue poc2 run --figure total_equity`. What was changed beside the plan is under "Changed while it was built" |
 | 4 | The 22 openings and a naive answer judged by code, with no request | Done on 2026-12-28; the results are under "Equity tried with no request" |
 | 5 | The blind readings, before any run | Done on 2026-12-28: 110 readings in `docs/readings/poc2-equity-110.csv`, committed before any model was asked for equity. No day drawn at Coherent has its preferred stock, so the balance check alone tells on it there |
-| 6 | The runs: the 17 picked to tune the words, then the 22 twice with the words frozen; recorded in `docs/poc2.md` | To do |
+| 6 | The runs: the 17 picked to tune the words, then the 22 twice with the words frozen; recorded in `docs/poc2.md` | Done on 2026-12-28: five runs, USD 0.33. Equity agrees with all 110 blind readings in both full runs, which give the same amount on all 934 days. What was changed between the runs is under "Changed by the runs" |
 
 ### Changed while it was built
 
@@ -92,6 +92,16 @@ Three made-up answers at each of the 22 companies, each one line read as a sum.
 
 The doubt `balance` was raised at no right answer. An opening is 6,000 characters on average, that of cash 5,877.
 
+### Changed by the runs
+
+The words are version 3 since the third run on the picked companies, and were frozen for the two full runs. All of this is Claude's.
+
+| Seen | Changed |
+|---|---|
+| McDonald's equity of 2018-03-31 was read as 4,718.8 million above zero in the first run. The page and the balance sheet's tag say below zero. A report of 2019 tags the day with the wrong sign, the opening showed that later amount, and the agent turned the sign of what code read. No blind reading was of that day | The tables show the amount code reads: a report whose balance sheet shows the day goes before a later one that states it elsewhere, as the load has it (ADR 0097). The words say that the sign is always `+` |
+| The same change reaches debt and cash | Twelve lines of their tables change, such as Northern Trust's deposits with banks, 17.5 million to 13,535.5. None of the 265 saved answers changes in an amount, a doubt or its judgement. The two debts and cash were not asked again |
+| ADP's equity of four days, 2017-06-30 to 2018-03-31, was read in the second run as what a note of a later year restates it to, 4,984 million for 3,977. The agent did it on purpose and said so | The words keep to the balance sheet's total, and `balance` looks at the day's own balance sheet where the report read from has none |
+
 ## How it is measured
 
 | Measure | Against |
@@ -101,7 +111,7 @@ The doubt `balance` was raised at no right answer. An opening is 6,000 character
 | Year-ends | The first trial's, in `data/poc/all-us-adr-0137/years.csv` |
 | Requests, tokens and cost a company | Those of cash |
 
-The ledger stands at USD 22.72 of 55. The runs stop and are reported where they pass USD 4.
+The ledger stood at USD 22.72 of 55 before the runs and stands at USD 23.05 after them. They were to stop at USD 4.
 
 ## Alternatives considered
 
@@ -113,5 +123,6 @@ The ledger stands at USD 22.72 of 55. The runs stop and are reported where they 
 
 ## Not decided here
 
-- Whether `balance` should refuse.
+- Whether `balance` should refuse. In the full runs it was never raised. The one answer it would have been raised at was wrong, and the agent had a reason ready for it.
+- Whether equity a company restates should be read as restated. It is read as the balance sheet of the day prints it, as debt and cash are.
 - Invested capital and the gates that read it.
