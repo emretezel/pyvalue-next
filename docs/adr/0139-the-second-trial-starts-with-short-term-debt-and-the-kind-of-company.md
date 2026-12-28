@@ -137,6 +137,7 @@ Each phase gets its own plan when the author asks for it. This table is kept up 
 | 1 | Short-term debt and the kind of company on the 16 | The figures against the blind readings, the kinds, the doubts, the cost, and what differs between two runs | Planned on 2026-12-25. All six steps done by 2026-12-26. The author's verdict is open |
 | 1b | Total debt, asked directly, on a shorter exchange between agent and code (ADR 0141) | Total debt against the blind readings and the first trial on 18 companies, and what the shorter exchange costs and keeps | All six steps of ADR 0141 done by 2026-12-28, and the author's two rules of ADR 0142 the same day. The author's verdict is open |
 | 1c | Cash, asked directly, on the shortest exchange (ADR 0143) | Cash against the blind readings and the first trial on 20 companies, and what a conversation costs | All six steps of ADR 0143 done on 2026-12-28. The author's verdict is open |
+| 1d | Equity, asked directly, checked by the balance sheet's own sum (ADR 0144) | Equity against the blind readings and the first trial on 22 companies, which completes invested capital | Planned on 2026-12-28 |
 | 2 | A figure of the income or the cash-flow statement, where a quarter is worked out from the year to date | To be planned | Not planned |
 | 3 | Tagged reports shown as pages only, the page reading measured against the hidden tags | To be planned | Not planned |
 | 4 | Every figure of a company, and the gates | To be planned | Not planned |
