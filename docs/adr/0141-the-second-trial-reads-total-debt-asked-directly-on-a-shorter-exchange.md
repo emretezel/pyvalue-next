@@ -137,7 +137,7 @@ Each step ends with the quality gate green and the work not committed (ADR 0139,
 | 3 | The shorter exchange: the opening's list, the search, what an answer gives. Then one run of the 16 on short-term debt, held against `fifth` and `sixth` | Done on 2026-12-27: `can_be_debt` in `pyvalue.poc2.figures` and `Line.asset_or_equity` in `pyvalue.poc2.lines`; `days_text` and `search_text` in `pyvalue.poc2.views`; the words on short-term debt are version 5. The run `seventh`, USD 1.23: no agreement is lost, 13 of the 16 companies cost less than half, and three long conversations keep the run's cost where it was. The results are below. 2,530 tests |
 | 4 | Total debt: its words, what its opening shows, its doubts; the two companies added. Tested on a scripted model, with no request | Done on 2026-12-28: `TOTAL_DEBT` and the place `LIABILITIES` in `pyvalue.poc2.figures`, the words of every figure made from one text; `sum_beside_its_parts` in `pyvalue.poc2.doubts` and `held_for_sale` in `pyvalue.poc2.place_doubts`; Caterpillar and Sempra in `pyvalue.poc2.companies`. A run asks for total debt where it names no figure. No request was made: what a naive answer gives at the 18 companies is under "Total debt tried with no request". 2,548 tests |
 | 5 | The blind readings of total debt, before any run | Done on 2026-12-28: 90 readings in `docs/readings/poc2-total-debt-90.csv`, 85 amounts and 5 `none`, committed before any model was asked for total debt |
-| 6 | The runs: the 13 picked to tune the words, then all 18 twice with the words frozen; recorded in `docs/poc2.md` | Not started |
+| 6 | The runs: the 13 picked to tune the words, then all 18 twice with the words frozen; recorded in `docs/poc2.md` | Done on 2026-12-28: `debt-picked-1`, `debt-1` and `debt-2`, USD 5.10. The first run gave nothing to tune, so the words stay version 1. 87 and 89 of 90 readings agree, and the two runs differ on 18 of 760 days, all Monster Beverage's few millions. The kind of Sempra is not the same in the runs |
 
 ## How it is measured
 
@@ -248,7 +248,8 @@ The ledger stands at USD 12.53 of the 55 of ADR 0138. Estimates, not measured: a
 
 ## Not decided here
 
-- Whether lease liabilities count as debt (ADR 0048).
+- Whether lease liabilities count as debt (ADR 0048). With it, Amazon's "financing obligations" on buildings: 8,158 million at the end of 2025, not counted now.
+- Whether Caterpillar and Sempra are left out by their kind. Caterpillar is left out in all three runs, for its lending arm; Sempra in two of three, for its stake in Oncor. Neither has a blind reading of its kind.
 - No figure conversation for a company its kind leaves out: for the run on every company, not for the sample.
 - Shorter answers of the tools that show pages (`search_pages`, `read_page`, `show_statement`), which fill the long conversations.
 - One cached opening for the figures of a company.

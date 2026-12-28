@@ -1,7 +1,7 @@
 # The second proof of concept
 
 - Status: phase 1 is built and was run on the sample of 16 on 2026-12-25 and 2026-12-26. What the runs found is below. The faults the runs showed in the exchange between agent and code were mended the same day (ADR 0140), and the sample run twice more: see "The exchange mended". Whether it is good enough to build on is the author's verdict, which is open. The decisions are in [ADR 0138](adr/0138-a-second-trial-the-agent-derives-every-figure.md) and [ADR 0139](adr/0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md); the phases and their status are kept in ADR 0139. The answer form, the tools and the doubts were changed after those runs, by [ADR 0140](adr/0140-in-the-second-trial-a-sum-is-a-sum-a-day-has-one-line-and-parts-are-shown.md); the tables of this file describe them as they are now.
-- A second figure, total debt, was planned on 2026-12-27 ([ADR 0141](adr/0141-the-second-trial-reads-total-debt-asked-directly-on-a-shorter-exchange.md)): asked directly in a conversation of its own, on 18 companies, after the exchange between agent and code is made shorter. Its first four steps are done: the record, the code that takes a figure's description, the shorter exchange, and total debt itself, built and not yet read or run. See "The second figure: total debt" at the end.
+- A second figure, total debt, was planned on 2026-12-27 ([ADR 0141](adr/0141-the-second-trial-reads-total-debt-asked-directly-on-a-shorter-exchange.md)): asked directly in a conversation of its own, on 18 companies, after the exchange between agent and code is made shorter. All its steps are done: total debt agrees with 87 and 89 of 90 blind readings in two runs of 18 companies. See "The second figure: total debt" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -310,6 +310,41 @@ How it was checked, with no request:
 | The 64 saved answers of the runs `third` to `sixth`, judged by the code before and after | The same on every day, every refusal and every doubt: the two files are byte for byte the same |
 | The words to the model and the forms of its tools, on short-term debt and on the kind | The same digests before and after; a test holds them to their version |
 | A second figure made up for the tests, long-term debt on the whole balance sheet | Read, doubted in its own words, run beside short-term debt and scored from its own file |
+
+### The runs on total debt
+
+Three runs on 2026-12-28, Claude Haiku 5.5 at high effort, USD 5.10; the ledger stands at USD 18.86 of 55. Code kept every answer. The words are version 1 in all three: the first run was meant for tuning and gave nothing to tune.
+
+| Measure | `debt-picked-1` | `debt-1` | `debt-2` |
+|---|---|---|---|
+| Companies | 13 picked | 18 | 18 |
+| Readings of total debt that agree | 62 of 65 | 87 of 90 | 89 of 90 |
+| Of them at the five drawn companies | – | 25 of 25 | 25 of 25 |
+| Kinds that agree with the blind readings | 11 of 11 | 16 of 16 | 16 of 16 |
+| Cost | USD 1.05 | USD 1.94 | USD 2.11 |
+
+**The readings that differ.** Charles Schwab on 2026-09-30, in every run: 40,021 million where the reader has 47,721, with 7,700 of repurchase agreements inside a line of payables; the run's amount is the reader's second reading, and the company is left out. Monster Beverage's 1.1 and 9.8 million, in two runs of three: a sentence of a note states them.
+
+**The two full runs.** 730 of 760 days are the same, 12 more are within 5%, and 18 differ: all Monster Beverage, at most 11 million. For short-term debt two runs differed on 21 of 672 days with the exchange of ADR 0140. The 12 are at Ford, PayPal, McDonald's, Sempra and PulteGroup.
+
+**Against the first trial**, at the 16 companies both read: 135 year-ends agree within 5% and 25 differ.
+
+| Company | Year-ends | What the first trial left out |
+|---|---|---|
+| Deere | 11 | "Short-term securitization borrowings", a line of the balance sheet: 5,002 million in 2016. The blind readings count it |
+| PulteGroup | 11 | "Financial Services debt", a line of the balance sheet: 532 million in 2025. The blind readings count it |
+| ADP | 2 | Obligations under reverse repurchase agreements. The blind reader counts them, and names the other reading |
+| CoStar Group | 1 | It has 4 million at the end of 2018, where the runs say none. Not read on the page |
+
+What this changes at a gate was not worked out: the second trial works no gate yet.
+
+**Caterpillar and Sempra**, the two added for being hard, agree on all ten readings in every run. Sempra's debt at the end of 2025 is 43,176 million in every run, the figure of ADR 0110, with the borrowings of the business held for sale.
+
+**The new doubts.** `held` was raised at Coeur Mining's 2016 in both full runs, and answered from the note, which lists no borrowing; at Sempra the agents named those borrowings before code asked. `adds` was raised in none of the answers given at the end.
+
+**The kind of company is not settled at the border.** Caterpillar is left out in every run, for its lending arm: a quarter of its assets and two thirds of its long-term debt. Sempra is left out in two runs of three, for its stake in Oncor: 16% of its assets and about a quarter of its invested capital. The runs measure the same shares and draw the line differently, since no size is given to the agent (ADR 0139, "Not decided here"). It matters more than any amount above: the whole company leaves the screen or stays.
+
+**The cost** of a conversation on total debt is about ten cents a company. Ford, PayPal, Sempra, Caterpillar and Monster Beverage cost most, USD 0.1 to 0.65, by their prompts over 100,000 tokens.
 
 ### Total debt, built
 
