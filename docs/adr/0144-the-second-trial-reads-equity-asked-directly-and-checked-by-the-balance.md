@@ -2,7 +2,7 @@
 
 - **Status**: Accepted. Its steps and their status are in the table below.
 - **Date**: 2026-12-28
-- **Decided by**: The author, on 2026-12-28: decisions 1 to 3. The rest is Claude's proposal, approved with the plan and not looked at one by one.
+- **Decided by**: The author, on 2026-12-28: decisions 1 to 3, and those under "Decided by the author after the runs". The rest is Claude's proposal, approved with the plan and not looked at one by one.
 - Adds a phase to those of [ADR 0139](0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md).
 - Goes with: ADR 0141 and ADR 0143 (total debt and cash, asked directly; their words and saved answers are unchanged).
 
@@ -52,12 +52,12 @@ The doubts any figure has hold as they are. Those of a figure's place take equit
 
 | Key | For equity | What code does |
 |---|---|---|
-| `balance:<day>` | The report the day is read from states total liabilities and total assets, and the equity read is not their difference, beyond rounding. Where that report prints no balance sheet of the day, the sums are those of the newest report that does | Asks for a reason |
+| `balance:<day>` | The report the day is read from states total liabilities and total assets, and the equity read is not their difference, beyond rounding. Where that report prints no balance sheet of the day, the sums are those of the newest report that does | Refuses |
 | `unnamed:<tag>` | A line of the owners' side whose name speaks of a total of equity, minority interests, redeemable interests or preferred stock, that the answer neither names nor holds in a named total | Asks for a reason |
 | `outside:<tag>` | A named line that only a note states, or that stands among the assets or liabilities | Asks for a reason |
 | `above` | More than total liabilities and equity | Refuses |
 
-`balance` asks and does not refuse: a report may tag a total of liabilities that leaves something out.
+`balance` was built to ask for a reason, as a report may tag a total of liabilities that leaves something out. Since the author's decision of 2026-12-28, after the runs, it refuses: the agent mends its lines, or after three answers the company goes to a person.
 
 ## The steps and their status
 
@@ -102,6 +102,16 @@ The words are version 3 since the third run on the picked companies, and were fr
 | The same change reaches debt and cash | Twelve lines of their tables change, such as Northern Trust's deposits with banks, 17.5 million to 13,535.5. None of the 265 saved answers changes in an amount, a doubt or its judgement. The two debts and cash were not asked again |
 | ADP's equity of four days, 2017-06-30 to 2018-03-31, was read in the second run as what a note of a later year restates it to, 4,984 million for 3,977. The agent did it on purpose and said so | The words keep to the balance sheet's total, and `balance` looks at the day's own balance sheet where the report read from has none |
 
+### Decided by the author after the runs
+
+On 2026-12-28:
+
+| Decision | Why |
+|---|---|
+| **Equity is read as the balance sheet of the day prints it**, not as a later report restates it | Debt and cash are read so |
+| **`balance` refuses, and no reason is taken** | In the run `equity-picked-2` the agent saw that ADP's equity was not the balance sheet's, and explained it away. The words are version 4 for it. No answer of the two full runs is refused |
+| **Operating profit waits** | The author's word |
+
 ## How it is measured
 
 | Measure | Against |
@@ -123,6 +133,4 @@ The ledger stood at USD 22.72 of 55 before the runs and stands at USD 23.05 afte
 
 ## Not decided here
 
-- Whether `balance` should refuse. In the full runs it was never raised. The one answer it would have been raised at was wrong, and the agent had a reason ready for it.
-- Whether equity a company restates should be read as restated. It is read as the balance sheet of the day prints it, as debt and cash are.
 - Invested capital and the gates that read it.

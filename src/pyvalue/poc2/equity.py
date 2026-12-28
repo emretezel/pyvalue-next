@@ -213,9 +213,10 @@ quote. A day no report states is 'not_stated', never 'none'.
 - Code asks for a reason under a key, and you can give it with your first answer: \
 'unnamed:<tag>' for a line of noncontrolling interests or preferred stock on the balance sheet \
 that no line you name holds; 'outside:<tag>' for a named line that stands in a note only, \
-saying that no other named line holds it; 'balance:<day>' where your lines are not total \
-assets less total liabilities. Mend the lines where they are wrong; give a reason only where \
-they are right.
+saying that no other named line holds it. Mend the lines where they are wrong; give a reason \
+only where they are right.
+- Code refuses lines that do not give total assets less total liabilities of the day's balance \
+sheet, and takes no reason for it.
 - Say 'cannot_tell' where the reports do not let you decide, with what is missing.
 """
 
@@ -223,8 +224,9 @@ EQUITY: FigureSpec = FigureSpec(
     figure=Figure.TOTAL_EQUITY,
     name="equity",
     # Version 2 says that an amount below zero keeps the sign '+'. Version 3
-    # keeps to the balance sheet's total where a note states another.
-    version="3",
+    # keeps to the balance sheet's total where a note states another. Version 4
+    # says that a difference from the balance is refused.
+    version="4",
     meaning=_MEANING,
     system=_SYSTEM,
     naming=Naming(

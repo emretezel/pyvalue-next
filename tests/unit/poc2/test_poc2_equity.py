@@ -117,6 +117,12 @@ def _keys(judgement: Judgement) -> set[str]:
     return {doubt.key for doubt in judgement.doubts}
 
 
+def _off_balance(judgement: Judgement) -> tuple[str, ...]:
+    """The refusals of equity that is not total assets less total liabilities."""
+    said = "is not total assets less total liabilities"
+    return tuple(each for each in judgement.refusals if said in each)
+
+
 def test_the_words_on_equity_are_held_to_their_version() -> None:
     """A change of the words, or of the tools' forms, is a change of their version (ADR 0141)."""
     told = json.dumps(
@@ -124,10 +130,10 @@ def test_the_words_on_equity_are_held_to_their_version() -> None:
         sort_keys=True,
     )
 
-    assert EQUITY.version == "3"
+    assert EQUITY.version == "4"
     assert (
         hashlib.sha256(EQUITY.system.encode()).hexdigest()
-        == "35e3bf5bb010d227d5a3d592375bd4bad713f183231116bac53c90accaed6ada"
+        == "1928e9ae35a694feb7afde8fd10ccf1b4e1baf5a97307f35424e98b0f7673fac"
     )
     assert (
         hashlib.sha256(told.encode()).hexdigest()
@@ -182,26 +188,26 @@ def test_the_total_with_what_stands_beside_it_is_kept(alpha: CompanyFilings) -> 
     assert {each.value for each in judgement.days} == {123_000_000}
 
 
-def test_a_line_left_out_is_asked_about_by_its_name_and_by_the_balance(
+def test_a_line_left_out_is_asked_about_by_its_name_and_refused_by_the_balance(
     alpha: CompanyFilings,
 ) -> None:
     """The preferred stock is missing: 115 where the balance sheet leaves 123."""
     judgement = _judge(alpha, GROUP, REDEEMABLE)
 
     assert not judgement.kept
-    assert _keys(judgement) == {f"unnamed:{PREFERRED}", "balance:2025-03-31"}
-    (balance,) = (each for each in judgement.doubts if each.key.startswith("balance"))
-    assert "leaves 123 million: 8 million is missing" in balance.words
+    assert _keys(judgement) == {f"unnamed:{PREFERRED}"}
+    (balance,) = _off_balance(judgement)
+    assert "leaves 123 million: 8 million is missing" in balance
 
 
 def test_the_parents_total_alone_lacks_the_minority_shareholders(alpha: CompanyFilings) -> None:
     """113 for 123: the group's total holds the parent's, so the line it adds is asked about."""
     judgement = _judge(alpha, PARENT, REDEEMABLE, PREFERRED)
 
-    assert _keys(judgement) == {f"unnamed:{MINORITY}", "balance:2025-03-31"}
+    assert _keys(judgement) == {f"unnamed:{MINORITY}"} and _off_balance(judgement)
 
 
-def test_two_totals_are_refused_where_a_sum_says_so_and_doubted_where_none_does(
+def test_two_totals_are_refused_also_where_no_sum_says_how_they_add_up(
     alpha: CompanyFilings, poc2_company: MakeCompany
 ) -> None:
     """Nine of twenty companies state both; PayPal's reports do not say how they add up."""
@@ -219,8 +225,8 @@ def test_two_totals_are_refused_where_a_sum_says_so_and_doubted_where_none_does(
 
     assert _judge(alpha, GROUP, PARENT, REDEEMABLE, PREFERRED).refusals
     doubled = _judge(no_sum, GROUP, PARENT)
-    assert _keys(doubled) == {"balance:2025-03-31"}
-    assert "100 million is too much" in doubled.doubts[0].words
+    (refusal,) = doubled.refusals
+    assert "100 million is too much" in refusal
 
 
 def test_a_company_without_a_sum_of_its_liabilities_is_asked_by_the_name(
@@ -234,12 +240,12 @@ def test_a_company_without_a_sum_of_its_liabilities_is_asked_by_the_name(
 
 
 def test_preferred_stock_among_the_liabilities_is_no_equity(alpha: CompanyFilings) -> None:
-    """It is not asked about, and named it needs a reason: 20 more than the balance leaves."""
+    """It is not asked about, and named it is refused: 20 more than the balance leaves."""
     assert f"unnamed:{IN_LIABILITIES}" not in _keys(_judge(alpha, GROUP, REDEEMABLE, PREFERRED))
 
     named = _judge(alpha, GROUP, REDEEMABLE, PREFERRED, IN_LIABILITIES)
 
-    assert {f"outside:{IN_LIABILITIES}", "balance:2025-03-31"} <= _keys(named)
+    assert f"outside:{IN_LIABILITIES}" in _keys(named) and _off_balance(named)
 
 
 def test_equity_below_zero_stays_and_is_not_asked_about(poc2_company: MakeCompany) -> None:
@@ -279,7 +285,7 @@ def test_a_line_not_stated_on_a_day_below_zero_is_no_error(poc2_company: MakeCom
     assert not any(key.startswith("left:") for key in _keys(judgement))
 
 
-def test_an_equity_a_later_report_restates_raises_no_balance_doubt(
+def test_an_equity_a_later_report_restates_is_not_refused(
     poc_report: Callable[..., Report], poc_filings: Callable[[Sequence[Report]], CompanyFilings]
 ) -> None:
     """The balance sheet's own amount goes before one a later note restates (ADR 0097)."""
@@ -306,7 +312,7 @@ def test_an_equity_a_later_report_restates_raises_no_balance_doubt(
     judgement = _judge(filings, PARENT)
 
     assert [each.value for each in judgement.days] == [100_000_000, 130_000_000]
-    assert judgement.doubts == ()
+    assert judgement.kept and judgement.doubts == ()
 
 
 @settings(
@@ -318,10 +324,10 @@ def test_an_equity_a_later_report_restates_raises_no_balance_doubt(
     redeemable=st.integers(3, 90),
     preferred=st.integers(3, 90),
 )
-def test_the_balance_doubts_a_wrong_sum_and_never_a_right_one(
+def test_the_balance_refuses_a_wrong_sum_and_never_a_right_one(
     poc2_company: MakeCompany, parent: int, minority: int, redeemable: int, preferred: int
 ) -> None:
-    """Whatever the amounts: every line named gives no doubt, any one left out gives one."""
+    """Whatever the amounts: every line named is let through, any one left out is refused."""
     filings = _company(
         poc2_company,
         parent=parent,
@@ -331,7 +337,7 @@ def test_the_balance_doubts_a_wrong_sum_and_never_a_right_one(
     )
 
     def off(*tags: str) -> bool:
-        return any(key.startswith("balance:") for key in _keys(_judge(filings, *tags)))
+        return bool(_off_balance(_judge(filings, *tags)))
 
     assert not off(GROUP, REDEEMABLE, PREFERRED)
     assert not off(PARENT, MINORITY, REDEEMABLE, PREFERRED)
@@ -339,7 +345,7 @@ def test_the_balance_doubts_a_wrong_sum_and_never_a_right_one(
 
 
 def test_a_debt_is_never_held_against_the_balance(alpha: CompanyFilings) -> None:
-    """The doubt is of the owners' share alone."""
+    """The check is of the owners' share alone."""
     desk = desk_of(alpha)
     row = AgentRow(TOTAL_DEBT.figure, RowKind.READ_ANY, (Term(IN_LIABILITIES, 1),))
 
@@ -347,7 +353,7 @@ def test_a_debt_is_never_held_against_the_balance(alpha: CompanyFilings) -> None
         desk.filings, desk.listed(TOTAL_DEBT), desk.days, Answer(TOTAL_DEBT, (row,)), {}, Pages()
     )
 
-    assert not any(key.startswith("balance:") for key in _keys(judgement))
+    assert not _off_balance(judgement)
 
 
 def test_a_conversation_on_equity_is_mended_by_what_the_balance_says(
@@ -381,7 +387,7 @@ def test_a_conversation_on_equity_is_mended_by_what_the_balance_says(
     outcome = work_figure(EQUITY, desk_of(alpha), scripted(play), ledger, "trial")
 
     assert outcome.verdict is Verdict.KEPT and outcome.spent.turns == 2
-    assert "balance:2025-03-31" in sent[0] and "13 million is missing" in sent[0]
+    assert "13 million is missing" in sent[0] and "no reason is taken" in sent[0]
 
 
 @pytest.mark.regression
@@ -439,9 +445,12 @@ def test_a_total_only_a_later_note_states_is_held_against_the_days_balance_sheet
         AgentRow(EQUITY.figure, RowKind.READ_ANY, (Term(PARENT, 1),), since=later),
     )
 
+    # The agent of that run had this reason ready. None is taken.
+    reasons = {"balance:2024-12-31": "restated under new accounting rules"}
+
     judgement = judge(
-        desk.filings, desk.listed(EQUITY), desk.days, Answer(EQUITY, rows), {}, Pages()
+        desk.filings, desk.listed(EQUITY), desk.days, Answer(EQUITY, rows), reasons, Pages()
     )
 
-    assert "balance:2024-12-31" in _keys(judgement)
+    assert not judgement.kept and "On 2024-12-31 equity" in _off_balance(judgement)[0]
     assert _judge(filings, PARENT).doubts == ()

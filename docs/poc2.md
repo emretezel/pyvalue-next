@@ -65,7 +65,7 @@ How a line is read (ADR 0140):
 | A stretch of days under a tenth of the days on both sides | `low:<day>` | A reason |
 | A line read on a day that is the sum of other lines read on the same day, on two days or more: a total beside its parts (ADR 0141) | `adds:<tag>` | A reason |
 | For total debt: liabilities held for sale of a fifth of the debt read or more, which hold borrowings on no line of debt (ADR 0110, ADR 0141) | `held:<day>` | A reason |
-| For equity: it is not total assets less total liabilities (ADR 0144) | `balance:<day>` | A reason |
+| For equity: it is not total assets less total liabilities (ADR 0144) | `balance:<day>` | Refused |
 
 Which lines speak of borrowing is told by their printed names and the names of their tags, by word lists in `pyvalue.poc2.borrowing`. The lists hold no tag, so they are not tied to one vocabulary. They are a first version, to be tuned on the eleven picked companies.
 

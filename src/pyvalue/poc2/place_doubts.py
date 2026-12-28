@@ -389,7 +389,7 @@ def _left_to_the_owners(filings: CompanyFilings, read_from: Report, day: date) -
 
 
 def off_balance(filings: CompanyFilings, days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
-    """Ask about equity that is not total assets less total liabilities (ADR 0144).
+    """Refuse equity that is not total assets less total liabilities (ADR 0144).
 
     A total that leaves the minority shareholders out, two totals added up, a
     line between the liabilities and equity that is not named, or one named
@@ -399,6 +399,10 @@ def off_balance(filings: CompanyFilings, days: Sequence[DayRead], answer: Answer
     where the answer names a line no balance sheet states: ADP's equity of
     2017-06-30, 3,977 million on its balance sheet, was read as the 4,984 a
     note of a later year restates it to (the run `equity-picked-2`).
+
+    No reason is taken, by the author's decision of 2026-12-28: that agent saw
+    the difference and explained it away. The lines are mended, or the company
+    goes to a person.
 
     Where no such report states a sum of its liabilities nothing is asked, nor
     of a day quoted from a page. Days that are read from the same lines are
@@ -430,7 +434,9 @@ def off_balance(filings: CompanyFilings, days: Sequence[DayRead], answer: Answer
             f"balance sheet leaves {millions(on[0][2])} million: "
             f"{millions(abs(on[0][2] - on[0][1]))} million "
             f"{'is missing' if on[0][2] > on[0][1] else 'is too much'}. A line is left out or "
-            "counted twice, or the total of liabilities leaves something out: say which.",
+            "counted twice, or a note's total is named in place of the balance sheet's. Mend "
+            "the lines: no reason is taken for a difference.",
+            refused=True,
         )
         for lines, on in sorted(off.items(), key=lambda each: each[1][0][0])
     ]
