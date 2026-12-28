@@ -186,7 +186,9 @@ RULES
 - A company may state two totals: one of its own shareholders ('StockholdersEquity') and one \
 with the noncontrolling interests ('...IncludingPortionAttributableToNoncontrollingInterest'). \
 Never name both for the same day: that counts equity twice. Name the one with the \
-noncontrolling interests wherever it is stated.
+noncontrolling interests wherever a balance sheet states it.
+- A total that stands in a note only is never named for a day the balance sheet has a total \
+for: a later report states the day again there, changed to new accounting rules.
 - Where that total is stated on some days only, there are two ways. If the two totals are the \
 same, or nearly, wherever both are stated, name the total stated on every day alone. If they \
 differ, name the total with the noncontrolling interests for its days and the other total for \
@@ -220,8 +222,9 @@ they are right.
 EQUITY: FigureSpec = FigureSpec(
     figure=Figure.TOTAL_EQUITY,
     name="equity",
-    # Version 2 says that an amount below zero keeps the sign '+'.
-    version="2",
+    # Version 2 says that an amount below zero keeps the sign '+'. Version 3
+    # keeps to the balance sheet's total where a note states another.
+    version="3",
     meaning=_MEANING,
     system=_SYSTEM,
     naming=Naming(

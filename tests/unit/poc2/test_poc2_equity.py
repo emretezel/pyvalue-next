@@ -124,10 +124,10 @@ def test_the_words_on_equity_are_held_to_their_version() -> None:
         sort_keys=True,
     )
 
-    assert EQUITY.version == "2"
+    assert EQUITY.version == "3"
     assert (
         hashlib.sha256(EQUITY.system.encode()).hexdigest()
-        == "21b7e21d147328858737590f5f228c998fbabce8fe06f5e2afa2c720bb2e4988"
+        == "35e3bf5bb010d227d5a3d592375bd4bad713f183231116bac53c90accaed6ada"
     )
     assert (
         hashlib.sha256(told.encode()).hexdigest()
@@ -412,3 +412,36 @@ def test_the_agent_is_shown_the_amount_that_is_read_and_not_a_later_notes(
     # What no balance sheet states for the day is still shown.
     assert lines[REDEEMABLE].by_day[day].value == 6_000_000
     assert _judge(filings, PARENT).days[0].value == -47_000_000
+
+
+@pytest.mark.regression
+def test_a_total_only_a_later_note_states_is_held_against_the_days_balance_sheet(
+    poc_report: Callable[..., Report], poc_filings: Callable[[Sequence[Report]], CompanyFilings]
+) -> None:
+    """ADP's 2017-06-30 was read as what a note of a later year restates it to (ADR 0144)."""
+    day, later = date(2024, 12, 31), date(2025, 12, 31)
+
+    def report(last: date, notes: dict[tuple[None, date], dict[str, int]]) -> Report:
+        return poc_report(
+            "10-K",
+            date(last.year + 1, 2, 1),
+            {
+                (date(last.year, 1, 1), last): {"us-gaap:Revenues": 5},
+                (None, last): {PARENT: 40, TOTAL_ASSETS: 300, LIABILITIES: 260, FOOT: 300},
+            },
+            notes=notes,
+        )
+
+    filings = poc_filings([report(day, {}), report(later, {(None, day): {GROUP: 50}})])
+    desk = desk_of(filings)
+    rows = (
+        AgentRow(EQUITY.figure, RowKind.READ_ANY, (Term(GROUP, 1),), until=day),
+        AgentRow(EQUITY.figure, RowKind.READ_ANY, (Term(PARENT, 1),), since=later),
+    )
+
+    judgement = judge(
+        desk.filings, desk.listed(EQUITY), desk.days, Answer(EQUITY, rows), {}, Pages()
+    )
+
+    assert "balance:2024-12-31" in _keys(judgement)
+    assert _judge(filings, PARENT).doubts == ()

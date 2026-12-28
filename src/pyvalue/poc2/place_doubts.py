@@ -374,16 +374,33 @@ def _assets_less_liabilities(report: Report, day: date) -> int | None:
     return sums[True] - sums[False] if len(sums) == 2 else None
 
 
+def _left_to_the_owners(filings: CompanyFilings, read_from: Report, day: date) -> int | None:
+    """Return what the balance sheet of a day leaves the owners; None where no report says.
+
+    That of the report the day is read from, else that of the newest report
+    whose balance sheet shows the day.
+    """
+    left = _assets_less_liabilities(read_from, day)
+    if left is not None or day in read_from.view.balance_days:
+        return left
+    on_a_sheet = (each for each in reversed(filings.reports) if day in each.view.balance_days)
+    found = (_assets_less_liabilities(each, day) for each in on_a_sheet)
+    return next((each for each in found if each is not None), None)
+
+
 def off_balance(filings: CompanyFilings, days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
     """Ask about equity that is not total assets less total liabilities (ADR 0144).
 
     A total that leaves the minority shareholders out, two totals added up, a
     line between the liabilities and equity that is not named, or one named
     twice: each shows as a difference. Both sums are taken from the report
-    the day is read from. A later report may restate a day's equity, and is
-    then no measure for the sums an earlier one printed.
+    the day is read from; where that report prints no balance sheet of the
+    day, from the newest that does. A day is read from such a report only
+    where the answer names a line no balance sheet states: ADP's equity of
+    2017-06-30, 3,977 million on its balance sheet, was read as the 4,984 a
+    note of a later year restates it to (the run `equity-picked-2`).
 
-    Where the report states no sum of its liabilities nothing is asked, nor
+    Where no such report states a sum of its liabilities nothing is asked, nor
     of a day quoted from a page. Days that are read from the same lines are
     asked about together.
 
@@ -400,7 +417,7 @@ def off_balance(filings: CompanyFilings, days: Sequence[DayRead], answer: Answer
         report = reports.get(each.filing)
         if report is None or each.value is None or any(part.value is None for part in each.parts):
             continue
-        left = _assets_less_liabilities(report, each.day)
+        left = _left_to_the_owners(filings, report, each.day)
         if left is not None and abs(left - each.value) > _ROUNDED_BY:
             lines = tuple(sorted(part.written for part in each.parts))
             off.setdefault(lines, []).append((each.day, each.value, left))
@@ -409,7 +426,7 @@ def off_balance(filings: CompanyFilings, days: Sequence[DayRead], answer: Answer
             f"balance:{on[0][0].isoformat()}",
             f"On {listed([each[0] for each in on])} {answer.spec.name}, read from "
             f"{' + '.join(lines)}, is not total assets less total liabilities. On "
-            f"{on[0][0].isoformat()} it is {millions(on[0][1])} million, and the same report's "
+            f"{on[0][0].isoformat()} it is {millions(on[0][1])} million, and the day's "
             f"balance sheet leaves {millions(on[0][2])} million: "
             f"{millions(abs(on[0][2] - on[0][1]))} million "
             f"{'is missing' if on[0][2] > on[0][1] else 'is too much'}. A line is left out or "
