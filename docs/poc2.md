@@ -494,6 +494,8 @@ The first run agreed with every reading and was still wrong on a day no one had 
 - **The balance sheet's own sum.** On 631 of the 934 days a balance sheet states total liabilities, and equity in `equity-1` is total assets less total liabilities on all of them, to 0.1 million. The other 303 days are of seven companies that print no such total (McDonald's, Amazon, Monster Beverage, HP, Coeur Mining, Sempra, PACCAR) and Airbnb's day in pages.
 - **The two full runs** give the same amount on all 934 days.
 
+**With the balance check refusing.** `equity-3` ran the words of version 4 on all 22 companies the same day: 22 answers kept, 110 of 110 readings agree, and every one of the 934 days has the amount of `equity-1`. It cost USD 0.06, and the ledger stands at USD 23.11.
+
 ### Equity against the first trial
 
 The first trial reads the total of equity alone. Of its year-ends and newest days, 234 are at the 20 companies both read: 214 agree within 5%, and the other 20 differ by exactly what stands between the liabilities and equity. They are twelve at S&P Global (920 to 5,024 million), five at Coherent (726 to 2,483), two at Sempra (3,206 and 3,392) and Airbnb's end of 2019 (3,232).

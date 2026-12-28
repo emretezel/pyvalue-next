@@ -109,7 +109,7 @@ On 2026-12-28:
 | Decision | Why |
 |---|---|
 | **Equity is read as the balance sheet of the day prints it**, not as a later report restates it | Debt and cash are read so |
-| **`balance` refuses, and no reason is taken** | In the run `equity-picked-2` the agent saw that ADP's equity was not the balance sheet's, and explained it away. The words are version 4 for it. No answer of the two full runs is refused |
+| **`balance` refuses, and no reason is taken** | In the run `equity-picked-2` the agent saw that ADP's equity was not the balance sheet's, and explained it away. The words are version 4 for it. No answer of the two full runs is refused, and a third with these words, `equity-3`, gives the same amounts |
 | **Operating profit waits** | The author's word |
 
 ## How it is measured
