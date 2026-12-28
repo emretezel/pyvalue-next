@@ -36,6 +36,7 @@ from pyvalue.poc2.cash import (
 from pyvalue.poc2.companies import ADDED_FOR_CASH, ADDED_FOR_TOTAL_DEBT, DRAWN, PICKED, picked_for
 from pyvalue.poc2.figures import FIGURES, TOTAL_DEBT
 from pyvalue.poc2.judgement import Judgement, judge
+from pyvalue.poc2.lines import Side
 from pyvalue.poc2.prompt import figure_opening
 from pyvalue.poc2.reading import Answer
 from pyvalue.poc2.tools import SUBMIT, TRY_LINES, desk_of, figure_specs, figure_tools
@@ -285,7 +286,7 @@ def test_a_part_is_not_shown_where_another_report_states_the_whole(
         sums={TOTAL_ASSETS: (MONEY,)},
     )
 
-    assert desk_of(filings).asset_parts == ()
+    assert desk_of(filings).parts[Side.OWNED] == ()
 
 
 def test_a_debt_can_never_be_cash(poc2_alpha: CompanyFilings) -> None:

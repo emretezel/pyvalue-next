@@ -9,6 +9,7 @@ from datetime import date
 from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.mapping import tag_key
 from pyvalue.poc2.lines import (
+    Side,
     alternatives,
     assets_and_equity,
     census,
@@ -285,9 +286,56 @@ def test_the_assets_a_balance_sheet_prints_by_parts_are_a_list_of_their_own(
         sums={assets: (cash,)},
     )
 
-    parts = printed_by_parts(filings, assets=True)
+    parts = printed_by_parts(filings, Side.OWNED)
 
     assert {line.written for line in parts} == {f"{cash}[{MAKER_2025}]", f"{cash}[{BANK_2025}]"}
     assert all(line.asset_or_equity and line.on_sheet for line in parts)
     # They are no liability: a conversation on a debt never lists them.
     assert printed_by_parts(filings) == ()
+
+
+def test_a_line_says_whether_it_stands_in_equity_or_beside_it(poc2_company: MakeCompany) -> None:
+    """ADR 0144: redeemable interests are in neither sum; a total no sum explains is equity too."""
+    equity, group = "us-gaap:StockholdersEquity", "us-gaap:MinorityInterest"
+    total = "us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+    redeemable = "us-gaap:RedeemableNoncontrollingInterestEquityCarryingAmount"
+    foot = "us-gaap:LiabilitiesAndStockholdersEquity"
+    tags = (equity, group, redeemable, foot, LIABILITIES, LONG_TERM, PAYABLES, CURRENT_TOTAL)
+    amounts = dict.fromkeys(tags, (1, 1, 1, 1))
+    filings = poc2_company(
+        {2025: amounts},
+        notes={2025: {total: (2, 2, 2, 2)}},
+        sums={
+            foot: (LIABILITIES, redeemable, equity),
+            LIABILITIES: (CURRENT_TOTAL, LONG_TERM),
+            CURRENT_TOTAL: (PAYABLES,),
+            equity: (group,),
+        },
+    )
+
+    lines = census(filings)
+
+    assert {line.tag for line in lines if line.in_equity} == {equity, group, total}
+    assert {line.tag for line in lines if line.beside_equity} == {redeemable}
+    assert [line.tag for line in lines if line.is_both_sides_total] == [foot]
+
+
+def test_preferred_stock_printed_by_series_only_is_on_the_owners_side(
+    poc2_company: MakeCompany,
+) -> None:
+    """The parts of a line between the liabilities and equity are listed for equity alone."""
+    preferred, foot = (
+        "us-gaap:TemporaryEquityCarryingAmountAttributableToParent",
+        "us-gaap:LiabilitiesAndStockholdersEquity",
+    )
+    series = "us-gaap:StatementClassOfStockAxis=alph:SeriesBMember"
+    filings = poc2_company(
+        {2025: {foot: (100, 100, 100, 100), PAYABLES: (1, 1, 1, 1)}},
+        parts={2025: {preferred: {series: (30, 30, 30, 30)}}},
+        sums={foot: (preferred,)},
+    )
+
+    (part,) = printed_by_parts(filings, Side.OWNERS)
+
+    assert part.written == f"{preferred}[{series}]" and part.beside_equity and not part.in_equity
+    assert printed_by_parts(filings, Side.OWNED) == printed_by_parts(filings) == ()

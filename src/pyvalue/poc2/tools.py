@@ -48,6 +48,7 @@ from pyvalue.poc2.judgement import judge
 from pyvalue.poc2.kinds import kinds_listed
 from pyvalue.poc2.lines import (
     Line,
+    Side,
     census,
     found,
     in_order,
@@ -90,18 +91,17 @@ class Desk:
         days: The days a balance is wanted on, the oldest first.
         lines: Every line the company states a balance for, as a whole.
         parts: The parts of every line a balance sheet prints by parts of
-            the company only, each a line of its own (ADR 0140): of its
-            liabilities.
-        asset_parts: The same of its assets, where a wanted day has no
-            amount for the company as a whole (ADR 0143).
+            the company only, each a line of its own (ADR 0140), by the side
+            of the balance sheet they stand on. Of what the company owns and
+            of its owners' share, only where a wanted day has no amount for
+            the company as a whole (ADR 0143).
     """
 
     filings: CompanyFilings
     loaded: Loaded
     days: tuple[date, ...]
     lines: tuple[Line, ...]
-    parts: tuple[Line, ...] = ()
-    asset_parts: tuple[Line, ...] = ()
+    parts: Mapping[Side, tuple[Line, ...]]
 
     def listed(self, spec: FigureSpec) -> tuple[Line, ...]:
         """Every line the agent is shown in a list, in a conversation on a figure.
@@ -109,8 +109,7 @@ class Desk:
         Those of the whole company, and the parts of the lines printed by
         parts only on the figure's side of the balance sheet.
         """
-        parts = self.asset_parts if spec.place.assets else self.parts
-        return in_order((*self.lines, *parts))
+        return in_order((*self.lines, *self.parts[spec.place.side]))
 
 
 def desk_of(filings: CompanyFilings) -> Desk:
@@ -123,8 +122,13 @@ def desk_of(filings: CompanyFilings) -> Desk:
         loaded,
         days,
         lines,
-        printed_by_parts(filings),
-        never_whole(printed_by_parts(filings, assets=True), lines, days),
+        {
+            Side.OWED: printed_by_parts(filings),
+            **{
+                side: never_whole(printed_by_parts(filings, side), lines, days)
+                for side in (Side.OWNED, Side.OWNERS)
+            },
+        },
     )
 
 

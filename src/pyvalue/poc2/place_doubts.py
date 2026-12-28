@@ -37,7 +37,7 @@ from pyvalue.poc2.borrowing import (
     of_a_business_held_for_sale,
 )
 from pyvalue.poc2.doubts import Doubt, listed, named_whole
-from pyvalue.poc2.lines import Line
+from pyvalue.poc2.lines import Line, Side
 from pyvalue.poc2.reading import Answer, DayRead, DayState
 
 # How many lines of the notes are asked about at the most: the largest first.
@@ -258,7 +258,7 @@ def held_for_sale(lines: Sequence[Line], days: Sequence[DayRead], answer: Answer
     line holds none.
 
     Only a figure that is all a company owes is asked, and none of what it
-    owns. A day whose amount is
+    owns or of its owners' share. A day whose amount is
     quoted from a page was read by the agent there, and a day that reads a
     line of the business held for sale already counts it.
 
@@ -268,7 +268,7 @@ def held_for_sale(lines: Sequence[Line], days: Sequence[DayRead], answer: Answer
         answer: The answer.
     """
     spec = answer.spec
-    if spec.within_a_year or spec.place.assets:
+    if spec.within_a_year or spec.place.side is not Side.OWED:
         return []
     held = [
         line for line in lines if liabilities_held_for_sale(line.tag) and spec.place.holds(line)
@@ -317,7 +317,7 @@ def no_tagged_sheet(
         answer: The answer.
     """
     spec = answer.spec
-    if not spec.place.assets:
+    if spec.place.side is not Side.OWNED:
         return []
     on_a_sheet = {day for report in filings.reports for day in report.view.balance_days}
     found = [

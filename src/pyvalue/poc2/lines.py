@@ -21,12 +21,18 @@ equity. Such a line is never money owed, so the opening of a conversation on
 a debt need not list it (ADR 0141): the list of every line was most of what
 a conversation read, and most of that list was assets, equity and notes.
 
+Which of its sides a balance sheet prints a line on is told by its sums: what
+the company owes, what it owns, and what belongs to its owners (``Side``).
+Between the liabilities and equity a company may print a line that is in
+neither sum, such as redeemable minority interests (ADR 0144).
+
 Author: Emre Tezel
 """
 
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
+from enum import StrEnum
 
 from pyvalue.poc.filings import CompanyFilings, Report, label_of, statement_labels
 from pyvalue.poc.mapping import tag_key
@@ -43,18 +49,36 @@ _ALL_TOTALS: frozenset[str] = frozenset({"Liabilities"})
 # The sum of everything a company owns.
 ASSETS_TOTALS: frozenset[str] = frozenset({"Assets"})
 
-# The sums of what a company owns and of its owners' share, in the US
-# vocabulary and the international one. Neither they nor a line added into
-# them is money owed.
-_ASSET_OR_EQUITY_TOTALS: frozenset[str] = frozenset(
+# The sums of the owners' share, with and without the minority shareholders',
+# in the US vocabulary and the international one.
+_EQUITY_TOTALS: frozenset[str] = frozenset(
     {
-        "Assets",
         "StockholdersEquity",
         "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
         "Equity",
         "EquityAttributableToOwnersOfParent",
     }
 )
+
+# Neither these sums nor a line added into them is money owed.
+_ASSET_OR_EQUITY_TOTALS: frozenset[str] = ASSETS_TOTALS | _EQUITY_TOTALS
+
+# The sum of everything owed and of the owners' share: the foot of a balance
+# sheet, which is the sum of its assets.
+BOTH_SIDES_TOTALS: frozenset[str] = frozenset(
+    {"LiabilitiesAndStockholdersEquity", "EquityAndLiabilities"}
+)
+
+
+class Side(StrEnum):
+    """A side of the balance sheet, as a figure stands on one."""
+
+    # What the company owes.
+    OWED = "owed"
+    # What it owns.
+    OWNED = "owned"
+    # What belongs to its owners.
+    OWNERS = "owners"
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +114,12 @@ class Line:
         asset_or_equity: Whether a balance sheet adds it into its assets or
             its equity, or it is one of those sums: never money owed. False
             where no balance sheet's sums say so, as for a line of a note.
+        in_equity: Whether a balance sheet adds it into its equity, or it is
+            a total of equity.
+        beside_equity: Whether a balance sheet adds it straight into the sum
+            of its liabilities and equity, and into neither of the two:
+            redeemable minority interests. Where a sheet prints no sum of
+            all its liabilities, its long-term debt stands so too.
     """
 
     key: str
@@ -101,6 +131,8 @@ class Line:
     part: str | None = None
     part_key: str | None = None
     asset_or_equity: bool = False
+    in_equity: bool = False
+    beside_equity: bool = False
 
     @property
     def is_current_total(self) -> bool:
@@ -116,6 +148,11 @@ class Line:
     def is_assets_total(self) -> bool:
         """Whether the line is the sum of everything the company owns."""
         return name_of(self.tag) in ASSETS_TOTALS
+
+    @property
+    def is_both_sides_total(self) -> bool:
+        """Whether the line is the sum of the liabilities and equity."""
+        return name_of(self.tag) in BOTH_SIDES_TOTALS
 
     @property
     def written(self) -> str:
@@ -164,10 +201,44 @@ def assets_and_equity(report: Report) -> frozenset[str]:
     Those two sums and every line added into one of them, however deep,
     each by what its tag is matched by.
     """
-    totals = {tag for tag in report.view.signed if name_of(tag) in _ASSET_OR_EQUITY_TOTALS}
-    return frozenset(
-        tag_key(tag) for tag in (*totals, *_added_into(report, _ASSET_OR_EQUITY_TOTALS))
-    )
+    return _with_its_totals(report, _ASSET_OR_EQUITY_TOTALS)
+
+
+def _with_its_totals(report: Report, totals: frozenset[str]) -> frozenset[str]:
+    """Return some totals a report's balance sheet states, and every line added into one."""
+    stated = {tag for tag in report.view.signed if name_of(tag) in totals}
+    return frozenset(tag_key(tag) for tag in (*stated, *_added_into(report, totals)))
+
+
+def in_equity(report: Report) -> frozenset[str]:
+    """Return the lines one report's balance sheet adds into its equity, and its totals of equity.
+
+    A total no sum explains is one all the same: a company may tag the total
+    with the minority shareholders' part without printing how it adds up.
+    """
+    totals = {
+        tag_key(fact.tag) for fact in report.facts.values() if name_of(fact.tag) in _EQUITY_TOTALS
+    }
+    return _with_its_totals(report, _EQUITY_TOTALS) | totals
+
+
+def beside_equity(report: Report) -> frozenset[str]:
+    """Return the lines one report's balance sheet prints between its liabilities and its equity.
+
+    Those added straight into the sum of both, and into no sum of the
+    liabilities or of equity. A sheet without a sum of all its liabilities
+    adds its long-term debt so too: a figure that reads these lines tells
+    them by their names.
+    """
+    signed = report.view.signed
+    straight = {
+        tag_key(part)
+        for total, parts in signed.items()
+        if name_of(total) in BOTH_SIDES_TOTALS
+        for part, _ in parts
+    }
+    owed = _with_its_totals(report, CURRENT_TOTALS | _ALL_TOTALS)
+    return frozenset(straight - owed - in_equity(report))
 
 
 def census(filings: CompanyFilings) -> tuple[Line, ...]:
@@ -186,6 +257,8 @@ def census(filings: CompanyFilings) -> tuple[Line, ...]:
     on_sheet: set[str] = set()
     current: set[str] = set()
     not_owed: set[str] = set()
+    equity: set[str] = set()
+    beside: set[str] = set()
     by_day: dict[str, dict[date, Stated]] = {}
     # The oldest report first, so that a newer one has the last word on a
     # line's name and on a day two reports state.
@@ -195,6 +268,8 @@ def census(filings: CompanyFilings) -> tuple[Line, ...]:
         shown = report.view.lines.get(StatementKind.BALANCE_SHEET, frozenset())
         current.update(under_current(report))
         not_owed.update(assets_and_equity(report))
+        equity.update(in_equity(report))
+        beside.update(beside_equity(report))
         for (key, first_day, day), fact in report.facts.items():
             if first_day is not None:
                 continue
@@ -214,6 +289,8 @@ def census(filings: CompanyFilings) -> tuple[Line, ...]:
             # A line some balance sheet adds into its liabilities is owed,
             # whatever another report's sums make of it.
             asset_or_equity=key in not_owed and key not in current,
+            in_equity=key in equity and key not in current,
+            beside_equity=key in beside and key not in current and key not in equity,
         )
         for key in tags
     )
@@ -290,7 +367,20 @@ def _assets(report: Report) -> frozenset[str]:
     return frozenset(tag_key(tag) for tag in _added_into(report, ASSETS_TOTALS))
 
 
-def printed_by_parts(filings: CompanyFilings, *, assets: bool = False) -> tuple[Line, ...]:
+def _owners(report: Report) -> frozenset[str]:
+    """Return the lines one report's balance sheet prints as its owners', by their keys."""
+    return in_equity(report) | beside_equity(report)
+
+
+# The lines of each side of one report's balance sheet.
+_LINES_OF: Mapping[Side, Callable[[Report], frozenset[str]]] = {
+    Side.OWED: under_current,
+    Side.OWNED: _assets,
+    Side.OWNERS: _owners,
+}
+
+
+def printed_by_parts(filings: CompanyFilings, side: Side = Side.OWED) -> tuple[Line, ...]:
     """List the parts of every liability a balance sheet prints by parts of the company only.
 
     One line for each part, on the days a balance sheet shows the line and
@@ -306,14 +396,14 @@ def printed_by_parts(filings: CompanyFilings, *, assets: bool = False) -> tuple[
 
     Args:
         filings: The company and its reports, the oldest first.
-        assets: List the assets a balance sheet prints so, in place of the
-            liabilities: PACCAR prints its cash for its trucks and for its
-            financial services, and no amount for the company (ADR 0143).
+        side: The side of the balance sheet whose lines are listed. PACCAR
+            prints its cash for its trucks and for its financial services,
+            and no amount for the company (ADR 0143); a company may print
+            its preferred stock by series only (ADR 0144).
     """
-    side = _assets if assets else under_current
     # By the tag and not by the report: Ford's balance sheets before 2018
     # have no current part, and print the same line by the same parts.
-    on_the_side = {key for report in filings.reports for key in side(report)}
+    on_the_side = {key for report in filings.reports for key in _LINES_OF[side](report)}
 
     def wanted(report: Report) -> Callable[[str, date], bool]:
         shown = {
@@ -327,7 +417,20 @@ def printed_by_parts(filings: CompanyFilings, *, assets: bool = False) -> tuple[
         return lambda key, day: (key, day) in only
 
     parts = _lines_by_part(filings, wanted)
-    return tuple(replace(part, asset_or_equity=True) for part in parts) if assets else parts
+    if side is Side.OWED:
+        return parts
+    if side is Side.OWNED:
+        return tuple(replace(part, asset_or_equity=True) for part in parts)
+    equity = {key for report in filings.reports for key in in_equity(report)}
+    return tuple(
+        replace(
+            part,
+            asset_or_equity=part.key in equity,
+            in_equity=part.key in equity,
+            beside_equity=part.key not in equity,
+        )
+        for part in parts
+    )
 
 
 def never_whole(

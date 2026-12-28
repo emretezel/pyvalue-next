@@ -13,7 +13,7 @@ Author: Emre Tezel
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from pyvalue.poc2.lines import Line
+from pyvalue.poc2.lines import Line, Side
 from pyvalue.statements.figures import Figure
 
 
@@ -52,9 +52,9 @@ class Place:
         holds: Whether a line stands there.
         is_total: Whether a line is the sum of the place, which the figure
             cannot be more than.
-        assets: Whether the place is among what the company owns, and not
-            among what it owes. The lines a balance sheet prints by parts
-            only are listed for the figure's own side.
+        side: The side of the balance sheet the place is on. The lines a
+            balance sheet prints by parts only are listed for the figure's
+            own side.
     """
 
     words: str
@@ -63,7 +63,7 @@ class Place:
     lines: Callable[[Sequence[Line]], tuple[Line, ...]]
     holds: Callable[[Line], bool]
     is_total: Callable[[Line], bool]
-    assets: bool = False
+    side: Side = Side.OWED
 
 
 @dataclass(frozen=True, slots=True)

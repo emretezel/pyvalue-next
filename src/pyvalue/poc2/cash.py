@@ -18,7 +18,7 @@ Author: Emre Tezel
 
 from collections.abc import Sequence
 
-from pyvalue.poc2.lines import Line
+from pyvalue.poc2.lines import Line, Side
 from pyvalue.poc2.spec import FigureSpec, Naming, Place
 from pyvalue.statements.figures import Figure
 
@@ -206,7 +206,7 @@ ASSETS: Place = Place(
     lines=cash_on_the_sheet,
     holds=_among_the_assets,
     is_total=lambda line: line.is_assets_total,
-    assets=True,
+    side=Side.OWNED,
 )
 
 _MEANING: str = (

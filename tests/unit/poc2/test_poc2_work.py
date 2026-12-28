@@ -20,6 +20,7 @@ from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.pages import Pages
 from pyvalue.poc2.figures import SHORT_TERM_DEBT
 from pyvalue.poc2.kinds import Kind
+from pyvalue.poc2.lines import Side
 from pyvalue.poc2.prompt import SYSTEM_KIND
 from pyvalue.poc2.tools import (
     KIND_SPECS,
@@ -289,7 +290,9 @@ def test_the_tools_show_a_line_printed_by_parts_with_its_parts(
     as_written = tools[SHOW_LINES_OVER_TIME]({"lines": f"{debt}[{maker}]"}).text
     listed = tools[LIST_LINES]({"words": ""}).text
 
-    assert len(desk.parts) == 5 and len(desk.listed(SHORT_TERM_DEBT)) == len(desk.lines) + 5
+    assert (
+        len(desk.parts[Side.OWED]) == 5 and len(desk.listed(SHORT_TERM_DEBT)) == len(desk.lines) + 5
+    )
     # Payables, the five parts and the sum of the current liabilities.
     assert under.count("\n") == 8
     assert by_tag.startswith(
