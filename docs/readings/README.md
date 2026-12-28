@@ -161,3 +161,23 @@ Each company was read by its own blind reader, a subagent of the session given t
 Amazon's five amounts were changed on 2026-12-28, after the first runs: the author decided that financing obligations are debt (ADR 0142). They were added from the same pages, 1,835 to 9,726 million a day; the blind amount and note stay in the note. The rows of Amazon are no longer blind, and the table's row on it is how it was read first. The pages of all 90 readings were searched for such obligations, and no other amount changes.
 
 Held against the file above, total debt is below short-term debt on none of the 80 days both hold. `pyvalue poc2 score --run NAME` holds a run against this file.
+
+## `poc2-cash-100.csv`
+
+The blind readings of cash (ADR 0143), read on 2026-12-28 before any model was asked for it. Five days at each of 20 companies: at the 18 of the file above the same days and the same reports; at PACCAR and Insulet the newest quarter end, the newest and the oldest fiscal year-end of the ten years, and two quarter ends drawn at random by the same seed. The columns are the same. All 100 are amounts.
+
+Seven blind readers, subagents of the session, read two or three companies each. They were given the meaning of cash as the model is told it and the printed pages of the reports as numbered lines of text, with no tag and no amount of a run. Code confirmed that each of the 243 amounts the readings add up stands on the line its reader named.
+
+The notes give a second reading where another is fair. The ones that change the amount most:
+
+| Where | First reading | Second reading |
+|---|---|---|
+| Caterpillar, all five days | Cash, with the securities the report calls available for operations; without those held mainly by its insurance arm | With every debt and equity security, 19 to 34% more |
+| Northern Trust, all five days | The securities whole | Without those pledged, 27 to 40% less |
+| Charles Schwab, all five days | With the securities held to maturity | Without them, or without those the notes call pledged |
+| Coeur Mining, 2021-09-30 | Without shares in two mining companies | With them, 225 million against 85 |
+| McDonald's, 2025-12-31 | Without an investment that hedges benefit plans | With it, 1,021 million against 774 |
+| ADP, 2017-09-30 and 2026-09-30 | Without securities pledged under reverse repurchase agreements | With them, 5 to 6% more |
+| Kroger, three days | The cash line alone | With securities only a table of fair values states, 7 to 32% more |
+| PayPal, 2020-03-31 | Without its listed stakes in companies | With them, 11% more |
+| Ford, 2022-06-30 | The line of marketable securities whole | Without its shares in Rivian, 5% less |

@@ -83,7 +83,7 @@ The doubts any figure has hold as they are. Those of a figure's place take cash'
 | 2 | The code no longer takes a figure for a debt: the names that tell its lines, its side of the balance sheet, the shape of its exchange. No change for debt | Done on 2026-12-28: `FigureSpec`, `Place` and `Naming` in `pyvalue.poc2.spec`; `printed_by_parts` lists a side of the balance sheet; `pyvalue poc2 run --no-kind`. The openings on both debts and the saved answers of eight runs, `third` to `seventh`, `debt-1`, `debt-2` and `stays-1`, judged before and after: byte for byte the same |
 | 3 | Cash: its words, names, place and companies. Tested on a scripted model | Done on 2026-12-28: `pyvalue.poc2.cash`; PACCAR and Insulet in `pyvalue.poc2.companies`. `pyvalue poc2 run --figure cash` |
 | 4 | The 20 openings and a naive answer judged by code, with no request | Done on 2026-12-28; the results are under "Cash tried with no request" |
-| 5 | The blind readings, before any run | Not started |
+| 5 | The blind readings, before any run | Done on 2026-12-28: 100 readings in `docs/readings/poc2-cash-100.csv`, committed before any model was asked for cash |
 | 6 | The runs: the 15 picked to tune the words, then the 20 twice with the words frozen; recorded in `docs/poc2.md` | Not started |
 
 ### Cash tried with no request
