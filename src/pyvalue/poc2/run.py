@@ -29,8 +29,8 @@ from pyvalue.poc.filings import read_filings
 from pyvalue.poc.pages import Pages
 from pyvalue.poc2.answers import Saved, answer_file, load_answer, save_answer
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.figures import FigureSpec
 from pyvalue.poc2.prompt import KIND_VERSION
+from pyvalue.poc2.spec import FigureSpec
 from pyvalue.poc2.tools import Desk, desk_of
 from pyvalue.poc2.work import (
     KIND,
@@ -76,6 +76,7 @@ class Run:
         settings: The settings that change an answer, for the saved
             answers' names.
         max_turns: The most requests a conversation may take.
+        asks_kind: Whether the conversation on the kind of company is held.
     """
 
     sources_dir: Path
@@ -86,6 +87,7 @@ class Run:
     figures: tuple[FigureSpec, ...]
     settings: str = ""
     max_turns: int = MAX_TURNS
+    asks_kind: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,20 +97,22 @@ class CompanyWorked:
     Attributes:
         company: The company.
         days: The days a balance is wanted on.
-        kind: How the conversation on its kind ended.
+        kind: How the conversation on its kind ended; None where the run
+            holds none (ADR 0143).
         figures: How the conversation on each figure ended, in the order the
             figures were asked for.
     """
 
     company: Company
     days: tuple[date, ...]
-    kind: KindOutcome
+    kind: KindOutcome | None
     figures: tuple[FigureOutcome, ...]
 
     @property
     def _all_spent(self) -> tuple[Spent, ...]:
         """What each of its conversations took."""
-        return (self.kind.spent, *(each.spent for each in self.figures))
+        kind = () if self.kind is None else (self.kind.spent,)
+        return (*kind, *(each.spent for each in self.figures))
 
     @property
     def stopped_for_money(self) -> bool:
@@ -254,7 +258,7 @@ def work_company(run: Run, company: Company) -> CompanyWorked:
     desk = desk_of(filings)
     # One reading of a page serves every conversation.
     pages = Pages()
-    kind = _kind(run, desk, pages)
+    kind = _kind(run, desk, pages) if run.asks_kind else None
     figures = tuple(_figure(run, spec, desk, pages) for spec in run.figures)
     return CompanyWorked(company, desk.days, kind, figures)
 
@@ -271,6 +275,7 @@ def run_companies(
     settings: str = "",
     agents: int = AGENTS_SIDE_BY_SIDE,
     max_turns: int = MAX_TURNS,
+    asks_kind: bool = True,
     progress: Progress | None = None,
 ) -> RunOutcome:
     """Work some companies with a model, several at a time.
@@ -286,6 +291,7 @@ def run_companies(
         settings: The settings that change an answer, such as the effort.
         agents: How many companies are worked at the same time.
         max_turns: The most requests a conversation may take.
+        asks_kind: Whether the conversation on the kind of company is held.
         progress: Told after each company how many have ended.
 
     Returns:
@@ -295,7 +301,9 @@ def run_companies(
     """
     started = time.monotonic()
     run_dir = out_dir / RUNS_FOLDER / run
-    setup = Run(sources_dir, run_dir, run, model, ledger, tuple(figures), settings, max_turns)
+    setup = Run(
+        sources_dir, run_dir, run, model, ledger, tuple(figures), settings, max_turns, asks_kind
+    )
     done: dict[str, CompanyWorked] = {}
     failed: dict[str, Failed] = {}
 

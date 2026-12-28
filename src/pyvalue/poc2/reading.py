@@ -36,7 +36,7 @@ from pyvalue.poc.mapping import PlainMapping
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.page_amounts import PageAmount
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.figures import FigureSpec
+from pyvalue.poc2.spec import FigureSpec
 from pyvalue.sources.sec import StatementKind
 
 # No plain mapping: every amount is read by a row of the agent (ADR 0138).

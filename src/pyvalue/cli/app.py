@@ -475,6 +475,7 @@ def _poc2_run(arguments: argparse.Namespace) -> int:
             figures=figures,
             settings=model.settings,
             agents=arguments.agents,
+            asks_kind=arguments.asks_kind,
             progress=bar.update,
         )
     finally:
@@ -484,18 +485,21 @@ def _poc2_run(arguments: argparse.Namespace) -> int:
     worked = outcome.companies
     print(f"Run: {run}, on {arguments.model} at effort {arguments.effort}")
     print(f"Companies worked: {len(worked):,}, failed: {len(outcome.failed):,}")
+    kinds = [(each.company.name, each.kind) for each in worked if each.kind is not None]
     for verdict in Verdict:
-        counts = [f"{sum(1 for each in worked if each.kind.verdict is verdict):,} on the kind"]
+        counts: list[str] = []
+        if arguments.asks_kind:
+            counts.append(f"{sum(1 for _, each in kinds if each.verdict is verdict):,} on the kind")
         for place, spec in enumerate(figures):
             given = sum(1 for each in worked if each.figures[place].verdict is verdict)
             counts.append(f"{given:,} on {spec.name}")
         print(f"Answers {verdict.value}: {', '.join(counts)}")
-    left_out = [
-        each.company.name for each in worked if each.kind.answer and each.kind.answer.left_out
-    ]
-    print(
-        f"Companies left out: {len(left_out):,}" + (f" ({', '.join(left_out)})" if left_out else "")
-    )
+    if arguments.asks_kind:
+        left_out = [name for name, each in kinds if each.answer and each.answer.left_out]
+        print(
+            f"Companies left out: {len(left_out):,}"
+            + (f" ({', '.join(left_out)})" if left_out else "")
+        )
     print(f"Spent in this run: USD {outcome.spent:.2f}")
     print(f"Spent in all, of the limit of USD {ledger.limit:.2f}: USD {ledger.spent:.2f}")
     print(f"The kinds: {files.kinds}")
@@ -613,6 +617,12 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
             "a figure to ask every company for; may be given more than once "
             f"(one of: {', '.join(FIGURES)}; default: {POC2_FIGURE})"
         ),
+    )
+    run.add_argument(
+        "--no-kind",
+        dest="asks_kind",
+        action="store_false",
+        help="hold no conversation on the kind of company: only those on the figures",
     )
     # Which companies a run works. One of the four has to be said: a run
     # spends money, and which companies it touches is never a default.

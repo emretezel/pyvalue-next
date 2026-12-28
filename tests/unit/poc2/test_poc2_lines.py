@@ -272,3 +272,22 @@ def test_a_line_says_whether_a_balance_sheet_counts_it_among_assets_or_equity(
         "us-gaap:Goodwill": False,
     }
     assert "us-gaap:cash" in {key.lower() for key in assets_and_equity(filings.reports[0])}
+
+
+def test_the_assets_a_balance_sheet_prints_by_parts_are_a_list_of_their_own(
+    poc2_company: MakeCompany,
+) -> None:
+    """PACCAR prints its cash for its trucks and for its financial services only (ADR 0143)."""
+    cash, assets = "us-gaap:Cash", "us-gaap:Assets"
+    filings = poc2_company(
+        {2025: {assets: (100, 100, 100, 100), PAYABLES: (1, 1, 1, 1)}},
+        parts={2025: {cash: {MAKER_2025: (30, 30, 30, 30), BANK_2025: (5, 5, 5, 5)}}},
+        sums={assets: (cash,)},
+    )
+
+    parts = printed_by_parts(filings, assets=True)
+
+    assert {line.written for line in parts} == {f"{cash}[{MAKER_2025}]", f"{cash}[{BANK_2025}]"}
+    assert all(line.asset_or_equity and line.on_sheet for line in parts)
+    # They are no liability: a conversation on a debt never lists them.
+    assert printed_by_parts(filings) == ()

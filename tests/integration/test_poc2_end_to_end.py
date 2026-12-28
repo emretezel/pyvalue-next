@@ -96,6 +96,7 @@ def test_a_saved_report_is_worked_scored_and_replayed_to_the_same_bytes(
         assert outcome.failed == ()
         (worked,) = outcome.companies
         (debt,) = worked.figures
+        assert worked.kind is not None
         assert (worked.kind.verdict, debt.verdict) == (Verdict.KEPT, Verdict.KEPT)
         files = write_run(outcome.run_dir, figures, outcome.companies)
         return {

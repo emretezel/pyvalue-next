@@ -3,7 +3,8 @@
 Five files a run and one more for each figure asked for, each one thing,
 written for a person and for the score:
 
-- ``kinds.csv``: the kind of each company, and whether it is left out.
+- ``kinds.csv``: the kind of each company, and whether it is left out; no
+  row where the run did not ask for it.
 - ``lines.csv``: the lines each figure is read from.
 - ``page_amounts.csv``: the numbers quoted from a page.
 - ``<figure>.csv``, such as ``short_term_debt.csv``: one figure on every
@@ -28,8 +29,8 @@ from pyvalue.csv_file import write_csv
 from pyvalue.poc.overrides import RowKind, tags_text
 from pyvalue.poc.page_amounts import numbers_text
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.figures import FigureSpec
 from pyvalue.poc2.run import CompanyWorked
+from pyvalue.poc2.spec import FigureSpec
 from pyvalue.poc2.work import KIND, FigureOutcome, KindOutcome, Spent
 
 KINDS_FILE: str = "kinds.csv"
@@ -143,12 +144,12 @@ def _day(value: object) -> str:
     return "" if value is None else str(value)
 
 
-def _kind_row(worked: CompanyWorked) -> list[str]:
+def _kind_row(worked: CompanyWorked, kind: KindOutcome) -> list[str]:
     """Write one company's kind."""
-    head = [worked.company.name, worked.company.number, worked.kind.verdict.value]
-    answer = worked.kind.answer
+    head = [worked.company.name, worked.company.number, kind.verdict.value]
+    answer = kind.answer
     if answer is None:
-        return [*head, "", "", worked.kind.note, "", "", "", "", ""]
+        return [*head, "", "", kind.note, "", "", "", "", ""]
     quote = answer.quote
     return [
         *head,
@@ -179,17 +180,19 @@ def _spent(spent: Spent) -> list[str]:
 def _outcome_rows(worked: CompanyWorked) -> list[list[str]]:
     """Write how one company's conversations ended: the kind first, then each figure."""
     head = [worked.company.name, worked.company.number]
-    kind: KindOutcome = worked.kind
-    rows = [
-        [
-            *head,
-            KIND,
-            kind.verdict.value,
-            kind.note,
-            " | ".join(kind.refusals),
-            *_spent(kind.spent),
-        ]
-    ]
+    rows: list[list[str]] = []
+    kind = worked.kind
+    if kind is not None:
+        rows.append(
+            [
+                *head,
+                KIND,
+                kind.verdict.value,
+                kind.note,
+                " | ".join(kind.refusals),
+                *_spent(kind.spent),
+            ]
+        )
     for figure in worked.figures:
         refused = () if figure.judgement is None else figure.judgement.refusals
         rows.append(
@@ -276,7 +279,8 @@ def write_run(
     outcomes: list[list[str]] = []
     rows = _Rows([], [], [], {spec.key: [] for spec in figures})
     for worked in companies:
-        kinds.append(_kind_row(worked))
+        if worked.kind is not None:
+            kinds.append(_kind_row(worked, worked.kind))
         outcomes.extend(_outcome_rows(worked))
         for outcome in worked.figures:
             _figure_rows([worked.company.name, worked.company.number], outcome, rows)

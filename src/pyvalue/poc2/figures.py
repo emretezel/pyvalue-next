@@ -13,95 +13,21 @@ that a change to one figure's words does not make another be asked again.
 Author: Emre Tezel
 """
 
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
 
 from pyvalue.poc2.borrowing import (
     liabilities_held_for_sale,
     speaks_of_a_financing_obligation,
     speaks_of_a_repurchase_agreement,
     speaks_of_borrowing,
+    speaks_of_something_else,
 )
 from pyvalue.poc2.lines import Line, current_lines
+from pyvalue.poc2.spec import FigureSpec, Naming, Place
 from pyvalue.statements.figures import Figure
 
-
-@dataclass(frozen=True, slots=True)
-class Place:
-    """Where the lines of a figure stand on a balance sheet.
-
-    Attributes:
-        words: What the place is called, in the words of a doubt: `current
-            liabilities`.
-        opening_head: What the opening words say above the lines shown on
-            every wanted day.
-        shown: Which lines those are, as the tool that shows lines over time
-            calls them when it is asked for nothing: `the lines under
-            current liabilities`.
-        lines: Picks the lines shown on every wanted day from the list of
-            every line, the place's sum the last.
-        holds: Whether a line stands there.
-        is_total: Whether a line is the sum of the place, which the figure
-            cannot be more than.
-    """
-
-    words: str
-    opening_head: str
-    shown: str
-    lines: Callable[[Sequence[Line]], tuple[Line, ...]]
-    holds: Callable[[Line], bool]
-    is_total: Callable[[Line], bool]
-
-
-@dataclass(frozen=True, slots=True)
-class FigureSpec:
-    """One figure the agent names the lines of.
-
-    Attributes:
-        figure: The figure, as the statements name it: the rows of an answer
-            are rows of this figure.
-        name: What it is called in the words to the model and to a person:
-            `short-term debt`.
-        version: The version of its words. A saved answer is named by it: a
-            change of the words makes every company be asked again.
-        meaning: What the figure is, as the model is told and as a blind
-            reader is.
-        system: The words the conversation opens under: the meaning, what
-            the figure is for, what the agent is shown, how to answer, and
-            the rules.
-        place: Where its lines stand on a balance sheet.
-        listed: Whether a line can be the figure. The opening words list
-            those lines and no others: the list of every line was most of
-            what a conversation read (ADR 0141). The tool that lists lines
-            still shows every line.
-        listed_words: Which lines those are, in the words of the opening.
-        within_a_year: Whether the figure is only what falls due within a
-            year. Then a line named long-term is not asked about, a note's
-            line that says it is due within a year is, and a line named from
-            outside the place may be money the screen counts elsewhere.
-        printed_apart: Lines a company prints apart that are each whole by
-            themselves, as an example for the answer's form.
-        tag_example: A tag of the figure, as an example for the answer's
-            form.
-    """
-
-    figure: Figure
-    name: str
-    version: str
-    meaning: str
-    system: str
-    place: Place
-    listed: Callable[[Line], bool]
-    listed_words: str
-    within_a_year: bool
-    printed_apart: str
-    tag_example: str
-
-    @property
-    def key(self) -> str:
-        """What names the figure in a file and on the command line: `short_term_debt`."""
-        return self.figure.value
-
+# How a debt is told by its name.
+_DEBT_NAMES: Naming = Naming("borrowing", speaks_of_borrowing, speaks_of_something_else)
 
 # The current liabilities of a balance sheet; all its liabilities where it
 # prints no current part (``lines.current_lines``).
@@ -359,6 +285,7 @@ SHORT_TERM_DEBT: FigureSpec = FigureSpec(
     version="5",
     meaning=_SHORT_TERM_MEANING,
     system=_SHORT_TERM_SYSTEM,
+    naming=_DEBT_NAMES,
     place=CURRENT_LIABILITIES,
     listed=can_be_debt,
     listed_words=_CAN_BE_DEBT,
@@ -443,6 +370,7 @@ TOTAL_DEBT: FigureSpec = FigureSpec(
         _CAN_BE_TOTAL_DEBT,
         _TOTAL_RULES,
     ),
+    naming=_DEBT_NAMES,
     place=LIABILITIES,
     listed=can_be_total_debt,
     listed_words=_CAN_BE_TOTAL_DEBT,

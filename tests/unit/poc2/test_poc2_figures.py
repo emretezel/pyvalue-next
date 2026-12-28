@@ -25,12 +25,13 @@ from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.pages import Pages
 from pyvalue.poc2.answers import answer_file
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.figures import CURRENT_LIABILITIES, FIGURES, SHORT_TERM_DEBT, FigureSpec
+from pyvalue.poc2.figures import CURRENT_LIABILITIES, FIGURES, SHORT_TERM_DEBT
 from pyvalue.poc2.form import answer_properties, parse_answer
 from pyvalue.poc2.judgement import Judgement, judge
 from pyvalue.poc2.lines import census, current_lines
 from pyvalue.poc2.prompt import KIND_VERSION, SYSTEM_KIND, figure_opening
 from pyvalue.poc2.reading import Answer, wanted_days, years_of
+from pyvalue.poc2.spec import FigureSpec
 from pyvalue.poc2.tools import (
     KIND_SPECS,
     LIST_LINES,
@@ -243,7 +244,9 @@ def test_an_opening_that_lists_every_line_does_not_speak_of_others(
     """Alpha's five lines are all of its liabilities."""
     desk = desk_of(poc2_alpha)
 
-    opening = figure_opening(SHORT_TERM_DEBT, desk.filings, desk.listed, desk.days, 32)
+    opening = figure_opening(
+        SHORT_TERM_DEBT, desk.filings, desk.listed(SHORT_TERM_DEBT), desk.days, 32
+    )
 
     assert "whose name speaks of borrowing.\n5 lines state a balance" in opening
     assert "more lines, which are not listed here" not in opening
@@ -399,7 +402,9 @@ def test_the_opening_and_the_tools_show_the_lines_of_the_figures_place(
     """What the agent sees before it asks, and when it asks for nothing."""
     desk = desk_of(poc2_alpha)
 
-    opening = figure_opening(poc2_second_figure, desk.filings, desk.listed, desk.days, 32)
+    opening = figure_opening(
+        poc2_second_figure, desk.filings, desk.listed(poc2_second_figure), desk.days, 32
+    )
     tools = figure_tools(poc2_second_figure, desk, Pages())
     shown = tools[SHOW_LINES_OVER_TIME]({"lines": ""}).text
     tried = tools[TRY_LINES](_written(_LONG_TERM_LINE)).text

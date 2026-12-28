@@ -24,12 +24,13 @@ from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
 from pyvalue.poc2.answers import answer_file, load_answer
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.figures import SHORT_TERM_DEBT, FigureSpec
+from pyvalue.poc2.figures import SHORT_TERM_DEBT
 from pyvalue.poc2.judgement import Judgement
 from pyvalue.poc2.output import write_run
 from pyvalue.poc2.prompt import KIND_VERSION
 from pyvalue.poc2.reading import Answer
 from pyvalue.poc2.run import CompanyWorked, RunOutcome, run_companies
+from pyvalue.poc2.spec import FigureSpec
 from pyvalue.poc2.work import FigureOutcome, KindOutcome
 
 COMMERCIAL_PAPER: str = "us-gaap:CommercialPaper"
@@ -118,6 +119,7 @@ def _run(
     limit: str = "55",
     settings: str = "effort=high",
     progress: Callable[[int, int], None] | None = None,
+    asks_kind: bool = True,
 ) -> tuple[RunOutcome, Ledger]:
     ledger = Ledger(tmp_path / "ledger.csv", Decimal(limit))
     outcome = run_companies(
@@ -131,6 +133,7 @@ def _run(
         settings=settings,
         agents=2,
         progress=progress,
+        asks_kind=asks_kind,
     )
     return outcome, ledger
 
@@ -152,7 +155,7 @@ def test_each_company_is_asked_twice_and_the_runs_files_are_written(
     assert outcome.run_dir == tmp_path / "runs" / "trial"
     assert [each.company for each in outcome.companies] == [_BETA, _ALPHA]
     assert outcome.failed == ()
-    assert {each.kind.verdict for each in outcome.companies} == {Verdict.KEPT}
+    assert {each.kind.verdict for each in outcome.companies if each.kind} == {Verdict.KEPT}
     assert {each.figures[0].verdict for each in outcome.companies} == {Verdict.KEPT}
     assert sorted(progress) == [(1, 2), (2, 2)]
     # Four conversations of one request each.
@@ -323,6 +326,7 @@ def test_a_second_run_of_the_same_name_asks_nothing_and_judges_the_saved_answers
     second, ledger = _run(tmp_path, scripted(_never))
 
     worked = second.companies[0]
+    assert worked.kind is not None
     assert (worked.kind.verdict, worked.figures[0].verdict) == (Verdict.KEPT, Verdict.KEPT)
     assert worked.figures[0].judgement == first.companies[0].figures[0].judgement
     # Nothing was spent again; what the saved conversation took is still told.
@@ -398,6 +402,7 @@ def test_a_conversation_that_ended_without_an_answer_is_not_held_again(
 
     for outcome in (first, second):
         worked = outcome.companies[0]
+        assert worked.kind is not None
         assert worked.kind.verdict is Verdict.NOT_SETTLED
         assert worked.figures[0].note == "the model ended its turn twice without an answer"
     files = write_run(second.run_dir, _FIGURES, second.companies)
@@ -427,6 +432,7 @@ def test_a_run_the_money_limit_ends_saves_nothing_it_could_not_finish(
     worked = stopped.companies[0]
     # The first request took the ledger past its limit: the kind was
     # answered with it, and the second conversation never began.
+    assert worked.kind is not None
     assert worked.kind.verdict is Verdict.KEPT
     assert worked.figures[0].verdict is Verdict.NOT_SETTLED
     assert stopped.stopped_for_money
@@ -435,3 +441,22 @@ def test_a_run_the_money_limit_ends_saves_nothing_it_could_not_finish(
     assert resumed.companies[0].figures[0].verdict is Verdict.KEPT
     # Only the conversation that was not finished is held.
     assert len(again.sent) == 1
+
+
+def test_a_run_may_leave_out_the_kind_of_company(
+    tmp_path: Path, on_disk: CompanyFilings, scripted: Scripted
+) -> None:
+    """The kinds are settled elsewhere, so a run on a figure need not pay for them (ADR 0143)."""
+    model = scripted(_play)
+
+    outcome, _ = _run(tmp_path, model, asks_kind=False)
+    files = write_run(outcome.run_dir, _FIGURES, outcome.companies)
+
+    (worked,) = outcome.companies
+    assert worked.kind is None
+    assert [each.verdict for each in worked.figures] == [Verdict.KEPT]
+    assert len(model.opened) == 1
+    assert outcome.spent == worked.figures[0].spent.cost > 0
+    # The file of the kinds is there, with its header and no row.
+    assert len(files.kinds.read_text(encoding="utf-8").splitlines()) == 1
+    assert ",kind," not in files.outcomes.read_text(encoding="utf-8")

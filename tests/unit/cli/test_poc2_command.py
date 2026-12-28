@@ -25,10 +25,10 @@ from pyvalue.poc2 import (
     RunOutcome,
 )
 from pyvalue.poc2.companies import ADDED_FOR_TOTAL_DEBT
-from pyvalue.poc2.figures import FigureSpec
 from pyvalue.poc2.kinds import Kind, KindAnswer
 from pyvalue.poc2.run import Failed
 from pyvalue.poc2.score import ScoredDay, ScoredKind
+from pyvalue.poc2.spec import FigureSpec
 from pyvalue.poc2.work import FigureOutcome, KindOutcome, Spent
 
 _DEERE: Company = Company("Deere", "0000315189")

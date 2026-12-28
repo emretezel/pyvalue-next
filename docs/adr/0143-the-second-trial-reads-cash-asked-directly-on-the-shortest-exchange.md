@@ -80,7 +80,7 @@ The doubts any figure has hold as they are. Those of a figure's place take cash'
 | # | Step | Status |
 |---|---|---|
 | 1 | This record | Done on 2026-12-28 |
-| 2 | The code no longer takes a figure for a debt: the names that tell its lines, its side of the balance sheet, the shape of its exchange. No change for debt: the saved answers judge the same, byte for byte | Not started |
+| 2 | The code no longer takes a figure for a debt: the names that tell its lines, its side of the balance sheet, the shape of its exchange. No change for debt | Done on 2026-12-28: `FigureSpec`, `Place` and `Naming` in `pyvalue.poc2.spec`; `printed_by_parts` lists a side of the balance sheet; `pyvalue poc2 run --no-kind`. The openings on both debts and the saved answers of eight runs, `third` to `seventh`, `debt-1`, `debt-2` and `stays-1`, judged before and after: byte for byte the same |
 | 3 | Cash: its words, names, place and companies. Tested on a scripted model | Not started |
 | 4 | The 20 openings and a naive answer judged by code, with no request | Not started |
 | 5 | The blind readings, before any run | Not started |

@@ -6,7 +6,7 @@ each reads it from the figure's description (``figures.Place``), so that a
 figure that stands elsewhere is looked at the same way:
 
 - more of the figure than the place's own sum, which refuses the answer;
-- a line that stands there, speaks of borrowing and is not named;
+- a line that stands there, speaks of the figure and is not named;
 - such a line that the balance sheet prints by parts of the company only;
 - a named line that stands elsewhere, or whose name speaks of two things.
 
@@ -14,7 +14,8 @@ A fifth is of a figure that is all a company owes: the liabilities of a
 business held for sale, which hold its borrowings on no line of debt (ADR
 0110).
 
-Which lines speak of borrowing is told by their names (``borrowing``).
+Which lines speak of the figure is told by their names, in the way the
+figure's description says (``spec.Naming``).
 
 Author: Emre Tezel
 """
@@ -31,8 +32,6 @@ from pyvalue.poc2.borrowing import (
     due_within_a_year,
     liabilities_held_for_sale,
     of_a_business_held_for_sale,
-    speaks_of_borrowing,
-    speaks_of_something_else,
 )
 from pyvalue.poc2.doubts import Doubt, listed, named_whole
 from pyvalue.poc2.lines import Line
@@ -114,7 +113,7 @@ def unnamed(
     under: list[Doubt] = []
     notes: list[tuple[int, Doubt]] = []
     for line in lines:
-        if line.key in counted or spec.place.is_total(line) or not speaks_of_borrowing(line.text):
+        if line.key in counted or spec.place.is_total(line) or not spec.naming.speaks(line.text):
             continue
         newest = _on_a_wanted_day(line, wanted)
         if not any(each.value for day, each in line.by_day.items() if day in wanted):
@@ -127,7 +126,7 @@ def unnamed(
                 Doubt(
                     f"unnamed:{line.tag}",
                     f"The balance sheet prints {told} under its {spec.place.words}, its name "
-                    "speaks of borrowing, and the answer does not name it.",
+                    f"speaks of {spec.naming.subject}, and the answer does not name it.",
                 )
             )
         elif (
@@ -178,7 +177,7 @@ def unnamed_by_parts(
     for key, of_tag in sorted(by_tag.items()):
         first = of_tag[0]
         text = f"{first.label} {first.tag}".lower()
-        if key in counted or not speaks_of_borrowing(text):
+        if key in counted or not spec.naming.speaks(text):
             continue
         if spec.within_a_year and due_later(text):
             continue
@@ -192,8 +191,8 @@ def unnamed_by_parts(
                 f"unnamed:{first.tag}",
                 f"The balance sheet prints {first.label} ({first.tag}) by parts of the company "
                 f"only, {len(of_tag)} of them in the list of lines, the largest newest amount "
-                f"{millions(largest)} million. Its name speaks of borrowing, and the answer "
-                "names none of its parts.",
+                f"{millions(largest)} million. Its name speaks of {spec.naming.subject}, "
+                "and the answer names none of its parts.",
             )
         )
     return doubts
@@ -232,12 +231,13 @@ def named_oddly(lines: Sequence[Line], answer: Answer) -> list[Doubt]:
                     + (_COUNTED_ELSEWHERE if spec.within_a_year else ""),
                 )
             )
-        if speaks_of_something_else(line.label.lower()):
+        if spec.naming.speaks_of_more(line.label.lower()):
             doubts.append(
                 Doubt(
                     f"mixed:{line.tag}",
                     f"The answer names {line.label} ({line.tag}), whose name speaks of "
-                    f"something besides borrowing. Say why the whole line is {spec.name}.",
+                    f"something besides {spec.naming.subject}. Say why the whole line is "
+                    f"{spec.name}.",
                 )
             )
     return doubts
@@ -254,7 +254,8 @@ def held_for_sale(lines: Sequence[Line], days: Sequence[DayRead], answer: Answer
     names the note's lines that state those borrowings, or says that the
     line holds none.
 
-    Only a figure that is all a company owes is asked. A day whose amount is
+    Only a figure that is all a company owes is asked, and none of what it
+    owns. A day whose amount is
     quoted from a page was read by the agent there, and a day that reads a
     line of the business held for sale already counts it.
 
@@ -264,7 +265,7 @@ def held_for_sale(lines: Sequence[Line], days: Sequence[DayRead], answer: Answer
         answer: The answer.
     """
     spec = answer.spec
-    if spec.within_a_year:
+    if spec.within_a_year or spec.place.assets:
         return []
     held = [
         line for line in lines if liabilities_held_for_sale(line.tag) and spec.place.holds(line)

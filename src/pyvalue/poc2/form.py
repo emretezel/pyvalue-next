@@ -19,9 +19,9 @@ from pyvalue.poc.agent.loop import ToolError
 from pyvalue.poc.overrides import RowKind
 from pyvalue.poc.page_amounts import Scale
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.figures import FigureSpec
 from pyvalue.poc2.kinds import Kind, KindAnswer, PageQuote
 from pyvalue.poc2.reading import Answer, NotStated
+from pyvalue.poc2.spec import FigureSpec
 
 # How a line is read, in the form's words, and the first trial's kind of row
 # each stands for. A sum is a sum also where a line is named for a part of
@@ -185,22 +185,29 @@ def _not_stated_property(spec: FigureSpec) -> Mapping[str, object]:
     }
 
 
-_REASONS_PROPERTY: Mapping[str, object] = {
-    "type": "array",
-    "description": "Your reason for each doubt code raised and you do not mend. Else empty.",
-    "items": {
-        "type": "object",
-        "properties": {
-            "doubt": {"type": "string", "description": "The doubt's key, as try_lines wrote it."},
-            "reason": {
-                "type": "string",
-                "description": "Why the answer is right all the same, in a sentence or two.",
+def _reasons_property(spec: FigureSpec) -> Mapping[str, object]:
+    """Return the form of the agent's reasons for the doubts it does not mend."""
+    # A short exchange has no try_lines (ADR 0143).
+    wrote = "code" if spec.short else "try_lines"
+    return {
+        "type": "array",
+        "description": "Your reason for each doubt code raised and you do not mend. Else empty.",
+        "items": {
+            "type": "object",
+            "properties": {
+                "doubt": {
+                    "type": "string",
+                    "description": f"The doubt's key, as {wrote} wrote it.",
+                },
+                "reason": {
+                    "type": "string",
+                    "description": "Why the answer is right all the same, in a sentence or two.",
+                },
             },
+            "required": ["doubt", "reason"],
+            "additionalProperties": False,
         },
-        "required": ["doubt", "reason"],
-        "additionalProperties": False,
-    },
-}
+    }
 
 
 def answer_properties(spec: FigureSpec) -> Mapping[str, object]:
@@ -213,7 +220,7 @@ def answer_properties(spec: FigureSpec) -> Mapping[str, object]:
         "lines": _lines_property(spec),
         "page_amounts": _QUOTES_PROPERTY,
         "not_stated": _not_stated_property(spec),
-        "reasons": _REASONS_PROPERTY,
+        "reasons": _reasons_property(spec),
     }
 
 

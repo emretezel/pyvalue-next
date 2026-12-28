@@ -28,12 +28,12 @@ from pyvalue.poc.agent.fixer import Verdict
 from pyvalue.poc.agent.ledger import Ledger
 from pyvalue.poc.agent.loop import Stopped, Talk, Tool, ToolError, ToolOutput, talk
 from pyvalue.poc.pages import Pages
-from pyvalue.poc2.figures import FigureSpec
 from pyvalue.poc2.form import parse_answer, parse_kind
 from pyvalue.poc2.judgement import Judgement, judge
 from pyvalue.poc2.kinds import KindAnswer, kind_refusals
 from pyvalue.poc2.prompt import SYSTEM_KIND, figure_opening, kind_opening
 from pyvalue.poc2.reading import Answer
+from pyvalue.poc2.spec import FigureSpec
 from pyvalue.poc2.tools import (
     CANNOT_TELL,
     KIND_SPECS,
@@ -206,7 +206,7 @@ def replay_figure(
     if arguments.get("answer") == CANNOT_TELL:
         return FigureOutcome(spec, Verdict.CANNOT_TELL, arguments=arguments, note=note)
     answer, reasons = parse_answer(spec, arguments)
-    judgement = judge(desk.filings, desk.listed, desk.days, answer, reasons, pages)
+    judgement = judge(desk.filings, desk.listed(spec), desk.days, answer, reasons, pages)
     verdict = Verdict.KEPT if judgement.kept else Verdict.REFUSED
     return FigureOutcome(spec, verdict, answer, reasons, judgement, arguments, note)
 
@@ -261,7 +261,7 @@ def work_figure(
         f"{desk.filings.company.number}-{spec.key}",
         spec.system,
         figure_specs(spec),
-        figure_opening(spec, desk.filings, desk.listed, desk.days, max_turns),
+        figure_opening(spec, desk.filings, desk.listed(spec), desk.days, max_turns),
         {**figure_tools(spec, desk, pages), SUBMIT: submit},
         max_turns,
     )

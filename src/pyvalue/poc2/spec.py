@@ -1,0 +1,124 @@
+"""The form of a figure's description in the second trial (ADR 0141, 0143).
+
+A figure is told apart from another by a description alone: what the model
+is told it means, how its lines are named, where on a balance sheet they
+stand, and how long an exchange it needs. The conversation, the answer's
+form, the reading and the doubts are handed the description, so none of them
+knows whether it is about a debt or about cash. The figures themselves are
+in ``figures`` and ``cash``.
+
+Author: Emre Tezel
+"""
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+
+from pyvalue.poc2.lines import Line
+from pyvalue.statements.figures import Figure
+
+
+@dataclass(frozen=True, slots=True)
+class Naming:
+    """How the lines of a figure are told by their names, for the doubts (ADR 0143).
+
+    Attributes:
+        subject: What such a name speaks of, in the words of a doubt:
+            `borrowing`.
+        speaks: Whether a line's name, in small letters, speaks of it.
+        speaks_of_more: Whether a printed name, in small letters, speaks of
+            something else too, so that the line is read whole only on
+            purpose.
+    """
+
+    subject: str
+    speaks: Callable[[str], bool]
+    speaks_of_more: Callable[[str], bool]
+
+
+@dataclass(frozen=True, slots=True)
+class Place:
+    """Where the lines of a figure stand on a balance sheet.
+
+    Attributes:
+        words: What the place is called, in the words of a doubt: `current
+            liabilities`.
+        opening_head: What the opening words say above the lines shown on
+            every wanted day.
+        shown: Which lines those are, as the tool that shows lines over time
+            calls them when it is asked for nothing: `the lines under
+            current liabilities`.
+        lines: Picks the lines shown on every wanted day from the list of
+            every line, the place's sum the last.
+        holds: Whether a line stands there.
+        is_total: Whether a line is the sum of the place, which the figure
+            cannot be more than.
+        assets: Whether the place is among what the company owns, and not
+            among what it owes. The lines a balance sheet prints by parts
+            only are listed for the figure's own side.
+    """
+
+    words: str
+    opening_head: str
+    shown: str
+    lines: Callable[[Sequence[Line]], tuple[Line, ...]]
+    holds: Callable[[Line], bool]
+    is_total: Callable[[Line], bool]
+    assets: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class FigureSpec:
+    """One figure the agent names the lines of.
+
+    Attributes:
+        figure: The figure, as the statements name it: the rows of an answer
+            are rows of this figure.
+        name: What it is called in the words to the model and to a person:
+            `short-term debt`.
+        version: The version of its words. A saved answer is named by it: a
+            change of the words makes every company be asked again.
+        meaning: What the figure is, as the model is told and as a blind
+            reader is.
+        system: The words the conversation opens under: the meaning, what
+            the figure is for, what the agent is shown, how to answer, and
+            the rules.
+        naming: How its lines are told by their names.
+        place: Where its lines stand on a balance sheet.
+        listed: Whether a line can be the figure. The opening words list
+            those lines and no others: the list of every line was most of
+            what a conversation read (ADR 0141). The tool that lists lines
+            still shows every line.
+        listed_words: Which lines those are, in the words of the opening.
+        within_a_year: Whether the figure is only what falls due within a
+            year. Then a line named long-term is not asked about, a note's
+            line that says it is due within a year is, and a line named from
+            outside the place may be money the screen counts elsewhere.
+        printed_apart: Lines a company prints apart that are each whole by
+            themselves, as an example for the answer's form.
+        tag_example: A tag of the figure, as an example for the answer's
+            form.
+        short: Whether the exchange is the shortest there is (ADR 0143): the
+            opening lists no line again that it shows on every wanted day,
+            and there is no tool to try an answer, since giving one says
+            what it reads and what is doubted. For a figure that mostly
+            stands on the balance sheet.
+    """
+
+    figure: Figure
+    name: str
+    version: str
+    meaning: str
+    system: str
+    naming: Naming
+    place: Place
+    listed: Callable[[Line], bool]
+    listed_words: str
+    within_a_year: bool
+    printed_apart: str
+    tag_example: str
+    short: bool = False
+
+    @property
+    def key(self) -> str:
+        """What names the figure in a file and on the command line: `short_term_debt`."""
+        return self.figure.value

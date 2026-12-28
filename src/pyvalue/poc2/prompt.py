@@ -14,8 +14,8 @@ from datetime import date
 
 from pyvalue.poc.agent.views import reports_list
 from pyvalue.poc.filings import CompanyFilings
-from pyvalue.poc2.figures import FigureSpec
 from pyvalue.poc2.lines import Line
+from pyvalue.poc2.spec import FigureSpec
 from pyvalue.poc2.views import census_text, over_time_text, profile_text
 
 # The version of the words on the kind of company. A saved answer is named by
@@ -122,10 +122,14 @@ def figure_opening(
         days: The wanted days, the oldest first.
         max_turns: The most requests the conversation may take.
     """
-    under = over_time_text(spec.place.lines(lines), days, spec.place.opening_head)
-    listed = [line for line in lines if spec.listed(line)]
+    over_time = spec.place.lines(lines)
+    can_be = [line for line in lines if spec.listed(line)]
+    # A short exchange shows a line once (ADR 0143): the table of the wanted
+    # days says all that the list does.
+    shown = {line.written for line in over_time} if spec.short else set()
+    listed = [line for line in can_be if line.written not in shown]
     head = f"THE LINES THAT CAN BE {spec.name.upper()}: {spec.listed_words}."
-    left = len(lines) - len(listed)
+    left = len(lines) - len(listed) - sum(1 for line in lines if line.written in shown)
     if left:
         head += (
             f" The company states a balance for {left} more lines, which are not listed "
@@ -137,7 +141,7 @@ def figure_opening(
             f"from, for each of {len(days)} wanted days from {days[0].isoformat()} to "
             f"{days[-1].isoformat()}.",
             "ITS REPORTS, the newest first:\n" + reports_list(filings),
-            under,
+            over_time_text(over_time, days, spec.place.opening_head),
             f"{head}\n{census_text(listed, days)}",
             budget_words(max_turns),
         )

@@ -43,7 +43,6 @@ from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.load import Loaded
 from pyvalue.poc.mapping import tag_key
 from pyvalue.poc.pages import Pages
-from pyvalue.poc2.figures import FigureSpec
 from pyvalue.poc2.form import answer_properties, parse_answer
 from pyvalue.poc2.judgement import judge
 from pyvalue.poc2.kinds import kinds_listed
@@ -56,6 +55,7 @@ from pyvalue.poc2.lines import (
     printed_by_parts,
 )
 from pyvalue.poc2.reading import wanted_days, years_of
+from pyvalue.poc2.spec import FigureSpec
 from pyvalue.poc2.views import (
     MOST_LINES_OVER_TIME,
     MOST_PARTS_OVER_TIME,
@@ -89,7 +89,9 @@ class Desk:
         days: The days a balance is wanted on, the oldest first.
         lines: Every line the company states a balance for, as a whole.
         parts: The parts of every line a balance sheet prints by parts of
-            the company only, each a line of its own (ADR 0140).
+            the company only, each a line of its own (ADR 0140): of its
+            liabilities.
+        asset_parts: The same of its assets (ADR 0143).
     """
 
     filings: CompanyFilings
@@ -97,18 +99,28 @@ class Desk:
     days: tuple[date, ...]
     lines: tuple[Line, ...]
     parts: tuple[Line, ...] = ()
+    asset_parts: tuple[Line, ...] = ()
 
-    @property
-    def listed(self) -> tuple[Line, ...]:
-        """Every line the agent is shown in a list: those of the whole company and the parts."""
-        return in_order((*self.lines, *self.parts))
+    def listed(self, spec: FigureSpec) -> tuple[Line, ...]:
+        """Every line the agent is shown in a list, in a conversation on a figure.
+
+        Those of the whole company, and the parts of the lines printed by
+        parts only on the figure's side of the balance sheet.
+        """
+        parts = self.asset_parts if spec.place.assets else self.parts
+        return in_order((*self.lines, *parts))
 
 
 def desk_of(filings: CompanyFilings) -> Desk:
     """Lay a company's reports out for its conversations: years, wanted days and lines."""
     loaded = years_of(filings)
     return Desk(
-        filings, loaded, wanted_days(filings, loaded), census(filings), printed_by_parts(filings)
+        filings,
+        loaded,
+        wanted_days(filings, loaded),
+        census(filings),
+        printed_by_parts(filings),
+        printed_by_parts(filings, assets=True),
     )
 
 
@@ -289,7 +301,9 @@ def figure_specs(spec: FigureSpec) -> tuple[ToolSpec, ...]:
     """Return the tools of the conversation on a figure, as the model is told of them.
 
     In the order it is told: the wide views first, one report next, the
-    answer last.
+    answer last. A short exchange has no tool to try an answer: the form of
+    an answer is most of what the tools take, and giving an answer that is
+    not kept says all that trying it does (ADR 0143).
 
     Args:
         spec: The figure.
@@ -302,7 +316,7 @@ def figure_specs(spec: FigureSpec) -> tuple[ToolSpec, ...]:
         _FIRST_TRIAL[SHOW_SUM],
         _FIRST_TRIAL[SEARCH_PAGES],
         _FIRST_TRIAL[READ_PAGE],
-        _try_lines(spec),
+        *(() if spec.short else (_try_lines(spec),)),
         _submit(spec),
     )
 
@@ -334,7 +348,7 @@ def _largest(lines: tuple[Line, ...], days: tuple[date, ...], most: int) -> tupl
 def _chosen(spec: FigureSpec, desk: Desk, asked: str) -> tuple[tuple[Line, ...], str]:
     """Return the lines ``show_lines_over_time`` is asked for, and what to call them."""
     if not asked:
-        return spec.place.lines(desk.listed), f"{spec.place.shown.capitalize()}."
+        return spec.place.lines(desk.listed(spec)), f"{spec.place.shown.capitalize()}."
     if ":" in asked:
         # Tags, as a tool showed them, a part in square brackets passed over:
         # every one is looked up, for the company as a whole and for each
@@ -355,7 +369,7 @@ def _chosen(spec: FigureSpec, desk: Desk, asked: str) -> tuple[tuple[Line, ...],
         if missing:
             head += f" No report states a balance for: {', '.join(missing)}."
         return in_order((*whole, *shown)), head
-    matching = found(desk.listed, asked)
+    matching = found(desk.listed(spec), asked)
     head = f"{len(matching)} lines with '{asked}'."
     if len(matching) > MOST_LINES_OVER_TIME:
         head += f" The first {MOST_LINES_OVER_TIME} are shown."
@@ -372,10 +386,11 @@ def figure_tools(spec: FigureSpec, desk: Desk, pages: Pages) -> dict[str, Tool]:
             the answer: a page is read when first asked for, and kept.
     """
     looking = looking_tools(desk.filings, desk.loaded, pages)
+    every = desk.listed(spec)
 
     def list_lines(arguments: Mapping[str, object]) -> ToolOutput:
         words = text_of(arguments, "words")
-        lines = found(desk.listed, words) if words else desk.listed
+        lines = found(every, words) if words else every
         return ToolOutput(census_text(lines, desk.days))
 
     def show_lines_over_time(arguments: Mapping[str, object]) -> ToolOutput:
@@ -389,10 +404,10 @@ def figure_tools(spec: FigureSpec, desk: Desk, pages: Pages) -> dict[str, Tool]:
 
     def try_lines(arguments: Mapping[str, object]) -> ToolOutput:
         answer, reasons = parse_answer(spec, arguments)
-        judgement = judge(desk.filings, desk.listed, desk.days, answer, reasons, pages)
+        judgement = judge(desk.filings, every, desk.days, answer, reasons, pages)
         return ToolOutput(judgement_text(spec.name, judgement, reasons))
 
-    return {
+    tools: dict[str, Tool] = {
         LIST_LINES: list_lines,
         SHOW_LINES_OVER_TIME: show_lines_over_time,
         SEARCH_ALL_REPORTS: search_all_reports,
@@ -400,8 +415,10 @@ def figure_tools(spec: FigureSpec, desk: Desk, pages: Pages) -> dict[str, Tool]:
         SHOW_SUM: looking[SHOW_SUM],
         SEARCH_PAGES: looking[SEARCH_PAGES],
         READ_PAGE: looking[READ_PAGE],
-        TRY_LINES: try_lines,
     }
+    if not spec.short:
+        tools[TRY_LINES] = try_lines
+    return tools
 
 
 def kind_tools(desk: Desk, pages: Pages) -> dict[str, Tool]:

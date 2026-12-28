@@ -18,7 +18,7 @@ Author: Emre Tezel
 
 from pyvalue.poc2.companies import DRAWN, KNOWN, PICKED, SAMPLE, named, picked_for
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.figures import FIGURES, SHORT_TERM_DEBT, TOTAL_DEBT, FigureSpec
+from pyvalue.poc2.figures import FIGURES, SHORT_TERM_DEBT, TOTAL_DEBT
 from pyvalue.poc2.output import RunFiles, write_run
 from pyvalue.poc2.run import (
     AGENTS_SIDE_BY_SIDE,
@@ -31,6 +31,7 @@ from pyvalue.poc2.run import (
     run_companies,
 )
 from pyvalue.poc2.score import Agreement, score_figure, score_kinds, write_score
+from pyvalue.poc2.spec import FigureSpec
 
 __all__ = [
     "AGENTS_SIDE_BY_SIDE",

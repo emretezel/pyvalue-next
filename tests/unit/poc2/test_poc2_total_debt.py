@@ -35,11 +35,12 @@ from pyvalue.poc2.companies import (
     named,
     picked_for,
 )
-from pyvalue.poc2.figures import FIGURES, LIABILITIES, SHORT_TERM_DEBT, TOTAL_DEBT, FigureSpec
+from pyvalue.poc2.figures import FIGURES, LIABILITIES, SHORT_TERM_DEBT, TOTAL_DEBT
 from pyvalue.poc2.judgement import Judgement, judge
 from pyvalue.poc2.lines import census
 from pyvalue.poc2.prompt import figure_opening
 from pyvalue.poc2.reading import Answer, wanted_days, years_of
+from pyvalue.poc2.spec import FigureSpec
 from pyvalue.poc2.tools import SHOW_LINES_OVER_TIME, desk_of, figure_specs, figure_tools
 from pyvalue.poc2.work import work_figure
 from pyvalue.statements.figures import Figure
@@ -169,7 +170,7 @@ def test_the_opening_on_total_debt_shows_the_borrowings_of_the_balance_sheets(
     """Long-term debt stands outside the current liabilities, and is shown on every day."""
     desk = desk_of(poc2_alpha)
 
-    opening = figure_opening(TOTAL_DEBT, desk.filings, desk.listed, desk.days, 32)
+    opening = figure_opening(TOTAL_DEBT, desk.filings, desk.listed(TOTAL_DEBT), desk.days, 32)
     shown = figure_tools(TOTAL_DEBT, desk, Pages())[SHOW_LINES_OVER_TIME]({"lines": ""}).text
 
     assert "Name the lines its total debt is read from, for each of 8 wanted days" in opening

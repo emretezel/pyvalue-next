@@ -23,7 +23,8 @@ from pyvalue.poc.agent.conversation import Conversation, Reply, ToolResult, Tool
 from pyvalue.poc.companies import Company
 from pyvalue.poc.filings import CompanyFilings, Report, as_read
 from pyvalue.poc.mapping import PlainMapping, Reading, Term
-from pyvalue.poc2.figures import FigureSpec, Place
+from pyvalue.poc2.borrowing import speaks_of_borrowing, speaks_of_something_else
+from pyvalue.poc2.spec import FigureSpec, Naming, Place
 from pyvalue.sources.sec import PrintedReport, SavedReport, Statement, StatementKind
 from pyvalue.sources.sec.folder import Kind
 from pyvalue.sources.sec.index import Filing
@@ -838,6 +839,7 @@ def poc2_second_figure() -> FigureSpec:
         version="1",
         meaning="Borrowed money the company has to repay after more than a year.",
         system="You work out the long-term debt of one company.",
+        naming=Naming("borrowing", speaks_of_borrowing, speaks_of_something_else),
         place=sheet,
         # Only what a balance sheet prints: no line of a note.
         listed=lambda line: line.on_sheet,

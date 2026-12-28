@@ -83,7 +83,9 @@ def test_the_model_is_shown_a_line_printed_by_parts_and_told_how_to_name_it(
     desk = desk_of(poc2_by_parts)
     part = "us-gaap:DebtCurrent[us-gaap:StatementBusinessSegmentsAxis=alph:BankMember]"
 
-    opening = figure_opening(SHORT_TERM_DEBT, desk.filings, desk.listed, desk.days, 32)
+    opening = figure_opening(
+        SHORT_TERM_DEBT, desk.filings, desk.listed(SHORT_TERM_DEBT), desk.days, 32
+    )
 
     assert "is in both lists once for each part, as tag[part] and marked 'by part'" in SYSTEM_DEBT
     assert "name every spelling in the one line read as 'sum'" in SYSTEM_DEBT

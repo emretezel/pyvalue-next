@@ -25,7 +25,7 @@ Author: Emre Tezel
 """
 
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 from pyvalue.poc.filings import CompanyFilings, Report, label_of, statement_labels
@@ -39,6 +39,9 @@ CURRENT_TOTALS: frozenset[str] = frozenset({"LiabilitiesCurrent", "CurrentLiabil
 # The sum of all liabilities, for a balance sheet that has no current part:
 # a bank's, a broker's, an insurer's.
 _ALL_TOTALS: frozenset[str] = frozenset({"Liabilities"})
+
+# The sum of everything a company owns.
+ASSETS_TOTALS: frozenset[str] = frozenset({"Assets"})
 
 # The sums of what a company owns and of its owners' share, in the US
 # vocabulary and the international one. Neither they nor a line added into
@@ -108,6 +111,11 @@ class Line:
     def is_liabilities_total(self) -> bool:
         """Whether the line is the sum of all the liabilities."""
         return name_of(self.tag) in _ALL_TOTALS
+
+    @property
+    def is_assets_total(self) -> bool:
+        """Whether the line is the sum of everything the company owns."""
+        return name_of(self.tag) in ASSETS_TOTALS
 
     @property
     def written(self) -> str:
@@ -277,7 +285,12 @@ def _lines_by_part(
     )
 
 
-def printed_by_parts(filings: CompanyFilings) -> tuple[Line, ...]:
+def _assets(report: Report) -> frozenset[str]:
+    """Return the lines one report's balance sheet adds into its assets, by their keys."""
+    return frozenset(tag_key(tag) for tag in _added_into(report, ASSETS_TOTALS))
+
+
+def printed_by_parts(filings: CompanyFilings, *, assets: bool = False) -> tuple[Line, ...]:
     """List the parts of every liability a balance sheet prints by parts of the company only.
 
     One line for each part, on the days a balance sheet shows the line and
@@ -290,10 +303,17 @@ def printed_by_parts(filings: CompanyFilings) -> tuple[Line, ...]:
     A balance stated by a part in a note, beside the line's amount for the
     whole company, is not here either: a company states hundreds of those
     (Ford 328), and a search finds them.
+
+    Args:
+        filings: The company and its reports, the oldest first.
+        assets: List the assets a balance sheet prints so, in place of the
+            liabilities: PACCAR prints its cash for its trucks and for its
+            financial services, and no amount for the company (ADR 0143).
     """
+    side = _assets if assets else under_current
     # By the tag and not by the report: Ford's balance sheets before 2018
     # have no current part, and print the same line by the same parts.
-    liabilities = {key for report in filings.reports for key in under_current(report)}
+    on_the_side = {key for report in filings.reports for key in side(report)}
 
     def wanted(report: Report) -> Callable[[str, date], bool]:
         shown = {
@@ -302,11 +322,12 @@ def printed_by_parts(filings: CompanyFilings) -> tuple[Line, ...]:
         only = {
             (key, day)
             for (key, first_day, day) in report.only_by_part
-            if first_day is None and key in shown and key in liabilities
+            if first_day is None and key in shown and key in on_the_side
         }
         return lambda key, day: (key, day) in only
 
-    return _lines_by_part(filings, wanted)
+    parts = _lines_by_part(filings, wanted)
+    return tuple(replace(part, asset_or_equity=True) for part in parts) if assets else parts
 
 
 def parts_of(filings: CompanyFilings, keys: Collection[str]) -> tuple[Line, ...]:
