@@ -7,6 +7,7 @@
 - A fourth figure, equity, was planned the same day ([ADR 0144](adr/0144-the-second-trial-reads-equity-asked-directly-and-checked-by-the-balance.md)): all that belongs to owners, on 22 companies. All its steps are done: equity agrees with all 110 blind readings in two runs, at a third of a cent a company. With debt and cash it completes invested capital. See "The fourth figure: equity" at the end.
 - A fifth figure, operating profit, was planned the same day ([ADR 0145](adr/0145-the-second-trial-reads-operating-profit-asked-directly-by-quarter.md)): the trial's first figure of a period, by quarter and by fiscal year, on 22 companies. All its steps are done: in the last run it agrees with 97 of the 99 blind readings that could be compared, and the other two are no errors of reading, at three cents a company. See "The fifth figure: operating profit" at the end.
 - A sixth figure, pretax income, was built and run on 2026-12-29 ([ADR 0146](adr/0146-the-second-trial-reads-pretax-income-the-line-the-tax-is-taken-from.md)): the line the income tax is taken from, on 24 companies. It agrees with 115 of 120 blind readings, and none of the other five is an error of reading, at one cent a company. See "The sixth figure: pretax income" at the end.
+- Two faults that pretax income left open were mended the same day ([ADR 0147](adr/0147-a-quarter-worked-out-of-two-reports-is-on-one-basis.md)): operating profit worked out from pretax income is held to the line the tax is taken from, and a quarter worked out of a restated amount and one that never was restated is taken as first reported, with the newest twelve months. See "After pretax income: one basis for a quarter" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -68,7 +69,7 @@ How a line is read (ADR 0140):
 | A line read on a day that is the sum of other lines read on the same day, on two days or more: a total beside its parts (ADR 0141) | `adds:<tag>` | A reason |
 | For total debt: liabilities held for sale of a fifth of the debt read or more, which hold borrowings on no line of debt (ADR 0110, ADR 0141) | `held:<day>` | A reason |
 | For equity: it is not total assets less total liabilities (ADR 0144) | `balance:<day>` | Refused |
-| For a figure of a period: doubts of periods in place of days (`pyvalue.poc2.flow_doubts`), and its own (`operating_profit_doubts`, `pretax_income_doubts`) | listed in ADR 0145 and ADR 0146 | Refused or a reason |
+| For a figure of a period: doubts of periods in place of days (`pyvalue.poc2.flow_doubts`), and its own (`operating_profit_doubts`, `pretax_income_doubts`) | listed in ADR 0145, ADR 0146 and ADR 0147 | Refused or a reason |
 
 Which lines speak of borrowing is told by their printed names and the names of their tags, by word lists in `pyvalue.poc2.borrowing`. The lists hold no tag, so they are not tied to one vocabulary. They are a first version, to be tuned on the eleven picked companies.
 
@@ -619,3 +620,43 @@ The worked-out operating profit of `op-4` is read from the same line in 80 of 81
 - Both full runs were made before the last change of `taxed`. All their answers were judged again by it, and only Kimberly-Clark was asked again.
 - Operating profit worked out from pretax income has no check that a restated year is read under its new tag.
 - No company of the 24 lacks a line for the whole company, so adding the domestic and the foreign part up is tested on made-up reports only.
+
+## After pretax income: one basis for a quarter
+
+Two changes of code on 2026-12-29 (ADR 0147, which holds the rule, its examples and its limit). No words sent to the model changed, so every saved answer was judged again with no request.
+
+| Change | What it does |
+|---|---|
+| Operating profit worked out from pretax income is asked `taxed` | A year read under an old tag after a later report restated it is refused, as it is for pretax income |
+| A quarter that is one amount less another, from two reports, is put on one basis (`pyvalue.poc2.bases`) | Where the newer report restated its amount and no report restated the other, both are taken as first reported. The newest twelve months follow. A fiscal year is untouched. The file says `as first reported` in its column `reason` |
+
+**What changed in the saved answers.** The 175 saved answers on operating profit and pretax income, judged before and after: of 9,288 verdicts, refusals and periods, these changed and no other.
+
+| Company | Figure | Before | After |
+|---|---|---|---|
+| S&P Global, last quarter of 2025, all four answers | Pretax income | 1,959 million | 1,631 |
+| S&P Global, last quarter of 2025, all four answers | Operating profit | 2,002 | 1,674 |
+| S&P Global, twelve months to September 2026 | Pretax income | 7,329 | 7,001 |
+| S&P Global, twelve months to September 2026 | Operating profit | 7,629 | 7,301 |
+| Intuit, last quarter of fiscal 2017, one answer of `pt-1` | Pretax income | 13 | -10 |
+| Sempra, its two refused answers of `op-1` and `op-2` | Operating profit | Refused by `pretax`, for the years | Refused by `taxed`, for the quarters too |
+
+S&P Global's report of September 2026 restated the nine months of 2025 without a business it sold, and no report has restated the year yet. Its quarter held nine months of that business. It now holds three, which only the yearly report can take out: the twelve months are about 2% too high, where they were about 6%. No blind reading stands on either quarter.
+
+**The runs after it**, Claude Haiku 5.5 at high effort, USD 0.42; the ledger stands at USD 28.54 of 55.
+
+| Run | What was asked | Kept | Readings that agree | Differ | Quarter inside a longer row | Cost |
+|---|---|---|---|---|---|---|
+| `op-4`, under its name again | Coeur Mining alone, whose conversation the limit had cut off. The other 21 answers were judged again | 22 of 22 | 100 of 110 | 3 | 7 | USD 0.13 |
+| `pt-3`, pretax income on all 24 afresh | All | 24 of 24 | 114 of 120 | 1 | 5 | USD 0.29 |
+
+- The readings that differ are fiscal 2016 at Caterpillar and Chevron, as before, and now at Coeur Mining for both figures: a later report restated its 2016 by 12 million, and the latest report wins.
+- `pt-3` and `pt-2` give the same in 1,251 of 1,266 quarters, years and twelve months. The 15 are Kimberly-Clark's 2023 and its quarters, where `pt-3` is right at 1,606 million; S&P Global's quarter and twelve months above; and eight quarters of Intuit that `pt-3` reads and `pt-2` leaves inside their year. Intuit's last quarter of fiscal 2017 is one of them: the answer splits its lines inside the year again, and the quarter is -10, as first reported.
+- Of the 237 fiscal years both have, `pt-3` agrees with the first trial within 5% on 230. The seven are Sempra's, where the first trial reads the note.
+
+### What is not shown by this
+
+- `taxed` refused no kept answer on operating profit: no saved one reads a stale year. It is tested on a made-up company, and it refuses Sempra's two old answers that read the note's line.
+- The rule of one basis rests on the two quarters it found among 1,862. A restatement that changed the last quarter alone would look the same, and that quarter would come out as first reported.
+- Operating profit was asked again at Coeur Mining only.
+- The load still drops a year's restated quarters once the yearly report restates the year, so Intuit's quarters of fiscal 2018 are there in one run and not in another. Kimberly-Clark's quarters of 2016 differ between two repeats in the same way, and were not looked at.
