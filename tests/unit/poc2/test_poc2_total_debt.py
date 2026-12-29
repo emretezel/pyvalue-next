@@ -94,6 +94,7 @@ def test_total_debt_is_the_figure_a_run_asks_for_first() -> None:
         "total_equity",
         "operating_income",
         "pretax_income",
+        "income_tax",
     ]
     assert FIGURES["total_debt"] is TOTAL_DEBT
     assert (TOTAL_DEBT.figure, TOTAL_DEBT.name) == (Figure.TOTAL_DEBT, "total debt")

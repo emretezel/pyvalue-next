@@ -24,6 +24,7 @@ from pyvalue.poc2.borrowing import (
 )
 from pyvalue.poc2.cash import CASH
 from pyvalue.poc2.equity import EQUITY
+from pyvalue.poc2.income_tax import INCOME_TAX
 from pyvalue.poc2.lines import Line, current_lines
 from pyvalue.poc2.operating_profit import OPERATING_PROFIT
 from pyvalue.poc2.pretax_income import PRETAX_INCOME
@@ -387,5 +388,13 @@ TOTAL_DEBT: FigureSpec = FigureSpec(
 # the gates of the screen read (`docs/qarp-screen.md`), and is the first.
 FIGURES: Mapping[str, FigureSpec] = {
     spec.key: spec
-    for spec in (TOTAL_DEBT, SHORT_TERM_DEBT, CASH, EQUITY, OPERATING_PROFIT, PRETAX_INCOME)
+    for spec in (
+        TOTAL_DEBT,
+        SHORT_TERM_DEBT,
+        CASH,
+        EQUITY,
+        OPERATING_PROFIT,
+        PRETAX_INCOME,
+        INCOME_TAX,
+    )
 }

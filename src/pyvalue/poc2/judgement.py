@@ -7,7 +7,8 @@ has (``doubts``), and those that depend on where the figure's lines stand on
 a balance sheet (``place_doubts``). An answer says which figure it is of, so
 nothing else has to. A figure of a period is read by quarter and by fiscal
 year. Its doubts are those of any such figure (``flow_doubts``, ADR 0145) and
-those of the figure alone (``operating_profit_doubts``, ``pretax_income_doubts``).
+those of the figure alone (``operating_profit_doubts``, ``pretax_income_doubts``,
+``income_tax_doubts``).
 
 Author: Emre Tezel
 """
@@ -43,6 +44,7 @@ from pyvalue.poc2.flow_doubts import (
     uneven,
 )
 from pyvalue.poc2.flows import Calendar, FlowLine, PeriodsRead, read_periods
+from pyvalue.poc2.income_tax_doubts import income_tax_doubts
 from pyvalue.poc2.lines import Line
 from pyvalue.poc2.operating_profit_doubts import operating_profit_doubts
 from pyvalue.poc2.place_doubts import (
@@ -67,6 +69,7 @@ type OwnDoubts = Callable[
 _OWN: Mapping[Figure, OwnDoubts] = {
     Figure.OPERATING_INCOME: operating_profit_doubts,
     Figure.PRETAX_INCOME: pretax_income_doubts,
+    Figure.INCOME_TAX: income_tax_doubts,
 }
 
 

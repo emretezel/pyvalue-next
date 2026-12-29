@@ -103,6 +103,18 @@ ADDED_FOR_PRETAX_INCOME: tuple[Company, ...] = (
     Company("Kimberly-Clark", "0000055785"),
 )
 
+# The two the author added for income tax on 2026-12-29 (ADR 0148), picked and
+# so tuned on: of the first trial's 406 US companies, the two whose income tax
+# the one standard tag does not give in every year.
+ADDED_FOR_INCOME_TAX: tuple[Company, ...] = (
+    # After it spun off its business in China, its reports for 2016 and 2017
+    # state the tax for its continuing operations only by a part.
+    Company("Yum! Brands", "0001041061"),
+    # No income tax in 2018: its statement goes from the loss before income
+    # taxes to the net loss, and states no amount between them.
+    Company("Revolution Medicines", "0001628171"),
+)
+
 # The two that are left out of the screen as a bank and a broker (ADR 0139),
 # and that operating profit is not tried on.
 _LEFT_OUT: frozenset[str] = frozenset({"Northern Trust", "Charles Schwab"})
@@ -127,6 +139,7 @@ PICKED_FOR: Mapping[str, tuple[Company, ...]] = {
     "total_equity": PICKED + ADDED_FOR_TOTAL_DEBT + ADDED_FOR_CASH + ADDED_FOR_EQUITY,
     "operating_income": _FOR_OPERATING_PROFIT,
     "pretax_income": _FOR_OPERATING_PROFIT + ADDED_FOR_PRETAX_INCOME,
+    "income_tax": _FOR_OPERATING_PROFIT + ADDED_FOR_PRETAX_INCOME + ADDED_FOR_INCOME_TAX,
 }
 
 
@@ -151,6 +164,7 @@ KNOWN: tuple[Company, ...] = tuple(
         + ADDED_FOR_EQUITY
         + ADDED_FOR_OPERATING_PROFIT
         + ADDED_FOR_PRETAX_INCOME
+        + ADDED_FOR_INCOME_TAX
         + COMPANIES
     )
 )

@@ -89,14 +89,20 @@ def _way(stretch: Stretch) -> _Way:
     return tuple(
         sorted(
             (
-                tag_key(line.source.fact.tag),
-                None
-                if line.source.fact.breakdown is None
-                else breakdown_key(line.source.fact.breakdown),
-                line.weight,
-            )
-            for line in stretch.lines
-            if line.source.fact is not None
+                (
+                    tag_key(line.source.fact.tag),
+                    None
+                    if line.source.fact.breakdown is None
+                    else breakdown_key(line.source.fact.breakdown),
+                    line.weight,
+                )
+                for line in stretch.lines
+                if line.source.fact is not None
+            ),
+            # A stretch may read one tag for the company as a whole and for
+            # a part of it, where the reports changed between the two: Yum!
+            # Brands' income tax. The line of the whole comes first.
+            key=lambda each: (each[0], each[1] or "", each[2]),
         )
     )
 
