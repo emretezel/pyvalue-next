@@ -1,7 +1,7 @@
 """Tests for operating profit, the second trial's first figure of a period (ADR 0145).
 
 Its description (``pyvalue.poc2.operating_profit``), its opening, its doubts
-(``pyvalue.poc2.flow_doubts``), its file, and a conversation on it with a
+(``pyvalue.poc2.operating_profit_doubts``), its file, and a conversation on it with a
 scripted model. No test makes a request.
 
 Author: Emre Tezel
@@ -30,10 +30,10 @@ from pyvalue.poc2.operating_profit import (
     OPERATING_PROFIT,
     speaks_of_interest,
     speaks_of_operating_profit,
-    speaks_of_pretax_income,
     speaks_of_something_besides_interest,
 )
 from pyvalue.poc2.output import PERIODS_HEADER, write_run
+from pyvalue.poc2.pretax_income import speaks_of_pretax_income
 from pyvalue.poc2.prompt import period_opening
 from pyvalue.poc2.reading import Answer
 from pyvalue.poc2.run import CompanyWorked

@@ -52,6 +52,7 @@ from pyvalue.poc2 import (
     FIGURES,
     KNOWN,
     OPERATING_PROFIT,
+    PRETAX_INCOME,
     RUNS_FOLDER,
     SHORT_TERM_DEBT,
     TOTAL_DEBT,
@@ -440,6 +441,7 @@ POC2_READINGS: Mapping[str, Path] = {
     CASH.key: Path("docs/readings/poc2-cash-100.csv"),
     EQUITY.key: Path("docs/readings/poc2-equity-110.csv"),
     OPERATING_PROFIT.key: Path("docs/readings/poc2-operating-profit-110.csv"),
+    PRETAX_INCOME.key: Path("docs/readings/poc2-pretax-income-120.csv"),
 }
 POC2_KIND_READINGS: Path = Path("docs/readings/poc2-kinds-18.csv")
 

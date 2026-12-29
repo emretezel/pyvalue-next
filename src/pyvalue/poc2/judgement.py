@@ -6,12 +6,13 @@ come from two places, and are raised here in one order: those any figure
 has (``doubts``), and those that depend on where the figure's lines stand on
 a balance sheet (``place_doubts``). An answer says which figure it is of, so
 nothing else has to. A figure of a period is read by quarter and by fiscal
-year and has doubts of its own (``flow_doubts``, ADR 0145).
+year. Its doubts are those of any such figure (``flow_doubts``, ADR 0145) and
+those of the figure alone (``operating_profit_doubts``, ``pretax_income_doubts``).
 
 Author: Emre Tezel
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
@@ -34,9 +35,16 @@ from pyvalue.poc2.doubts import (
     sum_beside_its_parts,
     unknown_lines,
 )
-from pyvalue.poc2.flow_doubts import flow_doubts_of
+from pyvalue.poc2.flow_doubts import (
+    lines_not_stated,
+    outside_the_statement,
+    periods_empty,
+    under_two_tags,
+    uneven,
+)
 from pyvalue.poc2.flows import Calendar, FlowLine, PeriodsRead, read_periods
 from pyvalue.poc2.lines import Line
+from pyvalue.poc2.operating_profit_doubts import operating_profit_doubts
 from pyvalue.poc2.place_doubts import (
     above_the_total,
     held_for_sale,
@@ -46,7 +54,20 @@ from pyvalue.poc2.place_doubts import (
     unnamed,
     unnamed_by_parts,
 )
+from pyvalue.poc2.pretax_income_doubts import pretax_income_doubts
 from pyvalue.poc2.reading import NO_MAPPING, Answer, DayRead, read_days
+from pyvalue.statements.figures import Figure
+
+# What tells the doubts of one figure of a period alone.
+type OwnDoubts = Callable[
+    [CompanyFilings, Sequence[FlowLine], Calendar, PeriodsRead, Answer], list[Doubt]
+]
+
+# The doubts each figure of a period has beside those any has.
+_OWN: Mapping[Figure, OwnDoubts] = {
+    Figure.OPERATING_INCOME: operating_profit_doubts,
+    Figure.PRETAX_INCOME: pretax_income_doubts,
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,6 +145,42 @@ def doubts_of(
     return tuple(sorted(found, key=lambda doubt: not doubt.refused))
 
 
+def period_doubts_of(
+    filings: CompanyFilings,
+    lines: Sequence[FlowLine],
+    calendar: Calendar,
+    read: PeriodsRead,
+    answer: Answer,
+) -> tuple[Doubt, ...]:
+    """Look at an answer on a figure of a period that has been read, and say what is doubted.
+
+    Args:
+        filings: The company and its reports.
+        lines: Every line the agent is shown in a list.
+        calendar: The wanted periods.
+        read: The figure for every wanted period, as the answer gives it.
+        answer: The answer.
+
+    Returns:
+        The doubts that refuse the answer first, then those the agent may
+        answer with a reason.
+    """
+    found = [
+        *periods_empty(read),
+        *said_and_read(read.quarters, answer),
+        *quoted_and_none(answer),
+        *lines_not_stated(filings, lines, calendar, answer),
+        *counted_twice(held_by_sums(filings), answer),
+        *part_counted_twice(read.quarters),
+        *_OWN[answer.spec.figure](filings, lines, calendar, read, answer),
+        *outside_the_statement(lines, answer),
+        *under_two_tags(read),
+        *uneven(read),
+        *sum_beside_its_parts(read.quarters, answer.spec.name),
+    ]
+    return tuple(sorted(found, key=lambda doubt: not doubt.refused))
+
+
 def judge(
     filings: CompanyFilings,
     lines: Sequence[Line],
@@ -171,7 +228,7 @@ def judge_periods(
         pages: The company's saved pages, where a quoted number is looked up.
     """
     read = read_periods(filings, calendar, answer)
-    found = flow_doubts_of(filings, lines, calendar, read, answer)
+    found = period_doubts_of(filings, lines, calendar, read, answer)
     return _judgement(filings, read.quarters, found, answer, reasons, pages, read)
 
 

@@ -15,6 +15,7 @@ Author: Emre Tezel
 from collections.abc import Sequence
 
 from pyvalue.poc2.lines import Line, Side
+from pyvalue.poc2.pretax_income import speaks_of_pretax_income
 from pyvalue.poc2.spec import FigureSpec, Naming, Place
 from pyvalue.statements.figures import Figure
 
@@ -51,34 +52,6 @@ _NOT_OPERATING: tuple[str, ...] = (
     "currency",
     "derivative",
     "equity method",
-    "pro forma",
-    "proforma",
-)
-
-# What a profit before tax is called.
-_BEFORE_TAX: tuple[str, ...] = (
-    "before income tax",
-    "before provision",
-    "before tax",
-    "before income and",
-    "beforeincometax",
-    "beforetax",
-)
-_NOT_BEFORE_TAX: tuple[str, ...] = (
-    "comprehensive",
-    "oci",
-    "discontinued",
-    "disposal",
-    "hedge",
-    "currency",
-    "unrealized",
-    "reclassification",
-    "equity earnings, before",
-    # A share of another company's profit. The long tag of pretax income
-    # ends in the same words.
-    ":incomelossfromequitymethod",
-    "gain (loss)",
-    "gainloss",
     "pro forma",
     "proforma",
 )
@@ -137,13 +110,6 @@ def speaks_of_operating_profit(text: str) -> bool:
     """Say whether a name is that of a company's operating profit."""
     return any(word in text for word in _OPERATING) and not any(
         word in text for word in _NOT_OPERATING
-    )
-
-
-def speaks_of_pretax_income(text: str) -> bool:
-    """Say whether a name is that of a company's profit before income tax."""
-    return any(word in text for word in _BEFORE_TAX) and not any(
-        word in text for word in _NOT_BEFORE_TAX
     )
 
 

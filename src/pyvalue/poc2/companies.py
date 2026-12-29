@@ -92,9 +92,31 @@ ADDED_FOR_OPERATING_PROFIT: tuple[Company, ...] = (
     Company("Chevron", "0000093410"),
 )
 
+# The two the author added for pretax income on 2026-12-29 (ADR 0146), picked
+# and so tuned on.
+ADDED_FOR_PRETAX_INCOME: tuple[Company, ...] = (
+    # Prints one line before its equity earnings and one after them, and
+    # takes the tax from the second.
+    Company("Berkshire Hathaway", "0001067983"),
+    # Its pretax income has had two tags, and is restated for a business it
+    # no longer continues.
+    Company("Kimberly-Clark", "0000055785"),
+)
+
 # The two that are left out of the screen as a bank and a broker (ADR 0139),
 # and that operating profit is not tried on.
 _LEFT_OUT: frozenset[str] = frozenset({"Northern Trust", "Charles Schwab"})
+
+# The companies operating profit is tried on, of those picked.
+_FOR_OPERATING_PROFIT: tuple[Company, ...] = tuple(
+    company
+    for company in PICKED
+    + ADDED_FOR_TOTAL_DEBT
+    + ADDED_FOR_CASH
+    + ADDED_FOR_EQUITY
+    + ADDED_FOR_OPERATING_PROFIT
+    if company.name not in _LEFT_OUT
+)
 
 # The companies a figure is tried on, as the picked and the drawn, by what
 # names the figure.
@@ -103,15 +125,8 @@ PICKED_FOR: Mapping[str, tuple[Company, ...]] = {
     "total_debt": PICKED + ADDED_FOR_TOTAL_DEBT,
     "cash": PICKED + ADDED_FOR_TOTAL_DEBT + ADDED_FOR_CASH,
     "total_equity": PICKED + ADDED_FOR_TOTAL_DEBT + ADDED_FOR_CASH + ADDED_FOR_EQUITY,
-    "operating_income": tuple(
-        company
-        for company in PICKED
-        + ADDED_FOR_TOTAL_DEBT
-        + ADDED_FOR_CASH
-        + ADDED_FOR_EQUITY
-        + ADDED_FOR_OPERATING_PROFIT
-        if company.name not in _LEFT_OUT
-    ),
+    "operating_income": _FOR_OPERATING_PROFIT,
+    "pretax_income": _FOR_OPERATING_PROFIT + ADDED_FOR_PRETAX_INCOME,
 }
 
 
@@ -135,6 +150,7 @@ KNOWN: tuple[Company, ...] = tuple(
         + ADDED_FOR_CASH
         + ADDED_FOR_EQUITY
         + ADDED_FOR_OPERATING_PROFIT
+        + ADDED_FOR_PRETAX_INCOME
         + COMPANIES
     )
 )
