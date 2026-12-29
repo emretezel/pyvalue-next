@@ -21,13 +21,13 @@ Author: Emre Tezel
 """
 
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
 
 from pyvalue.csv_file import read_csv, write_csv
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.output import DAYS_HEADER, KINDS_FILE, KINDS_HEADER, PERIODS_HEADER, days_file
+from pyvalue.poc2.output import KINDS_FILE, KINDS_HEADER, read_figure, whole_amount
 from pyvalue.poc2.reading import DayState
 
 # The blind readings, as the first trial's are laid out (`docs/readings/`).
@@ -53,9 +53,6 @@ KIND_READINGS_HEADER: tuple[str, ...] = (
     "reason",
     "read_on",
 )
-
-# The kind of period of a balance, as a file of readings calls it.
-DAY: str = "day"
 
 # What a reading of a figure expects.
 AMOUNT: str = "amount"
@@ -160,16 +157,6 @@ class ScoredKind:
     verdict: Agreement
 
 
-def _whole(text: str, where: str) -> int | None:
-    """Read an amount in whole units; None for an empty cell."""
-    if not text.strip():
-        return None
-    try:
-        return int(Decimal(text.strip()))
-    except InvalidOperation:
-        raise Poc2Error(f"{where}: '{text}' is not an amount") from None
-
-
 def _yes(text: str, where: str) -> bool:
     """Read a yes or a no."""
     if text.strip() not in ("yes", "no"):
@@ -205,33 +192,6 @@ def score_file(run_dir: Path, figure: str) -> Path:
     return run_dir / f"score_{figure}.csv"
 
 
-def _in_run(figure: str, run_dir: Path) -> dict[tuple[str, str, str], tuple[str, int | None]]:
-    """Read a run's figure: its state and amount, by company, kind of period and last day.
-
-    Which of the two forms the file has is told by its first line.
-    """
-    path = days_file(run_dir, figure)
-    found: dict[tuple[str, str, str], tuple[str, int | None]] = {}
-    if _is_of_periods(path):
-        for where, row in read_csv(path, PERIODS_HEADER, Poc2Error, "the run's figures"):
-            _, number, period, _, last_day, state, _, amount, _, _, _ = row
-            found[(number, period, last_day)] = (state, _whole(amount, where))
-        return found
-    for where, row in read_csv(path, DAYS_HEADER, Poc2Error, "the run's figures"):
-        found[(row[1], DAY, row[2])] = (row[3], _whole(row[4], where))
-    return found
-
-
-def _is_of_periods(path: Path) -> bool:
-    """Say whether a figure's file is one of periods; False where it cannot be read."""
-    try:
-        with path.open(encoding="utf-8") as file:
-            return file.readline().strip() == ",".join(PERIODS_HEADER)
-    except OSError:
-        # Reading it as one of days says what is wrong with it.
-        return False
-
-
 def score_figure(figure: str, readings: Path, run_dir: Path) -> tuple[ScoredDay, ...]:
     """Hold one figure of a run against the blind readings of it.
 
@@ -247,15 +207,19 @@ def score_figure(figure: str, readings: Path, run_dir: Path) -> tuple[ScoredDay,
     Raises:
         Poc2Error: If a file cannot be read, or a reading is not one.
     """
-    in_run = _in_run(figure, run_dir)
+    # The run's figure, by company, kind of period and last day.
+    in_run = {
+        (each.number, each.period, each.last_day.isoformat()): (each.state, each.amount)
+        for each in read_figure(run_dir, figure)
+    }
     scored: list[ScoredDay] = []
     for where, row in read_csv(readings, READINGS_HEADER, Poc2Error, "the blind readings"):
-        company, number, read_figure, period, _, day, expected, amount, label, filing, _, _ = row
-        if read_figure != figure:
+        company, number, of_figure, period, _, day, expected, amount, label, filing, _, _ = row
+        if of_figure != figure:
             continue
         if expected not in (AMOUNT, NONE, NOT_STATED):
             raise Poc2Error(f"{where}: '{expected}' is not amount, none or not_stated")
-        read = _whole(amount, where)
+        read = whole_amount(amount, where)
         if (expected == AMOUNT) != (read is not None):
             raise Poc2Error(f"{where}: a reading gives an amount exactly where it expects one")
         found = in_run.get((number, period, day))

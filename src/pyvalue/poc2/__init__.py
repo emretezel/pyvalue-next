@@ -12,9 +12,11 @@ handed (``figures``), so that a second figure is no second copy of the code.
 The second is total debt, which the gates of the screen read, asked directly
 (ADR 0141). Cash, equity and operating profit follow, the last the first figure
 of a period (ADR 0143, 0144, 0145), pretax income (ADR 0146) and income tax
-(ADR 0148), the last of the six figures the first gate reads. It is still a
-proof of concept, kept plain, until the author merges it into the production
-part of the tree.
+(ADR 0148), the last of the six figures the first gate reads. The tax rate
+that gate takes off the operating profit is worked out by code from the last
+two, and a year may have none (ADR 0149, ``tax_rate``). It is still a proof
+of concept, kept plain, until the author merges it into the production part
+of the tree.
 
 Author: Emre Tezel
 """
@@ -40,6 +42,14 @@ from pyvalue.poc2.run import (
 )
 from pyvalue.poc2.score import Agreement, score_figure, score_kinds, write_score
 from pyvalue.poc2.spec import FigureSpec
+from pyvalue.poc2.tax_rate import (
+    WORKED_FOLDER,
+    NoRate,
+    YearRate,
+    rates_of_runs,
+    tax_rate,
+    write_rates,
+)
 
 __all__ = [
     "AGENTS_SIDE_BY_SIDE",
@@ -59,17 +69,23 @@ __all__ = [
     "SAMPLE",
     "SHORT_TERM_DEBT",
     "TOTAL_DEBT",
+    "WORKED_FOLDER",
     "Agreement",
     "CompanyWorked",
     "FigureSpec",
+    "NoRate",
     "Poc2Error",
     "RunFiles",
     "RunOutcome",
+    "YearRate",
     "named",
     "picked_for",
+    "rates_of_runs",
     "run_companies",
     "score_figure",
     "score_kinds",
+    "tax_rate",
+    "write_rates",
     "write_run",
     "write_score",
 ]

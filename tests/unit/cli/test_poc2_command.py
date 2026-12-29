@@ -1,4 +1,6 @@
-"""Tests for ``pyvalue poc2 run`` and ``pyvalue poc2 score``: thin commands that print counts once.
+"""Tests for the commands of ``pyvalue poc2``: thin commands that print counts once.
+
+``run``, ``score`` and ``rate``.
 
 Author: Emre Tezel
 """
@@ -10,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from pyvalue.cli import main
+from pyvalue.csv_file import write_csv
 from pyvalue.poc.agent import Ledger, Verdict
 from pyvalue.poc.companies import Company
 from pyvalue.poc2 import (
@@ -25,7 +28,9 @@ from pyvalue.poc2 import (
     RunOutcome,
 )
 from pyvalue.poc2.companies import ADDED_FOR_TOTAL_DEBT
+from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.kinds import Kind, KindAnswer
+from pyvalue.poc2.output import PERIODS_HEADER, days_file
 from pyvalue.poc2.run import Failed
 from pyvalue.poc2.score import ScoredDay, ScoredKind
 from pyvalue.poc2.spec import FigureSpec
@@ -349,3 +354,85 @@ def test_a_run_that_is_not_there_is_one_line_and_status_one(
 
     assert status == 1
     assert capsys.readouterr().err.startswith("pyvalue: error: ")
+
+
+def _fiscal_year(last_day: str, amount: str) -> list[str]:
+    """One fiscal year of Deere in a run's file of a figure of a period."""
+    first_day = f"{int(last_day[:4]) - 1}-11-01"
+    return [
+        "Deere", "0000315189", "fiscal_year", first_day, last_day, "read", "printed", amount,
+        "", "", "",
+    ]  # fmt: skip
+
+
+def _two_runs() -> None:
+    """A run with five fiscal years of pretax income and one with four of income tax."""
+    runs = DEFAULT_POC2_DIR / "runs"
+    pretax = [("2021-10-31", "100"), ("2022-10-30", "-100"), ("2023-10-29", "100"),
+              ("2024-10-27", "100"), ("2025-11-02", "100")]  # fmt: skip
+    tax = [("2021-10-31", "25"), ("2022-10-30", "10"), ("2023-10-29", "-10"), ("2024-10-27", "60")]
+    for run, figure, years in (("pt", "pretax_income", pretax), ("tax", "income_tax", tax)):
+        write_csv(
+            days_file(runs / run, figure),
+            PERIODS_HEADER,
+            [_fiscal_year(last_day, amount) for last_day, amount in years],
+            Poc2Error,
+        )
+
+
+def test_the_rate_command_works_out_the_tax_rates_of_two_runs_and_prints_its_counts_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """ADR 0149: a rate or a reason for every fiscal year, and no model asked."""
+    monkeypatch.chdir(tmp_path)
+    _two_runs()
+
+    status = main(["poc2", "rate", "--pretax-run", "pt", "--tax-run", "tax"])
+
+    path = DEFAULT_POC2_DIR / "worked" / "pt_tax" / "tax_rate.csv"
+    assert status == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "Pretax income: the run pt",
+        "Income tax: the run tax",
+        "Fiscal years: 5",
+        "  with a rate: 1",
+        "  missing: 1",
+        "  loss: 1",
+        "  benefit: 1",
+        "  above: 1",
+        f"The tax rate of every fiscal year: {path}",
+    ]
+    written = path.read_text(encoding="utf-8").splitlines()
+    assert len(written) == 6
+    assert written[1] == "Deere,0000315189,2020-11-01,2021-10-31,100,25,25.00,,,"
+
+    # The folder may be named, and the same runs write the same bytes.
+    assert main(["poc2", "rate", "--pretax-run", "pt", "--tax-run", "tax", "--name", "again"]) == 0
+    again = DEFAULT_POC2_DIR / "worked" / "again" / "tax_rate.csv"
+    assert again.read_bytes() == path.read_bytes()
+
+
+def test_the_rate_command_has_to_be_told_both_runs(capsys: pytest.CaptureFixture[str]) -> None:
+    """Which run a figure is taken from is never a default."""
+    with pytest.raises(SystemExit) as stopped:
+        main(["poc2", "rate", "--pretax-run", "pt"])
+
+    assert stopped.value.code == 2
+    assert "--tax-run" in capsys.readouterr().err
+
+
+def test_a_run_the_rate_command_cannot_read_is_one_line_and_status_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A run that is not there, or that holds no such figure."""
+    monkeypatch.chdir(tmp_path)
+    _two_runs()
+
+    # The run of income tax holds no pretax income.
+    for runs in (("nowhere", "tax"), ("tax", "tax")):
+        status = main(["poc2", "rate", "--pretax-run", runs[0], "--tax-run", runs[1]])
+
+        errors = capsys.readouterr().err.splitlines()
+        assert status == 1
+        assert len(errors) == 1 and errors[0].startswith("pyvalue: error: ")
+    assert not (DEFAULT_POC2_DIR / "worked").exists()

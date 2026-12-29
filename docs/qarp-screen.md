@@ -16,7 +16,7 @@ QARP means quality at a reasonable price. A company passes when it has earned hi
 | Fiscal year | The company's own business year, whenever it ends |
 | Trailing twelve months | The newest four quarters added up. It moves forward with every quarterly report, so it is newer than the last fiscal year |
 | Operating profit | Profit from the business before interest and income tax. The operating line the company prints; where it prints none, pretax income with the interest taken back out: interest expense added, and interest income taken off where the company prints any (ADR 0093) |
-| After-tax operating profit | Operating profit less the tax on it: operating profit times (1 less income tax divided by pretax income) |
+| After-tax operating profit | Operating profit less the tax on it: operating profit times (1 less income tax divided by pretax income). That rate is a fiscal year's own, and a year has none where its pretax income is zero or below, its income tax is below zero, or its income tax is more than half its pretax income (ADR 0149, the author's choices of 2026-12-29). What a gate does with such a year is not decided |
 | Invested capital | The money put into the business by lenders and owners, less the cash lying idle: debt plus equity less cash |
 | Net debt | Debt less cash and short-term investments |
 | Non-operating line | What a company books between its operating line and its pretax income, as the one net line it prints: interest together with gains and losses on investments, currency effects and the like. Positive where it adds to profit |

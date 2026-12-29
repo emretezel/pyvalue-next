@@ -57,12 +57,16 @@ from pyvalue.poc2 import (
     RUNS_FOLDER,
     SHORT_TERM_DEBT,
     TOTAL_DEBT,
+    WORKED_FOLDER,
     Agreement,
+    NoRate,
     named,
     picked_for,
+    rates_of_runs,
     run_companies,
     score_figure,
     score_kinds,
+    write_rates,
     write_run,
     write_score,
 )
@@ -554,6 +558,25 @@ def _poc2_score(arguments: argparse.Namespace) -> int:
     return 0
 
 
+def _poc2_rate(arguments: argparse.Namespace) -> int:
+    """Work out the tax rate of every fiscal year from two saved runs of the second trial."""
+    runs = DEFAULT_POC2_DIR / RUNS_FOLDER
+    # Each figure is asked in a conversation of its own, and often in a run
+    # of its own, so the two runs are named apart.
+    name: str = arguments.name or f"{arguments.pretax_run}_{arguments.tax_run}"
+    rates = rates_of_runs(runs / arguments.pretax_run, runs / arguments.tax_run)
+    path = write_rates(DEFAULT_POC2_DIR / WORKED_FOLDER / name, rates)
+
+    print(f"Pretax income: the run {arguments.pretax_run}")
+    print(f"Income tax: the run {arguments.tax_run}")
+    print(f"Fiscal years: {len(rates):,}")
+    print(f"  with a rate: {sum(1 for each in rates if each.rate is not None):,}")
+    for reason in NoRate:
+        print(f"  {reason.value}: {sum(1 for each in rates if each.reason is reason):,}")
+    print(f"The tax rate of every fiscal year: {path}")
+    return 0
+
+
 def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     """Add the commands of the second trial (ADR 0139)."""
     poc2 = groups.add_parser(
@@ -715,6 +738,39 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
         help=f"the blind readings of the kind of company (default: {POC2_KIND_READINGS})",
     )
     score.set_defaults(run=_poc2_score)
+
+    rate = commands.add_parser(
+        "rate",
+        help="work out the tax rate of every fiscal year from two saved runs",
+        description=(
+            "Divide the income tax of each fiscal year by its pretax income, both as two saved "
+            "runs read them (ADR 0149). A year has a rate where its pretax income is above zero "
+            "and its tax is from zero to half of it. Any other year has none, and one reason: "
+            "`missing` where a figure has no amount, `loss` where the pretax income is zero or "
+            "below, `benefit` where the tax is below zero, `above` where the tax is more than "
+            "half the pretax income. One row a fiscal year is written to "
+            f"{DEFAULT_POC2_DIR}/{WORKED_FOLDER}/<name>/tax_rate.csv. No model is asked."
+        ),
+    )
+    rate.add_argument(
+        "--pretax-run",
+        required=True,
+        metavar="NAME",
+        help="the run pretax income is taken from",
+    )
+    rate.add_argument(
+        "--tax-run",
+        required=True,
+        metavar="NAME",
+        help="the run income tax is taken from; it may be the same run",
+    )
+    rate.add_argument(
+        "--name",
+        default=None,
+        metavar="NAME",
+        help="the folder the rates are written to (default: the two runs' names joined by `_`)",
+    )
+    rate.set_defaults(run=_poc2_rate)
 
 
 def _dollars(text: str) -> Decimal:

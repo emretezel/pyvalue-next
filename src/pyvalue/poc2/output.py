@@ -16,6 +16,10 @@ written for a person and for the score:
 
 The lines, the quoted numbers and the doubts say which figure they are of.
 
+A figure's file is also read back here (``read_figure``), by the score and
+by what code works out of saved runs, such as the tax rate (ADR 0149): what
+writes a file and what reads it stand together.
+
 Amounts are in whole units of the report's currency, as the load holds them.
 The rows follow the order of the companies, so the files are the same bytes
 however many agents worked.
@@ -26,9 +30,10 @@ Author: Emre Tezel
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from pyvalue.csv_file import write_csv
+from pyvalue.csv_file import read_csv, write_csv
 from pyvalue.poc.overrides import RowKind, tags_text
 from pyvalue.poc.page_amounts import numbers_text
 from pyvalue.poc2.errors import Poc2Error
@@ -109,7 +114,9 @@ _AS_FIRST_REPORTED: str = (
     "as first reported: a later report restated one of the two amounts it is worked out of, "
     "and no report the other"
 )
-# What a period is called there, and in a file of blind readings.
+# What a period is called there, and in a file of blind readings. A balance
+# has no period: it is of a day.
+DAY: str = "day"
 QUARTER: str = "quarter"
 FISCAL_YEAR: str = "fiscal_year"
 TWELVE_MONTHS: str = "twelve_months"
@@ -168,6 +175,119 @@ def days_file(run_dir: Path, figure: str) -> Path:
         figure: What names the figure: `short_term_debt`.
     """
     return run_dir / f"{figure}.csv"
+
+
+@dataclass(frozen=True, slots=True)
+class FigureRow:
+    """One row of a figure's file, read back.
+
+    Attributes:
+        company: The company's name.
+        number: Its SEC number.
+        period: The kind of period: `day` for a balance, `quarter`,
+            `fiscal_year` or `twelve_months`.
+        first_day: The period's first day; None for a balance, and where
+            the file gives none.
+        last_day: The day, or the period's last day.
+        state: What the day or the period came to, as the file says it.
+        amount: The amount, in whole units; None where there is none. A
+            figure the company does not have is zero.
+        filing: The report the amount was read from; empty where there is
+            none.
+    """
+
+    company: str
+    number: str
+    period: str
+    first_day: date | None
+    last_day: date
+    state: str
+    amount: int | None
+    filing: str
+
+
+def whole_amount(text: str, where: str) -> int | None:
+    """Read an amount in whole units; None for an empty cell.
+
+    Args:
+        text: The cell.
+        where: What locates the cell, for the error.
+
+    Raises:
+        Poc2Error: If the cell is not an amount.
+    """
+    if not text.strip():
+        return None
+    try:
+        return int(Decimal(text.strip()))
+    except InvalidOperation:
+        raise Poc2Error(f"{where}: '{text}' is not an amount") from None
+
+
+def _a_day(text: str, where: str) -> date:
+    """Read a day as a file writes it."""
+    try:
+        return date.fromisoformat(text.strip())
+    except ValueError:
+        raise Poc2Error(f"{where}: '{text}' is not a day") from None
+
+
+def _is_of_periods(path: Path) -> bool:
+    """Say whether a figure's file is one of periods; False where it cannot be read."""
+    try:
+        with path.open(encoding="utf-8") as file:
+            return file.readline().strip() == ",".join(PERIODS_HEADER)
+    except OSError:
+        # Reading it as one of days says what is wrong with it.
+        return False
+
+
+def read_figure(run_dir: Path, figure: str) -> tuple[FigureRow, ...]:
+    """Read one figure of a run back from its file, in the order of the file.
+
+    Which of the two forms the file has, one of days or one of periods, is
+    told by its first line.
+
+    Args:
+        run_dir: The run's folder.
+        figure: What names the figure: `short_term_debt`.
+
+    Raises:
+        Poc2Error: If the file cannot be read, or a cell is not what its
+            column holds.
+    """
+    path = days_file(run_dir, figure)
+    what = "the run's figures"
+    if not _is_of_periods(path):
+        return tuple(
+            FigureRow(
+                row[0],
+                row[1],
+                DAY,
+                None,
+                _a_day(row[2], where),
+                row[3],
+                whole_amount(row[4], where),
+                row[6],
+            )
+            for where, row in read_csv(path, DAYS_HEADER, Poc2Error, what)
+        )
+    found: list[FigureRow] = []
+    for where, row in read_csv(path, PERIODS_HEADER, Poc2Error, what):
+        company, number, period, first_day, last_day, state, _, amount, _, filing, _ = row
+        found.append(
+            FigureRow(
+                company,
+                number,
+                period,
+                _a_day(first_day, where) if first_day.strip() else None,
+                _a_day(last_day, where),
+                state,
+                whole_amount(amount, where),
+                filing,
+            )
+        )
+    return tuple(found)
 
 
 def _day(value: object) -> str:
