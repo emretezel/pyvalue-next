@@ -63,7 +63,7 @@ The doubts any figure has hold where they fit a period. `hole` and `low` are not
 
 ### What building and running changed
 
-Added on 2026-12-29, by Claude, and not looked at by the author one by one:
+Added on 2026-12-29 by Claude. The checks were not looked at by the author one by one. The author confirmed the same day the rules on investment income, on income before tax before equity earnings, and that interest which is part of revenue stays in the profit, and decided the one on restated years:
 
 | Key | When | What code does | Why |
 |---|---|---|---|
@@ -80,7 +80,7 @@ Added on 2026-12-29, by Claude, and not looked at by the author one by one:
 - An "investment income" line, which joins interest with dividends and gains, is taken off where no interest income is stated apart (PACCAR).
 - A line that joins interest expense with other things stays in the profit where an interest expense is stated apart, be it a lending arm's alone (PACCAR).
 - Income before tax is the line the statement prints, also where it is before equity earnings (Sempra).
-- The newest report that states a period is read, as everywhere (ADR 0050), so a year is read as restated. Equity is read the other way, as its own day printed it (ADR 0144). Whether a profit should follow equity is a question for the author.
+- The newest report that states a period is read, as everywhere (ADR 0050), so a year is read as restated: the latest report always wins (the author, 2026-12-29). A quarter of a year that was restated without its quarters has no amount of its own. Equity is read the other way, as its own day printed it (the author, ADR 0144).
 
 ## The steps and their status
 
