@@ -8,6 +8,7 @@
 - A fifth figure, operating profit, was planned the same day ([ADR 0145](adr/0145-the-second-trial-reads-operating-profit-asked-directly-by-quarter.md)): the trial's first figure of a period, by quarter and by fiscal year, on 22 companies. All its steps are done: in the last run it agrees with 97 of the 99 blind readings that could be compared, and the other two are no errors of reading, at three cents a company. See "The fifth figure: operating profit" at the end.
 - A sixth figure, pretax income, was built and run on 2026-12-29 ([ADR 0146](adr/0146-the-second-trial-reads-pretax-income-the-line-the-tax-is-taken-from.md)): the line the income tax is taken from, on 24 companies. It agrees with 115 of 120 blind readings, and none of the other five is an error of reading, at one cent a company. See "The sixth figure: pretax income" at the end.
 - Two faults that pretax income left open were mended the same day ([ADR 0147](adr/0147-a-quarter-worked-out-of-two-reports-is-on-one-basis.md)): operating profit worked out from pretax income is held to the line the tax is taken from, and a quarter worked out of a restated amount and one that never was restated is taken as first reported, with the newest twelve months. See "After pretax income: one basis for a quarter" at the end.
+- A seventh figure, income tax, was built and run on 2026-12-29 ([ADR 0148](adr/0148-the-second-trial-reads-income-tax-the-line-taken-off-pretax-income.md)): the line the income statement takes off its pretax income, on 26 companies. It agrees with 122 of 130 blind readings, and none of the other eight is an error of reading, at a quarter of a cent a company. With it the trial reads all six figures of the first gate. See "The seventh figure: income tax" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -660,3 +661,80 @@ S&P Global's report of September 2026 restated the nine months of 2025 without a
 - The rule of one basis rests on the two quarters it found among 1,862. A restatement that changed the last quarter alone would look the same, and that quarter would come out as first reported.
 - Operating profit was asked again at Coeur Mining only.
 - The load still drops a year's restated quarters once the yearly report restates the year, so Intuit's quarters of fiscal 2018 are there in one run and not in another. Kimberly-Clark's quarters of 2016 differ between two repeats in the same way, and were not looked at.
+
+## The seventh figure: income tax
+
+The line the income statement takes off its pretax income (ADR 0148, which holds its rules, its doubts and what changed while it was built). Its description is `pyvalue.poc2.income_tax`. Three runs on 2026-12-29, Claude Haiku 5.5 at high effort, USD 0.19; the ledger stands at USD 28.73 of 55. It is the last of the six figures the first gate reads.
+
+| Measure | `tax-picked-1` | `tax-1` | `tax-2` |
+|---|---|---|---|
+| Version of the words | 1 | 1 | 1 |
+| Companies | 21 picked | 26 | 26 |
+| Answers kept | 21 | 26 | 26 |
+| Readings that agree | 98 of 105 | 122 of 130 | 122 of 130 |
+| Readings that differ | 0 | 1 | 1 |
+| Quarter inside a longer row | 7 | 7 | 7 |
+| Cost | USD 0.06 | USD 0.06 | USD 0.06 |
+
+**No word was tuned.** The first run kept every answer and differed from no reading, so the words stayed as first written.
+
+**The reading that differs is no error of reading**: Coeur Mining's 2016 is a benefit of 54.2 million on the page of its year and of 33.2 million in a later report, which wins. Of the 25 readings at the five drawn companies the other 24 agree, in both runs.
+
+**Two runs on the same words** give the same in all 1,363 quarters, years and twelve months.
+
+**At 24 companies the answer is one line under one tag.** The two added are the two the tag does not reach:
+
+| Company | The answer | What it gives |
+|---|---|---|
+| Yum! Brands | The tax of the continuing operations, stated by a part, for 2016; the line of the whole company from 2017 | 324 million for 2016, as the page |
+| Revolution Medicines | 'none' until the end of 2018, the line from 2019 | Zero for 2018. Its report's own sum shows the net loss to be the loss before tax, so nothing was asked. Its 2025, where the page prints a dash, is zero by the tag |
+
+**The check on the line taken off.** A report's own sum says which line it takes off its pretax income (`pyvalue.poc2.tax_sums`, which pretax income's check reads too). Judged with no request before any run:
+
+| Answer tried at each of the 26 | Code |
+|---|---|
+| The one standard tag, added | Kept at 24. At the two added it leaves periods without an amount, and the answers above are kept |
+| The same tag with its sign turned | Refused at 26 |
+| 110 other lines: deferred and current tax, the tax paid, the tax of discontinued operations, taxes other than on income, the tax on other comprehensive income | All refused |
+| 'none' for every period | Refused at 26 |
+
+In `tax-2` a sum was asked for 965 of the 1,238 periods read, 229 of the 254 fiscal years among them. Most of the others are fourth quarters, which no report states by itself. It refused none.
+
+### Income tax against the first trial
+
+Of the 255 fiscal years both have, `tax-2` agrees with the first trial within 5% on all 255.
+
+### What income tax costs
+
+| A company, on average | Pretax income, `pt-2` | Income tax, `tax-1` | Income tax, `tax-2` |
+|---|---|---|---|
+| Requests | 2.7 | 1.4 | 1.4 |
+| Tokens written by the model | 9,000 | 3,600 | 3,300 |
+| Tokens read from the cache | 50,000 | 15,200 | 22,500 |
+| Cost | USD 0.008 | USD 0.0025 | USD 0.0025 |
+
+21 of the 26 conversations of each run end with the first reply. An opening is about 4,500 characters: of the lines no income statement shows, only one whose tag is the whole tax is listed.
+
+### The tax rate, counted and not decided
+
+Income tax of `tax-2` over pretax income of `pt-3`, for the 237 fiscal years of the 24 companies both figures were run on:
+
+| The fiscal year | Fiscal years |
+|---|---|
+| A loss before tax | 21 |
+| A profit, and a tax below zero | 13 |
+| A profit, and a rate from 0 to 10% | 5 |
+| From 10 to 30% | 162 |
+| From 30 to 50% | 23 |
+| Above 50% | 13 |
+
+The extremes are a benefit of 90% of the profit at Berkshire Hathaway in 2017, and a tax of 138% at Caterpillar in 2016 and of 961% at Coeur Mining in 2021. So 47 of the 237 years, one in five, have no rate a gate can take as it is. What the rate is in such a year is the next decision, with the gate itself.
+
+### What is not shown by this
+
+- The check says nothing where a report states the tax only by a part of the company (Yum! Brands' 2016), nor for a quarter no report states by itself.
+- Yum! Brands' first two quarters of 2016 are read as the reports of the time printed them, with the business in China it spun off later that year; its other quarters of 2016 have no amount of their own. No gate reads them.
+- No company of the 26 has a period without a tax line that no sum covers, so the doubt `zero` was raised in no run. It is tested on made-up reports only, and so is a current and a deferred tax printed apart.
+- No answer quoted a number from a page, so the sign of a quoted tax was not tried.
+- Two conversations, McDonald's in the first run and Sempra's in `tax-2`, first quoted quarters from pages that are inside a longer period, which code refused. The words say not to.
+- A fault outside the figure was found and mended on the way: an answer that names one tag for the whole company and for a part stopped the code that puts a quarter on one basis (ADR 0147) with an error. Yum! Brands is the first company with such an answer.

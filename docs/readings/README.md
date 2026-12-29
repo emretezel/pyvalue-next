@@ -215,3 +215,15 @@ The blind readings of pretax income (ADR 0146), read on 2026-12-29 before any mo
 Four blind readers, subagents of the session, read six companies each, from the printed pages as numbered lines of text, with no tag and no amount of a run. Their context held the project's instructions and the index of its memory. Code confirmed that each number a reading rests on stands on the line its reader named. Each reader also took the income tax off, with what the statement prints between, and came to the printed profit after tax on all 120.
 
 A quarter no report prints is the year less its first nine months. Only Berkshire Hathaway's five have a second reading: the line before equity earnings, which the tax is not taken from. A period is read from its own report, so a later restatement shows as a difference: Coeur Mining's 2016.
+
+## `poc2-income-tax-130.csv`
+
+The blind readings of income tax (ADR 0148), read on 2026-12-29 before any model was asked for it. Five periods at each of 26 companies. At the 24 of pretax income they are the periods of `poc2-pretax-income-120.csv`, read in the same reports, so that both sides of the tax rate are read for the same periods. At Yum! Brands and Revolution Medicines they are the newest quarter, the newest and the oldest fiscal year of the ten, and two quarters drawn at random (seed 20261229 plus the company's SEC number). The columns are those of `poc2-operating-profit-110.csv`. An expense is above zero and a benefit below, whatever sign the page prints: 13 readings are below zero.
+
+Four blind readers, subagents of the session, read six or seven companies each, from the printed pages as numbered lines of text, with no tag and no amount of a run. They were given the meaning of income tax with the author's rule that a period whose statement prints no tax line has a tax of zero. Their context held the project's instructions and the index of its memory. Code confirmed that each number a reading rests on stands on the line its reader named, in a page of the report named, and that the numbers add up to the amount. Each reader also took the tax off the income before tax, with what the statement prints between, and came to the printed profit after tax.
+
+- 127 readings are amounts and three are `none`: Revolution Medicines' 2018, its first quarter of 2019 and its 2025, where the line prints a dash and the net loss is the loss before tax.
+- 14 quarters are fourth quarters, which no report prints: the year less its first nine months, from two reports.
+- No reading has a second reading.
+- The blind readers of pretax income had each written down, as their own check, the tax they took off. At all 120 periods of the 24 companies the new reading is a number of that check.
+- Two periods are not as a run can give them. Revolution Medicines' first quarter of 2019 is before its listing and is read in the column of the year before of a later quarterly report. Yum! Brands' quarter to 2016-09-03 is twelve weeks, as its report of the time prints it, with the business in China it later spun off.
