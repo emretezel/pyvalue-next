@@ -664,6 +664,87 @@ type Poc2Parts = Mapping[int, Mapping[str, Mapping[str, Sequence[int | None]]]]
 type Poc2Company = Callable[..., CompanyFilings]
 
 
+# What income statements print for the four quarters of a year by themselves:
+# year -> tag -> the four amounts in millions, None where no report states the
+# line for the quarter or for the year to date it ends.
+type Poc2Flows = Mapping[int, Mapping[str, Sequence[int | None]]]
+
+# Builds Alpha's quarterly and yearly reports of some years from what the
+# company earned in each quarter, and by name what only a note states
+# (``notes``), what a statement prints only by parts (``parts``), what is
+# stated for the whole year alone (``yearly``: year -> tag -> amount), the
+# words printed for a tag (``labels``) and the statement's sums (``sums``).
+type Poc2Earner = Callable[..., CompanyFilings]
+
+
+@pytest.fixture
+def poc2_earner(poc_report: PocReport) -> Poc2Earner:
+    """Return a function that builds Alpha's reports from what it earned in each quarter.
+
+    A quarterly report states its quarter and the year to date, a yearly
+    one the year alone, as companies do: no report states a fourth quarter.
+    """
+
+    def stated(
+        amounts: Mapping[str, Sequence[int | None]], quarters: Sequence[int]
+    ) -> dict[str, int]:
+        """Add up some quarters of each line that every one of them has."""
+        found: dict[str, int] = {}
+        for tag, by_quarter in amounts.items():
+            wanted = [by_quarter[place] for place in quarters]
+            known = [amount for amount in wanted if amount is not None]
+            if len(known) == len(wanted):
+                found[tag] = sum(known)
+        return found
+
+    def build(
+        earned: Poc2Flows,
+        *,
+        notes: Poc2Flows | None = None,
+        parts: Poc2Parts | None = None,
+        yearly: Mapping[int, Mapping[str, int]] | None = None,
+        labels: Mapping[str, str] | None = None,
+        sums: Mapping[str, Sequence[str]] | None = None,
+    ) -> CompanyFilings:
+        reports: list[Report] = []
+        for year, lines in earned.items():
+            starts = [date(year, month, 1) for month in (1, 4, 7, 10)]
+            for index, (first, last) in enumerate(_quarters(year)):
+                periods = {(first, last): range(index + 1)}
+                if index in (1, 2):
+                    periods[(starts[index], last)] = range(index, index + 1)
+                whole = dict((yearly or {}).get(year, {})) if index == 3 else {}
+                columns: dict[tuple[date | None, date], dict[str, int]] = {}
+                in_notes: dict[tuple[date | None, date], dict[str, int]] = {}
+                by_part: dict[tuple[date | None, date], dict[str, dict[str, int]]] = {}
+                for period, quarters in periods.items():
+                    revenue = {_POC_REVENUE: 100 * len(quarters)}
+                    columns[period] = {**revenue, **stated(lines, quarters)}
+                    in_notes[period] = {
+                        **stated((notes or {}).get(year, {}), quarters),
+                        **whole,
+                    }
+                    by_part[period] = {
+                        tag: stated(of_tag, quarters)
+                        for tag, of_tag in (parts or {}).get(year, {}).items()
+                    }
+                reports.append(
+                    poc_report(
+                        "10-K" if index == 3 else "10-Q",
+                        date(year + (last.month == 12), last.month % 12 + 1, 1),
+                        columns,
+                        notes=in_notes,
+                        parts=by_part,
+                        labels=labels,
+                        sums=sums,
+                    )
+                )
+        ordered = sorted(reports, key=lambda each: each.printed.report.filed_on)
+        return CompanyFilings(POC_COMPANY, tuple(ordered), 0)
+
+    return build
+
+
 @pytest.fixture
 def poc2_company(poc_report: PocReport) -> Poc2Company:
     """Return a function that builds Alpha's reports from what its balance sheets print.

@@ -5,7 +5,8 @@ answer where nothing refuses it and every doubt has a reason. The doubts
 come from two places, and are raised here in one order: those any figure
 has (``doubts``), and those that depend on where the figure's lines stand on
 a balance sheet (``place_doubts``). An answer says which figure it is of, so
-nothing else has to.
+nothing else has to. A figure of a period is read by quarter and by fiscal
+year and has doubts of its own (``flow_doubts``, ADR 0145).
 
 Author: Emre Tezel
 """
@@ -33,6 +34,8 @@ from pyvalue.poc2.doubts import (
     sum_beside_its_parts,
     unknown_lines,
 )
+from pyvalue.poc2.flow_doubts import flow_doubts_of
+from pyvalue.poc2.flows import Calendar, FlowLine, PeriodsRead, read_periods
 from pyvalue.poc2.lines import Line
 from pyvalue.poc2.place_doubts import (
     above_the_total,
@@ -51,17 +54,21 @@ class Judgement:
     """An answer, read and looked at.
 
     Attributes:
-        days: The figure on every wanted day, as the answer gives it.
+        days: The figure on every wanted day, as the answer gives it; its
+            quarters, for a figure of a period.
         refusals: Why the answer cannot be kept, each in words; empty where
             nothing refuses it.
         doubts: The doubts the agent may answer with a reason.
         unanswered: Those of them it has given no reason for.
+        periods: For a figure of a period, its quarters, its fiscal years
+            and the newest twelve months; None for a balance.
     """
 
     days: tuple[DayRead, ...]
     refusals: tuple[str, ...]
     doubts: tuple[Doubt, ...]
     unanswered: tuple[Doubt, ...]
+    periods: PeriodsRead | None = None
 
     @property
     def kept(self) -> bool:
@@ -140,7 +147,44 @@ def judge(
         reason, and those still without one.
     """
     read = read_days(filings, days, answer)
-    found = doubts_of(filings, lines, read, answer)
+    return _judgement(
+        filings, read, doubts_of(filings, lines, read, answer), answer, reasons, pages
+    )
+
+
+def judge_periods(
+    filings: CompanyFilings,
+    lines: Sequence[FlowLine],
+    calendar: Calendar,
+    answer: Answer,
+    reasons: Mapping[str, str],
+    pages: Pages,
+) -> Judgement:
+    """Read an answer on a figure of a period, look at it, and say whether code keeps it.
+
+    Args:
+        filings: The company and its reports.
+        lines: Every line the agent is shown in a list.
+        calendar: The wanted periods.
+        answer: The answer.
+        reasons: The agent's reason for a doubt, by the doubt's key.
+        pages: The company's saved pages, where a quoted number is looked up.
+    """
+    read = read_periods(filings, calendar, answer)
+    found = flow_doubts_of(filings, lines, calendar, read, answer)
+    return _judgement(filings, read.quarters, found, answer, reasons, pages, read)
+
+
+def _judgement(
+    filings: CompanyFilings,
+    read: tuple[DayRead, ...],
+    found: Sequence[Doubt],
+    answer: Answer,
+    reasons: Mapping[str, str],
+    pages: Pages,
+    periods: PeriodsRead | None = None,
+) -> Judgement:
+    """Put a reading, its doubts and the agent's reasons together."""
     quotes = page_refusals(filings, NO_MAPPING, answer.rows, (), answer.amounts, pages)
     asked = tuple(doubt for doubt in found if not doubt.refused)
     return Judgement(
@@ -148,4 +192,5 @@ def judge(
         refusals=(*quotes, *(doubt.words for doubt in found if doubt.refused)),
         doubts=asked,
         unanswered=tuple(doubt for doubt in asked if not reasons.get(doubt.key, "").strip()),
+        periods=periods,
     )

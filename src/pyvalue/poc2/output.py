@@ -9,6 +9,8 @@ written for a person and for the score:
 - ``page_amounts.csv``: the numbers quoted from a page.
 - ``<figure>.csv``, such as ``short_term_debt.csv``: one figure on every
   wanted day, as code read it.
+  For a figure of a period, every wanted quarter and fiscal year and the
+  newest twelve months, each printed or worked out (ADR 0145).
 - ``doubts.csv``: what code doubted, and the agent's reason.
 - ``outcomes.csv``: how each conversation ended, and what it took.
 
@@ -23,12 +25,15 @@ Author: Emre Tezel
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 from pyvalue.csv_file import write_csv
 from pyvalue.poc.overrides import RowKind, tags_text
 from pyvalue.poc.page_amounts import numbers_text
 from pyvalue.poc2.errors import Poc2Error
+from pyvalue.poc2.flows import PeriodsRead
+from pyvalue.poc2.reading import DayRead
 from pyvalue.poc2.run import CompanyWorked
 from pyvalue.poc2.spec import FigureSpec
 from pyvalue.poc2.work import KIND, FigureOutcome, KindOutcome, Spent
@@ -83,6 +88,26 @@ DAYS_HEADER: tuple[str, ...] = (
     "filing",
     "reason",
 )
+# The columns of the file of a figure of a period (ADR 0145): one row a
+# quarter, one a fiscal year, and one for the newest twelve months.
+PERIODS_HEADER: tuple[str, ...] = (
+    "company",
+    "number",
+    "period",
+    "first_day",
+    "last_day",
+    "state",
+    "made",
+    "amount",
+    "lines",
+    "filing",
+    "reason",
+)
+# What a period is called there, and in a file of blind readings.
+QUARTER: str = "quarter"
+FISCAL_YEAR: str = "fiscal_year"
+TWELVE_MONTHS: str = "twelve_months"
+
 DOUBTS_HEADER: tuple[str, ...] = ("company", "number", "figure", "doubt", "words", "reason")
 OUTCOMES_HEADER: tuple[str, ...] = (
     "company",
@@ -218,6 +243,39 @@ class _Rows:
     days: dict[str, list[list[str]]]
 
 
+def _period_row(head: list[str], period: str, each: DayRead, why: str) -> list[str]:
+    """Write what one period came to: its lines with a minus before one taken away."""
+    lines = "".join(
+        f" {'-' if part.weight < 0 else '+'} {part.written}" for part in each.parts
+    ).removeprefix(" + ")
+    return [
+        *head,
+        period,
+        _day(each.first_day),
+        each.day.isoformat(),
+        each.state.value,
+        "" if each.made is None else each.made.value,
+        "" if each.value is None else str(each.value),
+        lines.strip(),
+        each.filing,
+        why,
+    ]
+
+
+def _period_rows(head: list[str], read: PeriodsRead, why: Mapping[date, str]) -> list[list[str]]:
+    """Write a figure of a period: the quarters, the fiscal years, the newest twelve months."""
+    newest = () if read.twelve_months is None else (read.twelve_months,)
+    return [
+        _period_row(head, period, each, why.get(each.day, "") if each.value is None else "")
+        for period, periods in (
+            (QUARTER, read.quarters),
+            (FISCAL_YEAR, read.years),
+            (TWELVE_MONTHS, newest),
+        )
+        for each in periods
+    ]
+
+
 def _figure_rows(head: list[str], outcome: FigureOutcome, rows: _Rows) -> None:
     """Add what one company's answer on one figure gave to the rows of the files."""
     answer, judgement = outcome.answer, outcome.judgement
@@ -243,7 +301,9 @@ def _figure_rows(head: list[str], outcome: FigureOutcome, rows: _Rows) -> None:
             ]
         )
     why = {each.day: each.reason for each in answer.not_stated}
-    for each in judgement.days:
+    if judgement.periods is not None:
+        rows.days[figure].extend(_period_rows(head, judgement.periods, why))
+    for each in judgement.days if judgement.periods is None else ():
         rows.days[figure].append(
             [
                 *head,
@@ -292,11 +352,13 @@ def write_run(
         doubts=run_dir / DOUBTS_FILE,
         outcomes=run_dir / OUTCOMES_FILE,
     )
+    of_a_period = {spec.key for spec in figures if spec.of_a_period}
     write_csv(files.kinds, KINDS_HEADER, kinds, Poc2Error)
     write_csv(files.lines, LINES_HEADER, rows.lines, Poc2Error)
     write_csv(files.amounts, AMOUNTS_HEADER, rows.amounts, Poc2Error)
     for figure, path in files.days.items():
-        write_csv(path, DAYS_HEADER, rows.days[figure], Poc2Error)
+        header = PERIODS_HEADER if figure in of_a_period else DAYS_HEADER
+        write_csv(path, header, rows.days[figure], Poc2Error)
     write_csv(files.doubts, DOUBTS_HEADER, rows.doubts, Poc2Error)
     write_csv(files.outcomes, OUTCOMES_HEADER, outcomes, Poc2Error)
     return files

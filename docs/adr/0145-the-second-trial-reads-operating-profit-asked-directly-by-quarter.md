@@ -61,18 +61,37 @@ The doubts any figure has hold where they fit a period. `hole` and `low` are not
 | `uneven` | A year, and the year to date taken from it, are read from different lines, so that the last quarter is wrong: interest income stated once a year only | Asks for a reason |
 | `none` | The answer says the company has no operating profit | Refuses |
 
-Whether the printed line should be held against the worked-out one is measured in step 4. The two are more than 10% apart in a quarter of the reports (`docs/metric-inputs.md`), so a doubt about it may be mostly noise.
+### What building and running changed
+
+Added on 2026-12-29, by Claude, and not looked at by the author one by one:
+
+| Key | When | What code does | Why |
+|---|---|---|---|
+| `alone` | A period is read from interest alone | Refuses | A sum adds whichever of its lines a report states, so pretax income that changed its tag leaves the interest |
+| `bare` | Pretax income alone, where other periods have interest | Asks | The same, the other way round. Not asked where interest is under 1% of the profit |
+| `same` | One report states one amount under two tags, and both are named | Refuses | Intuit's and Coherent's pretax income stands under one tag on the statement and another in the note on tax |
+| `pretax` | A year is read from a note's pretax income, and the statement prints another amount | Refuses | Sempra's note adds its equity earnings: 3,218 million for 2,598 in 2025. Two full runs made that error |
+| `interest` | The income statement prints interest the answer does not read | Asks | Sempra's interest income, left out for two years |
+| `mixed` | A named line joins interest with something else | Asks | As for the other figures |
+
+- `uneven` is not asked where what falls into the quarter is under 1% of it.
+- The printed line is not held against the worked-out one: no such doubt was needed. `left` and `part` are not asked either.
+- One file holds the quarters, the fiscal years and the newest twelve months, with a column that says which; a second file was planned.
+- An "investment income" line, which joins interest with dividends and gains, is taken off where no interest income is stated apart (PACCAR).
+- A line that joins interest expense with other things stays in the profit where an interest expense is stated apart, be it a lending arm's alone (PACCAR).
+- Income before tax is the line the statement prints, also where it is before equity earnings (Sempra).
+- The newest report that states a period is read, as everywhere (ADR 0050), so a year is read as restated. Equity is read the other way, as its own day printed it (ADR 0144). Whether a profit should follow equity is a question for the author.
 
 ## The steps and their status
 
 | # | Step | Status |
 |---|---|---|
 | 1 | This record | Done on 2026-12-28 |
-| 2 | Periods beside days in the reading, the lines, the views, the answer's form, the output and the score. No change for debt, cash and equity | Not started |
-| 3 | Operating profit: its words, names, companies and doubts. Tested on a scripted model | Not started |
-| 4 | The 22 openings and naive answers judged by code, with no request | Not started |
-| 5 | The blind readings, before any run | Not started |
-| 6 | The runs: the 17 picked to tune the words, then the 22 twice with the words frozen; recorded in `docs/poc2.md` | Not started |
+| 2 | Periods beside days in the reading, the lines, the views, the answer's form, the output and the score. No change for debt, cash and equity | Done on 2026-12-29 |
+| 3 | Operating profit: its words, names, companies and doubts. Tested on a scripted model | Done on 2026-12-29 |
+| 4 | The 22 openings and naive answers judged by code, with no request | Done on 2026-12-29 |
+| 5 | The blind readings, before any run | Done on 2026-12-29 |
+| 6 | The runs: the 17 picked to tune the words, then the 22 twice with the words frozen; recorded in `docs/poc2.md` | Done on 2026-12-29 |
 
 ## How it is measured
 

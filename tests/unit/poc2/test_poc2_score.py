@@ -203,8 +203,8 @@ def test_the_score_is_written_into_the_runs_folder(tmp_path: Path) -> None:
     # Named by the figure, so that two figures of one run do not share a file.
     assert debt_file == run_dir / "score_short_term_debt.csv"
     assert debt_file.read_text(encoding="utf-8").splitlines() == [
-        "company,number,day,expected,read,run_state,run,verdict,label,filing",
-        "Alpha,0000001001,2025-12-31,amount,100,read,100,agrees,"
+        "company,number,period,day,expected,read,run_state,run,verdict,label,filing",
+        "Alpha,0000001001,day,2025-12-31,amount,100,read,100,agrees,"
         "Current portion of long-term debt,0001001001-26-010100",
     ]
     assert kind_file.read_text(encoding="utf-8").splitlines() == [

@@ -10,7 +10,8 @@ that decides what kind of company it is: one whose invested capital says
 nothing is left out whole (ADR 0139). A figure is a description the code is
 handed (``figures``), so that a second figure is no second copy of the code.
 The second is total debt, which the gates of the screen read, asked directly
-(ADR 0141). It is still a proof of concept, kept plain, until the author
+(ADR 0141). Cash, equity and operating profit follow, the last the first figure
+of a period (ADR 0143, 0144, 0145). It is still a proof of concept, kept plain, until the author
 merges it into the production part of the tree.
 
 Author: Emre Tezel
@@ -21,6 +22,7 @@ from pyvalue.poc2.companies import DRAWN, KNOWN, PICKED, SAMPLE, named, picked_f
 from pyvalue.poc2.equity import EQUITY
 from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.figures import FIGURES, SHORT_TERM_DEBT, TOTAL_DEBT
+from pyvalue.poc2.operating_profit import OPERATING_PROFIT
 from pyvalue.poc2.output import RunFiles, write_run
 from pyvalue.poc2.run import (
     AGENTS_SIDE_BY_SIDE,
@@ -44,6 +46,7 @@ __all__ = [
     "EQUITY",
     "FIGURES",
     "KNOWN",
+    "OPERATING_PROFIT",
     "LEDGER_FILE",
     "PICKED",
     "RUNS_FOLDER",

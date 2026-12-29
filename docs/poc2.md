@@ -5,7 +5,7 @@
 - On 2026-12-28 the author decided that a company with a genuine business stays in the screen, and that financing obligations are debt ([ADR 0142](adr/0142-a-genuine-business-stays-and-financing-obligations-are-debt.md)). See "Genuine businesses stay, and financing obligations are debt". What this file says before of Deere, Ford, Caterpillar and Sempra being left out is how the runs before that decision went.
 - A third figure, cash, was planned the same day ([ADR 0143](adr/0143-the-second-trial-reads-cash-asked-directly-on-the-shortest-exchange.md)): cash, short-term investments and long-term marketable securities as one figure, on 20 companies. All its steps are done: cash agrees with 91 and 92 of 100 blind readings in two runs of 20 companies, at two cents a company. See "The third figure: cash" at the end.
 - A fourth figure, equity, was planned the same day ([ADR 0144](adr/0144-the-second-trial-reads-equity-asked-directly-and-checked-by-the-balance.md)): all that belongs to owners, on 22 companies. All its steps are done: equity agrees with all 110 blind readings in two runs, at a third of a cent a company. With debt and cash it completes invested capital. See "The fourth figure: equity" at the end.
-- A fifth figure, operating profit, was planned the same day ([ADR 0145](adr/0145-the-second-trial-reads-operating-profit-asked-directly-by-quarter.md)): the trial's first figure of a period, by quarter and by fiscal year, on 22 companies. Nothing of it is built yet; its steps and their status are in the ADR.
+- A fifth figure, operating profit, was planned the same day ([ADR 0145](adr/0145-the-second-trial-reads-operating-profit-asked-directly-by-quarter.md)): the trial's first figure of a period, by quarter and by fiscal year, on 22 companies. All its steps are done: in the last run it agrees with 97 of the 99 blind readings that could be compared, and the other two are no errors of reading, at three cents a company. See "The fifth figure: operating profit" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -67,6 +67,7 @@ How a line is read (ADR 0140):
 | A line read on a day that is the sum of other lines read on the same day, on two days or more: a total beside its parts (ADR 0141) | `adds:<tag>` | A reason |
 | For total debt: liabilities held for sale of a fifth of the debt read or more, which hold borrowings on no line of debt (ADR 0110, ADR 0141) | `held:<day>` | A reason |
 | For equity: it is not total assets less total liabilities (ADR 0144) | `balance:<day>` | Refused |
+| For operating profit: its own doubts, of periods in place of days (`pyvalue.poc2.flow_doubts`) | listed in ADR 0145 | Refused or a reason |
 
 Which lines speak of borrowing is told by their printed names and the names of their tags, by word lists in `pyvalue.poc2.borrowing`. The lists hold no tag, so they are not tied to one vocabulary. They are a first version, to be tuned on the eleven picked companies.
 
@@ -516,3 +517,58 @@ The first trial reads the total of equity alone. Of its year-ends and newest day
 
 - The blind days at Coherent miss its preferred stock. It was read on the page for one quarter end, 2021-03-31, and the balance check covers the rest.
 - No company of the sample prints preferred stock by series only, or has a mandatorily redeemable one among its liabilities apart from Sempra. Those are covered by made-up tests.
+
+## The fifth figure: operating profit
+
+The operating line a company prints; where it prints none, income before tax plus interest expense less interest income (ADR 0145, which holds its rules and what the runs changed). It is the first figure of a period. Its description is `pyvalue.poc2.operating_profit`. Six runs on 2026-12-29, Claude Haiku 5.5 at high effort, USD 4.00; the ledger stands at USD 27.11 of 55.
+
+| Measure | `op-picked-1` | `op-picked-2` | `op-1` | `op-2` | `op-3` | `op-4` |
+|---|---|---|---|---|---|---|
+| Version of the words | 1 | 2 | 3 | 3 | 4 | 4 |
+| Companies | 17 picked | 17 picked | 22 | 22 | 22 | 22 |
+| Answers kept | 17 | 17 | 20 | 22 | 21 | 21 |
+| Readings that agree | 76 | 76 | 90 | 96 | 95 | 97 |
+| Readings that differ | 3 | 3 | 8 | 7 | 3 | 2 |
+| Quarter inside a longer row | 6 | 6 | 7 | 7 | 7 | 6 |
+| No answer kept for the company | – | – | 5 | 0 | 5 | 5 |
+| Cost | USD 0.33 | USD 0.54 | USD 1.13 | USD 0.74 | USD 0.60 | USD 0.65 |
+
+`op-4` stopped at the limit of USD 4 set for these runs, with Coeur Mining's conversation unfinished.
+
+**The readings that still differ are no errors of reading:**
+
+| Period | Page of its year | Run | Why |
+|---|---|---|---|
+| Caterpillar, 2016 | 498 | 1,162 | A later report restates the year for pension accounting |
+| Coeur Mining, 2016 (`op-3`) | 38.0 | 26.1 | A later report restates income before tax |
+| Chevron, 2016 | -2,104 | -1,959 | The page's 145 of interest income stands in management's discussion only, and is the reader's first reading; the run is the second |
+
+**Two runs on the same words.** `op-3` and `op-4` give the same amount in 1,048 of 1,050 quarters, years and twelve months at the 20 companies both answered. The two are Sempra's 2017 and 2018, 1 and 6% apart: `op-3` left its interest income out. Between them two checks were changed and no word: what the question on unread interest says, and that interest under 1% of the profit is not asked about.
+
+**What the runs found, and code now refuses.** `op-1` and `op-2` both read Sempra from a note's income before tax, which takes in equity earnings: 3,218 million for 2,598 in 2025. Two runs that agree are no proof. Version 4 says which line it is, and code refuses the other.
+
+**How far the drawn companies are still untouched.** Of the five, PulteGroup shaped the 1% limit after `op-1` and `op-3`. Nothing was tuned on Coeur Mining, Kroger, Intuit and CoStar Group. In `op-2`, before that, 23 of the 25 readings at the five agreed, one was inside a longer row and one is Coeur Mining's restated 2016.
+
+### Quarters inside a longer row
+
+In `op-4`, 107 of 876 quarters have no amount of their own, because a later report restated the year without its quarters. The fiscal years are there. They are 20 at HP, 12 each at Sempra and S&P Global, 10 each at Ford, ADP and Kroger, 8 each at Caterpillar, PACCAR and Intuit, 6 at PulteGroup, 2 at Monster Beverage and 1 at Airbnb.
+
+### Operating profit against the first trial
+
+Of the fiscal years both have, `op-4` agrees with the first trial within 5% on 130 of 144. The other 14 are all ten years at Deere and four at Coherent, where the first trial reads the operating income of a note on segments and this one income before tax with interest taken back out, as the author decided.
+
+### What operating profit costs
+
+| A company, on average | Equity, `equity-2` | Operating profit, `op-3` | Operating profit, `op-4` |
+|---|---|---|---|
+| Requests | 1.3 | 4.0 | 4.3 |
+| Tokens written by the model | 4,700 | 21,800 | 20,900 |
+| Tokens read from the cache | 12,600 | 126,000 | 154,000 |
+| Cost | USD 0.003 | USD 0.027 | USD 0.030 |
+
+Coeur Mining and Sempra take most of the money.
+
+### What is not shown by this
+
+- PulteGroup in `op-3` and Ford in `op-1` ended in "cannot tell" over old quarters. Neither did so in `op-4`, which is one run.
+- Coeur Mining was not answered on the last checks.

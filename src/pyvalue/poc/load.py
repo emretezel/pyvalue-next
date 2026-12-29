@@ -775,7 +775,7 @@ def load(
                 )
             continue
         # A quarter's column tagged as a fiscal year is not read (ADR 0096).
-        repeated = _quarters_tagged_as_years(report, whole_years)
+        repeated = quarters_tagged_as_years(report, whole_years)
         flows = sorted(period for period in report.flow_periods if period not in repeated)
         days = sorted({*view.balance_days, *report.days_beside})
         for figure in figures:
@@ -929,7 +929,22 @@ def _own_years(filings: CompanyFilings) -> dict[int, tuple[date, date] | None]:
     return own
 
 
-def _quarters_tagged_as_years(
+def stated_by_a_report(rank: int, fact: Fact, currency: str) -> Stated:
+    """Return what one report states for a tag over a period, as the rows are made from it.
+
+    Args:
+        rank: The report's place among the company's, the oldest first. It
+            is also what the rows made from it name as their source.
+        fact: The amount the report tags.
+        currency: The report's currency.
+    """
+    rounding = fact.rounded_to or 1
+    return Stated(
+        rank, fact.start, fact.end, fact.value, currency, rounding, FoundAs.STATED, (rank,)
+    )
+
+
+def quarters_tagged_as_years(
     report: Report, whole_years: Collection[tuple[date, date]]
 ) -> frozenset[tuple[date, date]]:
     """Return the fiscal years a quarterly report gives a quarter's amounts for (ADR 0096).

@@ -14,6 +14,8 @@ from datetime import date
 
 from pyvalue.poc.agent.views import reports_list
 from pyvalue.poc.filings import CompanyFilings
+from pyvalue.poc2.flow_views import flows_over_time_text
+from pyvalue.poc2.flows import Calendar, FlowLine, in_place
 from pyvalue.poc2.lines import Line
 from pyvalue.poc2.spec import FigureSpec
 from pyvalue.poc2.views import census_text, over_time_text, profile_text
@@ -148,6 +150,51 @@ def figure_opening(
             "ITS REPORTS, the newest first:\n" + reports_list(filings),
             over_time_text(over_time, days, spec.place.opening_head),
             rest,
+            budget_words(max_turns),
+        )
+    )
+
+
+def period_opening(
+    spec: FigureSpec,
+    filings: CompanyFilings,
+    lines: Sequence[FlowLine],
+    calendar: Calendar,
+    max_turns: int,
+) -> str:
+    """Write the opening words of the conversation on a figure of a period (ADR 0145).
+
+    The reports, the lines of the income statements that can be the figure
+    or a part of it, by fiscal year and by quarter, and then the lines that
+    stand elsewhere and can be. No line is shown twice.
+
+    Args:
+        spec: The figure.
+        filings: The company and its reports.
+        lines: Every line the company states for a period (``Desk.flows``).
+        calendar: The wanted periods.
+        max_turns: The most requests the conversation may take.
+    """
+    shown = in_place(spec, lines)
+    keys = {line.written for line in shown}
+    rest = [line for line in lines if spec.listed(line) and line.written not in keys]
+    head = f"MORE LINES THAT CAN BE {spec.name.upper()} OR A PART OF IT: {spec.listed_words}."
+    left = len(lines) - len(shown) - len(rest)
+    if left:
+        head += (
+            f" The company states {left} more lines for a period, which are not listed here: "
+            "list_lines with no words lists every line."
+        )
+    years = calendar.year_ends
+    return "\n\n".join(
+        (
+            f"The company is {filings.company.name}. Name the lines its {spec.name} is read "
+            f"from, for each of {len(years)} fiscal years, the first ending on "
+            f"{years[0].isoformat() if years else 'none'}, and of {len(calendar.quarters)} "
+            f"quarters, the newest ending on {calendar.quarters[-1].isoformat()}.",
+            "ITS REPORTS, the newest first:\n" + reports_list(filings),
+            flows_over_time_text(shown, calendar, spec.place.opening_head),
+            flows_over_time_text(rest, calendar, head),
             budget_words(max_turns),
         )
     )

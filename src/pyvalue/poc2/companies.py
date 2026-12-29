@@ -84,6 +84,18 @@ ADDED_FOR_EQUITY: tuple[Company, ...] = (
     Company("S&P Global", "0000064040"),
 )
 
+# The two the author added for operating profit on 2026-12-28 (ADR 0145),
+# picked and so tuned on. Neither prints an operating line, nor interest
+# income on a line of its income statement.
+ADDED_FOR_OPERATING_PROFIT: tuple[Company, ...] = (
+    Company("HCA Healthcare", "0000860730"),
+    Company("Chevron", "0000093410"),
+)
+
+# The two that are left out of the screen as a bank and a broker (ADR 0139),
+# and that operating profit is not tried on.
+_LEFT_OUT: frozenset[str] = frozenset({"Northern Trust", "Charles Schwab"})
+
 # The companies a figure is tried on, as the picked and the drawn, by what
 # names the figure.
 PICKED_FOR: Mapping[str, tuple[Company, ...]] = {
@@ -91,6 +103,15 @@ PICKED_FOR: Mapping[str, tuple[Company, ...]] = {
     "total_debt": PICKED + ADDED_FOR_TOTAL_DEBT,
     "cash": PICKED + ADDED_FOR_TOTAL_DEBT + ADDED_FOR_CASH,
     "total_equity": PICKED + ADDED_FOR_TOTAL_DEBT + ADDED_FOR_CASH + ADDED_FOR_EQUITY,
+    "operating_income": tuple(
+        company
+        for company in PICKED
+        + ADDED_FOR_TOTAL_DEBT
+        + ADDED_FOR_CASH
+        + ADDED_FOR_EQUITY
+        + ADDED_FOR_OPERATING_PROFIT
+        if company.name not in _LEFT_OUT
+    ),
 }
 
 
@@ -108,7 +129,14 @@ def picked_for(figures: Sequence[str]) -> tuple[Company, ...]:
 # and the first trial's companies, on one of which the conversation is first
 # tried live. Each once: Caterpillar is among the first trial's too.
 KNOWN: tuple[Company, ...] = tuple(
-    dict.fromkeys(SAMPLE + ADDED_FOR_TOTAL_DEBT + ADDED_FOR_CASH + ADDED_FOR_EQUITY + COMPANIES)
+    dict.fromkeys(
+        SAMPLE
+        + ADDED_FOR_TOTAL_DEBT
+        + ADDED_FOR_CASH
+        + ADDED_FOR_EQUITY
+        + ADDED_FOR_OPERATING_PROFIT
+        + COMPANIES
+    )
 )
 
 

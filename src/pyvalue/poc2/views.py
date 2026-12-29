@@ -21,13 +21,15 @@ Neither leaves anything out.
 Author: Emre Tezel
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 
 from pyvalue.poc.agent.views import millions
 from pyvalue.poc.filings import CompanyFilings, Report, label_of
 from pyvalue.poc.mapping import tag_key
 from pyvalue.poc.pages import PageError, Pages
+from pyvalue.poc2.flow_views import flow_census_text, periods_text
+from pyvalue.poc2.flows import Calendar, FlowLine
 from pyvalue.poc2.judgement import Judgement
 from pyvalue.poc2.lines import Line, alternatives, found, matches
 from pyvalue.poc2.reading import DayRead, DayState, Where
@@ -66,15 +68,6 @@ _FIVE_YEARS: int = 5 * 365
 _PART_AXES: tuple[str, ...] = ("Segment", "ConsolidationItems")
 
 
-def _stands(line: Line) -> str:
-    """Say where a line stands, in words, and whether it is one part of the company's."""
-    if line.under_current:
-        where = "current liabilities"
-    else:
-        where = "balance sheet" if line.on_sheet else "note only"
-    return where if line.part is None else f"{where}, by part"
-
-
 def census_text(lines: Sequence[Line], days: Sequence[date]) -> str:
     """List every line the company states a balance for, with where and when.
 
@@ -98,7 +91,7 @@ def census_text(lines: Sequence[Line], days: Sequence[date]) -> str:
     for line in lines:
         stated = sorted(line.by_day)
         out.append(
-            f"{line.label} | {line.written} | {_stands(line)} | {stated[0].isoformat()} | "
+            f"{line.label} | {line.written} | {line.stands} | {stated[0].isoformat()} | "
             f"{stated[-1].isoformat()} | {len(wanted & set(stated))} of {len(wanted)} | "
             f"{millions(line.by_day[stated[-1]].value)}"
         )
@@ -122,7 +115,7 @@ def over_time_text(lines: Sequence[Line], days: Sequence[date], head: str) -> st
     for line in lines:
         cells = (line.by_day.get(day) for day in days)
         amounts = " | ".join(millions(None if cell is None else cell.value) for cell in cells)
-        out.append(f"{line.label} | {line.written} | {_stands(line)} | {amounts}")
+        out.append(f"{line.label} | {line.written} | {line.stands} | {amounts}")
     return "\n".join(out)
 
 
@@ -180,7 +173,9 @@ def judgement_text(name: str, judgement: Judgement, reasons: Mapping[str, str]) 
     """
     out = [
         "Code would keep this answer." if judgement.kept else "Code would not keep this answer.",
-        days_text(name, judgement.days),
+        days_text(name, judgement.days)
+        if judgement.periods is None
+        else periods_text(name, judgement.periods),
     ]
     if judgement.refusals:
         out.append("Refused, and no reason mends these:")
@@ -226,8 +221,12 @@ def _page_hits(
     return sorted(hits, key=lambda hit: not _is_row_of_figures(hit[1]))[:MOST_HITS_A_REPORT]
 
 
-def _by_part(filings: CompanyFilings, wanted: Sequence[Sequence[str]]) -> list[str]:
-    """Find the balances a report states only for a part of the company, each part once.
+def _by_part(
+    filings: CompanyFilings, wanted: Sequence[Sequence[str]], *, of_a_period: bool = False
+) -> list[str]:
+    """Find the amounts a report states for a part of the company, each part once.
+
+    Balances, or amounts of a period.
 
     A company may state its commercial paper only as a part of its
     short-term borrowings, by the kind of debt. Such a line is in no list of
@@ -239,7 +238,7 @@ def _by_part(filings: CompanyFilings, wanted: Sequence[Sequence[str]]) -> list[s
     for report in filings.reports:
         shown = report.view.lines.get(StatementKind.BALANCE_SHEET, frozenset())
         for (key, part, first_day, day), fact in report.parts.items():
-            if first_day is not None or fact.breakdown is None:
+            if (first_day is not None) != of_a_period or fact.breakdown is None:
                 continue
             label = label_of(report, fact.tag)
             if matches(f"{label} {fact.tag} {fact.breakdown}".lower(), wanted):
@@ -249,9 +248,14 @@ def _by_part(filings: CompanyFilings, wanted: Sequence[Sequence[str]]) -> list[s
     if not newest:
         return []
     out = [
-        f"Balances stated only for a part of the company: {len(newest)}, those of a line a "
-        "balance sheet prints first, then the largest. A line names such a one by its tag and, "
-        "as 'part', what stands in the square brackets.",
+        (
+            f"Amounts of a period stated for a part of the company: {len(newest)}, the largest "
+            "first."
+            if of_a_period
+            else f"Balances stated only for a part of the company: {len(newest)}, those of a line "
+            "a balance sheet prints first, then the largest."
+        )
+        + " A line names such a one by its tag and, as 'part', what stands in the square brackets.",
         "printed name | tag[part] | newest day | amount",
     ]
     # What a balance sheet prints before what a note states, and the large
@@ -273,15 +277,66 @@ def _by_part(filings: CompanyFilings, wanted: Sequence[Sequence[str]]) -> list[s
 def search_text(
     filings: CompanyFilings, pages: Pages, lines: Sequence[Line], days: Sequence[date], words: str
 ) -> str:
-    """Search every report of the company, in its tagged lines and in its printed pages.
+    """Search every report of the company for a balance, or for words on a page.
 
     Args:
         filings: The company and its reports.
         pages: The company's saved pages.
         lines: Every line the company states a balance for.
         days: The wanted days.
+        words: What to look for (``_search``).
+    """
+    return _search(
+        filings, pages, lines, words, lambda shown: census_text(shown, days), of_a_period=False
+    )
+
+
+def flow_search_text(
+    filings: CompanyFilings,
+    pages: Pages,
+    lines: Sequence[FlowLine],
+    calendar: Calendar,
+    words: str,
+) -> str:
+    """Search every report of the company for an amount of a period, or for words on a page.
+
+    Args:
+        filings: The company and its reports.
+        pages: The company's saved pages.
+        lines: Every line the company states for a period.
+        calendar: The wanted periods.
+        words: What to look for (``_search``).
+    """
+    return _search(
+        filings,
+        pages,
+        lines,
+        words,
+        lambda shown: flow_census_text(shown, calendar),
+        of_a_period=True,
+    )
+
+
+def _search[Found: Line](
+    filings: CompanyFilings,
+    pages: Pages,
+    lines: Sequence[Found],
+    words: str,
+    listed: Callable[[Sequence[Found]], str],
+    *,
+    of_a_period: bool,
+) -> str:
+    """Search every report of the company, in its tagged lines and in its printed pages.
+
+    Args:
+        filings: The company and its reports.
+        pages: The company's saved pages.
+        lines: Every line that is looked in.
         words: What to look for: words that all have to be in a line, with
             alternatives separated by `|`.
+        listed: Writes the tagged lines found.
+        of_a_period: Whether amounts of a period are looked for among the
+            parts of the company, and not balances.
 
     Returns:
         The tagged lines found, each once with the days it is stated on;
@@ -301,10 +356,10 @@ def search_text(
     tagged = found(lines, words)
     out = [f"Tagged lines found in all reports: {len(tagged)}."]
     if tagged:
-        out.append(census_text(tagged[:MOST_LINES_FOUND], days).partition("\n")[2])
+        out.append(listed(tagged[:MOST_LINES_FOUND]).partition("\n")[2])
         if len(tagged) > MOST_LINES_FOUND:
             out.append(f"and {len(tagged) - MOST_LINES_FOUND} more: use fewer alternatives.")
-    out.extend(_by_part(filings, wanted))
+    out.extend(_by_part(filings, wanted, of_a_period=of_a_period))
     shown = 0
     nothing: list[str] = []
     unsaved: list[str] = []

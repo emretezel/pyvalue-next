@@ -68,14 +68,28 @@ class DayState(StrEnum):
     NOT_STATED = "not_stated"
     # Nothing is read and nothing is said: the answer is not finished.
     EMPTY = "empty"
+    # The quarter is inside a longer period that a later report restated
+    # without its quarters: it has no amount of its own (ADR 0145).
+    JOINED = "joined"
 
 
 class Where(StrEnum):
     """Where a line that gave a part of an amount stands in its report."""
 
     BALANCE_SHEET = "balance sheet"
+    INCOME_STATEMENT = "income statement"
+    CASH_FLOW = "cash-flow statement"
     NOTE = "note"
     PAGE = "page"
+
+
+class Made(StrEnum):
+    """How a period's amount came about: the two are never blended unseen (ADR 0145)."""
+
+    # The line the company prints for the figure.
+    PRINTED = "printed"
+    # Put together from other lines.
+    WORKED_OUT = "worked out"
 
 
 @dataclass(frozen=True, slots=True)
@@ -166,6 +180,8 @@ class Part:
         breakdown: The part of the company the amount is stated for, as the
             report writes it; None for the company as a whole and for a
             quoted number.
+        weight: 1 where the line is added, -1 where it is taken away. Said
+            only for a figure of a period.
     """
 
     written: str
@@ -173,11 +189,12 @@ class Part:
     where: Where
     tag: str = ""
     breakdown: str | None = None
+    weight: int = 1
 
 
 @dataclass(frozen=True, slots=True)
 class DayRead:
-    """A figure on one wanted day.
+    """A figure on one wanted day, or for one wanted period, which its last day names.
 
     Attributes:
         day: The day.
@@ -186,6 +203,12 @@ class DayRead:
             none, None where nothing is read.
         parts: The lines that gave it.
         filing: The report it was read from; empty where nothing is read.
+        first_day: For a period with an amount, its first day; None else.
+        made: For a period with an amount, whether it is printed or worked
+            out; None else.
+        stretches: For a period with an amount, the lines of each stretch it
+            is made of, with the amounts a report states for that stretch: a
+            fourth quarter has two, the year and its first nine months.
     """
 
     day: date
@@ -193,6 +216,9 @@ class DayRead:
     value: int | None
     parts: tuple[Part, ...] = ()
     filing: str = ""
+    first_day: date | None = None
+    made: Made | None = None
+    stretches: tuple[tuple[Part, ...], ...] = ()
 
 
 def years_of(filings: CompanyFilings) -> Loaded:

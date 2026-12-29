@@ -37,7 +37,7 @@ class Naming:
 
 @dataclass(frozen=True, slots=True)
 class Place:
-    """Where the lines of a figure stand on a balance sheet.
+    """Where the lines of a figure stand on a balance sheet, or on the income statement.
 
     Attributes:
         words: What the place is called, in the words of a doubt: `current
@@ -52,7 +52,8 @@ class Place:
         holds: Whether a line stands there.
         is_total: Whether a line is the sum of the place, which the figure
             cannot be more than.
-        side: The side of the balance sheet the place is on. The lines a
+        side: The side of the balance sheet the place is on, or the income
+            statement (``Side.EARNED``): the figure is then of a period. The lines a
             balance sheet prints by parts only are listed for the figure's
             own side.
     """
@@ -122,6 +123,11 @@ class FigureSpec:
     tag_example: str
     short: bool = False
     most_requests: int | None = None
+
+    @property
+    def of_a_period(self) -> bool:
+        """Whether the figure is of a period, and not of a day (ADR 0145)."""
+        return self.place.side is Side.EARNED
 
     @property
     def key(self) -> str:

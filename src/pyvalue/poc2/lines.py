@@ -73,7 +73,7 @@ BOTH_SIDES_TOTALS: frozenset[str] = frozenset(
 
 
 class Side(StrEnum):
-    """A side of the balance sheet, as a figure stands on one."""
+    """A side of the balance sheet, as a figure stands on one; or the income statement."""
 
     # What the company owes.
     OWED = "owed"
@@ -81,6 +81,9 @@ class Side(StrEnum):
     OWNED = "owned"
     # What belongs to its owners.
     OWNERS = "owners"
+    # No side of it: what it earned over a period, on the income statement
+    # (ADR 0145). Its lines are in ``flows``.
+    EARNED = "earned"
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,6 +163,15 @@ class Line:
     def is_both_sides_total(self) -> bool:
         """Whether the line is the sum of the liabilities and equity."""
         return name_of(self.tag) in BOTH_SIDES_TOTALS
+
+    @property
+    def stands(self) -> str:
+        """Where the line stands, in words, and whether it is one part of the company's."""
+        if self.under_current:
+            where = "current liabilities"
+        else:
+            where = "balance sheet" if self.on_sheet else "note only"
+        return where if self.part is None else f"{where}, by part"
 
     @property
     def written(self) -> str:
@@ -533,7 +545,7 @@ def matches(text: str, wanted: Sequence[Sequence[str]]) -> bool:
     return any(all(word in text for word in each) for each in wanted)
 
 
-def found(lines: Sequence[Line], words: str) -> tuple[Line, ...]:
+def found[Found: Line](lines: Sequence[Found], words: str) -> tuple[Found, ...]:
     """Return the lines whose printed name or tag matches a search."""
     wanted = alternatives(words)
     return tuple(line for line in lines if matches(line.text, wanted))

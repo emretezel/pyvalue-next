@@ -260,10 +260,30 @@ def test_the_score_command_holds_a_run_against_the_blind_readings(
     run_dir = DEFAULT_POC2_DIR / "runs" / "first"
     days = (
         ScoredDay(
-            "Deere", "0000315189", "2025-11-02", "amount", 5, "read", 5, Agreement.AGREES, "", ""
+            "Deere",
+            "0000315189",
+            "day",
+            "2025-11-02",
+            "amount",
+            5,
+            "read",
+            5,
+            Agreement.AGREES,
+            "",
+            "",
         ),
         ScoredDay(
-            "Deere", "0000315189", "2024-10-27", "amount", 5, "read", 9, Agreement.DIFFERS, "", ""
+            "Deere",
+            "0000315189",
+            "day",
+            "2024-10-27",
+            "amount",
+            5,
+            "read",
+            9,
+            Agreement.DIFFERS,
+            "",
+            "",
         ),
     )
     kinds = (

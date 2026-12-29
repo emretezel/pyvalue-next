@@ -29,9 +29,9 @@ from pyvalue.poc.agent.ledger import Ledger
 from pyvalue.poc.agent.loop import Stopped, Talk, Tool, ToolError, ToolOutput, talk
 from pyvalue.poc.pages import Pages
 from pyvalue.poc2.form import parse_answer, parse_kind
-from pyvalue.poc2.judgement import Judgement, judge
+from pyvalue.poc2.judgement import Judgement
 from pyvalue.poc2.kinds import KindAnswer, kind_refusals
-from pyvalue.poc2.prompt import SYSTEM_KIND, figure_opening, kind_opening
+from pyvalue.poc2.prompt import SYSTEM_KIND, figure_opening, kind_opening, period_opening
 from pyvalue.poc2.reading import Answer
 from pyvalue.poc2.spec import FigureSpec
 from pyvalue.poc2.tools import (
@@ -188,6 +188,14 @@ def _again(answers: int) -> str:
     return f"You may answer {left} more time{'s' if left > 1 else ''}."
 
 
+def _opening(spec: FigureSpec, desk: Desk, max_turns: int) -> str:
+    """Write the opening words of the conversation on a figure, of a day or of a period."""
+    if spec.of_a_period:
+        flows = desk.flows_of(spec)
+        return period_opening(spec, desk.filings, flows.lines, flows.calendar, max_turns)
+    return figure_opening(spec, desk.filings, desk.listed(spec), desk.days, max_turns)
+
+
 def replay_figure(
     spec: FigureSpec, desk: Desk, arguments: Mapping[str, object], pages: Pages
 ) -> FigureOutcome:
@@ -206,7 +214,7 @@ def replay_figure(
     if arguments.get("answer") == CANNOT_TELL:
         return FigureOutcome(spec, Verdict.CANNOT_TELL, arguments=arguments, note=note)
     answer, reasons = parse_answer(spec, arguments)
-    judgement = judge(desk.filings, desk.listed(spec), desk.days, answer, reasons, pages)
+    judgement = desk.judge(answer, reasons, pages)
     verdict = Verdict.KEPT if judgement.kept else Verdict.REFUSED
     return FigureOutcome(spec, verdict, answer, reasons, judgement, arguments, note)
 
@@ -264,7 +272,7 @@ def work_figure(
         f"{desk.filings.company.number}-{spec.key}",
         spec.system,
         figure_specs(spec),
-        figure_opening(spec, desk.filings, desk.listed(spec), desk.days, max_turns),
+        _opening(spec, desk, max_turns),
         {**figure_tools(spec, desk, pages), SUBMIT: submit},
         max_turns,
     )

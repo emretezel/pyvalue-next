@@ -8,6 +8,8 @@ figures against them and says, reading by reading, whether the two agree.
   none, or that no report states it. Two amounts agree within 5%, the
   author's tolerance of 2026-12-20. A file of readings may hold several
   figures; one is scored at a time.
+- **A figure of a period** (ADR 0145) is matched by its kind of period as
+  well as its last day: a fiscal year and its fourth quarter end together.
 - **The kind of company**: a reading is the kind and whether the company is
   left out. Whether it is left out is what counts: two readers may call a
   company ordinary or a small lending arm, and both keep it.
@@ -25,7 +27,7 @@ from pathlib import Path
 
 from pyvalue.csv_file import read_csv, write_csv
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.output import DAYS_HEADER, KINDS_FILE, KINDS_HEADER, days_file
+from pyvalue.poc2.output import DAYS_HEADER, KINDS_FILE, KINDS_HEADER, PERIODS_HEADER, days_file
 from pyvalue.poc2.reading import DayState
 
 # The blind readings, as the first trial's are laid out (`docs/readings/`).
@@ -52,6 +54,9 @@ KIND_READINGS_HEADER: tuple[str, ...] = (
     "read_on",
 )
 
+# The kind of period of a balance, as a file of readings calls it.
+DAY: str = "day"
+
 # What a reading of a figure expects.
 AMOUNT: str = "amount"
 NONE: str = "none"
@@ -65,6 +70,7 @@ KIND_SCORE_FILE: str = "score_kinds.csv"
 _SCORE_HEADER: tuple[str, ...] = (
     "company",
     "number",
+    "period",
     "day",
     "expected",
     "read",
@@ -92,6 +98,9 @@ class Agreement(StrEnum):
     DIFFERS = "differs"
     # The run has nothing for the reading: the company or the day is not in it.
     NOT_IN_RUN = "not_in_run"
+    # The run has the quarter inside a longer row, which a later report
+    # restated without its quarters: neither right nor wrong (ADR 0145).
+    INSIDE_LONGER = "inside_longer"
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,7 +110,9 @@ class ScoredDay:
     Attributes:
         company: The company's name.
         number: Its SEC number.
-        day: The day.
+        period: The kind of period: `day` for a balance, `quarter` or
+            `fiscal_year`.
+        day: The day, or the period's last day.
         expected: What the reading expects: an amount, none, or not stated.
         read: The amount read from the page; None where it expects none.
         run_state: What the day came to in the run; empty where it is not
@@ -114,6 +125,7 @@ class ScoredDay:
 
     company: str
     number: str
+    period: str
     day: str
     expected: str
     read: int | None
@@ -193,6 +205,33 @@ def score_file(run_dir: Path, figure: str) -> Path:
     return run_dir / f"score_{figure}.csv"
 
 
+def _in_run(figure: str, run_dir: Path) -> dict[tuple[str, str, str], tuple[str, int | None]]:
+    """Read a run's figure: its state and amount, by company, kind of period and last day.
+
+    Which of the two forms the file has is told by its first line.
+    """
+    path = days_file(run_dir, figure)
+    found: dict[tuple[str, str, str], tuple[str, int | None]] = {}
+    if _is_of_periods(path):
+        for where, row in read_csv(path, PERIODS_HEADER, Poc2Error, "the run's figures"):
+            _, number, period, _, last_day, state, _, amount, _, _, _ = row
+            found[(number, period, last_day)] = (state, _whole(amount, where))
+        return found
+    for where, row in read_csv(path, DAYS_HEADER, Poc2Error, "the run's figures"):
+        found[(row[1], DAY, row[2])] = (row[3], _whole(row[4], where))
+    return found
+
+
+def _is_of_periods(path: Path) -> bool:
+    """Say whether a figure's file is one of periods; False where it cannot be read."""
+    try:
+        with path.open(encoding="utf-8") as file:
+            return file.readline().strip() == ",".join(PERIODS_HEADER)
+    except OSError:
+        # Reading it as one of days says what is wrong with it.
+        return False
+
+
 def score_figure(figure: str, readings: Path, run_dir: Path) -> tuple[ScoredDay, ...]:
     """Hold one figure of a run against the blind readings of it.
 
@@ -208,13 +247,10 @@ def score_figure(figure: str, readings: Path, run_dir: Path) -> tuple[ScoredDay,
     Raises:
         Poc2Error: If a file cannot be read, or a reading is not one.
     """
-    in_run: dict[tuple[str, str], tuple[str, int | None]] = {}
-    rows = read_csv(days_file(run_dir, figure), DAYS_HEADER, Poc2Error, "the run's figures")
-    for where, row in rows:
-        in_run[(row[1], row[2])] = (row[3], _whole(row[4], where))
+    in_run = _in_run(figure, run_dir)
     scored: list[ScoredDay] = []
     for where, row in read_csv(readings, READINGS_HEADER, Poc2Error, "the blind readings"):
-        company, number, read_figure, _, _, day, expected, amount, label, filing, _, _ = row
+        company, number, read_figure, period, _, day, expected, amount, label, filing, _, _ = row
         if read_figure != figure:
             continue
         if expected not in (AMOUNT, NONE, NOT_STATED):
@@ -222,16 +258,21 @@ def score_figure(figure: str, readings: Path, run_dir: Path) -> tuple[ScoredDay,
         read = _whole(amount, where)
         if (expected == AMOUNT) != (read is not None):
             raise Poc2Error(f"{where}: a reading gives an amount exactly where it expects one")
-        found = in_run.get((number, day))
+        found = in_run.get((number, period, day))
         if found is None:
             verdict = Agreement.NOT_IN_RUN
             state, run = "", None
         else:
             state, run = found
-            same = agrees(expected, read, state, run)
-            verdict = Agreement.AGREES if same else Agreement.DIFFERS
+            if state == DayState.JOINED.value:
+                verdict = Agreement.INSIDE_LONGER
+            else:
+                same = agrees(expected, read, state, run)
+                verdict = Agreement.AGREES if same else Agreement.DIFFERS
         scored.append(
-            ScoredDay(company, number, day, expected, read, state, run, verdict, label, filing)
+            ScoredDay(
+                company, number, period, day, expected, read, state, run, verdict, label, filing
+            )
         )
     return tuple(scored)
 
@@ -302,6 +343,7 @@ def write_score(
             [
                 each.company,
                 each.number,
+                each.period,
                 each.day,
                 each.expected,
                 _amount(each.read),

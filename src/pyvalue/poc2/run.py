@@ -255,7 +255,7 @@ def work_company(run: Run, company: Company) -> CompanyWorked:
     filings = read_filings(run.sources_dir, company)
     if not filings.reports:
         raise Poc2Error(f"no yearly or quarterly report of {company.name} is saved")
-    desk = desk_of(filings)
+    desk = desk_of(filings, run.figures)
     # One reading of a page serves every conversation.
     pages = Pages()
     kind = _kind(run, desk, pages) if run.asks_kind else None

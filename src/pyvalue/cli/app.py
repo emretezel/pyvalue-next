@@ -51,6 +51,7 @@ from pyvalue.poc2 import (
     EQUITY,
     FIGURES,
     KNOWN,
+    OPERATING_PROFIT,
     RUNS_FOLDER,
     SHORT_TERM_DEBT,
     TOTAL_DEBT,
@@ -438,6 +439,7 @@ POC2_READINGS: Mapping[str, Path] = {
     SHORT_TERM_DEBT.key: Path("docs/readings/poc2-short-term-debt-80.csv"),
     CASH.key: Path("docs/readings/poc2-cash-100.csv"),
     EQUITY.key: Path("docs/readings/poc2-equity-110.csv"),
+    OPERATING_PROFIT.key: Path("docs/readings/poc2-operating-profit-110.csv"),
 }
 POC2_KIND_READINGS: Path = Path("docs/readings/poc2-kinds-18.csv")
 
@@ -508,7 +510,8 @@ def _poc2_run(arguments: argparse.Namespace) -> int:
     print(f"The kinds: {files.kinds}")
     print(f"The lines: {files.lines}")
     for spec in figures:
-        print(f"{spec.name.capitalize()} on every wanted day: {files.days[spec.key]}")
+        when = "for every wanted period" if spec.of_a_period else "on every wanted day"
+        print(f"{spec.name.capitalize()} {when}: {files.days[spec.key]}")
     print(f"The doubts and the reasons: {files.doubts}")
     print(f"Every conversation: {files.outcomes}")
     print(f"Time: {outcome.seconds:,.0f} seconds")
@@ -535,9 +538,12 @@ def _poc2_score(arguments: argparse.Namespace) -> int:
     print(f"Run: {arguments.run_name}")
     print(f"Readings of {spec.name}: {len(days):,}")
     for verdict in Agreement:
-        print(f"  {verdict.value}: {sum(1 for each in days if each.verdict is verdict):,}")
+        count = sum(1 for each in days if each.verdict is verdict)
+        # Only a figure of a period has a quarter inside a longer row.
+        if count or verdict is not Agreement.INSIDE_LONGER:
+            print(f"  {verdict.value}: {count:,}")
     print(f"Readings of the kind of company: {len(kinds):,}")
-    for verdict in Agreement:
+    for verdict in (Agreement.AGREES, Agreement.DIFFERS, Agreement.NOT_IN_RUN):
         print(f"  {verdict.value}: {sum(1 for each in kinds if each.verdict is verdict):,}")
     print(f"Every reading of {spec.name}: {figure_file}")
     print(f"Every reading of the kind: {kind_file}")
@@ -560,7 +566,8 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
             "left out, and one for each figure asked for names the lines the figure is read "
             "from. The model "
             "types no amount: code reads the amounts on every balance-sheet day of ten fiscal "
-            "years, raises its doubts, and keeps an answer only where nothing refuses it and "
+            "years, or for every quarter and year of them, raises its doubts, and keeps an "
+            "answer only where nothing refuses it and "
             f"every doubt has a reason. Everything is written under {DEFAULT_POC2_DIR}/"
             f"{RUNS_FOLDER}/<run>; every request is written to "
             f"{DEFAULT_POC2_DIR / POC2_LEDGER_FILE}, and no request is made once that file "

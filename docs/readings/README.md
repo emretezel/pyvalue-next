@@ -189,3 +189,21 @@ The blind readings of equity (ADR 0144), read on 2026-12-28 before any model was
 Four blind readers, subagents of the session, read five or six companies each. They were given the meaning of equity and the printed pages of the reports as numbered lines of text, with no tag and no amount of a run. One said that its context named companies with redeemable minority interests (Deere, Ford, Sempra); none had seen an amount. Code confirmed that each number the readings add up stands on the line its reader named, and that they add up.
 
 Each reader took total assets less every liability printed as a check. It is the reading on 107 days, and within 2 million on three of McDonald's, which prints no total of its liabilities and rounds each line. No reader gave a second reading. A line between the liabilities and equity was counted at Deere (three days), Ford (one), Airbnb (the end of 2019), Sempra (three) and S&P Global (five). At Coherent none of the five days has an amount there: its preferred stock is read on none of them.
+
+## `poc2-operating-profit-110.csv`
+
+The blind readings of operating profit (ADR 0145), read on 2026-12-29 before any model was asked for it. Five periods at each of 22 companies: the newest quarter, the newest and the oldest fiscal year of the ten, and two quarters drawn at random (seed 20261225 plus the company's SEC number). The columns are the same, with `period` as `quarter` or `fiscal_year` and `first_day` filled. 66 are read from a printed operating line and 44 worked out from income before tax and interest. 15 of the quarters are fourth quarters, which no report prints: the year less its first nine months, from two reports.
+
+Four blind readers, subagents of the session, read five or six companies each. They were given the meaning of operating profit with the author's rules, and the printed pages of the reports as numbered lines of text, with no tag and no amount of a run. Their context held the project's instructions and the index of its memory; none had seen an amount of these figures. Code confirmed that each number a reading adds up stands on the line its reader named, and that they add up.
+
+A period is read from its own report. A later report may restate it, and a run reads the newest: Caterpillar's 2016 is 498 million on the page of its year and 1,162 after a change of pension accounting.
+
+The note gives a second reading on 16 periods:
+
+| Where | First reading | Second reading |
+|---|---|---|
+| Deere, three periods | Interest income of the business is stated only within a segment, so none is taken off | With it taken off, 1 to 6% less |
+| Chevron, four periods | The segment note's interest income is after tax, so none is taken off | With it taken off, up to 1% less |
+| Chevron, 2016 | Interest income of 145 million, which only management's discussion states, is taken off | Without that: -1,959 million for -2,104 |
+| PACCAR, five periods | "Investment income" is taken off: it is what cash and securities earn | Left in, 1 to 10% more |
+| Ford, 2016; Coherent, fiscal 2017; Coeur Mining, 2022-09-30 | Without an interest income stated outside the notes on the figure | With it, under 1% less |

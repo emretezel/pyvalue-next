@@ -43,6 +43,7 @@ def _lines_property(spec: FigureSpec) -> Mapping[str, object]:
             f"The lines {spec.name} is read from. Each holds from 'since' to 'until'. Each day "
             "is read from one line: no two lines may hold for the same day, and a line neither "
             "adds to another nor replaces it."
+            + (" A period is read from the line that holds on its last day." * spec.of_a_period)
         ),
         "items": {
             "type": "object",
@@ -105,61 +106,95 @@ def _lines_property(spec: FigureSpec) -> Mapping[str, object]:
     }
 
 
+# What a quoted amount is made of, by name.
+_QUOTED: Mapping[str, object] = {
+    "filing": {
+        "type": "string",
+        "description": "The filing number of the report whose page prints the numbers.",
+    },
+    "day": {
+        "type": "string",
+        "description": f"The day of the balance the numbers are for. {_DAY_WORDS}",
+    },
+    "scale": {
+        "type": "string",
+        "enum": [scale.value for scale in Scale],
+        "description": "What the page prints its numbers in, as the table's head says.",
+    },
+    "numbers": {
+        "type": "array",
+        "description": "The numbers, which code adds up.",
+        "items": {
+            "type": "object",
+            "properties": {
+                "page": {"type": "string", "description": "The page's name."},
+                "line": {
+                    "type": "integer",
+                    "description": "The line of the page, as a search showed it.",
+                },
+                "printed": {
+                    "type": "string",
+                    "description": (
+                        "The number exactly as the line prints it, with its commas and "
+                        "brackets, such as 1,305 or (41). No space and no currency sign."
+                    ),
+                },
+                "sign": {
+                    "type": "string",
+                    "enum": ["+", "-"],
+                    "description": "+ where it is added as printed, - where taken away.",
+                },
+            },
+            "required": ["page", "line", "printed", "sign"],
+            "additionalProperties": False,
+        },
+    },
+}
+
+_QUOTE: Mapping[str, object] = {
+    "type": "object",
+    "properties": _QUOTED,
+    "required": ["filing", "day", "scale", "numbers"],
+    "additionalProperties": False,
+}
+
 _QUOTES_PROPERTY: Mapping[str, object] = {
     "type": "array",
     "description": (
         "Numbers quoted from a report's page, each for one day that no tag gives. Empty where "
         "the answer needs none, which is nearly always."
     ),
-    "items": {
-        "type": "object",
-        "properties": {
-            "filing": {
-                "type": "string",
-                "description": "The filing number of the report whose page prints the numbers.",
-            },
-            "day": {
-                "type": "string",
-                "description": f"The day of the balance the numbers are for. {_DAY_WORDS}",
-            },
-            "scale": {
-                "type": "string",
-                "enum": [scale.value for scale in Scale],
-                "description": "What the page prints its numbers in, as the table's head says.",
-            },
-            "numbers": {
-                "type": "array",
-                "description": "The numbers, which code adds up.",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "page": {"type": "string", "description": "The page's name."},
-                        "line": {
-                            "type": "integer",
-                            "description": "The line of the page, as a search showed it.",
-                        },
-                        "printed": {
-                            "type": "string",
-                            "description": (
-                                "The number exactly as the line prints it, with its commas and "
-                                "brackets, such as 1,305 or (41). No space and no currency sign."
-                            ),
-                        },
-                        "sign": {
-                            "type": "string",
-                            "enum": ["+", "-"],
-                            "description": "+ where it is added as printed, - where taken away.",
-                        },
-                    },
-                    "required": ["page", "line", "printed", "sign"],
-                    "additionalProperties": False,
-                },
-            },
-        },
-        "required": ["filing", "day", "scale", "numbers"],
-        "additionalProperties": False,
-    },
+    "items": _QUOTE,
 }
+
+
+def _quotes_property(spec: FigureSpec) -> Mapping[str, object]:
+    """Return the form of the numbers quoted from a page: for a period, with its first day."""
+    if not spec.of_a_period:
+        return _QUOTES_PROPERTY
+    return {
+        **_QUOTES_PROPERTY,
+        "description": (
+            "Numbers quoted from a report's page, each for one period that no tag gives. Empty "
+            "where the answer needs none, which is nearly always."
+        ),
+        "items": {
+            **_QUOTE,
+            "properties": {
+                "filing": _QUOTED["filing"],
+                "first_day": {
+                    "type": "string",
+                    "description": (
+                        "The first day of the period the numbers are for, as the report states "
+                        f"it: a quarter's, or the fiscal year's for a year to date. {_DAY_WORDS}"
+                    ),
+                },
+                "day": {"type": "string", "description": "The last day of that period."},
+                **{name: _QUOTED[name] for name in ("scale", "numbers")},
+            },
+            "required": ["filing", "first_day", "day", "scale", "numbers"],
+        },
+    }
 
 
 def _not_stated_property(spec: FigureSpec) -> Mapping[str, object]:
@@ -167,7 +202,8 @@ def _not_stated_property(spec: FigureSpec) -> Mapping[str, object]:
     return {
         "type": "array",
         "description": (
-            f"The wanted days for which no report states {spec.name}, neither tagged nor "
+            f"The wanted {'periods, by their last days,' if spec.of_a_period else 'days'} for "
+            f"which no report states {spec.name}, neither tagged nor "
             "printed. They get no amount, and are never read as zero. Empty where there are none."
         ),
         "items": {
@@ -218,7 +254,7 @@ def answer_properties(spec: FigureSpec) -> Mapping[str, object]:
     """
     return {
         "lines": _lines_property(spec),
-        "page_amounts": _QUOTES_PROPERTY,
+        "page_amounts": _quotes_property(spec),
         "not_stated": _not_stated_property(spec),
         "reasons": _reasons_property(spec),
     }
@@ -278,7 +314,7 @@ def parse_answer(
             "figure": spec.key,
             "filing": quote.get("filing"),
             # A balance is the state on one day and has no first day.
-            "first_day": "",
+            "first_day": quote.get("first_day") if spec.of_a_period else "",
             "last_day": quote.get("day"),
             "scale": quote.get("scale"),
             "numbers": quote.get("numbers"),

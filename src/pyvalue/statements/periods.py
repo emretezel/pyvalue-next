@@ -55,7 +55,7 @@ _DAY: timedelta = timedelta(days=1)
 
 # How close two days must be to be one cut between periods. A quarter is about
 # 91 days; two reports that put its end apart do so by a few days.
-_NEAR: timedelta = timedelta(days=15)
+NEAR: timedelta = timedelta(days=15)
 
 
 @dataclass(frozen=True, slots=True)
@@ -314,7 +314,7 @@ def flow_rows(
         return (), (), ()
     # A year's rows are in one currency: that of its newest year to date.
     currency = known[max(known)][0].currency
-    days = _cuts(
+    days = cuts(
         sorted(day for day, (point, _) in known.items() if point.currency == currency),
         first_day,
         {day: point.rank for day, (point, _) in known.items()},
@@ -433,19 +433,24 @@ def _never_falling(days: Sequence[date], known: Mapping[date, tuple[_Point, int]
     return kept
 
 
-def _cuts(days: Sequence[date], first_day: date, ranks: dict[date, int]) -> list[date]:
+def cuts(days: Sequence[date], first_day: date, ranks: dict[date, int]) -> list[date]:
     """Keep one day of each cut between periods: the newer report's.
 
     Two reports can put one quarter's end on two days a few days apart: a
     company whose quarters end on a Saturday, 1 April, and a later report
     that writes 31 March. They are one cut, and the newer report's day
-    stands. A day within ``_NEAR`` of the year's first day is no cut at all.
+    stands. A day within ``NEAR`` of the year's first day is no cut at all.
+
+    Args:
+        days: The ends the reports state, in order.
+        first_day: The year's first day.
+        ranks: How new the report is that states each end.
     """
     kept: list[date] = []
     for day in days:
-        if day - first_day < _NEAR:
+        if day - first_day < NEAR:
             continue
-        if kept and day - kept[-1] < _NEAR:
+        if kept and day - kept[-1] < NEAR:
             if ranks[day] > ranks[kept[-1]]:
                 kept[-1] = day
             continue
