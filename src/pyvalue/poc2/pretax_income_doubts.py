@@ -6,13 +6,15 @@ income alone:
 - a report's own sum takes the income tax from another line than the one the
   answer reads (``taxed``);
 - a year's income before tax is read from a note, and the statement prints
-  another (``pretax``). An operating profit worked out from pretax income is
-  asked the same.
+  another (``pretax``).
+
+An operating profit worked out from pretax income is asked both, of the
+pretax income it is worked out from (ADR 0147).
 
 Author: Emre Tezel
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 
 from pyvalue.poc.filings import CompanyFilings, Report, label_of, statement_labels
@@ -21,7 +23,7 @@ from pyvalue.poc2.flow_doubts import answered_none
 from pyvalue.poc2.flows import Calendar, FlowLine, PeriodsRead
 from pyvalue.poc2.lines import name_of
 from pyvalue.poc2.pretax_income import speaks_of_pretax_income
-from pyvalue.poc2.reading import Answer, DayRead
+from pyvalue.poc2.reading import Answer, DayRead, Part
 from pyvalue.sources.sec import StatementKind
 
 # How the standard tag of income before tax and before equity earnings ends.
@@ -37,6 +39,10 @@ _ROUNDED_BY: float = 0.005
 # The income statement's lines a report takes its income tax from, by period:
 # each by its tag, with its amount.
 type Taxed = Mapping[tuple[date, date], Mapping[str, int]]
+
+# What of a period is its income before tax: the amount and the lines it is
+# read from; None where the period has none to ask about.
+type PretaxOf = Callable[[DayRead], tuple[int, Sequence[Part]] | None]
 
 
 def taxed_lines(report: Report) -> Taxed:
@@ -91,8 +97,27 @@ def _one_amount(one: int, other: int, *, beside: int) -> bool:
     return abs(one - other) <= _ROUNDED_BY * abs(beside)
 
 
-def _taxed_elsewhere(filings: CompanyFilings, read: PeriodsRead) -> list[Doubt]:
+def _all_of_it(each: DayRead) -> tuple[int, Sequence[Part]] | None:
+    """Return a period of pretax income as its own income before tax: all of it."""
+    return None if each.value is None else (each.value, each.parts)
+
+
+def taxed_elsewhere(
+    filings: CompanyFilings,
+    read: PeriodsRead,
+    pretax_of: PretaxOf = _all_of_it,
+    *,
+    mend: str = "Name it alone for them.",
+) -> list[Doubt]:
     """Refuse a period read from another line than the one the income tax is taken from.
+
+    Args:
+        filings: The company and its reports.
+        read: The figure for every wanted period, as the answer gives it.
+        pretax_of: What of a period is its income before tax. All of it for
+            pretax income; for an operating profit that is worked out, the
+            pretax income it is worked out from.
+        mend: What the answer is told to do, in words.
 
     The newest report that states the period is asked, since the latest
     report wins: Kimberly-Clark's 2023 is 1,606 million by its report for
@@ -111,28 +136,31 @@ def _taxed_elsewhere(filings: CompanyFilings, read: PeriodsRead) -> list[Doubt]:
 
     def other_line(each: DayRead) -> str | None:
         """Name the line the newest report takes the tax from, where the period reads another."""
-        if each.first_day is None or each.value is None:
+        pretax = pretax_of(each)
+        if each.first_day is None or pretax is None:
             return None
+        value, parts = pretax
         period = (each.first_day, each.day)
         since = taxed[place.get(each.filing, 0) :]
         stated = [lines[period] for _, lines in since if period in lines]
-        if not stated or (len(each.parts) == 1 and each.parts[0].tag in stated[-1]):
+        if not stated or (len(parts) == 1 and parts[0].tag in stated[-1]):
             return None
-        if any(_one_amount(each.value, amount, beside=amount) for amount in stated[-1].values()):
+        if any(_one_amount(value, amount, beside=amount) for amount in stated[-1].values()):
             return None
         return min(stated[-1])
 
     for each in (*read.years, *read.quarters):
         line = other_line(each)
-        if line is not None:
-            written = " + ".join(sorted(part.written for part in each.parts))
+        pretax = pretax_of(each)
+        if line is not None and pretax is not None:
+            written = " + ".join(sorted(part.written for part in pretax[1]))
             found.setdefault((written, line), []).append(each.day)
     return [
         Doubt(
             f"taxed:{written}",
             f"For the periods that end on {listed(sorted(set(days)))} the answer reads {written}, "
             "which is not the amount the income statement takes the income tax from there: that "
-            f"is {line}. Name it alone for them.",
+            f"is {line}. {mend}",
             refused=True,
         )
         for (written, line), days in found.items()
@@ -217,5 +245,5 @@ def pretax_income_doubts(
     return [
         *answered_none(answer, "Name the line before the income tax."),
         # The name of a line is asked only where no sum tells it is wrong.
-        *(_taxed_elsewhere(filings, read) or pretax_of_a_note(filings, read)),
+        *(taxed_elsewhere(filings, read) or pretax_of_a_note(filings, read)),
     ]

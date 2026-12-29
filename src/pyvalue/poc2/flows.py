@@ -16,6 +16,9 @@ This module is what the second trial adds around it:
   report restates a year without its quarters, the year is one row.
 - **Each period says whether it is printed or worked out**, and what each
   stretch it is made of was read from.
+- **A quarter worked out of two reports is on one basis** (``bases``,
+  ADR 0147), and so are the newest twelve months. A fiscal year is what the
+  newest report states.
 
 Author: Emre Tezel
 """
@@ -26,9 +29,10 @@ from datetime import date, timedelta
 from itertools import product
 
 from pyvalue.poc.filings import CompanyFilings, Report, label_of, statement_labels
-from pyvalue.poc.load import Loaded, Source, load, quarters_tagged_as_years, stated_by_a_report
+from pyvalue.poc.load import Loaded, load, quarters_tagged_as_years, stated_by_a_report
 from pyvalue.poc.mapping import breakdown_key, tag_key
 from pyvalue.poc.overrides import RowKind
+from pyvalue.poc2.bases import Read, Silent, Stretch, on_one_basis
 from pyvalue.poc2.lines import Line
 from pyvalue.poc2.lines import Stated as LineStated
 from pyvalue.poc2.reading import (
@@ -439,22 +443,49 @@ def _weight_of(answer: Answer, fact: Fact) -> int:
     return 1
 
 
-def _is_the_printed_line(filings: CompanyFilings, answer: Answer, sources: list[Source]) -> bool:
+def _is_the_printed_line(filings: CompanyFilings, answer: Answer, stretch: Stretch) -> bool:
     """Say whether one stretch is read from one line that is named as the figure is."""
-    if len(sources) != 1:
+    if len(stretch.lines) != 1:
         return False
-    fact = sources[0].fact
+    (line,) = stretch.lines
+    fact = line.source.fact
     if fact is None:
         # One number quoted from a page is a line the page prints.
         return True
-    report = filings.reports[sources[0].report]
+    report = filings.reports[stretch.report]
     label = statement_labels(report, StatementKind.INCOME).get(fact.tag)
     text = f"{label or label_of(report, fact.tag)} {fact.tag}".lower()
-    return _weight_of(answer, fact) > 0 and answer.spec.naming.speaks(text)
+    return line.weight > 0 and answer.spec.naming.speaks(text)
+
+
+def _stretches(loaded: Loaded, answer: Answer, row: Row) -> tuple[Stretch, ...]:
+    """Return the stretches a row is made of, each of one report.
+
+    The row itself, or the two years to date it is the difference of. A
+    number quoted from a page is for the row's own period.
+    """
+    assert row.first_day is not None
+    found: dict[tuple[int, date, date], list[Read]] = {}
+    for place in row.facts:
+        source = loaded.sources[place]
+        fact = source.fact
+        at = (row.first_day, row.last_day)
+        weight = 1
+        if fact is not None:
+            weight = _weight_of(answer, fact)
+            if fact.start is not None:
+                at = (fact.start, fact.end)
+        found.setdefault((source.report, *at), []).append(Read(source, weight))
+    return tuple(Stretch(*key, tuple(lines)) for key, lines in found.items())
 
 
 def _period(
-    filings: CompanyFilings, loaded: Loaded, answer: Answer, day: date, rows: Sequence[Row]
+    filings: CompanyFilings,
+    loaded: Loaded,
+    answer: Answer,
+    day: date,
+    rows: Sequence[Row],
+    one_basis: Silent | None = None,
 ) -> DayRead:
     """Say what one period came to: its amount, the lines that gave it, and how it was made.
 
@@ -464,29 +495,36 @@ def _period(
         answer: The answer.
         day: The wanted day that names the period.
         rows: The rows that make the period up, in order.
+        one_basis: For a quarter and for the twelve months, the periods of
+            each report that say nothing: a row worked out of two reports is
+            then put on one basis (ADR 0147). None for a fiscal year, which
+            is what the newest report states.
     """
     written: dict[tuple[str, Where], Part] = {}
     unknown: set[tuple[str, Where]] = set()
     made_of: list[tuple[Part, ...]] = []
     printed = True
+    first_reported = False
     filing = ""
+    value = 0
     for row in rows:
-        assert row.first_day is not None
-        # The stretches the row is made of, each of one report: the row
-        # itself, or the two years to date it is the difference of.
-        stretches: dict[tuple[int, date, date], list[Source]] = {}
-        for place in row.facts:
-            source = loaded.sources[place]
-            fact = source.fact
-            at = (row.first_day, row.last_day)
-            if fact is not None and fact.start is not None:
-                at = (fact.start, fact.end)
-            stretches.setdefault((source.report, *at), []).append(source)
-            filing = filing or filings.reports[source.report].printed.report.filing
-        weights = _weights([(start, stop) for _, start, stop in stretches], *_ends(row))
-        for index, sources in enumerate(stretches.values()):
-            printed = printed and _is_the_printed_line(filings, answer, sources)
-            stated = tuple(_stated_part(filings, answer, source) for source in sources)
+        stretches = _stretches(loaded, answer, row)
+        weights = _weights([(each.first_day, each.last_day) for each in stretches], *_ends(row))
+        value += row.value
+        if one_basis is not None and weights is not None:
+            mended = on_one_basis(filings, one_basis, stretches)
+            if mended is not None:
+                # The row's amount moves by what each mended stretch moves.
+                value += sum(
+                    weight * ((after.amount or 0) - (before.amount or 0))
+                    for weight, before, after in zip(weights, stretches, mended, strict=True)
+                )
+                stretches = mended
+                first_reported = True
+        for index, stretch in enumerate(stretches):
+            filing = filing or filings.reports[stretch.report].printed.report.filing
+            printed = printed and _is_the_printed_line(filings, answer, stretch)
+            stated = tuple(_stated_part(filings, stretch.report, line) for line in stretch.lines)
             made_of.append(stated)
             for part in stated:
                 line = (part.written, part.where)
@@ -496,8 +534,8 @@ def _period(
                 if weights is None:
                     unknown.add(line)
                 amount = 0 if weights is None else weights[index] * part.value
-                before = written.get(line)
-                so_far = 0 if before is None else before.value or 0
+                before_it = written.get(line)
+                so_far = 0 if before_it is None else before_it.value or 0
                 written[line] = replace(part, value=so_far + amount)
     parts = tuple(
         replace(part, value=None) if line in unknown else part for line, part in written.items()
@@ -505,23 +543,23 @@ def _period(
     return DayRead(
         day,
         DayState.READ,
-        sum(row.value for row in rows),
+        value,
         parts,
         filing,
         rows[0].first_day,
         Made.PRINTED if printed else Made.WORKED_OUT,
         tuple(made_of),
+        first_reported,
     )
 
 
-def _stated_part(filings: CompanyFilings, answer: Answer, source: Source) -> Part:
+def _stated_part(filings: CompanyFilings, report: int, line: Read) -> Part:
     """Return one line of one stretch, with the amount its report states."""
-    fact = source.fact
+    fact = line.source.fact
     if fact is None:
-        return Part(source.written, None, Where.PAGE)
-    where = _where(filings.reports[source.report], fact.tag)
-    weight = _weight_of(answer, fact)
-    return Part(source.written, fact.value, where, fact.tag, fact.breakdown, weight)
+        return Part(line.source.written, None, Where.PAGE)
+    where = _where(filings.reports[report], fact.tag)
+    return Part(line.source.written, fact.value, where, fact.tag, fact.breakdown, line.weight)
 
 
 def _ends(row: Row) -> tuple[date, date]:
@@ -541,6 +579,10 @@ def read_periods(filings: CompanyFilings, calendar: Calendar, answer: Answer) ->
     loaded = load(filings, NO_MAPPING, answer.rows, answer.amounts)
     rows = loaded.rows.get(answer.spec.figure, ())
     not_stated = {each.day for each in answer.not_stated}
+    # What no report is asked about when two stretches are put on one basis:
+    # as the reading does, a quarter's column tagged as a year is no year.
+    whole_years = _whole_years(calendar.years)
+    silent = [quarters_tagged_as_years(report, whole_years) for report in filings.reports]
 
     def without(day: date) -> DayRead:
         """Say what a period without an amount is."""
@@ -566,18 +608,19 @@ def read_periods(filings: CompanyFilings, calendar: Calendar, answer: Answer) ->
             else without(year.last_day)
         )
     quarters = tuple(
-        _period(filings, loaded, answer, day, (single[day],))
+        _period(filings, loaded, answer, day, (single[day],), silent)
         if day in single
         else DayRead(day, DayState.JOINED, None)
         if day in joined
         else without(day)
         for day in calendar.quarters
     )
-    return PeriodsRead(quarters, tuple(years), _twelve_months(filings, loaded, answer, calendar))
+    newest = _twelve_months(filings, loaded, answer, calendar, silent)
+    return PeriodsRead(quarters, tuple(years), newest)
 
 
 def _twelve_months(
-    filings: CompanyFilings, loaded: Loaded, answer: Answer, calendar: Calendar
+    filings: CompanyFilings, loaded: Loaded, answer: Answer, calendar: Calendar, silent: Silent
 ) -> DayRead | None:
     """Read the twelve months to the newest quarter; None where they cannot be made (ADR 0095)."""
     if not calendar.quarters or loaded.as_of is None:
@@ -587,7 +630,9 @@ def _twelve_months(
         # The figure ends before the company's newest period.
         return None
     amount = loaded.trailing(answer.spec.figure)
-    return None if amount is None else _period(filings, loaded, answer, newest, amount.rows)
+    if amount is None:
+        return None
+    return _period(filings, loaded, answer, newest, amount.rows, silent)
 
 
 def stated_for(

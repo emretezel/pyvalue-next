@@ -209,6 +209,10 @@ class DayRead:
         stretches: For a period with an amount, the lines of each stretch it
             is made of, with the amounts a report states for that stretch: a
             fourth quarter has two, the year and its first nine months.
+        first_reported: For a quarter and for the twelve months, whether a
+            stretch is taken as its first report states it, and not as a
+            later report restated it: the other stretch it is worked out
+            with was never restated (ADR 0147).
     """
 
     day: date
@@ -219,6 +223,7 @@ class DayRead:
     first_day: date | None = None
     made: Made | None = None
     stretches: tuple[tuple[Part, ...], ...] = ()
+    first_reported: bool = False
 
 
 def years_of(filings: CompanyFilings) -> Loaded:

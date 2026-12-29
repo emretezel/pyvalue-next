@@ -103,6 +103,12 @@ PERIODS_HEADER: tuple[str, ...] = (
     "filing",
     "reason",
 )
+# What the column of reasons says of an amount worked out of a restated
+# stretch and one that was never restated (ADR 0147).
+_AS_FIRST_REPORTED: str = (
+    "as first reported: a later report restated one of the two amounts it is worked out of, "
+    "and no report the other"
+)
 # What a period is called there, and in a file of blind readings.
 QUARTER: str = "quarter"
 FISCAL_YEAR: str = "fiscal_year"
@@ -258,7 +264,7 @@ def _period_row(head: list[str], period: str, each: DayRead, why: str) -> list[s
         "" if each.value is None else str(each.value),
         lines.strip(),
         each.filing,
-        why,
+        why or (_AS_FIRST_REPORTED if each.first_reported else ""),
     ]
 
 

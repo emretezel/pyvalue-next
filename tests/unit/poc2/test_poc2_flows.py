@@ -3,16 +3,19 @@
 Author: Emre Tezel
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date
+from pathlib import Path
 
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
+from pyvalue.poc.agent.fixer import Verdict
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import Term, tag_key
 from pyvalue.poc.overrides import AgentRow, RowKind
+from pyvalue.poc.pages import Pages
 from pyvalue.poc2.flows import (
     Calendar,
     FlowLine,
@@ -24,7 +27,11 @@ from pyvalue.poc2.flows import (
     stated_for,
 )
 from pyvalue.poc2.operating_profit import OPERATING_PROFIT
+from pyvalue.poc2.output import write_run
 from pyvalue.poc2.reading import Answer, DayState, Made, Where, years_of
+from pyvalue.poc2.run import CompanyWorked
+from pyvalue.poc2.tools import desk_of
+from pyvalue.poc2.work import FigureOutcome
 
 LINE: str = "us-gaap:OperatingIncomeLoss"
 PRETAX: str = (
@@ -35,8 +42,13 @@ EXPENSE: str = "us-gaap:InterestExpense"
 INCOME: str = "us-gaap:InvestmentIncomeInterest"
 FINANCE: str = "srt:ProductOrServiceAxis=alph:FinanceMember"
 UTILITY: str = "dei:LegalEntityAxis=alph:UtilityMember"
+# The tag a company moved its operating line to.
+NEW_LINE: str = "alph:ProfitFromOperations"
 
 type MakeEarner = Callable[..., CompanyFilings]
+type MakeReport = Callable[..., Report]
+type MakeFilings = Callable[[Sequence[Report]], CompanyFilings]
+type Period = tuple[date, date]
 
 
 def _calendar(filings: CompanyFilings) -> Calendar:
@@ -93,6 +105,8 @@ def test_a_fourth_quarter_is_the_year_less_nine_months(poc2_earner: MakeEarner) 
         [[70_000_000], [97_000_000]],
     )
     assert [part.value for part in fourth.parts] == [27_000_000]
+    # Nothing was restated, so nothing is taken as first reported.
+    assert not fourth.first_reported
 
 
 def test_a_figure_worked_out_says_so_and_by_which_lines(poc2_earner: MakeEarner) -> None:
@@ -236,6 +250,9 @@ def test_the_quarters_of_a_year_add_up_to_it(
     ]
     for each in (*read.quarters, *read.years):
         assert each.value == sum(part.weight * (part.value or 0) for part in each.parts)
+        # No report restated anything, so every amount is as the newest report has it.
+        assert not each.first_reported
+    assert read.twelve_months is not None and not read.twelve_months.first_reported
 
 
 @pytest.mark.parametrize("quarters", [1, 2, 3])
@@ -252,3 +269,169 @@ def test_the_running_year_is_wanted_by_its_quarters_alone(
     assert _millions(read) == [1, 2, 3, 4, 5, 6, 7][: 4 + quarters]
     assert read.twelve_months is not None
     assert read.twelve_months.value == sum([1, 2, 3, 4, 5, 6, 7][quarters : 4 + quarters]) * 10**6
+
+
+# --- One basis for an amount worked out of two reports (ADR 0147) -------------------------------
+
+
+def _to(year: int, month: int, day: int) -> Period:
+    """Return the year to date that ends on a day."""
+    return date(year, 1, 1), date(year, month, day)
+
+
+def _quarter(year: int, month: int, day: int) -> Period:
+    """Return the three months that end on a day."""
+    return date(year, month - 2, 1), date(year, month, day)
+
+
+def _reports(
+    poc_report: MakeReport, tag: str, by_report: Mapping[date, Mapping[Period, int]]
+) -> list[Report]:
+    """Build one report a day, each with what it states under one tag, in millions."""
+    return [
+        poc_report(
+            "10-K" if filed_on.month == 2 else "10-Q",
+            filed_on,
+            {period: {tag: amount} for period, amount in stated.items()},
+        )
+        for filed_on, stated in by_report.items()
+    ]
+
+
+def _sold_a_business(poc_report: MakeReport, poc_filings: MakeFilings) -> CompanyFilings:
+    """S&P Global's form: 100 a quarter in 2025, the year 400.
+
+    The report of September 2026 restates the nine months of 2025 without a
+    business sold, 240 for 300, and their third quarter, 80. No report has
+    restated the year yet. The nine months of 2026 are 250.
+    """
+    return poc_filings(
+        _reports(
+            poc_report,
+            LINE,
+            {
+                date(2025, 5, 1): {_to(2025, 3, 31): 100},
+                date(2025, 8, 1): {_to(2025, 6, 30): 200, _quarter(2025, 6, 30): 100},
+                date(2025, 11, 1): {_to(2025, 9, 30): 300, _quarter(2025, 9, 30): 100},
+                date(2026, 2, 1): {_to(2025, 12, 31): 400},
+                date(2026, 5, 1): {_to(2026, 3, 31): 80},
+                date(2026, 8, 1): {_to(2026, 6, 30): 165, _quarter(2026, 6, 30): 85},
+                date(2026, 11, 1): {
+                    _to(2026, 9, 30): 250,
+                    _quarter(2026, 9, 30): 85,
+                    _to(2025, 9, 30): 240,
+                    _quarter(2025, 9, 30): 80,
+                },
+            },
+        )
+    )
+
+
+@pytest.mark.regression
+def test_nine_months_restated_before_their_year_leave_the_last_quarter_as_first_reported(
+    poc_report: MakeReport, poc_filings: MakeFilings
+) -> None:
+    """400 less 240 was 160, with nine months of the business sold in it: it is 400 less 300."""
+    read = _read(_sold_a_business(poc_report, poc_filings), (LINE, 1))
+
+    by_day = {each.day: each for each in read.quarters}
+    # The first half of 2025 is one row: restated together, not by quarter.
+    assert by_day[date(2025, 3, 31)].state is by_day[date(2025, 6, 30)].state is DayState.JOINED
+    third, fourth = by_day[date(2025, 9, 30)], by_day[date(2025, 12, 31)]
+    assert (third.value, third.first_reported) == (80_000_000, False)
+    assert (fourth.value, fourth.first_reported) == (100_000_000, True)
+    assert [[part.value for part in stretch] for stretch in fourth.stretches] == [
+        [400_000_000],
+        [300_000_000],
+    ]
+    assert [part.value for part in fourth.parts] == [100_000_000]
+    # The fiscal year is what the newest report states, and is not touched.
+    (year,) = read.years
+    assert (year.value, year.first_reported) == (400_000_000, False)
+    # The twelve months take the quarter the same way: 100 and 250, not 410.
+    assert read.twelve_months is not None
+    assert (read.twelve_months.value, read.twelve_months.first_reported) == (350_000_000, True)
+
+
+def _restated_under_a_new_tag(
+    poc_report: MakeReport, poc_filings: MakeFilings, nine_months_later: int | None = None
+) -> tuple[CompanyFilings, Answer]:
+    """Intuit's form: 46 a quarter in 2024 and a year of 137, restated to 139 under a new tag.
+
+    The answer reads the year under the new tag, which only the restating
+    report states for it, and the nine months under the old one.
+
+    Args:
+        poc_report: Builds a report.
+        poc_filings: Puts reports together.
+        nine_months_later: What a report of 2025 restates the nine months of
+            2024 to, under the old tag; None where no report restates them.
+    """
+    old = {
+        date(2024, 5, 1): {_to(2024, 3, 31): 46},
+        date(2024, 8, 1): {_to(2024, 6, 30): 92},
+        date(2024, 11, 1): {_to(2024, 9, 30): 138},
+        date(2025, 2, 1): {_to(2024, 12, 31): 137},
+    }
+    if nine_months_later is not None:
+        old[date(2025, 11, 1)] = {_to(2024, 9, 30): nine_months_later}
+    new = {date(2026, 2, 1): {_to(2024, 12, 31): 139, _to(2025, 12, 31): 150}}
+    filings = poc_filings([*_reports(poc_report, LINE, old), *_reports(poc_report, NEW_LINE, new)])
+    rows = (
+        AgentRow(
+            OPERATING_PROFIT.figure, RowKind.READ_ANY, (Term(LINE, 1),), until=date(2024, 9, 30)
+        ),
+        AgentRow(
+            OPERATING_PROFIT.figure, RowKind.READ_ANY, (Term(NEW_LINE, 1),), since=date(2024, 10, 1)
+        ),
+    )
+    return filings, Answer(OPERATING_PROFIT, rows)
+
+
+@pytest.mark.regression
+def test_a_year_restated_under_a_new_tag_leaves_the_last_quarter_as_first_reported(
+    poc_report: MakeReport, poc_filings: MakeFilings
+) -> None:
+    """139 less 138 was 1, a restated year less nine months that never were: it is 137 less 138."""
+    filings, answer = _restated_under_a_new_tag(poc_report, poc_filings)
+
+    read = read_periods(filings, _calendar(filings), answer)
+
+    by_day = {each.day: each for each in read.quarters}
+    fourth = by_day[date(2024, 12, 31)]
+    assert (fourth.value, fourth.first_reported) == (-1_000_000, True)
+    assert [part.tag for stretch in fourth.stretches for part in stretch] == [LINE, LINE]
+    # The year stays as restated.
+    assert read.years[0].value == 139_000_000 and not read.years[0].first_reported
+    assert not by_day[date(2024, 9, 30)].first_reported
+
+
+def test_two_amounts_that_were_both_restated_are_left_alone(
+    poc_report: MakeReport, poc_filings: MakeFilings
+) -> None:
+    """139 less 141, both as restated, is a loss of 2 on the new basis."""
+    filings, answer = _restated_under_a_new_tag(poc_report, poc_filings, nine_months_later=141)
+
+    read = read_periods(filings, _calendar(filings), answer)
+
+    fourth = {each.day: each for each in read.quarters}[date(2024, 12, 31)]
+    assert (fourth.value, fourth.first_reported) == (-2_000_000, False)
+
+
+def test_the_file_says_which_amounts_are_as_first_reported(
+    poc_report: MakeReport, poc_filings: MakeFilings, tmp_path: Path
+) -> None:
+    """The quarter and the twelve months say so in the column of reasons, and no other row."""
+    filings = _sold_a_business(poc_report, poc_filings)
+    row = AgentRow(OPERATING_PROFIT.figure, RowKind.READ_ANY, (Term(LINE, 1),))
+    answer = Answer(OPERATING_PROFIT, (row,))
+    judgement = desk_of(filings, (OPERATING_PROFIT,)).judge(answer, {}, Pages())
+    outcome = FigureOutcome(OPERATING_PROFIT, Verdict.KEPT, answer, {}, judgement)
+
+    files = write_run(
+        tmp_path / "run", [OPERATING_PROFIT], [CompanyWorked(filings.company, (), None, (outcome,))]
+    )
+
+    written = files.days["operating_income"].read_text(encoding="utf-8").splitlines()[1:]
+    said = {(row.split(",")[2], row.split(",")[4]) for row in written if "as first reported" in row}
+    assert said == {("quarter", "2025-12-31"), ("twelve_months", "2026-09-30")}

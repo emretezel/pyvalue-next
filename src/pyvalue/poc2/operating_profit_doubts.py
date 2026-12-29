@@ -7,8 +7,9 @@ Those any figure of a period has are in ``flow_doubts``. Its own:
   named like the figure (``unnamed``);
 - a named line joins interest with something else (``mixed``);
 - an interest line is not taken back out of pretax income (``sign``);
-- a year's income before tax is read from a note, and the statement prints
-  another (``pretax``);
+- the pretax income a period is worked out from is not the line the income
+  tax is taken from (``taxed``, ADR 0147), or a year's is read from a note
+  where the statement prints another (``pretax``);
 - the income statement prints interest the answer does not read
   (``interest``);
 - a period is read from interest alone (``alone``), or from pretax income
@@ -28,7 +29,7 @@ from pyvalue.poc2.flows import Calendar, FlowLine, PeriodsRead
 from pyvalue.poc2.lines import name_of
 from pyvalue.poc2.operating_profit import speaks_of_interest
 from pyvalue.poc2.pretax_income import speaks_of_pretax_income
-from pyvalue.poc2.pretax_income_doubts import pretax_of_a_note
+from pyvalue.poc2.pretax_income_doubts import PretaxOf, pretax_of_a_note, taxed_elsewhere
 from pyvalue.poc2.reading import Answer, DayRead, DayState, Made, Part
 from pyvalue.sources.sec import StatementKind
 
@@ -317,6 +318,31 @@ def _alone(filings: CompanyFilings, read: PeriodsRead) -> list[Doubt]:
     return doubts
 
 
+def _worked_out_from(lines: Sequence[FlowLine]) -> PretaxOf:
+    """Return what tells the pretax income a period of operating profit is worked out from.
+
+    A printed operating line has none. A line counts by its printed name, as
+    for ``sign``: PayPal tags its income before tax as a net income.
+    """
+    text_of = {line.key: line.text for line in lines if line.part is None}
+
+    def pretax_of(each: DayRead) -> tuple[int, Sequence[Part]] | None:
+        if each.made is not Made.WORKED_OUT:
+            return None
+        parts = [
+            part
+            for part in each.parts
+            if part.tag
+            and part.breakdown is None
+            and speaks_of_pretax_income(text_of.get(tag_key(part.tag), ""))
+        ]
+        amounts = [part.weight * part.value for part in parts if part.value is not None]
+        # A line whose amount for the period is not known says nothing.
+        return (sum(amounts), parts) if parts and len(amounts) == len(parts) else None
+
+    return pretax_of
+
+
 def operating_profit_doubts(
     filings: CompanyFilings,
     lines: Sequence[FlowLine],
@@ -339,7 +365,19 @@ def operating_profit_doubts(
         *_sign(filings, lines, answer),
         *_alone(filings, read),
         *_unnamed(lines, read, answer),
-        *pretax_of_a_note(filings, read),
+        # A year restated under another tag is stale under the old one, for
+        # the profit worked out from it too: Kimberly-Clark's 2023 is 1,606
+        # million by its report for 2025, and 2,021 by older ones. The name
+        # of a line is asked only where no sum tells it is wrong.
+        *(
+            taxed_elsewhere(
+                filings,
+                read,
+                _worked_out_from(lines),
+                mend="Read income before tax from it there, with the interest as before.",
+            )
+            or pretax_of_a_note(filings, read)
+        ),
         *_interest_left(lines, read),
         *_mixed(lines, answer),
     ]

@@ -54,6 +54,8 @@ EXPENSE: str = "us-gaap:InterestExpense"
 INCOME: str = "us-gaap:InvestmentIncomeInterest"
 OTHER_NET: str = "us-gaap:OtherNonoperatingIncomeExpense"
 OWN_LINE: str = "alph:ProfitFromOperations"
+TAX: str = "us-gaap:IncomeTaxExpenseBenefit"
+NET: str = "us-gaap:ProfitLoss"
 
 type MakeEarner = Callable[..., CompanyFilings]
 type Scripted = Callable[[Callable[[str, int, str | Sequence[ToolResult]], Reply]], Model]
@@ -66,6 +68,8 @@ _LABELS: dict[str, str] = {
     INCOME: "Interest income",
     OTHER_NET: "Interest and other, net",
     OWN_LINE: "Profit from operations",
+    TAX: "Income tax expense",
+    NET: "Net income",
 }
 
 
@@ -353,6 +357,50 @@ def test_a_pretax_income_of_a_note_is_refused_where_the_statement_prints_another
     assert not refusals(company(110), OTHER_PRETAX)
     # One amount under two tags is the same line.
     assert not refusals(company(90), PRETAX)
+
+
+@pytest.mark.regression
+def test_a_year_restated_under_another_tag_is_stale_under_the_old_one(
+    poc_report: Callable[..., Report], poc_filings: Callable[[Sequence[Report]], CompanyFilings]
+) -> None:
+    """110 before tax in the report of the year, 90 two years on without a business sold.
+
+    With 10 of interest the profit is 100, and 120 by the tag of the old
+    report, which pretax income refuses and operating profit did not (ADR 0147).
+    """
+    year = {each: (date(each, 1, 1), date(each, 12, 31)) for each in (2023, 2024)}
+    sums = {NET: (PRETAX, OTHER_PRETAX, f"-{TAX}")}
+    old = poc_report(
+        "10-K",
+        date(2024, 2, 1),
+        {year[2023]: {PRETAX: 110, EXPENSE: 10, TAX: 10, NET: 100}},
+        labels=_LABELS,
+        sums=sums,
+    )
+    new = poc_report(
+        "10-K",
+        date(2025, 2, 1),
+        {
+            year[2023]: {OTHER_PRETAX: 90, EXPENSE: 10, TAX: 10, NET: 80},
+            year[2024]: {OTHER_PRETAX: 95, EXPENSE: 10, TAX: 10, NET: 85},
+        },
+        labels=_LABELS,
+        sums=sums,
+    )
+    filings = poc_filings([old, new])
+
+    stale = _judge(
+        filings,
+        _row((PRETAX, 1), (EXPENSE, 1), until=date(2023, 12, 31)),
+        _row((OTHER_PRETAX, 1), (EXPENSE, 1), since=date(2024, 1, 1)),
+    )
+    right = _judge(filings, _row((OTHER_PRETAX, 1), (EXPENSE, 1)))
+
+    assert stale.periods is not None and stale.periods.years[0].value == 120_000_000
+    (refusal,) = stale.refusals
+    assert "2023-12-31" in refusal and OTHER_PRETAX in refusal and "takes the income tax" in refusal
+    assert right.periods is not None and right.periods.years[0].value == 100_000_000
+    assert not right.refusals
 
 
 def test_interest_too_small_to_matter_is_not_asked_about(poc2_earner: MakeEarner) -> None:
