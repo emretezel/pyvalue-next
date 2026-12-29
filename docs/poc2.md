@@ -9,6 +9,7 @@
 - A sixth figure, pretax income, was built and run on 2026-12-29 ([ADR 0146](adr/0146-the-second-trial-reads-pretax-income-the-line-the-tax-is-taken-from.md)): the line the income tax is taken from, on 24 companies. It agrees with 115 of 120 blind readings, and none of the other five is an error of reading, at one cent a company. See "The sixth figure: pretax income" at the end.
 - Two faults that pretax income left open were mended the same day ([ADR 0147](adr/0147-a-quarter-worked-out-of-two-reports-is-on-one-basis.md)): operating profit worked out from pretax income is held to the line the tax is taken from, and a quarter worked out of a restated amount and one that never was restated is taken as first reported, with the newest twelve months. See "After pretax income: one basis for a quarter" at the end.
 - A seventh figure, income tax, was built and run on 2026-12-29 ([ADR 0148](adr/0148-the-second-trial-reads-income-tax-the-line-taken-off-pretax-income.md)): the line the income statement takes off its pretax income, on 26 companies. It agrees with 122 of 130 blind readings, and none of the other eight is an error of reading, at a quarter of a cent a company. With it the trial reads all six figures of the first gate. See "The seventh figure: income tax" at the end.
+- The tax rate was decided, built and measured on 2026-12-29 ([ADR 0149](adr/0149-the-second-trial-works-out-the-tax-rate-and-a-year-may-have-none.md)): code divides the income tax of a fiscal year by its pretax income, and a year with a loss before tax, a tax below zero or a rate above 50% has no rate. No request was made. Of the 237 fiscal years of the 24 companies, 190 have a rate. See "The tax rate" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -728,7 +729,7 @@ Income tax of `tax-2` over pretax income of `pt-3`, for the 237 fiscal years of 
 | From 30 to 50% | 23 |
 | Above 50% | 13 |
 
-The extremes are a benefit of 90% of the profit at Berkshire Hathaway in 2017, and a tax of 138% at Caterpillar in 2016 and of 961% at Coeur Mining in 2021. So 47 of the 237 years, one in five, have no rate a gate can take as it is. What the rate is in such a year is the next decision, with the gate itself.
+The extremes are a benefit of 90% of the profit at Berkshire Hathaway in 2017, and a tax of 138% at Caterpillar in 2016 and of 961% at Coeur Mining in 2021. So 47 of the 237 years, one in five, have no rate a gate can take as it is. What the rate is in such a year was decided the same day: none (ADR 0149, and "The tax rate" below).
 
 ### What is not shown by this
 
@@ -738,3 +739,68 @@ The extremes are a benefit of 90% of the profit at Berkshire Hathaway in 2017, a
 - No answer quoted a number from a page, so the sign of a quoted tax was not tried.
 - Two conversations, McDonald's in the first run and Sempra's in `tax-2`, first quoted quarters from pages that are inside a longer period, which code refused. The words say not to.
 - A fault outside the figure was found and mended on the way: an answer that names one tag for the whole company and for a part stopped the code that puts a quarter on one basis (ADR 0147) with an error. Yum! Brands is the first company with such an answer.
+
+## The tax rate
+
+The first gate takes the tax off the operating profit with a rate: the income tax of a fiscal year divided by its pretax income (ADR 0149, which holds the rule, its reasons and what the author chose between). Code works it out from two saved runs, with no conversation and no request: `pyvalue poc2 rate --pretax-run pt-3 --tax-run tax-2`, on 2026-12-29. The rule is `pyvalue.poc2.tax_rate`. The ledger stays at USD 28.73 of 55.
+
+**A year may have no rate** (the author's two choices of 2026-12-29). A rate is taken where the pretax income is above zero and the tax is from zero to half of it. Any other year has none, and nothing stands in for it:
+
+| The fiscal year | Fiscal years | Reason in `tax_rate.csv` |
+|---|---|---|
+| Has a rate | 190 | |
+| A loss before tax | 21 | `loss` |
+| A profit, and a tax below zero | 13 | `benefit` |
+| A tax above half the pretax income | 13 | `above` |
+| One of the two figures has no amount | 18 | `missing` |
+
+The 237 years with both figures are those of the 24 companies pretax income was run on. The 18 `missing` are the years of Yum! Brands and Revolution Medicines, which income tax was run on and pretax income was not. The file has one row a fiscal year, 255 in all, with the two amounts, the rate as a percentage with two decimals or the reason, and the report each amount was read from: `data/poc2/worked/pt-3_tax-2/tax_rate.csv`. The command run twice writes the same bytes.
+
+### The rate against the blind readings
+
+The same rule on the two blind readings of a fiscal year, for the 48 fiscal years read blind for both figures: 39 have a rate, 4 a loss, 1 a benefit, 4 a rate above the limit. The run gives the same verdict in 47, and every rate is within one point. The one that differs is Coeur Mining's 2016: the page of its year gives a benefit of 54.2 million on a profit of 1.1 million, and a later report, which wins, a benefit of 33.2 million on a loss of 10.8 million. The year has no rate either way.
+
+### The rate against the first trial
+
+| Measure | Found |
+|---|---|
+| The rule on the first trial's ten newest fiscal years of its 406 companies (`data/poc/all-us-adr-0137/years.csv`) | 3,920 fiscal years: 3,058 with a rate, 476 `loss`, 246 `benefit`, 140 `above`. So 862, 22%, have none |
+| Companies with no year with a rate | 18: Atlassian, Cloudflare, MongoDB, Snowflake, Zscaler, Roblox, Rivian, CoreWeave and ten others |
+| Companies with some years with a rate, and fewer than seven | 90 |
+| The 237 fiscal years both trials have | The same verdict, and a rate within one point, in 231. The six are Sempra's years from 2020 to 2025, where the first trial reads the pretax income of the note that adds equity earnings (see "The sixth figure"). Sempra's 2025 is 60% on the statement's line, so it has no rate, and 39% on the note's |
+
+### A year read from two reports
+
+In 14 of the 237 years the file names two different reports for the two amounts. In all 14 the two amounts are the pair one yearly report states: the newest yearly report's in 13, and in Deere's 2017 the pair of the two reports before it, which the newest rounds to the million (971.1 and 3,153.8 million, against 971 and 3,154). No rate is made of two bases, so no check was added.
+
+### What a year without a rate means for the first gate, counted and not decided
+
+At the 16 companies that have all six figures (the runs `op-4`, `pt-3`, `tax-2`, `stays-1`, `cash-2`, `equity-3`), with the return of a year as its operating profit after tax over the average of the invested capital at its two ends:
+
+| Company | Years without a rate | Years above 12%, of those with a return | Worst year with a return |
+|---|---|---|---|
+| ADP, Intuit, McDonald's, Monster Beverage | none | 10 of 10 | 43.9%, 12.7%, 22.0%, 30.2% |
+| Deere | none | 4 of 10 | 6.8% |
+| Amazon | 2022 (`loss`) | 9 of 9 | 17.1% |
+| PayPal | 2021 (`benefit`) | 9 of 9 | 15.7% |
+| PulteGroup | 2017 (`above`) | 8 of 9 | 8.7% |
+| Caterpillar | 2016, 2017 (`above`) | 7 of 8 | 8.1% |
+| Kroger | 2018 (`benefit`) | 3 of 9 | 7.6% |
+| CoStar Group | 2025 (`above`) | 2 of 9 | 0.1% |
+| Sempra | 2017, 2025 (`above`), 2018 (`benefit`) | 0 of 7 | 1.5% |
+| HP | 2018, 2019, 2023 (`benefit`) | 5 of 5 | 51.0% |
+| Ford | six: four `loss`, two `benefit` | 0 of 4 | 1.8% |
+| Coeur Mining | nine: five `loss`, four `above` | 1 of 1 | 25.5% |
+| Airbnb | 2019 to 2021 (`loss`), 2023 (`benefit`) | 0 of 0 | none |
+
+HP has two more years, 2017 and 2020, and Airbnb three, 2022, 2024 and 2025, in which the invested capital is zero or below, so no return can be worked out whatever the rate.
+
+Whether the first gate passes turns on what such a year counts as at two of the 16. HP has 5 years above 12% of 10: it passes if the years without a return are left out and fails if they count as not above. Coeur Mining has 1 of 10: left out, its one year is every year it has. At Amazon, PayPal, PulteGroup and Caterpillar seven years or more are above 12% either way. Gate 2, the worst year, reads 17.1% at Amazon with 2022 left out; that year is a loss before tax on an operating profit.
+
+### What is not shown by this
+
+- What a gate does with a year without a rate is not decided: it is the first decision of gate 1.
+- A one-off under the limit keeps its rate: Deere's 42% in 2018, the year of the tax act, against 20% to 31% in its other years.
+- A rate from zero to 10% is kept as it is: 289 of the first trial's 3,920 years.
+- Sempra's rate is high because its pretax income is the statement's line before equity earnings (the author's rule for pretax income): 45% in 2021 and 41% in 2022, and two years above the limit.
+- No company of the 24 has a profit before tax in a year whose statement prints no tax line, so a rate of 0% from such a year is tested on made-up amounts only.
