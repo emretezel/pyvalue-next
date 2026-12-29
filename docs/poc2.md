@@ -6,6 +6,7 @@
 - A third figure, cash, was planned the same day ([ADR 0143](adr/0143-the-second-trial-reads-cash-asked-directly-on-the-shortest-exchange.md)): cash, short-term investments and long-term marketable securities as one figure, on 20 companies. All its steps are done: cash agrees with 91 and 92 of 100 blind readings in two runs of 20 companies, at two cents a company. See "The third figure: cash" at the end.
 - A fourth figure, equity, was planned the same day ([ADR 0144](adr/0144-the-second-trial-reads-equity-asked-directly-and-checked-by-the-balance.md)): all that belongs to owners, on 22 companies. All its steps are done: equity agrees with all 110 blind readings in two runs, at a third of a cent a company. With debt and cash it completes invested capital. See "The fourth figure: equity" at the end.
 - A fifth figure, operating profit, was planned the same day ([ADR 0145](adr/0145-the-second-trial-reads-operating-profit-asked-directly-by-quarter.md)): the trial's first figure of a period, by quarter and by fiscal year, on 22 companies. All its steps are done: in the last run it agrees with 97 of the 99 blind readings that could be compared, and the other two are no errors of reading, at three cents a company. See "The fifth figure: operating profit" at the end.
+- A sixth figure, pretax income, was built and run on 2026-12-29 ([ADR 0146](adr/0146-the-second-trial-reads-pretax-income-the-line-the-tax-is-taken-from.md)): the line the income tax is taken from, on 24 companies. It agrees with 115 of 120 blind readings, and none of the other five is an error of reading, at one cent a company. See "The sixth figure: pretax income" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -67,7 +68,7 @@ How a line is read (ADR 0140):
 | A line read on a day that is the sum of other lines read on the same day, on two days or more: a total beside its parts (ADR 0141) | `adds:<tag>` | A reason |
 | For total debt: liabilities held for sale of a fifth of the debt read or more, which hold borrowings on no line of debt (ADR 0110, ADR 0141) | `held:<day>` | A reason |
 | For equity: it is not total assets less total liabilities (ADR 0144) | `balance:<day>` | Refused |
-| For operating profit: its own doubts, of periods in place of days (`pyvalue.poc2.flow_doubts`) | listed in ADR 0145 | Refused or a reason |
+| For a figure of a period: doubts of periods in place of days (`pyvalue.poc2.flow_doubts`), and its own (`operating_profit_doubts`, `pretax_income_doubts`) | listed in ADR 0145 and ADR 0146 | Refused or a reason |
 
 Which lines speak of borrowing is told by their printed names and the names of their tags, by word lists in `pyvalue.poc2.borrowing`. The lists hold no tag, so they are not tied to one vocabulary. They are a first version, to be tuned on the eleven picked companies.
 
@@ -572,3 +573,49 @@ Coeur Mining and Sempra take most of the money.
 
 - PulteGroup in `op-3` and Ford in `op-1` ended in "cannot tell" over old quarters. Neither did so in `op-4`, which is one run.
 - Coeur Mining was not answered on the last checks.
+
+## The sixth figure: pretax income
+
+The last line of the income statement before the income tax is taken off (ADR 0146, which holds its rules, its doubts and what the runs changed). Its description is `pyvalue.poc2.pretax_income`. Four runs and two repeats of one company on 2026-12-29, Claude Haiku 5.5 at high effort, USD 1.01; the ledger stands at USD 28.12 of 55.
+
+| Measure | `pt-picked-1` | `pt-picked-2` | `pt-1` | `pt-2` |
+|---|---|---|---|---|
+| Version of the words | 1 | 2 | 2 | 2 |
+| Companies | 19 picked | 19 picked | 24 | 24 |
+| Answers kept | 18 | 19 | 24 | 24 |
+| Readings that agree | 91 of 95 | 90 of 95 | 114 of 120 | 115 of 120 |
+| Readings that differ | 0 | 0 | 1 | 1 |
+| Quarter inside a longer row | 4 | 5 | 5 | 4 |
+| Cost | USD 0.32 | USD 0.17 | USD 0.27 | USD 0.20 |
+
+**The reading that differs is no error of reading**: Coeur Mining's 2016 is 1.1 million on the page of its year and -10.8 million in a later report, which wins. Of the 25 readings at the five drawn companies the other 24 agree, in both runs.
+
+**What the readings did not see.** `pt-1` and `pt-2` give the same in 1,253 of 1,266 quarters, years and twelve months:
+
+| Company | What differs | Which is right |
+|---|---|---|
+| Kimberly-Clark | 2023: 1,606 million and 2,021 | 1,606, by its report for 2025. The other is read under the tag of older reports. Code refuses it since: the saved answers judged again, `pt-2`'s and `pt-picked-1`'s do not pass, and the company asked twice more gave 1,606 both times |
+| Intuit | Eight quarters of its fiscal 2017 and 2018: read in `pt-1`, inside a longer row in `pt-2` | The years are the same. `pt-1` splits its lines inside a year, so the last quarter of fiscal 2017 is a restated year less nine months as first reported: 13 million, for -10. Code does not see this |
+
+**The check on the line the tax is taken from.** The reports' own sums tell that line for every wanted fiscal year of all 24 companies. Judged with no request, no right line was refused and every wrong one tried was: a line before equity earnings, a note's total, the domestic part, a business of its own.
+
+### Pretax income against the first trial
+
+Of the 237 fiscal years both have, `pt-2` agrees with the first trial within 5% on 229. Seven of the others are Sempra's, where the first trial reads the note that adds equity earnings, 1,789 million for 1,169 in 2025. The eighth is Kimberly-Clark's 2023, where the first trial is right.
+
+The worked-out operating profit of `op-4` is read from the same line in 80 of 81 fiscal years, and in the other from a second tag of ADP's.
+
+### What pretax income costs
+
+| A company, on average | Operating profit, `op-4` | Pretax income, `pt-1` | Pretax income, `pt-2` |
+|---|---|---|---|
+| Requests | 4.3 | 3.2 | 2.7 |
+| Tokens written by the model | 20,900 | 12,700 | 9,000 |
+| Tokens read from the cache | 154,000 | 72,000 | 50,000 |
+| Cost | USD 0.030 | USD 0.011 | USD 0.008 |
+
+### What is not shown by this
+
+- Both full runs were made before the last change of `taxed`. All their answers were judged again by it, and only Kimberly-Clark was asked again.
+- Operating profit worked out from pretax income has no check that a restated year is read under its new tag.
+- No company of the 24 lacks a line for the whole company, so adding the domestic and the foreign part up is tested on made-up reports only.

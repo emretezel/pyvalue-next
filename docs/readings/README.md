@@ -207,3 +207,11 @@ The note gives a second reading on 16 periods:
 | Chevron, 2016 | Interest income of 145 million, which only management's discussion states, is taken off | Without that: -1,959 million for -2,104 |
 | PACCAR, five periods | "Investment income" is taken off: it is what cash and securities earn | Left in, 1 to 10% more |
 | Ford, 2016; Coherent, fiscal 2017; Coeur Mining, 2022-09-30 | Without an interest income stated outside the notes on the figure | With it, under 1% less |
+
+## `poc2-pretax-income-120.csv`
+
+The blind readings of pretax income (ADR 0146), read on 2026-12-29 before any model was asked for it. Five periods at each of 24 companies: the newest quarter, the newest and the oldest fiscal year of the ten, and two quarters drawn at random (seed 20261229 plus the company's SEC number, so not those of operating profit). The columns are those of `poc2-operating-profit-110.csv`.
+
+Four blind readers, subagents of the session, read six companies each, from the printed pages as numbered lines of text, with no tag and no amount of a run. Their context held the project's instructions and the index of its memory. Code confirmed that each number a reading rests on stands on the line its reader named. Each reader also took the income tax off, with what the statement prints between, and came to the printed profit after tax on all 120.
+
+A quarter no report prints is the year less its first nine months. Only Berkshire Hathaway's five have a second reading: the line before equity earnings, which the tax is not taken from. A period is read from its own report, so a later restatement shows as a difference: Coeur Mining's 2016.
