@@ -12,7 +12,7 @@
 - The tax rate was decided, built and measured on 2026-12-29 ([ADR 0149](adr/0149-the-second-trial-works-out-the-tax-rate-and-a-year-may-have-none.md)): code divides the income tax of a fiscal year by its pretax income, and a year with a loss before tax, a tax below zero or a rate above 50% has no rate. No request was made. Of the 237 fiscal years of the 24 companies, 190 have a rate. See "The tax rate" at the end.
 - Gates 1, 2 and 13, which read the return on capital, were decided and built on 2026-12-29 and measured on 2026-12-30 ([ADR 0150](adr/0150-the-second-trial-works-out-gates-1-2-and-13.md)): code joins the six figures of six saved runs and works the gates out. No request was made. Of the 16 companies that have all six figures, six pass all three. The six companies that missed a balance were run the same day (USD 0.28): HCA Healthcare passes all three and the other five do not. See "The first gates: 1, 2 and 13" at the end.
 - On 2026-12-30 the author decided that a conversation opens with every unique tag of the company's reports, the same list for every figure, above which today's table of amounts by day stays ([ADR 0151](adr/0151-a-conversation-opens-with-every-unique-tag-of-the-companys-reports.md)). Its code was built the same day, with no request: every opening ends with the list, and each figure's words are a version higher. It was checked with no request the same day: every tag an agent ever named is in its company's list, every saved answer is judged as before, the largest request fits the model's window, and one pass of the six figures is priced at USD 10.62 against 4.18. The pass was run the same day for USD 9.62: the six figures are read as well as before, on equity, pretax income and income tax to the day, and no gate verdict changed. McDonald's total debt was first lost to a fault of the conversation's code, a kept answer replaced by an empty second answer of the same reply, which was mended the same day. See "Every tag in the opening" at the end.
-- On 2026-12-30 the author decided that each figure is of one of two kinds, one that cannot be below zero and one that can, and that a figure of the first kind is never kept below zero ([ADR 0152](adr/0152-a-figure-that-cannot-be-below-zero-is-never-kept-below-zero.md)). Debt and cash are of the first kind; equity, operating profit, pretax income and income tax of the second. Code refuses an answer that gives debt or cash below zero and doubts a line a report states below zero, and the agent settles the sign. Measured with no request: no day of 14,013 is below zero, and one line is stated below zero on two days, McDonald's cash of businesses held for sale, where the agent turned the sign itself. Its code was built the same day, with no request: "A figure that cannot be below zero" below. The check of every saved answer is to be planned.
+- On 2026-12-30 the author decided that each figure is of one of two kinds, one that cannot be below zero and one that can, and that a figure of the first kind is never kept below zero ([ADR 0152](adr/0152-a-figure-that-cannot-be-below-zero-is-never-kept-below-zero.md)). Debt and cash are of the first kind; equity, operating profit, pretax income and income tax of the second. Code refuses an answer that gives debt or cash below zero and doubts a line a report states below zero, and the agent settles the sign. Measured with no request: no day of 14,013 is below zero, and one line is stated below zero on two days, McDonald's cash of businesses held for sale, where the agent turned the sign itself. Its code was built the same day and every saved answer judged again with it, with no request: "A figure that cannot be below zero" below. No answer is refused, and McDonald's on cash has the new doubt in each of its six runs.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -1088,5 +1088,37 @@ What it can do: give the line the sign that counts it as the page shows for thos
 
 The answer has the doubt `below:us-gaap:DisposalGroupIncludingDiscontinuedOperationCashAndCashEquivalents` and no reason under it, so code does not keep it until the company is asked again. The files of `cash-4` on disk are not rewritten.
 
-**Not built.** The same for a figure of a period: none of the three built so far cannot be below zero. Whether any other saved answer changes its verdict is phase 3, which judges every one again.
+**Not built.** The same for a figure of a period: none of the three built so far cannot be below zero.
+
+### Checked with no request
+
+Checked on 2026-12-30, phase 3 of ADR 0152, from the saved reports and the 906 saved conversations on a figure, of 51 runs. No model was asked. Each saved answer was judged twice from what the agent wrote, by the code before phase 2 (`0ba8f7e`) and by today's (`d696edd`), and the files a run would write for it were compared byte for byte: the figure's days or periods, the doubts, the lines, the quoted numbers and the outcome. The scripts were run once and are not in the repository.
+
+| # | What was looked for | Result |
+|---|---|---|
+| 1 | Answers the same in every file | 878 of 906 |
+| 2 | Answers not in today's form, by both versions | 18: the first runs on short-term debt, in which two lines hold for the same days (ADR 0140) |
+| 3 | Answers refused now for a figure below zero | None |
+| 4 | Answers with the new doubt | 6: McDonald's on cash, in each of the six runs that asked it |
+| 5 | Answers where only the sign of a line is written otherwise | 4 |
+| 6 | Any other difference | None |
+
+**The new doubt.** In every one of its six conversations on cash the agent took the cash of McDonald's businesses held for sale away, so that it adds: no run read the two days too low. Each answer was kept, and is not kept now, since it has no reason under the new key.
+
+| Run | Days the line is stated below zero | Cash on 2016-12-31 |
+|---|---|---|
+| `cash-1` | 2016-12-31 | 1,397.4 million |
+| `cash-2`, `cash-3`, `cash-4`, `cash-picked-1`, `cash-picked-2` | 2016-12-31 and 2017-03-31 | 1,397.4 million |
+
+**The sign written.** 35 rows of a day now write a minus where a plus stood. No amount changed. 17 are McDonald's, above. The other 18:
+
+| Company and figure | Run | Rows | The line taken away |
+|---|---|---|---|
+| HP, cash | `cash-1`, `cash-picked-1` | 1 and 11 | Restricted debt securities, out of its securities. Stated above zero: a deduction, and not asked about |
+| Sempra, cash | `cash-4` | 5 | The restricted cash of a business held for sale, out of that business's cash. Stated above zero |
+| McDonald's, equity | `equity-picked-1` | 1 | Equity itself on 2018-03-31, the sign an agent turned wrongly (ADR 0144). Equity can be below zero, so the rule of ADR 0152 says nothing of it; the later runs read the day rightly |
+
+**A check on the check that did not hold as planned.** The plan expected the code before phase 2 to give every saved answer the verdict saved with it. It gives 32 another: kept when they were held, not kept by the code of today. They are answers of older runs, refused or doubted by checks added since: a low stretch, an interest line, a part of the company, a line left out. Both versions agree on all 32, and none is in the newest run of its figure. So they say nothing of phase 2.
+
+**What this leaves.** One company's newest answer is not kept: McDonald's on cash. The files of `cash-4` on disk, which the gates read, are as they were. Asking McDonald's again on cash needs a request; its last conversation, on total debt, cost 12 cents.
 
