@@ -11,15 +11,29 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+
 from pyvalue.poc.filings import CompanyFilings, Report, pages_only_report
 from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
 from pyvalue.poc.pages import Pages
+from pyvalue.poc2.doubts import below_zero, stated_below_zero
+from pyvalue.poc2.equity import EQUITY
 from pyvalue.poc2.figures import SHORT_TERM_DEBT
 from pyvalue.poc2.judgement import Judgement, judge
 from pyvalue.poc2.lines import census
-from pyvalue.poc2.reading import Answer, DayState, NotStated, Where, wanted_days, years_of
+from pyvalue.poc2.reading import (
+    Answer,
+    DayRead,
+    DayState,
+    NotStated,
+    Part,
+    Where,
+    wanted_days,
+    years_of,
+)
 
 COMMERCIAL_PAPER: str = "us-gaap:CommercialPaper"
 CURRENT_PART: str = "us-gaap:LongTermDebtCurrent"
@@ -353,3 +367,170 @@ def test_a_line_stated_only_for_a_part_of_the_company_is_named_with_its_part(
         "LineOfCreditMember]" in reason
         for reason in unknown.refusals
     )
+
+
+def _with_paper(make: MakeCompany, paper: Sequence[int]) -> CompanyFilings:
+    """Alpha in 2025: commercial paper as given, beside a current part of long-term debt of 20."""
+    return make(
+        {
+            2025: {
+                COMMERCIAL_PAPER: paper,
+                CURRENT_PART: (20, 20, 20, 20),
+                PAYABLES: (50, 50, 50, 50),
+                CURRENT_TOTAL: (100, 100, 100, 100),
+            }
+        },
+        sums=SUMS,
+    )
+
+
+def _signed(paper: int, part: int) -> Answer:
+    """An answer that reads the two borrowings, each added (1) or taken away (-1)."""
+    terms = (Term(COMMERCIAL_PAPER, paper), Term(CURRENT_PART, part))
+    return Answer(SHORT_TERM_DEBT, (AgentRow(SHORT_TERM_DEBT.figure, RowKind.READ_ANY, terms),))
+
+
+def test_a_debt_below_zero_refuses_the_answer_whatever_the_reason(
+    poc2_company: MakeCompany,
+) -> None:
+    """A debt is an amount owed: it is never kept below zero (ADR 0152)."""
+    filings = _with_paper(poc2_company, (-30, -30, -30, -30))
+
+    judgement = _judge(filings, _signed(1, 1), {"below_zero": "the report states it so"})
+
+    assert [each.value for each in judgement.days] == [-10_000_000] * 4
+    assert not judgement.kept
+    (refusal,) = [each for each in judgement.refusals if "cannot be below zero" in each]
+    assert refusal.startswith(
+        "Short-term debt cannot be below zero, and the answer gives it below zero on 4 wanted "
+        "days: 2025-03-31, 2025-06-30, 2025-09-30, 2025-12-31. On 2025-03-31 it is -10 million, "
+        f"read from {COMMERCIAL_PAPER} + {CURRENT_PART}."
+    )
+    # A refusal is no doubt the agent can answer.
+    assert "below_zero" not in _keys(judgement)
+
+
+def test_a_line_stated_below_zero_and_added_is_asked_about(poc2_company: MakeCompany) -> None:
+    """The figure stays above zero and would hide it: 20 and 5 below zero read as 15."""
+    filings = _with_paper(poc2_company, (-5, -5, 30, 30))
+    key = f"below:{COMMERCIAL_PAPER}"
+
+    asked = _judge(filings, _signed(1, 1))
+    answered = _judge(filings, _signed(1, 1), {key: "the page prints it as a deduction"})
+
+    assert [each.value for each in asked.days] == [15_000_000] * 2 + [50_000_000] * 2
+    assert _keys(asked) == [key]
+    assert asked.refusals == () and not asked.kept
+    (doubt,) = asked.doubts
+    assert doubt.words.startswith(
+        f"A report states {COMMERCIAL_PAPER} below zero on 2 wanted days: 2025-03-31, "
+        "2025-06-30. On 2025-03-31 it states -5 million and the answer adds it, which makes "
+        "short-term debt smaller: short-term debt is 15 million there."
+    )
+    assert "say why under this key" in doubt.words
+    assert answered.kept
+
+
+def test_a_line_stated_below_zero_and_taken_away_is_asked_about_too(
+    poc2_company: MakeCompany,
+) -> None:
+    """Turning the sign mends a wrong sign and counts a deduction as debt: the page tells."""
+    filings = _with_paper(poc2_company, (-5, -5, -5, -5))
+
+    judgement = _judge(filings, _signed(-1, 1))
+
+    assert [each.value for each in judgement.days] == [25_000_000] * 4
+    assert _keys(judgement) == [f"below:{COMMERCIAL_PAPER}"]
+    assert (
+        "the answer takes it away, which makes short-term debt larger: short-term debt is 25 "
+        "million there." in judgement.doubts[0].words
+    )
+
+
+def test_a_part_of_the_company_stated_below_zero_is_a_line_of_its_own(
+    poc_report: Callable[..., Report], poc_filings: Callable[[Sequence[Report]], CompanyFilings]
+) -> None:
+    """Borrowings stated by the kind of debt only: the part below zero is asked about."""
+    paper = "us-gaap:ShortTermDebtTypeAxis=us-gaap:CommercialPaperMember"
+    credit = "us-gaap:ShortTermDebtTypeAxis=us-gaap:LineOfCreditMember"
+    report = poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {
+            (date(2025, 1, 1), date(2025, 12, 31)): {"us-gaap:Revenues": 5},
+            (None, date(2025, 12, 31)): {PAYABLES: 60},
+        },
+        parts={(None, date(2025, 12, 31)): {BORROWINGS: {paper: -12, credit: 40}}},
+    )
+    terms = (Term(BORROWINGS, 1, paper), Term(BORROWINGS, 1, credit))
+    answer = Answer(SHORT_TERM_DEBT, (AgentRow(SHORT_TERM_DEBT.figure, RowKind.READ_ANY, terms),))
+
+    judgement = _judge(poc_filings([report]), answer)
+
+    assert [each.value for each in judgement.days] == [28_000_000]
+    assert [key for key in _keys(judgement) if key.startswith("below:")] == [
+        f"below:{BORROWINGS}[{paper}]"
+    ]
+
+
+def test_a_number_quoted_from_a_page_is_no_line_and_is_refused_below_zero() -> None:
+    """It is one amount for the whole day: nothing to ask of a line, and never kept below zero."""
+    quoted = (Part("annual-report.htm line 7", None, Where.PAGE),)
+    above = (DayRead(date(2024, 12, 31), DayState.READ, 190_000_000, quoted, "f"),)
+    below = (DayRead(date(2024, 12, 31), DayState.READ, -190_000_000, quoted, "f"),)
+
+    assert stated_below_zero(above, SHORT_TERM_DEBT) == []
+    assert below_zero(above, SHORT_TERM_DEBT) == []
+    assert stated_below_zero(below, SHORT_TERM_DEBT) == []
+    (refused,) = below_zero(below, SHORT_TERM_DEBT)
+    assert refused.refused and refused.key == "below_zero"
+    assert "read from annual-report.htm line 7." in refused.words
+
+
+def test_a_figure_that_can_be_below_zero_is_neither_refused_nor_asked_about() -> None:
+    """Equity falls below zero where a company buys back its shares (ADR 0144)."""
+    line = Part("us-gaap:StockholdersEquity", -50_000_000, Where.BALANCE_SHEET)
+    days = (DayRead(date(2024, 12, 31), DayState.READ, -50_000_000, (line,), "f"),)
+
+    assert below_zero(days, EQUITY) == []
+    assert stated_below_zero(days, EQUITY) == []
+
+
+_FOUR_AMOUNTS = st.lists(st.integers(min_value=-(10**5), max_value=10**5), min_size=4, max_size=4)
+_A_SIGN = st.sampled_from((1, -1))
+
+
+@settings(max_examples=40, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(paper=_FOUR_AMOUNTS, part=_FOUR_AMOUNTS, signs=st.tuples(_A_SIGN, _A_SIGN))
+def test_no_kept_answer_on_a_debt_has_a_day_or_an_unasked_line_below_zero(
+    poc2_company: MakeCompany, paper: list[int], part: list[int], signs: tuple[int, int]
+) -> None:
+    """Whatever two lines state and whichever signs the answer gives them (ADR 0152)."""
+    filings = poc2_company(
+        {
+            2025: {
+                COMMERCIAL_PAPER: paper,
+                CURRENT_PART: part,
+                PAYABLES: (50, 50, 50, 50),
+                CURRENT_TOTAL: (10**6,) * 4,
+            }
+        },
+        sums=SUMS,
+    )
+    answer = _signed(*signs)
+    # Every doubt is given a reason: what is left is what no reason mends.
+    reasons = {doubt.key: "the page prints it so" for doubt in _judge(filings, answer).doubts}
+
+    judgement = _judge(filings, answer, reasons)
+
+    below = [each for each in judgement.days if each.value is not None and each.value < 0]
+    assert not (judgement.kept and below)
+    assert bool(below) == any("cannot be below zero" in each for each in judgement.refusals)
+    stated = {
+        line.written
+        for each in judgement.days
+        for line in each.parts
+        if line.value is not None and line.value < 0
+    }
+    asked = {key for key in _keys(judgement) if key.startswith("below:")}
+    assert asked == {f"below:{written}" for written in stated}

@@ -1,6 +1,6 @@
 # ADR 0152: A figure that cannot be below zero is never kept below zero, and the agent settles the sign
 
-- **Status**: Accepted. Only this record is written. Its phases and their status are in the table below.
+- **Status**: Accepted. Its phases and their status are in the table below.
 - **Date**: 2026-12-30
 - **Decided by**: The author, on 2026-12-30: decisions 1, 2 and 3, and that the agent may turn a sign where code doubts one. Decisions 4 to 9 and the phases are Claude's proposal, put to the author in outline and approved with "yes, write the ADR", and not looked at one by one.
 - Adds a phase to those of [ADR 0139](0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md).
@@ -116,7 +116,7 @@ Each phase gets its own plan when the author asks for it. Nothing is committed w
 | # | Phase | Ends with | Status |
 |---|---|---|---|
 | 1 | This record | The decisions, the measures and the phases written down | Done on 2026-12-30 |
-| 2 | The code | A figure's description says its kind from the list of ADR 0052; an answer that gives a figure of the first kind below zero is refused; the doubt on a line stated below zero, with its words; the sign a line is read with is told for a day's lines too, as it is for a period's. Tested on a scripted model and on made-up amounts, with no request | Not planned |
+| 2 | The code | A figure's description says its kind from the list of ADR 0052; an answer that gives a figure of the first kind below zero is refused; the doubt on a line stated below zero, with its words; the sign a line is read with is told for a day's lines too, as it is for a period's. Tested on a scripted model and on made-up amounts, with no request | Done on 2026-12-30: `FigureSpec.never_below_zero`; the refusal `below_zero` and the doubt `below:<line>` in `pyvalue.poc2.doubts`, raised by `judgement.doubts_of`; `reading.weight_of` and `reading.written_lines`, which the view of an answer and a run's files write a day's lines with. Built for a figure of a day: no figure of a period built so far cannot be below zero, so decision 3 is not built for a period. A line the answer takes away was written with a plus in the files of a day and in the view shown to the agent, and is written with its minus now. McDonald's saved answer on cash, replayed with no request, has the doubt and is not kept. No words of a figure changed. What was built is in `docs/poc2.md`, "A figure that cannot be below zero". 2,840 tests |
 | 3 | Checked with no request | Every saved answer judged again: which are refused, which have the new doubt, and that every other verdict is the same | Not planned |
 
 No run is planned for this record. By its measure one saved answer gets the doubt, McDonald's on cash, and that company is asked again at the next run of cash. Asking McDonald's again on total debt cost 12 cents on 2026-12-30 (ADR 0151).

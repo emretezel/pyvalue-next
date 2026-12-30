@@ -38,7 +38,7 @@ from pyvalue.poc.overrides import RowKind, tags_text
 from pyvalue.poc.page_amounts import numbers_text
 from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.flows import PeriodsRead
-from pyvalue.poc2.reading import DayRead
+from pyvalue.poc2.reading import DayRead, written_lines
 from pyvalue.poc2.run import CompanyWorked
 from pyvalue.poc2.spec import FigureSpec
 from pyvalue.poc2.work import KIND, FigureOutcome, KindOutcome, Spent
@@ -376,9 +376,6 @@ class _Rows:
 
 def _period_row(head: list[str], period: str, each: DayRead, why: str) -> list[str]:
     """Write what one period came to: its lines with a minus before one taken away."""
-    lines = "".join(
-        f" {'-' if part.weight < 0 else '+'} {part.written}" for part in each.parts
-    ).removeprefix(" + ")
     return [
         *head,
         period,
@@ -387,7 +384,7 @@ def _period_row(head: list[str], period: str, each: DayRead, why: str) -> list[s
         each.state.value,
         "" if each.made is None else each.made.value,
         "" if each.value is None else str(each.value),
-        lines.strip(),
+        written_lines(each.parts),
         each.filing,
         why or (_AS_FIRST_REPORTED if each.first_reported else ""),
     ]
@@ -441,7 +438,9 @@ def _figure_rows(head: list[str], outcome: FigureOutcome, rows: _Rows) -> None:
                 each.day.isoformat(),
                 each.state.value,
                 "" if each.value is None else str(each.value),
-                " + ".join(part.written for part in each.parts),
+                # A day's line that the answer takes away is written with
+                # its minus, as a period's is (ADR 0152).
+                written_lines(each.parts),
                 each.filing,
                 why.get(each.day, ""),
             ]

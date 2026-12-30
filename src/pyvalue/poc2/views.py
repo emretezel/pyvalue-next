@@ -200,7 +200,8 @@ def days_text(name: str, days: Sequence[DayRead]) -> str:
     days, and written out on every one they were 85% of this view (ADR
     0141). A line that stands on the balance sheet in one report and in a
     note in another has a short name for each. A number quoted from a page
-    is written where it is read: it holds for one day.
+    is written where it is read: it holds for one day. A line the answer
+    takes away has a minus before it, as in a period's view (ADR 0152).
 
     Args:
         name: What the figure is called.
@@ -217,15 +218,16 @@ def days_text(name: str, days: Sequence[DayRead]) -> str:
         if each.state is not DayState.READ:
             rows.append(f"{each.day.isoformat()} | {words[each.state]} | |")
             continue
-        read: list[str] = []
+        read_from = ""
         for part in each.parts:
-            if part.value is None:
-                read.append(part.written)
-                continue
-            called = short.setdefault((part.written, part.where), f"L{len(short) + 1}")
-            read.append(f"{called} {millions(part.value)}")
+            called = part.written
+            if part.value is not None:
+                short_name = short.setdefault((part.written, part.where), f"L{len(short) + 1}")
+                called = f"{short_name} {millions(part.value)}"
+            sign = "-" if part.weight < 0 else "+"
+            read_from += f" {sign} {called}" if read_from or sign == "-" else called
         rows.append(
-            f"{each.day.isoformat()} | {millions(each.value)} | {' + '.join(read)} | {each.filing}"
+            f"{each.day.isoformat()} | {millions(each.value)} | {read_from.strip()} | {each.filing}"
         )
     out: list[str] = []
     if short:

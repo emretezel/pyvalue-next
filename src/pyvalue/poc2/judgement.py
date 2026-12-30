@@ -5,9 +5,12 @@ answer where nothing refuses it and every doubt has a reason. The doubts
 come from two places, and are raised here in one order: those any figure
 has (``doubts``), and those that depend on where the figure's lines stand on
 a balance sheet (``place_doubts``). An answer says which figure it is of, so
-nothing else has to. A figure of a period is read by quarter and by fiscal
-year. Its doubts are those of any such figure (``flow_doubts``, ADR 0145) and
-those of the figure alone (``operating_profit_doubts``, ``pretax_income_doubts``,
+nothing else has to. A figure that cannot be below zero is refused below
+zero, and a line of it that a report states below zero is asked about (ADR
+0152): for a day, since no figure of a period built so far is of that kind.
+A figure of a period is read by quarter and by fiscal year. Its doubts are
+those of any such figure (``flow_doubts``, ADR 0145) and those of the figure
+alone (``operating_profit_doubts``, ``pretax_income_doubts``,
 ``income_tax_doubts``).
 
 Author: Emre Tezel
@@ -22,6 +25,7 @@ from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.pages import Pages
 from pyvalue.poc2.doubts import (
     Doubt,
+    below_zero,
     counted_twice,
     held_by_sums,
     holes,
@@ -33,6 +37,7 @@ from pyvalue.poc2.doubts import (
     parts_not_read,
     quoted_and_none,
     said_and_read,
+    stated_below_zero,
     sum_beside_its_parts,
     unknown_lines,
 )
@@ -126,6 +131,7 @@ def doubts_of(
     by_parts = [line for line in lines if line.part is not None]
     found = [
         *left_empty(filings, days),
+        *below_zero(days, answer.spec),
         *said_and_read(days, answer),
         *quoted_and_none(answer),
         *unknown_lines(filings, whole, answer),
@@ -140,6 +146,7 @@ def doubts_of(
         *named_oddly(whole, answer),
         *holes(days, name),
         *lows(days, answer.spec),
+        *stated_below_zero(days, answer.spec),
         *sum_beside_its_parts(days, name),
         *held_for_sale(whole, days, answer),
         *no_tagged_sheet(filings, days, answer),

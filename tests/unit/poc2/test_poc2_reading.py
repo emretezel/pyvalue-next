@@ -19,9 +19,11 @@ from pyvalue.poc2.reading import (
     Answer,
     DayState,
     NotStated,
+    Part,
     Where,
     read_days,
     wanted_days,
+    written_lines,
     years_of,
 )
 from pyvalue.statements.figures import Figure
@@ -153,6 +155,32 @@ def test_short_term_debt_is_the_named_lines_added_up(poc2_alpha: CompanyFilings)
     ]
     # Read from the report whose balance sheet shows the day.
     assert first.filing == poc2_alpha.reports[0].printed.report.filing
+
+
+def test_a_line_the_answer_takes_away_is_read_with_its_sign(poc2_alpha: CompanyFilings) -> None:
+    """A day's line says whether it was added or taken away, as a period's does (ADR 0152)."""
+    terms = (Term(COMMERCIAL_PAPER, 1), Term(CURRENT_PART, -1))
+    row = AgentRow(SHORT_TERM_DEBT.figure, RowKind.READ_ANY, terms)
+
+    read = read_days(poc2_alpha, _days(poc2_alpha), Answer(SHORT_TERM_DEBT, (row,)))
+
+    first = read[0]
+    assert first.value == 10_000_000
+    assert [(part.written, part.value, part.weight) for part in first.parts] == [
+        (COMMERCIAL_PAPER, 30_000_000, 1),
+        (CURRENT_PART, 20_000_000, -1),
+    ]
+    assert written_lines(first.parts) == f"{COMMERCIAL_PAPER} - {CURRENT_PART}"
+
+
+def test_the_lines_of_a_reading_are_written_with_a_minus_before_one_taken_away() -> None:
+    """Also before the first, and nothing for a reading without a line."""
+    added = Part("alph:A", 5, Where.BALANCE_SHEET)
+    taken = Part("alph:B", 3, Where.NOTE, weight=-1)
+
+    assert written_lines((added, added)) == "alph:A + alph:A"
+    assert written_lines((taken, added)) == "- alph:B + alph:A"
+    assert written_lines(()) == ""
 
 
 def test_a_line_of_a_note_is_read_and_said_to_stand_in_a_note(poc2_company: MakeCompany) -> None:

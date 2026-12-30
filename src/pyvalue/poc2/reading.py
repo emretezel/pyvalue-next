@@ -32,12 +32,13 @@ from enum import StrEnum
 
 from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.load import Loaded, Source, load
-from pyvalue.poc.mapping import PlainMapping
+from pyvalue.poc.mapping import PlainMapping, breakdown_key, tag_key
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.page_amounts import PageAmount
 from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.spec import FigureSpec
 from pyvalue.sources.sec import StatementKind
+from pyvalue.sources.xbrl import Fact
 
 # No plain mapping: every amount is read by a row of the agent (ADR 0138).
 NO_MAPPING: PlainMapping = {}
@@ -180,8 +181,8 @@ class Part:
         breakdown: The part of the company the amount is stated for, as the
             report writes it; None for the company as a whole and for a
             quoted number.
-        weight: 1 where the line is added, -1 where it is taken away. Said
-            only for a figure of a period.
+        weight: 1 where the answer adds the line, -1 where it takes it
+            away. A quoted number is added: its own sign is in its amount.
     """
 
     written: str
@@ -276,13 +277,46 @@ def _one_day_each(filings: CompanyFilings, days: Sequence[date]) -> tuple[date, 
     return tuple(kept)
 
 
-def _part(filings: CompanyFilings, source: Source) -> Part:
-    """Say which line one source of an amount is, and where it stands."""
-    if source.fact is None:
+def weight_of(row: AgentRow | None, fact: Fact) -> int:
+    """Return whether a row of the answer adds a line or takes it away: 1 or -1.
+
+    Args:
+        row: The row that holds for the day, or for the day the period ends
+            on; None where none holds.
+        fact: The line's amount, as a report states it.
+
+    Returns:
+        The sign the row names the line with; 1 where the row does not name
+        it, as for a line read by no row.
+    """
+    part = None if fact.breakdown is None else breakdown_key(fact.breakdown)
+    for term in () if row is None else row.terms:
+        named = None if term.breakdown is None else breakdown_key(term.breakdown)
+        if tag_key(term.tag) == tag_key(fact.tag) and named == part:
+            return term.weight
+    return 1
+
+
+def written_lines(parts: Sequence[Part]) -> str:
+    """Write the lines of a reading in one row, with a minus before one that is taken away.
+
+    The same words stand in a run's files and in a doubt, for a day and for
+    a period: `a + b - c`. A line the answer takes away was written with a
+    plus on a day before ADR 0152, so that McDonald's cash of 2016-12-31
+    read `1,223.4 + (174.0 below zero) = 1,397.4`.
+    """
+    lines = "".join(f" {'-' if part.weight < 0 else '+'} {part.written}" for part in parts)
+    return lines.removeprefix(" + ").strip()
+
+
+def _part(filings: CompanyFilings, source: Source, row: AgentRow | None) -> Part:
+    """Say which line one source of an amount is, where it stands, and with which sign."""
+    fact = source.fact
+    if fact is None:
         return Part(source.written, None, Where.PAGE)
     shown = filings.reports[source.report].view.lines.get(StatementKind.BALANCE_SHEET, frozenset())
-    where = Where.BALANCE_SHEET if source.fact.tag in shown else Where.NOTE
-    return Part(source.written, source.fact.value, where, source.fact.tag, source.fact.breakdown)
+    where = Where.BALANCE_SHEET if fact.tag in shown else Where.NOTE
+    return Part(source.written, fact.value, where, fact.tag, fact.breakdown, weight_of(row, fact))
 
 
 def read_days(filings: CompanyFilings, days: Sequence[date], answer: Answer) -> tuple[DayRead, ...]:
@@ -312,6 +346,6 @@ def read_days(filings: CompanyFilings, days: Sequence[date], answer: Answer) -> 
             continue
         sources = [loaded.sources[place] for each in amount.rows for place in each.facts]
         filing = filings.reports[sources[0].report].printed.report.filing if sources else ""
-        parts = tuple(_part(filings, source) for source in sources)
+        parts = tuple(_part(filings, source, row) for source in sources)
         read.append(DayRead(day, DayState.READ, amount.value, parts, filing))
     return tuple(read)

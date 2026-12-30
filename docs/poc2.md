@@ -12,7 +12,7 @@
 - The tax rate was decided, built and measured on 2026-12-29 ([ADR 0149](adr/0149-the-second-trial-works-out-the-tax-rate-and-a-year-may-have-none.md)): code divides the income tax of a fiscal year by its pretax income, and a year with a loss before tax, a tax below zero or a rate above 50% has no rate. No request was made. Of the 237 fiscal years of the 24 companies, 190 have a rate. See "The tax rate" at the end.
 - Gates 1, 2 and 13, which read the return on capital, were decided and built on 2026-12-29 and measured on 2026-12-30 ([ADR 0150](adr/0150-the-second-trial-works-out-gates-1-2-and-13.md)): code joins the six figures of six saved runs and works the gates out. No request was made. Of the 16 companies that have all six figures, six pass all three. The six companies that missed a balance were run the same day (USD 0.28): HCA Healthcare passes all three and the other five do not. See "The first gates: 1, 2 and 13" at the end.
 - On 2026-12-30 the author decided that a conversation opens with every unique tag of the company's reports, the same list for every figure, above which today's table of amounts by day stays ([ADR 0151](adr/0151-a-conversation-opens-with-every-unique-tag-of-the-companys-reports.md)). Its code was built the same day, with no request: every opening ends with the list, and each figure's words are a version higher. It was checked with no request the same day: every tag an agent ever named is in its company's list, every saved answer is judged as before, the largest request fits the model's window, and one pass of the six figures is priced at USD 10.62 against 4.18. The pass was run the same day for USD 9.62: the six figures are read as well as before, on equity, pretax income and income tax to the day, and no gate verdict changed. McDonald's total debt was first lost to a fault of the conversation's code, a kept answer replaced by an empty second answer of the same reply, which was mended the same day. See "Every tag in the opening" at the end.
-- On 2026-12-30 the author decided that each figure is of one of two kinds, one that cannot be below zero and one that can, and that a figure of the first kind is never kept below zero ([ADR 0152](adr/0152-a-figure-that-cannot-be-below-zero-is-never-kept-below-zero.md)). Debt and cash are of the first kind; equity, operating profit, pretax income and income tax of the second. Code refuses an answer that gives debt or cash below zero and doubts a line a report states below zero, and the agent settles the sign. Measured with no request: no day of 14,013 is below zero, and one line is stated below zero on two days, McDonald's cash of businesses held for sale, where the agent turned the sign itself. Only the record is written: the code and the check with no request are each to be planned.
+- On 2026-12-30 the author decided that each figure is of one of two kinds, one that cannot be below zero and one that can, and that a figure of the first kind is never kept below zero ([ADR 0152](adr/0152-a-figure-that-cannot-be-below-zero-is-never-kept-below-zero.md)). Debt and cash are of the first kind; equity, operating profit, pretax income and income tax of the second. Code refuses an answer that gives debt or cash below zero and doubts a line a report states below zero, and the agent settles the sign. Measured with no request: no day of 14,013 is below zero, and one line is stated below zero on two days, McDonald's cash of businesses held for sale, where the agent turned the sign itself. Its code was built the same day, with no request: "A figure that cannot be below zero" below. The check of every saved answer is to be planned.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -72,6 +72,8 @@ How a line is read (ADR 0140):
 | A named line whose printed name speaks of something else too | `mixed:<tag>` | A reason |
 | Days without debt between two days with debt | `hole:<day>` | A reason |
 | A stretch of days under a tenth of the days on both sides | `low:<day>` | A reason |
+| For debt and cash, which cannot be below zero: the figure is below zero on a day (ADR 0152) | `below_zero` | Refused |
+| For debt and cash: a line read that a report states below zero, whichever sign the answer gives it (ADR 0152) | `below:<line>` | A reason |
 | A line read on a day that is the sum of other lines read on the same day, on two days or more: a total beside its parts (ADR 0141) | `adds:<tag>` | A reason |
 | For total debt: liabilities held for sale of a fifth of the debt read or more, which hold borrowings on no line of debt (ADR 0110, ADR 0141) | `held:<day>` | A reason |
 | For equity: it is not total assets less total liabilities (ADR 0144) | `balance:<day>` | Refused |
@@ -1059,3 +1061,32 @@ PayPal's cash of its early years is read from the note's marketable securities n
 
 - Whether the list finds a line on a company outside the sample that the names would have missed. No company of the 28 has such a line.
 - What a second run of the same words would give. The pass was held once.
+
+## A figure that cannot be below zero
+
+Built on 2026-12-30, phase 2 of [ADR 0152](adr/0152-a-figure-that-cannot-be-below-zero-is-never-kept-below-zero.md). No request was made, and no run has been held with it.
+
+**The kind of a figure.** `FigureSpec.never_below_zero` reads the list of ADR 0052 (`pyvalue.statements.figures.NEVER_NEGATIVE`) by the figure's name. Total debt, short-term debt and cash cannot be below zero. Equity, operating profit, pretax income and income tax can.
+
+**What code does with it**, for a figure of a day:
+
+| Case | Key | Effect | What the agent is told |
+|---|---|---|---|
+| The figure is below zero on a wanted day | `below_zero` | Refused. No reason keeps the answer | The days, the first day's amount and the lines it was read from, the report to look at, and what it can do |
+| A line read that a report states below zero | `below:<line>`, one a line; a part of the company is a line of its own | A reason | The days, the amount stated on the first, whether the answer adds the line or takes it away and what the figure comes to there, the report to look at, and what it can do |
+
+What it can do: give the line the sign that counts it as the page shows for those days alone, quote the whole figure from the page, name another line, let no line hold for those days, or, for the doubt, say why the answer is right as it stands. Code turns no sign itself. A number quoted from a page is one amount for the day and is not asked about as a line; a day it puts below zero is refused.
+
+**The sign of a day's line.** A line the answer takes away was read rightly and written with a plus: in the files of a day and in the view of its answer the agent is shown. Both write the minus now, as they did for a period (`reading.written_lines`).
+
+**On the one case of the sample**, McDonald's saved answer on cash from `cash-4`, replayed with no request:
+
+| Day | As the file wrote it | As it is written now | Cash |
+|---|---|---|---|
+| 2016-12-31 | Cash and equivalents + cash of businesses held for sale | Cash and equivalents - cash of businesses held for sale | 1,397.4 million, unchanged |
+| 2017-03-31 | The same | The same | 2,547.0 million, unchanged |
+
+The answer has the doubt `below:us-gaap:DisposalGroupIncludingDiscontinuedOperationCashAndCashEquivalents` and no reason under it, so code does not keep it until the company is asked again. The files of `cash-4` on disk are not rewritten.
+
+**Not built.** The same for a figure of a period: none of the three built so far cannot be below zero. Whether any other saved answer changes its verdict is phase 3, which judges every one again.
+

@@ -106,6 +106,19 @@ def test_short_term_debt_is_a_figure_and_says_where_its_lines_stand() -> None:
     assert CURRENT_LIABILITIES.lines is current_lines
 
 
+def test_debt_and_cash_cannot_be_below_zero_and_equity_and_profits_can() -> None:
+    """The kind is read from the list of ADR 0052, which no figure repeats (ADR 0152)."""
+    cannot = {key for key, spec in FIGURES.items() if spec.never_below_zero}
+
+    assert cannot == {"total_debt", "short_term_debt", "cash"}
+    assert set(FIGURES) - cannot == {
+        "total_equity",
+        "operating_income",
+        "pretax_income",
+        "income_tax",
+    }
+
+
 def test_the_place_of_short_term_debt_is_the_current_liabilities(
     poc2_alpha: CompanyFilings,
 ) -> None:

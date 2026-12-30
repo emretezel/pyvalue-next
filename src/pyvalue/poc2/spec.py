@@ -14,7 +14,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from pyvalue.poc2.lines import Line, Side
-from pyvalue.statements.figures import Figure
+from pyvalue.statements.figures import NEVER_NEGATIVE, Figure
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,6 +129,16 @@ class FigureSpec:
     def of_a_period(self) -> bool:
         """Whether the figure is of a period, and not of a day (ADR 0145)."""
         return self.place.side is Side.EARNED
+
+    @property
+    def never_below_zero(self) -> bool:
+        """Whether the figure cannot be below zero: an amount owed or held (ADR 0152).
+
+        The kind is kept in one place, the list of ADR 0052, and read by the
+        figure's name: a second list here could come to disagree with it.
+        Equity and a profit can be below zero, and are not on that list.
+        """
+        return self.figure in NEVER_NEGATIVE
 
     @property
     def key(self) -> str:

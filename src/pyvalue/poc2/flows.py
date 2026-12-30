@@ -30,7 +30,7 @@ from itertools import product
 
 from pyvalue.poc.filings import CompanyFilings, Report, label_of, statement_labels
 from pyvalue.poc.load import Loaded, load, quarters_tagged_as_years, stated_by_a_report
-from pyvalue.poc.mapping import breakdown_key, tag_key
+from pyvalue.poc.mapping import tag_key
 from pyvalue.poc.overrides import RowKind
 from pyvalue.poc2.bases import Read, Silent, Stretch, on_one_basis
 from pyvalue.poc2.lines import Line
@@ -44,6 +44,7 @@ from pyvalue.poc2.reading import (
     Made,
     Part,
     Where,
+    weight_of,
 )
 from pyvalue.poc2.spec import FigureSpec
 from pyvalue.sources.sec import StatementKind
@@ -432,17 +433,6 @@ def _where(report: Report, tag: str) -> Where:
     return Where.NOTE
 
 
-def _weight_of(answer: Answer, fact: Fact) -> int:
-    """Return whether the answer adds a line or takes it away, on the day its fact ends."""
-    row = answer.row_for(fact.end)
-    part = None if fact.breakdown is None else breakdown_key(fact.breakdown)
-    for term in () if row is None else row.terms:
-        named = None if term.breakdown is None else breakdown_key(term.breakdown)
-        if tag_key(term.tag) == tag_key(fact.tag) and named == part:
-            return term.weight
-    return 1
-
-
 def _is_the_printed_line(filings: CompanyFilings, answer: Answer, stretch: Stretch) -> bool:
     """Say whether one stretch is read from one line that is named as the figure is."""
     if len(stretch.lines) != 1:
@@ -472,7 +462,8 @@ def _stretches(loaded: Loaded, answer: Answer, row: Row) -> tuple[Stretch, ...]:
         at = (row.first_day, row.last_day)
         weight = 1
         if fact is not None:
-            weight = _weight_of(answer, fact)
+            # A period is read by the row that holds on its last day.
+            weight = weight_of(answer.row_for(fact.end), fact)
             if fact.start is not None:
                 at = (fact.start, fact.end)
         found.setdefault((source.report, *at), []).append(Read(source, weight))

@@ -12,6 +12,11 @@ cost no request.
 - **The others ask for a reason.** A hole in the series or a stretch far
   below the days beside it. Each may be right, and the agent says why; the
   reasons are kept for whoever checks the run.
+- **A figure that cannot be below zero is never kept below zero** (ADR
+  0152): a debt is owed and cash is held. An answer that gives one below
+  zero is refused, and a line a report states below zero is asked about,
+  whichever sign the answer gives it. Code never turns a sign itself: the
+  agent does, from the page.
 - **One looks at the amounts of the lines named** (ADR 0141): a line that
   is the sum of others named with it is a total beside its parts.
 - **Three of them look at parts of the company** (ADR 0140), which a line
@@ -40,7 +45,7 @@ from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc2.borrowing import about_the_debt
 from pyvalue.poc2.lines import Line, Side
 from pyvalue.poc2.parts import amounts_on, by_tag_and_day, is_part_of, of_one_kind
-from pyvalue.poc2.reading import Answer, DayRead, DayState, Part
+from pyvalue.poc2.reading import Answer, DayRead, DayState, Part, written_lines
 from pyvalue.poc2.spec import FigureSpec
 from pyvalue.sources.xbrl import Fact
 
@@ -523,7 +528,7 @@ def holes(days: Sequence[DayRead], name: str) -> list[Doubt]:
 
 def _read_from(parts: Sequence[Part]) -> str:
     """Write the lines a day is read from, for a doubt."""
-    return " + ".join(part.written for part in parts) or "no line"
+    return written_lines(parts) or "no line"
 
 
 def lows(days: Sequence[DayRead], spec: FigureSpec) -> list[Doubt]:
@@ -534,8 +539,9 @@ def lows(days: Sequence[DayRead], spec: FigureSpec) -> list[Doubt]:
     alone, with no word: Ford's report for the first quarter of 2016 tags
     1,941 million of the 47,741 its page prints. Such a day stands under a
     tenth of the days beside it. A stretch of nothing but zero is a hole,
-    which is asked about already. An amount below zero is no part of a line:
-    equity falls below zero where a company buys back its shares.
+    which is asked about already. An amount below zero is no such stretch:
+    equity falls below zero where a company buys back its shares, and a
+    figure that cannot be below zero is refused there (``below_zero``).
 
     Args:
         days: The figure on every wanted day, as the answer gives it.
@@ -579,6 +585,95 @@ def lows(days: Sequence[DayRead], spec: FigureSpec) -> list[Doubt]:
             )
         )
         place = end
+    return doubts
+
+
+def below_zero(days: Sequence[DayRead], spec: FigureSpec) -> list[Doubt]:
+    """Refuse an answer that gives below zero a figure that cannot be below zero (ADR 0152).
+
+    A debt is an amount owed and cash an amount held. Whatever a report's
+    data states, neither is below zero, and the author's word is that none
+    is stored so. No reason of the agent's makes it right: the answer is
+    mended or the day is left without an amount.
+
+    Args:
+        days: The figure on every wanted day, as the answer gives it.
+        spec: The figure.
+    """
+    below = [each for each in days if each.value is not None and each.value < 0]
+    if not spec.never_below_zero or not below:
+        return []
+    first = below[0]
+    return [
+        Doubt(
+            "below_zero",
+            f"{spec.name.capitalize()} cannot be below zero, and the answer gives it below zero "
+            f"on {len(below)} wanted days: {listed([each.day for each in below])}. On "
+            f"{first.day.isoformat()} it is {millions(first.value)} million, read from "
+            f"{_read_from(first.parts)}. A report may state a line with the other sign than its "
+            "page prints, or state below zero what the page takes off. Look at the page of the "
+            f"report {first.filing}. Then, for those days alone: give the line the sign ('+' or "
+            "'-') that counts it as the page shows, or quote the whole figure from the page in "
+            "'page_amounts', or name another line, or let no line hold for them and say "
+            "'not_stated'.",
+            refused=True,
+        )
+    ]
+
+
+def stated_below_zero(days: Sequence[DayRead], spec: FigureSpec) -> list[Doubt]:
+    """Ask about a line a report states below zero, in a figure that cannot be below zero.
+
+    The figure may stay above zero and hide it (ADR 0152). McDonald's
+    reports state the cash of its businesses held for sale as 174.0 million
+    below zero at the end of 2016: added like any other line, cash reads
+    1,049.4 million where 1,397.4 is right. The agent took the line away for
+    those days, which mends it. The same answer on a deduction that a
+    report states below zero counts the deduction as more of the figure.
+    Code cannot tell the two apart and the page can, so the line is asked
+    about whichever sign the answer gives it, and code turns no sign itself.
+
+    A number quoted from a page is one amount for the whole day and no line
+    a report states: it has no amount of its own here.
+
+    Args:
+        days: The figure on every wanted day, as the answer gives it.
+        spec: The figure.
+
+    Returns:
+        One doubt a line, a part of the company being a line of its own, in
+        the order the lines are first read below zero.
+    """
+    if not spec.never_below_zero:
+        return []
+    found: dict[str, list[tuple[DayRead, Part]]] = {}
+    for each in days:
+        for part in each.parts:
+            if part.value is not None and part.value < 0:
+                found.setdefault(part.written, []).append((each, part))
+    doubts: list[Doubt] = []
+    for written, on in found.items():
+        day, part = on[0]
+        does = (
+            f"takes it away, which makes {spec.name} larger"
+            if part.weight < 0
+            else f"adds it, which makes {spec.name} smaller"
+        )
+        doubts.append(
+            Doubt(
+                f"below:{written}",
+                f"A report states {written} below zero on {len(on)} wanted days: "
+                f"{listed([each.day for each, _ in on])}. On {day.day.isoformat()} it states "
+                f"{millions(part.value)} million and the answer {does}: {spec.name} is "
+                f"{millions(day.value)} million there. {spec.name.capitalize()} cannot be below "
+                "zero, so such a line is stated with the other sign than its page prints, or is "
+                "something the page takes off. Look at the page of the report "
+                f"{day.filing}. Then, for those days alone: give the line the sign ('+' or '-') "
+                "that counts it as the page shows, or quote the whole figure from the page in "
+                "'page_amounts', or name another line, or let no line hold for them. Where the "
+                "answer is right as it stands, say why under this key.",
+            )
+        )
     return doubts
 
 

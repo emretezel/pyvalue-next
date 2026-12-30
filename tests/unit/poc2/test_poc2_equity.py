@@ -264,7 +264,8 @@ def test_equity_below_zero_stays_and_is_not_asked_about(poc2_company: MakeCompan
 
     judgement = _judge(filings, PARENT)
 
-    assert judgement.kept and judgement.doubts == ()
+    # Equity can be below zero: nothing refuses it and no line is asked about (ADR 0152).
+    assert judgement.kept and judgement.doubts == () and judgement.refusals == ()
     assert judgement.days[1].value == -200_000_000
 
 

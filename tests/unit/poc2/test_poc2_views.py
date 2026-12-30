@@ -180,6 +180,31 @@ def test_a_number_quoted_from_a_page_is_written_where_the_day_reads_it() -> None
     ]
 
 
+def test_a_line_the_answer_takes_away_is_shown_with_a_minus_before_it() -> None:
+    """McDonald's cash held for sale, stated below zero and taken away (ADR 0152)."""
+    held = "us-gaap:DisposalGroupIncludingDiscontinuedOperationCashAndCashEquivalents"
+    days = (
+        DayRead(
+            date(2016, 12, 31),
+            DayState.READ,
+            1_397_400_000,
+            (
+                Part("us-gaap:Cash", 1_223_400_000, Where.BALANCE_SHEET, "us-gaap:Cash"),
+                Part(held, -174_000_000, Where.NOTE, held, None, -1),
+            ),
+            "0001001001-18-000001",
+        ),
+    )
+
+    assert days_text("cash", days).splitlines() == [
+        "The lines read, each under the short name the days call it by:",
+        "L1 = us-gaap:Cash (balance sheet)",
+        f"L2 = {held} (note)",
+        "day | cash, in millions | read from | report",
+        "2016-12-31 | 1,397.4 | L1 1,223.4 - L2 -174 | 0001001001-18-000001",
+    ]
+
+
 def test_the_short_names_leave_nothing_out_of_what_the_days_were_read_from(
     poc2_by_parts: CompanyFilings,
 ) -> None:
