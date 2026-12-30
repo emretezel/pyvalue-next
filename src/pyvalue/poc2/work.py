@@ -11,6 +11,12 @@ and ends when the tool that gives the answer says so, or a bound is reached.
 The answer is judged by code, never by the model: it is kept where code's
 reading and its doubts let it stand.
 
+A reply may hold several calls, and so several answers. The first answer
+code can keep is the conversation's answer, wherever it stands in the reply:
+once one is kept, a later answer is not read. In the run `debt-3` of
+2026-12-30 McDonald's answer on total debt was kept and then replaced by an
+empty second answer of the same reply, and the company had no figure.
+
 An answer can be judged again from what the model wrote, with no request
 (``replay_figure``, ``replay_kind``): a saved answer is read by the code of
 the day, so a doubt added later holds for an answer given before it.
@@ -18,7 +24,7 @@ the day, so a doubt added later holds for an answer given before it.
 Author: Emre Tezel
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
@@ -182,6 +188,21 @@ def _hold(
     return Spent(len(held.turns), used, cost, held, held.stopped is Stopped.MONEY)
 
 
+# What the model is told where it answers again though code has kept an answer.
+_ALREADY_KEPT: str = "Code kept an answer of this conversation already. This one is not read."
+
+
+def _kept[Outcome: (FigureOutcome, KindOutcome)](given: Sequence[Outcome]) -> bool:
+    """Say whether code has kept one of the answers given in a conversation.
+
+    The loop carries out every call of a reply, also after a call that ends
+    the conversation: that is what lets an answer be read that stands
+    behind an empty one, or behind a third one refused. So a kept answer
+    has to be guarded here against what the reply holds after it.
+    """
+    return any(each.verdict is Verdict.KEPT for each in given)
+
+
 def _again(answers: int) -> str:
     """Say how often the model may still answer."""
     left = MAX_ANSWERS - answers
@@ -250,6 +271,8 @@ def work_figure(
     last: list[FigureOutcome] = []
 
     def submit(arguments: Mapping[str, object]) -> ToolOutput:
+        if _kept(last):
+            return ToolOutput(_ALREADY_KEPT, done=True)
         if text_of(arguments, "answer") not in (LINES, CANNOT_TELL):
             raise ToolError(f"'answer' is {LINES} or {CANNOT_TELL}.")
         outcome = replay_figure(spec, desk, arguments, pages)
@@ -328,6 +351,8 @@ def work_kind(
     last: list[KindOutcome] = []
 
     def submit_kind(arguments: Mapping[str, object]) -> ToolOutput:
+        if _kept(last):
+            return ToolOutput(_ALREADY_KEPT, done=True)
         outcome = replay_kind(desk, arguments, pages)
         last.append(outcome)
         if outcome.verdict is Verdict.KEPT:

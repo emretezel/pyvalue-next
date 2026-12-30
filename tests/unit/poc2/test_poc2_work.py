@@ -68,6 +68,14 @@ def _call(tool: str, arguments: dict[str, object]) -> Reply:
     return Reply("", (ToolCall("call", tool, arguments),), "tool_use", _USAGE)
 
 
+def _calls(*asked: tuple[str, dict[str, object]]) -> Reply:
+    """A reply that asks for several tools at once, in the order given."""
+    calls = tuple(
+        ToolCall(f"call-{place}", tool, arguments) for place, (tool, arguments) in enumerate(asked)
+    )
+    return Reply("", calls, "tool_use", _USAGE)
+
+
 def _lines(*tags: str, reasons: dict[str, str] | None = None) -> dict[str, object]:
     """An answer that reads short-term debt as some tags added up."""
     return {
@@ -174,6 +182,118 @@ def test_an_answer_code_refuses_three_times_goes_to_a_person(
     assert _texts(model.sent[2]).endswith("You may answer 1 more time.")
     # The last answer and code's reading of it are kept all the same.
     assert outcome.judgement is not None and not outcome.judgement.kept
+
+
+# An answer with nothing in it, as the agent gave after its answer on McDonald's
+# total debt in the run `debt-3`: every day is left without an amount.
+_PLACEHOLDER: dict[str, object] = {
+    "answer": "lines",
+    "lines": [],
+    "page_amounts": [],
+    "not_stated": [],
+    "reasons": [],
+    "reason": "placeholder",
+}
+
+
+def test_an_answer_code_keeps_stands_behind_an_empty_answer_of_the_same_reply(
+    tmp_path: Path, poc2_alpha: CompanyFilings, scripted: Scripted
+) -> None:
+    """The first answer code can keep is the answer, wherever it stands in the reply."""
+    kept = _submit(COMMERCIAL_PAPER, CURRENT_PART)
+    model = scripted(lambda *_: _calls((SUBMIT, _PLACEHOLDER), (SUBMIT, kept)))
+
+    outcome = work_figure(SHORT_TERM_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
+
+    assert outcome.verdict is Verdict.KEPT
+    assert outcome.arguments == kept
+    assert outcome.spent.turns == 1
+
+
+def test_an_answer_code_keeps_stands_behind_the_third_answer_it_refused(
+    tmp_path: Path, poc2_alpha: CompanyFilings, scripted: Scripted
+) -> None:
+    """The third refusal ends the conversation, and the reply's next answer is read all the same."""
+    kept = _submit(COMMERCIAL_PAPER, CURRENT_PART)
+
+    def play(opening: str, turn: int, sent: str | Sequence[ToolResult]) -> Reply:
+        if turn < MAX_ANSWERS:
+            return _call(SUBMIT, _submit(CURRENT_PART))
+        return _calls((SUBMIT, _PLACEHOLDER), (SUBMIT, kept))
+
+    outcome = work_figure(
+        SHORT_TERM_DEBT, desk_of(poc2_alpha), scripted(play), _ledger(tmp_path), "trial"
+    )
+
+    assert outcome.verdict is Verdict.KEPT
+    assert outcome.arguments == kept
+    assert outcome.spent.turns == MAX_ANSWERS
+
+
+def test_an_answer_code_keeps_stands_behind_any_number_it_refused_in_one_reply(
+    tmp_path: Path, poc2_alpha: CompanyFilings, scripted: Scripted
+) -> None:
+    """Three answers refused and a fourth kept, all in one reply."""
+    refused = (SUBMIT, _submit(CURRENT_PART))
+    kept = _submit(COMMERCIAL_PAPER, CURRENT_PART)
+    model = scripted(lambda *_: _calls(refused, refused, refused, (SUBMIT, kept)))
+
+    outcome = work_figure(SHORT_TERM_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
+
+    assert outcome.verdict is Verdict.KEPT
+    assert outcome.arguments == kept
+
+
+def test_of_two_answers_code_can_keep_the_first_is_the_answer(
+    tmp_path: Path, poc2_alpha: CompanyFilings, scripted: Scripted
+) -> None:
+    """The second is not read: its lines and its reasons are not the conversation's."""
+    first = _submit(COMMERCIAL_PAPER, CURRENT_PART)
+    second = _submit(CURRENT_PART, reasons={_UNNAMED: "it is repaid within days"})
+    model = scripted(lambda *_: _calls((SUBMIT, first), (SUBMIT, second)))
+
+    outcome = work_figure(SHORT_TERM_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
+
+    assert outcome.verdict is Verdict.KEPT
+    assert outcome.arguments == first and outcome.reasons == {}
+
+
+def test_a_reply_of_answers_code_cannot_keep_uses_up_one_attempt_for_each(
+    tmp_path: Path, poc2_alpha: CompanyFilings, scripted: Scripted
+) -> None:
+    """Two refused in the first reply and the third in the second: it goes to a person."""
+    model = scripted(lambda *_: _calls((SUBMIT, _submit(CURRENT_PART)), (SUBMIT, _PLACEHOLDER)))
+
+    outcome = work_figure(SHORT_TERM_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
+
+    assert outcome.verdict is Verdict.REFUSED
+    assert outcome.spent.turns == 2
+    assert _texts(model.sent[1]).endswith("You may answer 1 more time.")
+
+
+def test_a_kind_code_keeps_is_not_replaced_by_a_second_kind_of_the_same_reply(
+    tmp_path: Path, poc2_alpha: CompanyFilings, scripted: Scripted
+) -> None:
+    """The conversation on the kind of company goes by the same rule."""
+    kept: dict[str, object] = {
+        "kind": "ordinary",
+        "left_out": False,
+        "reason": "it sells equipment and services",
+        "tag": "",
+        "filing": "",
+        "page": "",
+        "line": 0,
+        "words": "",
+    }
+    # A lender that is not left out: code would refuse it.
+    after = {**kept, "kind": "lender_or_insurer", "tag": COMMERCIAL_PAPER}
+    model = scripted(lambda *_: _calls((SUBMIT_KIND, kept), (SUBMIT_KIND, after)))
+
+    outcome = work_kind(desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
+
+    assert outcome.verdict is Verdict.KEPT
+    assert outcome.answer is not None and outcome.answer.kind is Kind.ORDINARY
+    assert outcome.arguments == kept
 
 
 def test_the_agent_may_say_it_cannot_tell(
