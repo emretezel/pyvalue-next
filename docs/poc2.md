@@ -10,6 +10,7 @@
 - Two faults that pretax income left open were mended the same day ([ADR 0147](adr/0147-a-quarter-worked-out-of-two-reports-is-on-one-basis.md)): operating profit worked out from pretax income is held to the line the tax is taken from, and a quarter worked out of a restated amount and one that never was restated is taken as first reported, with the newest twelve months. See "After pretax income: one basis for a quarter" at the end.
 - A seventh figure, income tax, was built and run on 2026-12-29 ([ADR 0148](adr/0148-the-second-trial-reads-income-tax-the-line-taken-off-pretax-income.md)): the line the income statement takes off its pretax income, on 26 companies. It agrees with 122 of 130 blind readings, and none of the other eight is an error of reading, at a quarter of a cent a company. With it the trial reads all six figures of the first gate. See "The seventh figure: income tax" at the end.
 - The tax rate was decided, built and measured on 2026-12-29 ([ADR 0149](adr/0149-the-second-trial-works-out-the-tax-rate-and-a-year-may-have-none.md)): code divides the income tax of a fiscal year by its pretax income, and a year with a loss before tax, a tax below zero or a rate above 50% has no rate. No request was made. Of the 237 fiscal years of the 24 companies, 190 have a rate. See "The tax rate" at the end.
+- Gates 1, 2 and 13, which read the return on capital, were decided and built on 2026-12-29 and measured on 2026-12-30 ([ADR 0150](adr/0150-the-second-trial-works-out-gates-1-2-and-13.md)): code joins the six figures of six saved runs and works the gates out. No request was made. Of the 16 companies that have all six figures, six pass all three. See "The first gates: 1, 2 and 13" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -799,8 +800,101 @@ Whether the first gate passes turns on what such a year counts as at two of the 
 
 ### What is not shown by this
 
-- What a gate does with a year without a rate is not decided: it is the first decision of gate 1.
+- What a gate does with a year without a rate is not decided: it is the first decision of gate 1. It was decided the same day (ADR 0150): see "The first gates: 1, 2 and 13".
 - A one-off under the limit keeps its rate: Deere's 42% in 2018, the year of the tax act, against 20% to 31% in its other years.
 - A rate from zero to 10% is kept as it is: 289 of the first trial's 3,920 years.
 - Sempra's rate is high because its pretax income is the statement's line before equity earnings (the author's rule for pretax income): 45% in 2021 and 41% in 2022, and two years above the limit.
 - No company of the 24 has a profit before tax in a year whose statement prints no tax line, so a rate of 0% from such a year is tested on made-up amounts only.
+
+## The first gates: 1, 2 and 13
+
+The three gates that read the return on capital are worked out by code from six saved runs, with no conversation and no request (ADR 0150, which holds the rules, their small examples and what the author chose between): `pyvalue poc2 gates --operating-run op-4 --pretax-run pt-3 --tax-run tax-2 --debt-run stays-1 --cash-run cash-2 --equity-run equity-3 --name first-gates`, on 2026-12-29. The return of a year is `pyvalue.poc2.returns`, the gates are `pyvalue.poc2.gates`. The ledger stays at USD 28.73 of 55.
+
+| Gate | It passes when |
+|---|---|
+| 1, `return_on_capital_years` | Seven or more of the ten newest fiscal years have a return above 12% |
+| 2, `return_on_capital_worst_year` | Every one of the ten has a return of at least 7% |
+| 13, `return_on_added_capital` | The rise in after-tax operating profit between the newest year and the fifth before it is at least 12% of the rise in invested capital |
+
+The return of a year is its operating profit after tax over the average of debt plus equity less cash on its last day and on the day before its first. Three rules are the author's, of 2026-12-29:
+
+| Rule | In the 157 fiscal years of the 16 companies |
+|---|---|
+| A year without a tax rate of its own is taxed at 0% where it has a loss before tax or a tax benefit, and at 50% where its tax is above half its pretax income | 125 years have their own rate. 13 are a loss and 9 a benefit, read at 0%; 10 are above, read at 50% |
+| A year whose average invested capital is zero or below has no return. It clears both limits where its operating profit is above zero, and counts against the company where it is not | 10 years: HP's 2017 to 2020 and Airbnb's 2021 to 2025, each with a profit, and Airbnb's 2020, a loss |
+| In gate 13, capital that did not rise passes where the after-tax profit rose | None of the 16: where the capital did not rise, at Kroger, the profit fell |
+
+One year more has no return because its opening balance is in no report the trial reads: Airbnb's 2019.
+
+### The 16 companies
+
+| Company | Gate 1: years above 12% | Gate 2: the worst year | Gate 13: on added capital | All three |
+|---|---|---|---|---|
+| ADP | passes, 10 of 10 | passes, 43.90% | passes, 267.89% | pass |
+| McDonald's | passes, 10 of 10 | passes, 22.02% | passes, 34.23% | pass |
+| Monster Beverage | passes, 10 of 10 | passes, 30.18% | passes, 22.67% | pass |
+| Intuit | passes, 10 of 10 | passes, 12.65% | passes, 21.84% | pass |
+| PayPal | passes, 10 of 10 | passes, 15.73% | passes, 39.10% | pass |
+| Amazon | passes, 9 of 10 | passes, 9.39% | passes, 13.83% | pass |
+| HP | passes, 10 of 10 | passes, 50.96% | fails: the profit did not rise | |
+| Caterpillar | passes, 7 of 10 | fails, 1.35% | passes, 52.74% | |
+| PulteGroup | passes, 8 of 10 | fails, 6.35% | passes, 12.98% | |
+| Kroger | fails, 4 of 10 | passes, 7.61% | fails: the profit did not rise | |
+| Deere | fails, 4 of 10 | fails, 6.82% | fails, 1.03% | |
+| CoStar Group | fails, 2 of 10 | fails, -0.62% | fails: the profit did not rise | |
+| Coeur Mining | fails, 1 of 10 | fails, -32.54% | passes, 25.27% | |
+| Sempra | fails, 0 of 10 | fails, 1.48% | fails: the profit did not rise | |
+| Ford | fails, 0 of 10 | fails, -5.63% | fails: the profit did not rise | |
+| Airbnb | not worked out: 7 fiscal years | not worked out: 7 fiscal years | passes, 663.57% | |
+
+What the author's rules decide here:
+
+| Company | The year | With the rule | Without it |
+|---|---|---|---|
+| Amazon | 2022, a loss before tax on an operating profit | Read at 0%: 9.39%, the worst year, and gate 2 passes | At 50% it is 4.69%, and gate 2 fails |
+| PayPal | 2021, a tax benefit | Read at 0%: 27.72%, the tenth year above 12% | At 50% it is 13.86%, still above; no verdict turns on it |
+| PulteGroup | 2017, a tax of 52.4% | Read at 50%: 6.35%, and gate 2 fails | At its own rate it is 6.05%, and fails too. Left out, the worst year is 8.71% |
+| Caterpillar | 2016 and 2017, a tax above half | Read at 50%: 1.35% and 5.52%, and gate 2 fails | Left out, the worst year is 8.1% and gate 2 passes |
+| HP | 2017 to 2020, on no capital | Four years more above 12%: 10 of 10, and both gates pass | Counted against, 6 of 10: gate 1 fails |
+
+The six companies operating profit was run on and another figure was not are in the two files with every gate not worked out: PACCAR and Insulet have no total debt, Coherent and S&P Global no total debt and no cash, HCA Healthcare and Chevron none of the three balances. The files have 217 fiscal years and 66 rows of gates: `data/poc2/worked/first-gates/returns.csv` and `gates.csv`. The command run twice writes the same bytes.
+
+### The gates against what was counted before
+
+| Measure | Found |
+|---|---|
+| The verdicts of the 16 against the count made by hand before the code (ADR 0150) | The same at all 16 |
+| The returns of the years with a rate of their own against the table of "What a year without a rate means for the first gate": the years above 12% and the worst year | The same at all 16 |
+| The same code on the first trial's figures of the same 16 (`data/poc/all-us-adr-0137/years.csv`, with cash as cash and short-term investments, and debt that has no amount as zero) | The same verdict in 48 of 48 gates |
+| The same code on the first trial's 406 companies | 366 have ten fiscal years. 170 pass gate 1, 153 gate 2 and 213 gate 13; 130 pass gates 1 and 2, and 85 all three |
+
+### The blind readings in place of the run's amounts
+
+Of the 660 blind readings of the six figures, 236 are of an amount a gate reads: a fiscal year of a flow, or a balance on a year end. The gates were worked out again with each of the 236 in place of the run's amount.
+
+| | Found |
+|---|---|
+| Readings that differ from the run by more than 5% | 7: Caterpillar's operating profit of 2016 and its cash at the ends of 2016 and 2025, Coeur Mining's three figures of 2016, restated later, and the operating profit of 2016 of Chevron, which is not among the 16. Each is recorded with its figure above |
+| Verdicts that change | None |
+| Values that change | Six: gate 13 at ADP (267.89% to 223.42%), McDonald's (34.23% to 36.44%), Caterpillar (52.74% to 42.49%) and Intuit (21.84% to 21.37%); gate 2 at HP (50.96% to 50.77%) and Caterpillar (1.35% to 0.57%) |
+
+### Verdicts near a limit
+
+A value close to its limit is where one figure a little off changes a verdict.
+
+| Within | Company | Gate | Value | Does the shortlist turn on it |
+|---|---|---|---|---|
+| 5% of the limit | Deere | 2, fails | 6.82% against 7% | No: gate 1 fails with 4 of 10 |
+| 10% | Caterpillar | 1, passes | 7 of 10, the seventh year at 12.77% | No: gate 2 fails on 2016 |
+| 10% | Kroger | 2, passes | 7.61% | No: gate 1 fails with 4 of 10 |
+| 10% | PulteGroup | 2, fails | 6.35% | Yes: with gate 2 passed it would pass all three |
+| 10% | PulteGroup | 13, passes | 12.98% against 12% | Only together with gate 2 |
+
+### What is not shown by this
+
+- PulteGroup is kept off the shortlist by one year, 2017, whose tax of 52% is the tax act's one-off charge. At the rate of the year before, 35.5%, the year is 8.2% and gate 2 passes. The cap of 50% is the author's rule; a one-off under the cap keeps its own rate, as Deere's 42% in 2018.
+- Gate 13 passes on the way back from a loss. Airbnb's after-tax profit rose from a loss of 3.6 billion in 2020, on 0.8 billion of added capital: 663.57%. Coeur Mining passes it with one year of ten above 12%. The gate is one of fourteen, and neither company passes gate 1.
+- Caterpillar's operating profit of 2016 is 1,162 million in the run, as a later report restates it, and 498 million on the page of its year (see "The fifth figure"). Either way the year is far below 7%.
+- A company left out by its kind is not joined to the gates: none of the 16 is one.
+- No company of the 16 turns on capital that did not rise. The rule is tested on made-up amounts; on the first trial's figures it passes 38 of the 366 companies, seven of which pass gates 1 and 2: Adobe, Agilent, Altria, Expeditors, Fortinet, VeriSign and Verisk.
+- Nothing was read blind again: the gates divide figures that were each read blind before.
