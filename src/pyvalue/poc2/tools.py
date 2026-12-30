@@ -69,6 +69,7 @@ from pyvalue.poc2.lines import (
 )
 from pyvalue.poc2.reading import Answer, wanted_days, years_of
 from pyvalue.poc2.spec import FigureSpec
+from pyvalue.poc2.tags import Tag, every_tag
 from pyvalue.poc2.views import (
     MOST_LINES_OVER_TIME,
     MOST_PARTS_OVER_TIME,
@@ -122,6 +123,9 @@ class Desk:
             of the balance sheet they stand on. Of what the company owns and
             of its owners' share, only where a wanted day has no amount for
             the company as a whole (ADR 0143).
+        tags: Every tag the company's reports state, each once, whatever
+            statement or note it stands in and whatever the figure: what
+            every conversation's opening ends with (ADR 0151).
         flows: For each figure of a period the desk is laid out for, by what
             names it, its periods and lines.
     """
@@ -131,6 +135,7 @@ class Desk:
     days: tuple[date, ...]
     lines: tuple[Line, ...]
     parts: Mapping[Side, tuple[Line, ...]]
+    tags: tuple[Tag, ...]
     flows: Mapping[str, Flows] = field(default_factory=dict)
 
     def listed(self, spec: FigureSpec) -> tuple[Line, ...]:
@@ -197,6 +202,8 @@ def desk_of(filings: CompanyFilings, figures: Sequence[FigureSpec] = ()) -> Desk
                 for side in (Side.OWNED, Side.OWNERS)
             },
         },
+        # Made once a company: every conversation on it opens with the same list.
+        every_tag(filings),
         {spec.key: _flows(filings, loaded, spec) for spec in figures if spec.of_a_period},
     )
 
@@ -224,9 +231,8 @@ _LIST_LINES: ToolSpec = ToolSpec(
     "liabilities, elsewhere on a balance sheet or in a note only, the first and the last day "
     "it is stated on, on how many wanted days, and its newest amount. A line a balance sheet "
     "prints by parts of the company only is listed once for each part, as tag[part]. With "
-    "words, only the lines that match. The opening words list the lines that can be the "
-    "figure; with no words this lists every line, those of assets, of equity and of every "
-    "note included.",
+    "words, only the lines that match. The opening words list every tag of the reports once; "
+    "this says more of those that state a balance.",
     _words_schema("Empty for every line. Else: " + _SEARCH_WORDS),
 )
 

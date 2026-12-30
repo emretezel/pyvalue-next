@@ -86,9 +86,10 @@ class FigureSpec:
         naming: How its lines are told by their names.
         place: Where its lines stand on a balance sheet.
         listed: Whether a line can be the figure. The opening words list
-            those lines and no others: the list of every line was most of
-            what a conversation read (ADR 0141). The tool that lists lines
-            still shows every line.
+            those lines with where they stand and what they state (ADR
+            0141). It picks which lines are shown so, and never which can be
+            named: every tag of the company's reports stands below them,
+            whatever its name (ADR 0151).
         listed_words: Which lines those are, in the words of the opening.
         within_a_year: Whether the figure is only what falls due within a
             year. Then a line named long-term is not asked about, a note's

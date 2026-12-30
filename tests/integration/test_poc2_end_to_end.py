@@ -30,6 +30,7 @@ from pyvalue.poc2 import (
     write_run,
 )
 from pyvalue.poc2.score import KIND_READINGS_HEADER, READINGS_HEADER
+from pyvalue.poc2.views import TAGS_HEAD
 
 type SaveSample = Callable[[Path, str, date, str, Mapping[bytes, bytes]], Path]
 
@@ -51,6 +52,8 @@ def _play(opening: str, turn: int, sent: str | Sequence[ToolResult]) -> Reply:
             "words": "",
         }
         return Reply("", (ToolCall("call", "submit_kind", kind),), "tool_use", _USAGE)
+    # The opening on a figure ends with every tag of the saved report (ADR 0151).
+    assert TAGS_HEAD in opening
     debt: dict[str, object] = {
         "answer": "lines",
         "lines": [{"read": "none", "tags": [], "since": "", "until": ""}],

@@ -32,6 +32,7 @@ from pyvalue.poc2.judgement import Judgement
 from pyvalue.poc2.prompt import period_opening
 from pyvalue.poc2.reading import Answer, DayState
 from pyvalue.poc2.tools import SUBMIT, desk_of, figure_specs
+from pyvalue.poc2.views import TAGS_HEAD
 from pyvalue.poc2.work import work_figure
 
 PRETAX: str = (
@@ -67,7 +68,7 @@ _MILLION: int = 1_000_000
 _FIGURE = INCOME_TAX.figure
 
 # What the words sent to the model, and the forms of its tools, hash to.
-_SYSTEM_HASH: str = "ff6f4e8367f14aac4a39a88d10d76a303e2772c04468f27052fe579b5d66f320"
+_SYSTEM_HASH: str = "bd494e342e5ab8d2fe9e673fb172512f1a83fd76ce301b5bb450788de692571d"
 _TOOLS_HASH: str = "a4278849df79ae12959f48828f695fba6cf776fef31be395732c6cb6178410a6"
 
 
@@ -138,7 +139,7 @@ def test_the_words_on_income_tax_are_held_to_their_version() -> None:
         sort_keys=True,
     )
 
-    assert INCOME_TAX.version == "1"
+    assert INCOME_TAX.version == "2"
     assert hashlib.sha256(INCOME_TAX.system.encode()).hexdigest() == _SYSTEM_HASH
     assert hashlib.sha256(told.encode()).hexdigest() == _TOOLS_HASH
 
@@ -187,10 +188,14 @@ def test_the_opening_shows_the_statements_line_and_no_part_of_it(taxed: CompanyF
     desk = desk_of(taxed, (INCOME_TAX,))
     flows = desk.flows_of(INCOME_TAX)
 
-    opening = period_opening(INCOME_TAX, desk.filings, flows.lines, flows.calendar, 12)
+    opening = period_opening(INCOME_TAX, desk.filings, flows.lines, flows.calendar, desk.tags, 12)
 
-    assert f"| {TAX} | income statement | 20 | 20 | 20 | 20" in opening
-    assert DEFERRED not in opening and PRETAX not in opening
+    tables, _, every_tag = opening.partition(TAGS_HEAD)
+
+    assert f"| {TAX} | income statement | 20 | 20 | 20 | 20" in tables
+    assert DEFERRED not in tables and PRETAX not in tables
+    # A line no table shows is in the list of every tag (ADR 0151).
+    assert f"| {DEFERRED} | period |" in every_tag and f"| {PRETAX} | period |" in every_tag
 
 
 def test_the_line_taken_off_the_pretax_income_is_kept(taxed: CompanyFilings) -> None:
@@ -234,9 +239,9 @@ def test_the_tax_of_a_discontinued_business_is_refused(poc2_earner: MakeEarner) 
     desk = desk_of(filings, (INCOME_TAX,))
     flows = desk.flows_of(INCOME_TAX)
 
-    opening = period_opening(INCOME_TAX, desk.filings, flows.lines, flows.calendar, 12)
+    opening = period_opening(INCOME_TAX, desk.filings, flows.lines, flows.calendar, desk.tags, 12)
 
-    assert OF_DISCONTINUED not in opening
+    assert OF_DISCONTINUED not in opening.partition(TAGS_HEAD)[0]
     assert _judge(filings, _row(TAX)).kept
     assert any(f"that is {TAX}" in each for each in _judge(filings, _row(OF_DISCONTINUED)).refusals)
 
@@ -322,7 +327,7 @@ def test_a_tax_stated_by_a_part_only_is_read_from_that_part(poc2_earner: MakeEar
     desk = desk_of(filings, (INCOME_TAX,))
     flows = desk.flows_of(INCOME_TAX)
 
-    opening = period_opening(INCOME_TAX, desk.filings, flows.lines, flows.calendar, 12)
+    opening = period_opening(INCOME_TAX, desk.filings, flows.lines, flows.calendar, desk.tags, 12)
     judgement = _judge(
         filings,
         _row(TAX, part=CONTINUING, until=date(2024, 12, 31)),
@@ -330,7 +335,7 @@ def test_a_tax_stated_by_a_part_only_is_read_from_that_part(poc2_earner: MakeEar
     )
 
     assert f"{TAX}[{CONTINUING}] | income statement, by part" in opening
-    assert DISCONTINUED not in opening
+    assert DISCONTINUED not in opening.partition(TAGS_HEAD)[0]
     assert judgement.kept and _a_quarter(judgement) == {20 * _MILLION}
     # 'none' is no way round the part: a report states a tax for the year.
     (refusal,) = _judge(

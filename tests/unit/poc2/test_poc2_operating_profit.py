@@ -39,6 +39,7 @@ from pyvalue.poc2.reading import Answer
 from pyvalue.poc2.run import CompanyWorked
 from pyvalue.poc2.score import READINGS_HEADER, Agreement, score_figure
 from pyvalue.poc2.tools import SUBMIT, desk_of, figure_specs, figure_tools
+from pyvalue.poc2.views import TAGS_HEAD
 from pyvalue.poc2.work import work_figure
 
 LINE: str = "us-gaap:OperatingIncomeLoss"
@@ -115,10 +116,10 @@ def test_the_words_on_operating_profit_are_held_to_their_version() -> None:
         sort_keys=True,
     )
 
-    assert OPERATING_PROFIT.version == "4"
+    assert OPERATING_PROFIT.version == "5"
     assert (
         hashlib.sha256(OPERATING_PROFIT.system.encode()).hexdigest()
-        == "25e49872a5f6a2964366e4d8ada952bf2a80d33d60af9292908b315dfdb5f8eb"
+        == "875e79ade4b28861dc4b27131550380d35f0c7686994d99e7e3c3ff1d1d925d2"
     )
     assert (
         hashlib.sha256(told.encode()).hexdigest()
@@ -169,9 +170,11 @@ def test_the_opening_shows_the_statements_lines_first_then_the_notes(
     desk = desk_of(prints_none, (OPERATING_PROFIT,))
     flows = desk.flows_of(OPERATING_PROFIT)
 
-    opening = period_opening(OPERATING_PROFIT, desk.filings, flows.lines, flows.calendar, 12)
+    opening = period_opening(
+        OPERATING_PROFIT, desk.filings, flows.lines, flows.calendar, desk.tags, 12
+    )
 
-    first, more = opening.split("MORE LINES THAT CAN BE")
+    first, more = opening.partition(TAGS_HEAD)[0].split("MORE LINES THAT CAN BE")
     assert "2 fiscal years" in first and "8 quarters" in first
     assert first.count(f"| {PRETAX} | income statement | 360 | 360") == 1
     assert f"| {EXPENSE} | income statement | 15 | 15 | 15 | 15" in first

@@ -238,8 +238,10 @@ it is, and a line that is not its own money less.
 WHAT YOU ARE SHOWN
 The opening words show every report; the lines of the balance sheets that speak of cash, \
 securities or investments, with their amount on every wanted day; and the lines that only a \
-note states, with theirs. Those two tables are every line of cash and securities there is: \
-list_lines, show_lines_over_time and show_statement would show you the same lines again. For \
+note states, with theirs. Below the tables is every tag of the company's reports, each once, \
+whatever its name: its balance sheets, income statements, cash-flow statements and notes, and \
+the tags stated for parts of the company only. The tables are picked by the lines' names; look \
+through the list for a line of cash or securities they do not show. For \
 most companies the tables are all you need: answer in your first reply, with submit. Code reads \
 your lines and keeps the answer, or shows you what they give on every day \
 and its doubts, and you mend it. You may answer three times.
@@ -298,7 +300,8 @@ named line that stands in a note only, saying which line of the balance sheet ho
 CASH: FigureSpec = FigureSpec(
     figure=Figure.CASH,
     name="cash",
-    version="3",
+    # Version 4 says that the opening ends with every tag of the company's reports (ADR 0151).
+    version="4",
     meaning=_MEANING,
     system=_SYSTEM,
     naming=Naming("cash or securities", speaks_of_cash, speaks_of_something_besides_cash),

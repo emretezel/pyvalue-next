@@ -192,8 +192,8 @@ def _opening(spec: FigureSpec, desk: Desk, max_turns: int) -> str:
     """Write the opening words of the conversation on a figure, of a day or of a period."""
     if spec.of_a_period:
         flows = desk.flows_of(spec)
-        return period_opening(spec, desk.filings, flows.lines, flows.calendar, max_turns)
-    return figure_opening(spec, desk.filings, desk.listed(spec), desk.days, max_turns)
+        return period_opening(spec, desk.filings, flows.lines, flows.calendar, desk.tags, max_turns)
+    return figure_opening(spec, desk.filings, desk.listed(spec), desk.days, desk.tags, max_turns)
 
 
 def replay_figure(

@@ -33,6 +33,7 @@ from pyvalue.poc2.parts import amounts_on
 from pyvalue.poc2.prompt import figure_opening
 from pyvalue.poc2.reading import Answer
 from pyvalue.poc2.tools import SUBMIT, desk_of, figure_specs
+from pyvalue.poc2.views import TAGS_HEAD
 from pyvalue.poc2.work import work_figure
 
 PARENT: str = "us-gaap:StockholdersEquity"
@@ -130,14 +131,14 @@ def test_the_words_on_equity_are_held_to_their_version() -> None:
         sort_keys=True,
     )
 
-    assert EQUITY.version == "4"
+    assert EQUITY.version == "5"
     assert (
         hashlib.sha256(EQUITY.system.encode()).hexdigest()
-        == "1928e9ae35a694feb7afde8fd10ccf1b4e1baf5a97307f35424e98b0f7673fac"
+        == "241c0770bfb63b230de56d4f44c387b44bc8bf61a99c7648d13bdf0bfb952f65"
     )
     assert (
         hashlib.sha256(told.encode()).hexdigest()
-        == "cbe5a7311fedea19705098ba409bdf9817298d02b5b7b399bf1d0b251dc09bf0"
+        == "a0dc9ab9eeaa434418b0f972191b2ae9af54e57b84c37922de7ddbb6984ba08f"
     )
 
 
@@ -173,11 +174,14 @@ def test_the_opening_shows_equity_and_the_two_sums_to_check_by(alpha: CompanyFil
     """Not what equity is made of, and not preferred stock among the liabilities' own lines."""
     desk = desk_of(alpha)
 
-    opening = figure_opening(EQUITY, desk.filings, desk.listed(EQUITY), desk.days, 12)
+    opening = figure_opening(EQUITY, desk.filings, desk.listed(EQUITY), desk.days, desk.tags, 12)
+    tables, _, every_tag = opening.partition(TAGS_HEAD)
 
     for tag in (PARENT, GROUP, MINORITY, REDEEMABLE, PREFERRED, TOTAL_ASSETS, LIABILITIES):
-        assert opening.count(f"| {tag} | balance sheet |") == 1
-    assert EARNINGS not in opening and FOOT not in opening
+        assert tables.count(f"| {tag} | balance sheet |") == 1
+    assert EARNINGS not in tables and FOOT not in tables
+    # What no table shows is in the list of every tag (ADR 0151).
+    assert f"| {EARNINGS} | day |" in every_tag and f"| {FOOT} | day |" in every_tag
 
 
 def test_the_total_with_what_stands_beside_it_is_kept(alpha: CompanyFilings) -> None:

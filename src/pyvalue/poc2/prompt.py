@@ -18,7 +18,8 @@ from pyvalue.poc2.flow_views import flows_over_time_text
 from pyvalue.poc2.flows import Calendar, FlowLine, in_place
 from pyvalue.poc2.lines import Line
 from pyvalue.poc2.spec import FigureSpec
-from pyvalue.poc2.views import census_text, over_time_text, profile_text
+from pyvalue.poc2.tags import Tag
+from pyvalue.poc2.views import census_text, over_time_text, profile_text, tags_text
 
 # The version of the words on the kind of company. A saved answer is named by
 # it: a change of those words makes every company be asked again. Each figure
@@ -102,19 +103,21 @@ def figure_opening(
     filings: CompanyFilings,
     lines: Sequence[Line],
     days: Sequence[date],
+    tags: Sequence[Tag],
     max_turns: int,
 ) -> str:
     """Write the opening words of the conversation on a figure.
 
     The reports, the lines that stand where the figure does on every wanted
-    day, and the lines that can be the figure: the picture before the first
-    request, so that no request is spent on finding out what there is.
+    day, the lines that can be the figure, and every tag there is: the
+    picture before the first request, so that no request is spent on finding
+    out what there is.
 
-    The lines that cannot be the figure are counted and not listed (ADR
-    0141). The list of every line was 47,000 of the 55,000 characters of an
-    opening, every later request reads the opening again, and a request
-    over 100,000 tokens costs five times as much. The tool that lists lines
-    still shows every one.
+    The first two are picked by where a line stands and by its name, and
+    show its amounts, so that most conversations answer at once. The last
+    is picked by nothing (ADR 0151): a line whose name does not say what it
+    is was in neither of the first two, and the agent did not see it. It
+    replaces the count of the lines left out that ADR 0141 put here.
 
     Args:
         spec: The figure.
@@ -122,6 +125,7 @@ def figure_opening(
         lines: Every line the company states a balance for, and the parts of
             those a balance sheet prints by parts only (``Desk.listed``).
         days: The wanted days, the oldest first.
+        tags: Every tag the company's reports state (``Desk.tags``).
         max_turns: The most requests the conversation may take.
     """
     over_time = spec.place.lines(lines)
@@ -131,12 +135,6 @@ def figure_opening(
     shown = {line.written for line in over_time} if spec.short else set()
     listed = [line for line in can_be if line.written not in shown]
     head = f"THE LINES THAT CAN BE {spec.name.upper()}: {spec.listed_words}."
-    left = len(lines) - len(listed) - sum(1 for line in lines if line.written in shown)
-    if left:
-        head += (
-            f" The company states a balance for {left} more lines, which are not listed "
-            "here: list_lines with no words lists every line."
-        )
     # And it shows the notes' lines on every day too: without their amounts the
     # first thing every conversation did was to ask for them.
     rest = (
@@ -150,6 +148,7 @@ def figure_opening(
             "ITS REPORTS, the newest first:\n" + reports_list(filings),
             over_time_text(over_time, days, spec.place.opening_head),
             rest,
+            tags_text(tags, spec.name),
             budget_words(max_turns),
         )
     )
@@ -160,31 +159,28 @@ def period_opening(
     filings: CompanyFilings,
     lines: Sequence[FlowLine],
     calendar: Calendar,
+    tags: Sequence[Tag],
     max_turns: int,
 ) -> str:
     """Write the opening words of the conversation on a figure of a period (ADR 0145).
 
     The reports, the lines of the income statements that can be the figure
-    or a part of it, by fiscal year and by quarter, and then the lines that
-    stand elsewhere and can be. No line is shown twice.
+    or a part of it, by fiscal year and by quarter, then the lines that
+    stand elsewhere and can be, and every tag there is (ADR 0151). No line
+    is shown twice in the tables.
 
     Args:
         spec: The figure.
         filings: The company and its reports.
         lines: Every line the company states for a period (``Desk.flows``).
         calendar: The wanted periods.
+        tags: Every tag the company's reports state (``Desk.tags``).
         max_turns: The most requests the conversation may take.
     """
     shown = in_place(spec, lines)
     keys = {line.written for line in shown}
     rest = [line for line in lines if spec.listed(line) and line.written not in keys]
     head = f"MORE LINES THAT CAN BE {spec.name.upper()} OR A PART OF IT: {spec.listed_words}."
-    left = len(lines) - len(shown) - len(rest)
-    if left:
-        head += (
-            f" The company states {left} more lines for a period, which are not listed here: "
-            "list_lines with no words lists every line."
-        )
     years = calendar.year_ends
     return "\n\n".join(
         (
@@ -195,6 +191,7 @@ def period_opening(
             "ITS REPORTS, the newest first:\n" + reports_list(filings),
             flows_over_time_text(shown, calendar, spec.place.opening_head),
             flows_over_time_text(rest, calendar, head),
+            tags_text(tags, spec.name),
             budget_words(max_turns),
         )
     )

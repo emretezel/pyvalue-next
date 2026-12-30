@@ -11,7 +11,7 @@
 - A seventh figure, income tax, was built and run on 2026-12-29 ([ADR 0148](adr/0148-the-second-trial-reads-income-tax-the-line-taken-off-pretax-income.md)): the line the income statement takes off its pretax income, on 26 companies. It agrees with 122 of 130 blind readings, and none of the other eight is an error of reading, at a quarter of a cent a company. With it the trial reads all six figures of the first gate. See "The seventh figure: income tax" at the end.
 - The tax rate was decided, built and measured on 2026-12-29 ([ADR 0149](adr/0149-the-second-trial-works-out-the-tax-rate-and-a-year-may-have-none.md)): code divides the income tax of a fiscal year by its pretax income, and a year with a loss before tax, a tax below zero or a rate above 50% has no rate. No request was made. Of the 237 fiscal years of the 24 companies, 190 have a rate. See "The tax rate" at the end.
 - Gates 1, 2 and 13, which read the return on capital, were decided and built on 2026-12-29 and measured on 2026-12-30 ([ADR 0150](adr/0150-the-second-trial-works-out-gates-1-2-and-13.md)): code joins the six figures of six saved runs and works the gates out. No request was made. Of the 16 companies that have all six figures, six pass all three. The six companies that missed a balance were run the same day (USD 0.28): HCA Healthcare passes all three and the other five do not. See "The first gates: 1, 2 and 13" at the end.
-- On 2026-12-30 the author decided that a conversation opens with every unique tag of the company's reports, the same list for every figure, above which today's table of amounts by day stays ([ADR 0151](adr/0151-a-conversation-opens-with-every-unique-tag-of-the-companys-reports.md)). Only the record is written: the code, the checks with no request and the runs are each to be planned.
+- On 2026-12-30 the author decided that a conversation opens with every unique tag of the company's reports, the same list for every figure, above which today's table of amounts by day stays ([ADR 0151](adr/0151-a-conversation-opens-with-every-unique-tag-of-the-companys-reports.md)). Its code was built the same day, with no request: every opening ends with the list, and each figure's words are a version higher. The checks of every company's opening and the runs are each to be planned. See "Every tag in the opening" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -41,8 +41,9 @@ How a line is read (ADR 0140):
 |---|---|---|
 | The reports | Opening words | Which reports there are, tagged or in pages only |
 | The lines under current liabilities, on every wanted day | Opening words, `show_lines_over_time` | Where a tag starts and stops; whether two tags are one line under two names. Asked for a tag, the tool shows the parts of the company it is stated for as well |
-| The lines that can be the figure: those a balance sheet prints outside its assets and its equity, and those of the notes whose name speaks of borrowing | Opening words | What the figure can be read from. The opening says how many lines it leaves out (ADR 0141) |
-| Every line the company states a balance for | `list_lines` with no words | What there is at all: assets, equity and every note included |
+| The lines that can be the figure: those a balance sheet prints outside its assets and its equity, and those of the notes whose name speaks of borrowing | Opening words | What the figure can be read from. The opening counted the lines it leaves out (ADR 0141) until ADR 0151 put every tag below it |
+| Every tag of the company's reports, each once: its balance sheets, income statements, cash-flow statements and notes, and the tags stated for parts of the company only | Opening words, the same for every figure | What there is at all, whatever a line is called (ADR 0151) |
+| Every line the company states a balance for | `list_lines` with no words | Where each stands and on how many wanted days it is stated: assets, equity and every note included |
 | The parts of a liability a balance sheet prints by parts only | In both lists, as `tag[part]`, marked "by part" | Ford's debt payable within one year, for the car business and for Ford Credit, in each of the five ways its reports spell them |
 | One search of every report | `search_all_reports` | Whether a figure is in any report, tagged, stated only for a part of the company, or only printed. Of the balances by a part, those of a line a balance sheet prints come first, then the largest. Words several pages print alike are shown once, with every page and line that prints them |
 | What an answer gives | `try_lines` | Short-term debt on every wanted day, where each amount came from, and the doubts. Each line is written once, under a short name the days call it by |
@@ -931,3 +932,37 @@ PACCAR's gate 2 fails on one year, 2016, whose tax was 53.85% of its pretax inco
 - A company left out by its kind is not joined to the gates: none of the 16 is one.
 - No company of the 16 turns on capital that did not rise. The rule is tested on made-up amounts; on the first trial's figures it passes 38 of the 366 companies, seven of which pass gates 1 and 2: Adobe, Agilent, Altria, Expeditors, Fortinet, VeriSign and Verisk.
 - Nothing was read blind again: the gates divide figures that were each read blind before.
+
+## Every tag in the opening
+
+Built on 2026-12-30, phase 2 of [ADR 0151](adr/0151-a-conversation-opens-with-every-unique-tag-of-the-companys-reports.md). No request was made, and no run has been held with it.
+
+A conversation's opening is what it was, with one list added below its tables and before the requests it may take: every tag of the company's reports, each once (`pyvalue.poc2.tags`). The list is the same for every figure. The sentence that counted the lines an opening leaves out is gone. The doubts are not touched.
+
+| What | How |
+|---|---|
+| What a tag of the list is | An amount of money in a report's currency, for a day or a period that a statement of the report shows: what an answer can be read from. Share counts and amounts per share are not read by the trial, and a report in pages only has no tags |
+| One row a tag | A company's own tag under two prefixes is one row. A tag that states a balance in some reports and an amount for a period in others is two rows, each saying which: Sempra has six such, Ford one |
+| Where a tag stands | Under the first statement that shows it in any report: balance sheet, income statement, cash-flow statement, else notes |
+| What a row says | Printed name, tag, a balance on a day or an amount for a period, the first and the last date, and the newest amount. For a period that is the amount of the longest period ending on the last date, with its months |
+| A tag stated for parts of the company only | A row of a last group, with where it stands and how many parts. `show_lines_over_time` shows the parts |
+| The words | Each figure's words say that the tables are picked by the lines' names and that the list is for a line they do not show. They no longer say that the tables are every line there is |
+| The versions | Total debt 3, short-term debt 6, cash 4, equity 5, operating profit 5, pretax income 3, income tax 2. A run under an old run's name finds no saved answer and asks again |
+
+The opening on cash, built from the saved reports:
+
+| Company | Tags | Of them in notes only | Stated for parts only | The list, in characters | The opening | The first request, about |
+|---|---|---|---|---|---|---|
+| Airbnb | 382 | 278 | 70 | 72,800 | 76,700 | 38,000 tokens |
+| PayPal | 561 | 407 | 172 | 123,400 | 131,800 | 61,000 |
+| Caterpillar | 595 | 468 | 277 | 143,600 | 149,200 | 69,000 |
+| Ford | 521 | 364 | 517 | 163,200 | 169,300 | 77,000 |
+| Sempra | 968 | 651 | 863 | 284,600 | 291,000 | 128,000 |
+
+The tokens are worked out from the characters, at 2.4 characters a token, with 15,200 characters of words and tools. The counts differ from those of ADR 0151 by the tags that state both a balance and a period's amount, and by one tag of Ford's, its cash, cash equivalents and short-term investments, which a note states for the company and a balance sheet prints by parts: it stands on the balance sheet.
+
+### What is not shown by this
+
+- Whether the agent picks better or worse with the list. No run was held.
+- Whether Sempra's opening leaves room in the model's window to read pages: it starts above the 100,000 tokens at which a request costs five times as much.
+- Whether every tag a saved answer names is in the list of its company. That, and every opening measured, is phase 3.

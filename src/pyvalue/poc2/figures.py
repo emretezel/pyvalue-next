@@ -158,13 +158,16 @@ WHAT YOU ARE SHOWN
 The opening words give you the picture at once:
 - every report of the company, tagged or in pages only;
 - {over_time}, on every wanted day;
-- the lines that can be {name}, with the days each is stated on: {listed}.
-The lines of assets, of equity and of the other notes are not in that list, and the opening \
-says how many they are. list_lines with no words lists every line the company states a \
-balance for, and a search looks in all of them.
+- the lines that can be {name}, with the days each is stated on: {listed};
+- every tag of the company's reports, each once, whatever its name: its balance sheets, \
+income statements, cash-flow statements and notes, and the tags stated for parts of the \
+company only.
+The first two lists are picked by where a line stands and by its name; look through the last \
+for a line of {name} they do not show. A search looks in every line.
 A line a balance sheet prints by parts of the company only, such as a maker's debt and its \
-lending arm's, is in both lists once for each part, as tag[part] and marked 'by part'.
-Decide from these lists. The tools show more: every line there is (list_lines), one report's \
+lending arm's, is in the first two lists once for each part, as tag[part] and marked 'by part'.
+Decide from these lists. The tools show more: where each line that states a balance stands \
+and on how many days (list_lines), one report's \
 statement as printed (show_statement), any line on every wanted day (show_lines_over_time), \
 one search of every report's tagged lines and printed pages (search_all_reports), a report's \
 pages (search_pages, read_page), and the parts of a sum (show_sum).
@@ -286,8 +289,9 @@ SHORT_TERM_DEBT: FigureSpec = FigureSpec(
     name="short-term debt",
     # Version 4 is the answer form of ADR 0140. Version 5 says that the
     # opening lists the lines that can be the figure, and no longer every
-    # line (ADR 0141).
-    version="5",
+    # line (ADR 0141). Version 6 says that it ends with every tag of the
+    # company's reports (ADR 0151).
+    version="6",
     meaning=_SHORT_TERM_MEANING,
     system=_SHORT_TERM_SYSTEM,
     naming=_DEBT_NAMES,
@@ -364,8 +368,9 @@ commercial paper | notes payable.
 TOTAL_DEBT: FigureSpec = FigureSpec(
     figure=Figure.TOTAL_DEBT,
     name="total debt",
-    # Version 2 counts financing obligations (ADR 0142).
-    version="2",
+    # Version 2 counts financing obligations (ADR 0142). Version 3 says that
+    # the opening ends with every tag of the company's reports (ADR 0151).
+    version="3",
     meaning=_TOTAL_MEANING,
     system=_system(
         "total debt",

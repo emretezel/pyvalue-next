@@ -33,6 +33,7 @@ from pyvalue.poc2.prompt import period_opening
 from pyvalue.poc2.reading import Answer, Made
 from pyvalue.poc2.spec import FigureSpec
 from pyvalue.poc2.tools import SUBMIT, desk_of, figure_specs
+from pyvalue.poc2.views import TAGS_HEAD
 from pyvalue.poc2.work import work_figure
 
 _BEFORE_TAX: str = "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxes"
@@ -130,10 +131,10 @@ def test_the_words_on_pretax_income_are_held_to_their_version() -> None:
         sort_keys=True,
     )
 
-    assert PRETAX_INCOME.version == "2"
+    assert PRETAX_INCOME.version == "3"
     assert (
         hashlib.sha256(PRETAX_INCOME.system.encode()).hexdigest()
-        == "4d99c7bc9436d6a920b3054b59da1388961b1cca568d9444669b608f827adeae"
+        == "cd1b2d8b10ad8c5fb065db4478788db6559b08e09ca9528165e71b6c2dd9086b"
     )
     assert (
         hashlib.sha256(told.encode()).hexdigest()
@@ -174,12 +175,16 @@ def test_the_opening_shows_the_statements_lines_and_then_the_notes(
     desk = desk_of(equity_below, (PRETAX_INCOME,))
     flows = desk.flows_of(PRETAX_INCOME)
 
-    opening = period_opening(PRETAX_INCOME, desk.filings, flows.lines, flows.calendar, 12)
+    opening = period_opening(
+        PRETAX_INCOME, desk.filings, flows.lines, flows.calendar, desk.tags, 12
+    )
 
-    first, more = opening.split("MORE LINES THAT CAN BE")
+    tables, _, every_tag = opening.partition(TAGS_HEAD)
+    first, more = tables.split("MORE LINES THAT CAN BE")
     assert f"| {BEFORE_EQUITY} | income statement | 90 | 90 | 90 | 90" in first
     assert PRETAX not in first and f"| {PRETAX} | note only | 100 | 100" in more
-    assert TAX not in opening
+    # The tax can be no pretax income: no table shows it, and the list does.
+    assert TAX not in tables and f"| {TAX} | period |" in every_tag
 
 
 def test_the_line_after_equity_earnings_is_read_where_the_tax_is_taken_from_it(

@@ -3,10 +3,14 @@
 Author: Emre Tezel
 """
 
+from collections.abc import Callable
+
 from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc2.figures import SHORT_TERM_DEBT
-from pyvalue.poc2.prompt import SYSTEM_KIND, budget_words, figure_opening
+from pyvalue.poc2.operating_profit import OPERATING_PROFIT
+from pyvalue.poc2.prompt import SYSTEM_KIND, budget_words, figure_opening, period_opening
 from pyvalue.poc2.tools import desk_of
+from pyvalue.poc2.views import TAGS_HEAD
 
 # The words of the one figure there is, as the tests below read them.
 MEANING: str = SHORT_TERM_DEBT.meaning
@@ -61,19 +65,19 @@ def test_the_model_is_told_that_a_sum_is_a_sum_and_a_day_has_one_line() -> None:
     assert "Name every tag the line has had in one line read as 'sum'" in SYSTEM_DEBT
 
 
-def test_the_model_is_told_which_lines_the_opening_lists_and_how_to_see_the_others() -> None:
-    """The opening lists the lines that can be the figure (ADR 0141, prompt version 5).
+def test_the_model_is_told_which_lines_the_opening_lists_and_where_the_others_are() -> None:
+    """The opening lists the lines that can be the figure, and then every tag (ADR 0151).
 
-    Told that it sees every line, an agent would take a line that is not
-    listed for a line that is not there.
+    Version 5 listed the lines that can be the figure and counted the others
+    (ADR 0141). A line whose name did not say what it is was among those
+    counted, and the agent did not see it. Version 6 says that the last list
+    is picked by nothing, and what it is for.
     """
-    assert SHORT_TERM_DEBT.version == "5"
+    assert SHORT_TERM_DEBT.version == "6"
     assert "- the lines that can be short-term debt, with the days each is stated on" in SYSTEM_DEBT
-    assert "The lines of assets, of equity and of the other notes are not in that list" in (
-        SYSTEM_DEBT
-    )
-    assert "list_lines with no words lists every line the company states a" in SYSTEM_DEBT
-    assert "every line it states a balance for anywhere" not in SYSTEM_DEBT
+    assert "- every tag of the company's reports, each once, whatever its name" in SYSTEM_DEBT
+    assert "look through the last for a line of short-term debt they do not show" in SYSTEM_DEBT
+    assert "are not in that list" not in SYSTEM_DEBT
 
 
 def test_the_model_is_shown_a_line_printed_by_parts_and_told_how_to_name_it(
@@ -84,15 +88,71 @@ def test_the_model_is_shown_a_line_printed_by_parts_and_told_how_to_name_it(
     part = "us-gaap:DebtCurrent[us-gaap:StatementBusinessSegmentsAxis=alph:BankMember]"
 
     opening = figure_opening(
-        SHORT_TERM_DEBT, desk.filings, desk.listed(SHORT_TERM_DEBT), desk.days, 32
+        SHORT_TERM_DEBT, desk.filings, desk.listed(SHORT_TERM_DEBT), desk.days, desk.tags, 32
     )
 
-    assert "is in both lists once for each part, as tag[part] and marked 'by part'" in SYSTEM_DEBT
+    assert (
+        "is in the first two lists once for each part, as tag[part] and marked 'by part'"
+        in SYSTEM_DEBT
+    )
     assert "name every spelling in the one line read as 'sum'" in SYSTEM_DEBT
     assert "name the larger only" in SYSTEM_DEBT
-    # Once on every wanted day, and once in the list of every line.
+    # Once on every wanted day, and once in the list of the lines that can be the figure.
     assert opening.count(f"| {part} | current liabilities, by part |") == 2
+    # The list of every tag has the tag once, and says how many parts it has.
+    assert (
+        "Debt payable within one year | us-gaap:DebtCurrent | balance sheet | day | 5"
+        in opening.partition(TAGS_HEAD)[2]
+    )
     assert f"| {part} | current liabilities, by part | 900 | 900 | 900 | 900 | - |" in opening
+
+
+def test_an_opening_on_a_balance_ends_with_every_tag_and_then_the_requests_it_may_take(
+    poc2_alpha: CompanyFilings,
+) -> None:
+    """ADR 0151: the tables picked by name first, then the list that nothing picks."""
+    desk = desk_of(poc2_alpha)
+
+    opening = figure_opening(
+        SHORT_TERM_DEBT, desk.filings, desk.listed(SHORT_TERM_DEBT), desk.days, desk.tags, 32
+    )
+    tables, _, rest = opening.partition(TAGS_HEAD)
+
+    assert "THE LINES UNDER CURRENT LIABILITIES" in tables and "THE LINES THAT CAN BE" in tables
+    assert rest.startswith(", each once, whatever its name: 6 tags. Any of them can be named")
+    assert "one that states nothing for short-term debt is refused" in rest
+    # Revenue can be no debt and states no balance: it is a tag all the same.
+    assert "us-gaap:Revenues" not in tables
+    assert (
+        "Revenues | us-gaap:Revenues | period | 2024-01-01 to 2025-12-31 | 400 for 12 months"
+        in (rest)
+    )
+    assert rest.endswith(budget_words(32))
+    assert "more lines, which are not listed here" not in opening
+
+
+def test_an_opening_on_a_period_ends_with_the_same_list(
+    poc2_earner: Callable[..., CompanyFilings],
+) -> None:
+    """The list is the same for every figure: a balance is in it beside a period's amount."""
+    filings = poc2_earner({2025: {"us-gaap:OperatingIncomeLoss": (25, 25, 25, 25)}})
+    desk = desk_of(filings, (OPERATING_PROFIT,))
+    flows = desk.flows_of(OPERATING_PROFIT)
+
+    opening = period_opening(
+        OPERATING_PROFIT, desk.filings, flows.lines, flows.calendar, desk.tags, 12
+    )
+    on_a_balance = figure_opening(
+        SHORT_TERM_DEBT, desk.filings, desk.listed(SHORT_TERM_DEBT), desk.days, desk.tags, 12
+    )
+
+    assert opening.count(TAGS_HEAD) == 1 and opening.endswith(budget_words(12))
+    assert "more lines for a period, which are not listed here" not in opening
+    # But for the figure the head names, the two lists are the same bytes.
+    assert (
+        opening.partition(TAGS_HEAD)[2].replace("operating profit", "short-term debt")
+        == (on_a_balance.partition(TAGS_HEAD)[2])
+    )
 
 
 def test_the_model_is_told_the_kinds_and_that_negative_equity_is_none() -> None:

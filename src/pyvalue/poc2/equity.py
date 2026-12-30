@@ -164,8 +164,10 @@ the business look better than it is, and a line counted twice worse.
 WHAT YOU ARE SHOWN
 The opening words show every report; the lines of the balance sheets that can be equity, with \
 their amount on every wanted day, and total assets and total liabilities below them; and the \
-lines that only a note states. Those tables are every line of equity there is: list_lines, \
-show_lines_over_time and show_statement would show you the same lines again. For nearly every \
+lines that only a note states. Below the tables is every tag of the company's reports, each \
+once, whatever its name: its balance sheets, income statements, cash-flow statements and notes, \
+and the tags stated for parts of the company only. The tables are picked by the lines' names; \
+look through the list for a line of equity they do not show. For nearly every \
 company the tables are all you need: answer in your first reply, with submit. Code reads your \
 lines and keeps the answer, or shows you what they give on every day and its doubts, and you \
 mend it. You may answer three times.
@@ -225,8 +227,9 @@ EQUITY: FigureSpec = FigureSpec(
     name="equity",
     # Version 2 says that an amount below zero keeps the sign '+'. Version 3
     # keeps to the balance sheet's total where a note states another. Version 4
-    # says that a difference from the balance is refused.
-    version="4",
+    # says that a difference from the balance is refused. Version 5 says that
+    # the opening ends with every tag of the company's reports (ADR 0151).
+    version="5",
     meaning=_MEANING,
     system=_SYSTEM,
     naming=Naming(

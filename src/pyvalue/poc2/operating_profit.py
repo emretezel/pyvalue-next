@@ -214,7 +214,11 @@ Interest is what that capital costs, so it must not be taken off twice or left i
 WHAT YOU ARE SHOWN
 The opening words show every report, and the lines that can be the figure or a part of it, by \
 quarter and by fiscal year: first those of the income statements, then those only a note or a \
-cash-flow statement states. For nearly every company the tables are all you need: answer in \
+cash-flow statement states. Below the tables is every tag of the company's reports, each once, \
+whatever its name: its balance sheets, income statements, cash-flow statements and notes, and \
+the tags stated for parts of the company only. The tables are picked by the lines' names; look \
+through the list for a line of operating profit they do not show. \
+For nearly every company the tables are all you need: answer in \
 your first reply, with submit. Code reads your lines and keeps the answer, or shows you what \
 they give and its doubts, and you mend it. You may answer three times.
 Look further only for a question the tables leave open, which you can name. show_statement \
@@ -283,7 +287,8 @@ reason only where they are right.
 OPERATING_PROFIT: FigureSpec = FigureSpec(
     figure=Figure.OPERATING_INCOME,
     name="operating profit",
-    version="4",
+    # Version 5 says that the opening ends with every tag of the company's reports (ADR 0151).
+    version="5",
     meaning=_MEANING,
     system=_SYSTEM,
     naming=Naming(

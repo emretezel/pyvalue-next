@@ -116,7 +116,11 @@ So it has to be the line the income statement takes off that income, whole.
 WHAT YOU ARE SHOWN
 The opening words show every report, and the lines that can be the figure, by quarter and by \
 fiscal year: first those of the income statements, then those only a note or a cash-flow \
-statement states. For nearly every company the tables are all you need: answer in your first \
+statement states. Below the tables is every tag of the company's reports, each once, whatever \
+its name: its balance sheets, income statements, cash-flow statements and notes, and the tags \
+stated for parts of the company only. The tables are picked by the lines' names; look through \
+the list for a line of income tax they do not show. \
+For nearly every company the tables are all you need: answer in your first \
 reply, with submit. Code reads your lines and keeps the answer, or shows you what they give \
 and its doubts, and you mend it. You may answer three times.
 Look further only for a question the tables leave open, which you can name. show_statement \
@@ -180,7 +184,8 @@ they are right.
 INCOME_TAX: FigureSpec = FigureSpec(
     figure=Figure.INCOME_TAX,
     name="income tax",
-    version="1",
+    # Version 2 says that the opening ends with every tag of the company's reports (ADR 0151).
+    version="2",
     meaning=_MEANING,
     system=_SYSTEM,
     # No printed name joins it with something else: what a line is, is told

@@ -105,11 +105,11 @@ def test_total_debt_is_the_figure_a_run_asks_for_first() -> None:
 def test_the_words_on_total_debt_are_held_to_their_version() -> None:
     """A change of the words is a change of their version (ADR 0141)."""
     assert (TOTAL_DEBT.version, _digest(TOTAL_DEBT.system)) == (
-        "2",
-        "59612ac4393056f7fdb40ec725c5e1b96e70b988a0d609716af8ed8e5973b957",
+        "3",
+        "f1ec8accae7d9e41509685f7bfbabbf26ddf60b9c08495a0cf32fdcc56d31317",
     )
     assert _digest(_forms(figure_specs(TOTAL_DEBT))) == (
-        "76ff0cde319aa51c63aff12e31be585fba8c7515a3d28f4874656b2b7acc0d6e"
+        "65af28b87ab19629b141660c23eb50771a976192f0546b5a85f66fcc85bba635"
     )
 
 
@@ -178,7 +178,9 @@ def test_the_opening_on_total_debt_shows_the_borrowings_of_the_balance_sheets(
     """Long-term debt stands outside the current liabilities, and is shown on every day."""
     desk = desk_of(poc2_alpha)
 
-    opening = figure_opening(TOTAL_DEBT, desk.filings, desk.listed(TOTAL_DEBT), desk.days, 32)
+    opening = figure_opening(
+        TOTAL_DEBT, desk.filings, desk.listed(TOTAL_DEBT), desk.days, desk.tags, 32
+    )
     shown = figure_tools(TOTAL_DEBT, desk, Pages())[SHOW_LINES_OVER_TIME]({"lines": ""}).text
 
     assert "Name the lines its total debt is read from, for each of 8 wanted days" in opening

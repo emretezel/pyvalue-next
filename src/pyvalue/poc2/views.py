@@ -4,6 +4,7 @@ Each view answers one question the agent has, across all of a company's
 reports at once, so that it need not open them one at a time:
 
 - ``census_text``: which lines are there at all?
+- ``tags_text``: which tags are there at all, on any statement and in any note?
 - ``over_time_text``: what is this line on every wanted day?
 - ``search_text``: is this figure in any report, tagged or only printed?
 - ``judgement_text``: what do my lines give, and what does code doubt?
@@ -33,6 +34,7 @@ from pyvalue.poc2.flows import Calendar, FlowLine
 from pyvalue.poc2.judgement import Judgement
 from pyvalue.poc2.lines import Line, alternatives, found, matches
 from pyvalue.poc2.reading import DayRead, DayState, Where
+from pyvalue.poc2.tags import Newest, Stands, Tag
 from pyvalue.sources import SourceError
 from pyvalue.sources.pages import PageLine
 from pyvalue.sources.sec import StatementKind, filer_industry
@@ -116,6 +118,77 @@ def over_time_text(lines: Sequence[Line], days: Sequence[date], head: str) -> st
         cells = (line.by_day.get(day) for day in days)
         amounts = " | ".join(millions(None if cell is None else cell.value) for cell in cells)
         out.append(f"{line.label} | {line.written} | {line.stands} | {amounts}")
+    return "\n".join(out)
+
+
+# What the list of every tag begins with. The tables above it are picked by a
+# line's name and its place, and the list by nothing: whoever reads an opening
+# tells the two apart by these words.
+TAGS_HEAD: str = "EVERY TAG OF THE COMPANY'S REPORTS"
+
+# The groups of the list of every tag, in its order, with what each is called.
+_TAG_GROUPS: tuple[tuple[Stands, str], ...] = (
+    (Stands.BALANCE_SHEET, "ON A BALANCE SHEET"),
+    (Stands.INCOME_STATEMENT, "ON AN INCOME STATEMENT"),
+    (Stands.CASH_FLOW, "ON A CASH-FLOW STATEMENT ONLY"),
+    (Stands.NOTE, "IN NOTES ONLY"),
+)
+
+
+def _states(tag: Tag) -> str:
+    """Say in a word whether a tag states a balance on a day or an amount for a period."""
+    return "period" if tag.of_a_period else "day"
+
+
+def _newest_text(newest: Newest | None) -> str:
+    """Write a tag's newest amount, for a period with how many months it is for; a dash for none."""
+    if newest is None or newest.months is None:
+        return millions(None if newest is None else newest.value)
+    return f"{millions(newest.value)} for {newest.months} month{'s' if newest.months != 1 else ''}"
+
+
+def tags_text(tags: Sequence[Tag], name: str) -> str:
+    """List every tag of the company's reports, each once, by where it stands (ADR 0151).
+
+    The list is long, so a row is short: what a group's head says of every
+    row of it, no row says again.
+
+    Args:
+        tags: The tags, in the order of the list (``tags.every_tag``).
+        name: The figure the conversation is on, for the sentence that says
+            a tag which states nothing for it is refused.
+    """
+    whole = [tag for tag in tags if not tag.by_parts_only]
+    only = [tag for tag in tags if tag.by_parts_only]
+    out = [
+        f"{TAGS_HEAD}, each once, whatever its name: {len(whole)} tags"
+        + (f", and {len(only)} stated for parts of the company only" if only else "")
+        + f". Any of them can be named; one that states nothing for {name} is refused. A row "
+        "is: printed name | tag | a balance on a day or an amount for a period | the first and "
+        "the last date it is stated for | its newest amount, in millions; for a period, that of "
+        "the longest period that ends on the last date."
+    ]
+    for stands, head in _TAG_GROUPS:
+        rows = [tag for tag in whole if tag.stands is stands]
+        out.extend(("", f"{head} ({len(rows)})"))
+        out.extend(
+            f"{tag.label} | {tag.tag} | {_states(tag)} | {tag.first.isoformat()} to "
+            f"{tag.last.isoformat()} | {_newest_text(tag.newest)}"
+            for tag in rows
+        )
+    if only:
+        out.extend(
+            (
+                "",
+                f"STATED FOR PARTS OF THE COMPANY ONLY ({len(only)}): show_lines_over_time with "
+                "the tag shows the parts. A row is: printed name | tag | where it stands | a "
+                "balance on a day or an amount for a period | how many parts.",
+            )
+        )
+        out.extend(
+            f"{tag.label} | {tag.tag} | {tag.stands.value} | {_states(tag)} | {tag.parts}"
+            for tag in only
+        )
     return "\n".join(out)
 
 

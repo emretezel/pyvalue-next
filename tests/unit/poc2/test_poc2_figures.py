@@ -32,6 +32,7 @@ from pyvalue.poc2.lines import census, current_lines
 from pyvalue.poc2.prompt import KIND_VERSION, SYSTEM_KIND, figure_opening
 from pyvalue.poc2.reading import Answer, wanted_days, years_of
 from pyvalue.poc2.spec import FigureSpec
+from pyvalue.poc2.tags import every_tag
 from pyvalue.poc2.tools import (
     KIND_SPECS,
     LIST_LINES,
@@ -41,6 +42,7 @@ from pyvalue.poc2.tools import (
     figure_specs,
     figure_tools,
 )
+from pyvalue.poc2.views import TAGS_HEAD
 from pyvalue.statements.figures import Figure
 
 COMMERCIAL_PAPER: str = "us-gaap:CommercialPaper"
@@ -128,14 +130,15 @@ def test_the_words_to_the_model_are_held_to_their_version() -> None:
     Version 4 of short-term debt had the digests 4e97dba1... of its words
     and dfe81b02... of its tools' forms, before and after the code took a
     figure's description (step 2). Version 5 lists the lines that can be the
-    figure in place of every line (step 3).
+    figure in place of every line (step 3). Version 6 ends the opening with
+    every tag of the company's reports (ADR 0151).
     """
     assert (SHORT_TERM_DEBT.version, _digest(SHORT_TERM_DEBT.system)) == (
-        "5",
-        "cfa9b1cbf7119269c6f640dbe7249690de8ece438847b2cce9d7d675f0465f65",
+        "6",
+        "39b04a2243ef84c666f00b37a65199a6784793f8689023e8aa8bf94eca2b9516",
     )
     assert _digest(_forms(figure_specs(SHORT_TERM_DEBT))) == (
-        "3d34351b66e8fb16f0ca3015080a2053f5d05091256a8092d8a02bbffa9e8f23"
+        "d61170102516815bde33385c2c113a325ed322555c226600ba0db6aa87abf018"
     )
     # The conversation on the kind has words and a version of its own.
     assert (KIND_VERSION, _digest(SYSTEM_KIND)) == (
@@ -172,13 +175,14 @@ def test_a_saved_answer_is_named_as_the_first_runs_named_theirs(
     assert named(SHORT_TERM_DEBT.version) != named("4")
 
 
-def test_the_opening_lists_the_lines_that_can_be_a_debt_and_counts_the_others(
+def test_the_opening_lists_the_lines_that_can_be_a_debt_and_every_tag_below_them(
     poc2_company: MakeCompany,
 ) -> None:
-    """ADR 0141: assets, equity and the notes that do not speak of borrowing are not listed.
+    """ADR 0141: assets, equity and the notes that do not speak of borrowing are in no table.
 
     A line of the balance sheet outside its assets and its equity is, under
-    whatever name: a borrowing may stand inside accrued expenses.
+    whatever name: a borrowing may stand inside accrued expenses. The others
+    were counted, and since ADR 0151 they are in the list of every tag.
     """
     filings = poc2_company(
         {
@@ -209,7 +213,8 @@ def test_the_opening_lists_the_lines_that_can_be_a_debt_and_counts_the_others(
     days = wanted_days(filings, years_of(filings))
 
     listed = {line.tag for line in lines if SHORT_TERM_DEBT.listed(line)}
-    opening = figure_opening(SHORT_TERM_DEBT, filings, lines, days, 32)
+    opening = figure_opening(SHORT_TERM_DEBT, filings, lines, days, every_tag(filings), 32)
+    tables, _, tags = opening.partition(TAGS_HEAD)
 
     assert {line.tag for line in lines if line.asset_or_equity} == {
         "us-gaap:Cash",
@@ -226,13 +231,15 @@ def test_the_opening_lists_the_lines_that_can_be_a_debt_and_counts_the_others(
     }
     assert (
         "THE LINES THAT CAN BE SHORT-TERM DEBT: every line a balance sheet prints outside its "
-        "assets and its equity, and every line of the notes whose name speaks of borrowing. The "
-        "company states a balance for 5 more lines, which are not listed here: list_lines with "
-        "no words lists every line."
-    ) in opening
-    listing = opening.partition("THE LINES THAT CAN BE SHORT-TERM DEBT")[2]
+        "assets and its equity, and every line of the notes whose name speaks of borrowing.\n"
+    ) in tables
+    listing = tables.partition("THE LINES THAT CAN BE SHORT-TERM DEBT")[2]
     assert "| us-gaap:LineOfCredit | note only |" in listing
-    assert "us-gaap:Goodwill" not in opening and "us-gaap:Cash" not in opening
+    # The five lines that can be no debt are in no table, and are not counted
+    # any more: the list of every tag holds them (ADR 0151).
+    assert "us-gaap:Goodwill" not in tables and "us-gaap:Cash" not in tables
+    assert "more lines, which are not listed here" not in opening
+    assert "| us-gaap:Goodwill | day |" in tags and "| us-gaap:Cash | day |" in tags
     # The tool that lists lines still shows every one of them.
     every = figure_tools(SHORT_TERM_DEBT, desk_of(filings), Pages())[LIST_LINES]({"words": ""}).text
     assert "us-gaap:Goodwill" in every and "us-gaap:Cash" in every
@@ -245,7 +252,7 @@ def test_an_opening_that_lists_every_line_does_not_speak_of_others(
     desk = desk_of(poc2_alpha)
 
     opening = figure_opening(
-        SHORT_TERM_DEBT, desk.filings, desk.listed(SHORT_TERM_DEBT), desk.days, 32
+        SHORT_TERM_DEBT, desk.filings, desk.listed(SHORT_TERM_DEBT), desk.days, desk.tags, 32
     )
 
     assert "whose name speaks of borrowing.\n5 lines state a balance" in opening
@@ -403,7 +410,7 @@ def test_the_opening_and_the_tools_show_the_lines_of_the_figures_place(
     desk = desk_of(poc2_alpha)
 
     opening = figure_opening(
-        poc2_second_figure, desk.filings, desk.listed(poc2_second_figure), desk.days, 32
+        poc2_second_figure, desk.filings, desk.listed(poc2_second_figure), desk.days, desk.tags, 32
     )
     tools = figure_tools(poc2_second_figure, desk, Pages())
     shown = tools[SHOW_LINES_OVER_TIME]({"lines": ""}).text

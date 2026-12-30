@@ -29,13 +29,16 @@ from pyvalue.poc2.reading import (
     wanted_days,
     years_of,
 )
+from pyvalue.poc2.tags import Newest, Stands, Tag, every_tag
 from pyvalue.poc2.views import (
+    TAGS_HEAD,
     census_text,
     days_text,
     judgement_text,
     over_time_text,
     profile_text,
     search_text,
+    tags_text,
 )
 from pyvalue.sources.sec.folder import Kind
 from pyvalue.sources.sec.index import Filing
@@ -493,3 +496,91 @@ def test_a_search_lists_the_parts_a_balance_sheet_prints_first_and_then_the_larg
         "5",
     ]
     assert "and 3 more: use narrower words, or show_lines_over_time with the tag" in cut
+
+
+def test_every_tag_is_written_once_under_where_it_stands() -> None:
+    """A group's head says what its rows have in common, and a row says the rest (ADR 0151)."""
+    start, end = date(2019, 12, 31), date(2026, 9, 30)
+    tags = (
+        Tag(
+            CASH,
+            CASH,
+            "Cash",
+            Stands.BALANCE_SHEET,
+            False,
+            start,
+            end,
+            Newest(100_000_000, None),
+            0,
+        ),
+        Tag(
+            "us-gaap:Revenues",
+            "us-gaap:Revenues",
+            "Revenues",
+            Stands.INCOME_STATEMENT,
+            True,
+            date(2019, 1, 1),
+            end,
+            Newest(500_000_000, 9),
+            0,
+        ),
+        Tag(
+            "us-gaap:InterestPaidNet",
+            "us-gaap:InterestPaidNet",
+            "Interest paid",
+            Stands.NOTE,
+            True,
+            date(2026, 9, 1),
+            end,
+            Newest(1_500_000, 1),
+            0,
+        ),
+        Tag(
+            COMMERCIAL_PAPER,
+            COMMERCIAL_PAPER,
+            "Commercial paper",
+            Stands.NOTE,
+            False,
+            start,
+            end,
+            None,
+            3,
+        ),
+    )
+
+    assert tags_text(tags, "cash").splitlines() == [
+        f"{TAGS_HEAD}, each once, whatever its name: 3 tags, and 1 stated for parts of the "
+        "company only. Any of them can be named; one that states nothing for cash is refused. "
+        "A row is: printed name | tag | a balance on a day or an amount for a period | the "
+        "first and the last date it is stated for | its newest amount, in millions; for a "
+        "period, that of the longest period that ends on the last date.",
+        "",
+        "ON A BALANCE SHEET (1)",
+        f"Cash | {CASH} | day | 2019-12-31 to 2026-09-30 | 100",
+        "",
+        "ON AN INCOME STATEMENT (1)",
+        "Revenues | us-gaap:Revenues | period | 2019-01-01 to 2026-09-30 | 500 for 9 months",
+        "",
+        "ON A CASH-FLOW STATEMENT ONLY (0)",
+        "",
+        "IN NOTES ONLY (1)",
+        "Interest paid | us-gaap:InterestPaidNet | period | 2026-09-01 to 2026-09-30 | "
+        "1.5 for 1 month",
+        "",
+        "STATED FOR PARTS OF THE COMPANY ONLY (1): show_lines_over_time with the tag shows the "
+        "parts. A row is: printed name | tag | where it stands | a balance on a day or an "
+        "amount for a period | how many parts.",
+        f"Commercial paper | {COMMERCIAL_PAPER} | note only | day | 3",
+    ]
+
+
+def test_the_list_of_every_tag_says_nothing_of_parts_where_no_tag_is_stated_by_parts_only(
+    poc2_alpha: CompanyFilings,
+) -> None:
+    """Alpha states every line for the company; the same reports give the same bytes."""
+    text = tags_text(every_tag(poc2_alpha), "short-term debt")
+
+    assert text.startswith(f"{TAGS_HEAD}, each once, whatever its name: 6 tags. Any of them")
+    assert "STATED FOR PARTS OF THE COMPANY ONLY" not in text
+    assert "ON A BALANCE SHEET (5)" in text and "ON AN INCOME STATEMENT (1)" in text
+    assert text == tags_text(every_tag(poc2_alpha), "short-term debt")

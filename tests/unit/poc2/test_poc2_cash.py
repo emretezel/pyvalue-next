@@ -40,6 +40,7 @@ from pyvalue.poc2.lines import Side
 from pyvalue.poc2.prompt import figure_opening
 from pyvalue.poc2.reading import Answer
 from pyvalue.poc2.tools import SUBMIT, TRY_LINES, desk_of, figure_specs, figure_tools
+from pyvalue.poc2.views import TAGS_HEAD
 from pyvalue.poc2.work import work_figure
 
 MONEY: str = "us-gaap:CashAndCashEquivalentsAtCarryingValue"
@@ -106,7 +107,7 @@ def _judge(filings: CompanyFilings, *tags: str) -> Judgement:
 
 def _opening(filings: CompanyFilings) -> str:
     desk = desk_of(filings)
-    return figure_opening(CASH, desk.filings, desk.listed(CASH), desk.days, 32)
+    return figure_opening(CASH, desk.filings, desk.listed(CASH), desk.days, desk.tags, 32)
 
 
 def test_the_words_on_cash_are_held_to_their_version() -> None:
@@ -116,14 +117,14 @@ def test_the_words_on_cash_are_held_to_their_version() -> None:
         sort_keys=True,
     )
 
-    assert CASH.version == "3"
+    assert CASH.version == "4"
     assert (
         hashlib.sha256(CASH.system.encode()).hexdigest()
-        == "06f68fbd55a177cd65681af94f65e898b69dcea46ba1b5d26ba8b32e58c40cdd"
+        == "01fe4d67ba7aa8be3087799cfeae5ba71a400281b5054ab96f46feb8c3f4e16e"
     )
     assert (
         hashlib.sha256(told.encode()).hexdigest()
-        == "4841b9e04bd1f93e2ab97a37dbb5637081859fb6447b28a5c9a1a7259157bde0"
+        == "4adb9410a5c4d9fd38617d86f1c53a48cdc474dbaf7db66eae35938c05dff08b"
     )
 
 
@@ -170,26 +171,31 @@ def test_what_speaks_of_something_besides_cash() -> None:
 
 def test_the_opening_shows_a_line_of_the_balance_sheet_once(alpha: CompanyFilings) -> None:
     """With its amount on every day; the list holds only what a note alone states (ADR 0143)."""
-    opening = _opening(alpha)
+    tables, _, every_tag = _opening(alpha).partition(TAGS_HEAD)
 
-    assert f"| {MONEY} | balance sheet | 110 | 110 | 110 | 110" in opening
+    assert f"| {MONEY} | balance sheet | 110 | 110 | 110 | 110" in tables
     for tag in (MONEY, SHORT_TERM, LONG_TERM, RESTRICTED, NOTE):
-        assert opening.count(f"| {tag} |") == 1
+        assert tables.count(f"| {tag} |") == 1
     # What the securities cost is not what they are carried at.
-    assert f"| {COST} |" not in opening
+    assert f"| {COST} |" not in tables
     # The line of a note has its amount on every day too.
-    assert f"| {NOTE} | note only | 30 | 30 | 30 | 30" in opening
-    # The cost, total assets, the payables and the current liabilities.
-    assert "The company states a balance for 4 more lines, which are not listed here" in opening
+    assert f"| {NOTE} | note only | 30 | 30 | 30 | 30" in tables
+    # The cost, total assets, the payables and the current liabilities are in
+    # no table, and are not counted: the list below holds them (ADR 0151).
+    assert "more lines, which are not listed here" not in tables
+    for tag in (COST, TOTAL_ASSETS, PAYABLES, CURRENT_TOTAL):
+        assert f"| {tag} | day |" in every_tag
 
 
 def test_a_debt_still_lists_the_lines_it_shows_on_every_day(poc2_alpha: CompanyFilings) -> None:
     """The exchange on a debt is as it was: its saved answers are named by its words."""
     desk = desk_of(poc2_alpha)
 
-    opening = figure_opening(TOTAL_DEBT, desk.filings, desk.listed(TOTAL_DEBT), desk.days, 32)
+    opening = figure_opening(
+        TOTAL_DEBT, desk.filings, desk.listed(TOTAL_DEBT), desk.days, desk.tags, 32
+    )
 
-    assert opening.count("| us-gaap:LongTermDebtCurrent |") == 2
+    assert opening.partition(TAGS_HEAD)[0].count("| us-gaap:LongTermDebtCurrent |") == 2
 
 
 def test_the_three_parts_of_cash_added_up_are_kept(alpha: CompanyFilings) -> None:
@@ -267,7 +273,7 @@ def test_cash_printed_by_business_is_shown_and_read_by_its_parts(poc2_company: M
     judgement = judge(desk.filings, desk.listed(CASH), desk.days, answer, {}, Pages())
 
     assert f"| {MONEY}[{TRUCKS}] |" in opening and f"| {MONEY}[{FINANCE}] |" in opening
-    assert BY_KIND not in opening
+    assert BY_KIND not in opening.partition(TAGS_HEAD)[0]
     assert {each.value for each in judgement.days} == {100_000_000}
     # On a debt the assets by part are in no list.
     assert all(line.part is None for line in desk.listed(TOTAL_DEBT))
