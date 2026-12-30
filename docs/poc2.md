@@ -12,7 +12,7 @@
 - The tax rate was decided, built and measured on 2026-12-29 ([ADR 0149](adr/0149-the-second-trial-works-out-the-tax-rate-and-a-year-may-have-none.md)): code divides the income tax of a fiscal year by its pretax income, and a year with a loss before tax, a tax below zero or a rate above 50% has no rate. No request was made. Of the 237 fiscal years of the 24 companies, 190 have a rate. See "The tax rate" at the end.
 - Gates 1, 2 and 13, which read the return on capital, were decided and built on 2026-12-29 and measured on 2026-12-30 ([ADR 0150](adr/0150-the-second-trial-works-out-gates-1-2-and-13.md)): code joins the six figures of six saved runs and works the gates out. No request was made. Of the 16 companies that have all six figures, six pass all three. The six companies that missed a balance were run the same day (USD 0.28): HCA Healthcare passes all three and the other five do not. See "The first gates: 1, 2 and 13" at the end.
 - On 2026-12-30 the author decided that a conversation opens with every unique tag of the company's reports, the same list for every figure, above which today's table of amounts by day stays ([ADR 0151](adr/0151-a-conversation-opens-with-every-unique-tag-of-the-companys-reports.md)). Its code was built the same day, with no request: every opening ends with the list, and each figure's words are a version higher. It was checked with no request the same day: every tag an agent ever named is in its company's list, every saved answer is judged as before, the largest request fits the model's window, and one pass of the six figures is priced at USD 10.62 against 4.18. The pass was run the same day for USD 9.62: the six figures are read as well as before, on equity, pretax income and income tax to the day, and no gate verdict changed. McDonald's total debt was first lost to a fault of the conversation's code, a kept answer replaced by an empty second answer of the same reply, which was mended the same day. See "Every tag in the opening" at the end.
-- On 2026-12-30 the author decided that each figure is of one of two kinds, one that cannot be below zero and one that can, and that a figure of the first kind is never kept below zero ([ADR 0152](adr/0152-a-figure-that-cannot-be-below-zero-is-never-kept-below-zero.md)). Debt and cash are of the first kind; equity, operating profit, pretax income and income tax of the second. Code refuses an answer that gives debt or cash below zero and doubts a line a report states below zero, and the agent settles the sign. Measured with no request: no day of 14,013 is below zero, and one line is stated below zero on two days, McDonald's cash of businesses held for sale, where the agent turned the sign itself. Its code was built the same day and every saved answer judged again with it, with no request: "A figure that cannot be below zero" below. No answer is refused, and McDonald's on cash has the new doubt in each of its six runs.
+- On 2026-12-30 the author decided that each figure is of one of two kinds, one that cannot be below zero and one that can, and that a figure of the first kind is never kept below zero ([ADR 0152](adr/0152-a-figure-that-cannot-be-below-zero-is-never-kept-below-zero.md)). Debt and cash are of the first kind; equity, operating profit, pretax income and income tax of the second. Code refuses an answer that gives debt or cash below zero and doubts a line a report states below zero, and the agent settles the sign. Measured with no request: no day of 14,013 is below zero, and one line is stated below zero on two days, McDonald's cash of businesses held for sale, where the agent turned the sign itself. Its code was built the same day and every saved answer judged again with it, with no request: "A figure that cannot be below zero" below. No answer is refused, and McDonald's on cash has the new doubt in each of its six runs. McDonald's was asked again on cash the same day, and its answer is kept with a reason under the doubt.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -1120,5 +1120,24 @@ Checked on 2026-12-30, phase 3 of ADR 0152, from the saved reports and the 906 s
 
 **A check on the check that did not hold as planned.** The plan expected the code before phase 2 to give every saved answer the verdict saved with it. It gives 32 another: kept when they were held, not kept by the code of today. They are answers of older runs, refused or doubted by checks added since: a low stretch, an interest line, a part of the company, a line left out. Both versions agree on all 32, and none is in the newest run of its figure. So they say nothing of phase 2.
 
-**What this leaves.** One company's newest answer is not kept: McDonald's on cash. The files of `cash-4` on disk, which the gates read, are as they were. Asking McDonald's again on cash needs a request; its last conversation, on total debt, cost 12 cents.
+**What this left.** One company's newest answer was not kept: McDonald's on cash.
+
+### McDonald's asked again on cash
+
+On 2026-12-30, on the author's word, the run `cash-4` was repeated for its 24 companies with McDonald's saved answer put aside under a name code does not read, ending in `.before-adr-0152`. The other 23 answers were judged again with no request. Claude Haiku 5.5 at high effort.
+
+| | |
+|---|---|
+| Requests | 7, all of McDonald's conversation on cash |
+| Cost | USD 0.02; the ledger stands at USD 38.78 of 55 |
+| The answer | The same lines as before: cash and equivalents on every day, and on 2016-12-31 and 2017-03-31 the cash of the businesses held for sale taken away, so that it adds |
+| Verdict | Kept: all 24 answers of the run are |
+| Cash | The same amount on every one of the run's 1,022 days, so no gate can have changed |
+| Rows of `cash.csv` written otherwise | 7: McDonald's two days and Sempra's five, each with the minus of a line taken away |
+
+The agent's reason under the new doubt, as the run's `doubts.csv` holds it:
+
+> "The page prints this held-for-sale cash with the reconciliation sign: (174.0) at end of 2016 and (134.8) at 2017-03-31. The 2016 cash-flow total (7,685.5 less 6,288.1 = 1,397.4) equals balance-sheet cash 1,223.4 plus 174, and the Q1 2017 change of 39.2 takes 174 to 134.8. So the minus sign here makes the cash +174 and +134.8, which is right; the answer is correct as it stands."
+
+No blind reading is on either day. The agent's check by the cash-flow statement is the only one made, and no person has read the page.
 
