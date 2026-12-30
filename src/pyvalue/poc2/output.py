@@ -49,6 +49,11 @@ AMOUNTS_FILE: str = "page_amounts.csv"
 DOUBTS_FILE: str = "doubts.csv"
 OUTCOMES_FILE: str = "outcomes.csv"
 
+# Where what code works out of several saved runs is kept, beside the runs:
+# the tax rates (ADR 0149), the returns on capital and the gates (ADR 0150).
+# It is here because more than one module writes there.
+WORKED_FOLDER: str = "worked"
+
 KINDS_HEADER: tuple[str, ...] = (
     "company",
     "number",

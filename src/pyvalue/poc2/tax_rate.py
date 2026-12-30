@@ -41,9 +41,8 @@ from pyvalue.statements.figures import Figure
 # profits above it, so a rate above it is a one-off charge or a small profit.
 MOST: Fraction = Fraction(1, 2)
 
-# Where what code works out of several runs is kept, beside the runs, and
-# the file of the tax rates there.
-WORKED_FOLDER: str = "worked"
+# The file of the tax rates, in the folder of what code works out of
+# several runs (``output.WORKED_FOLDER``).
 RATE_FILE: str = "tax_rate.csv"
 
 RATE_HEADER: tuple[str, ...] = (
@@ -137,8 +136,16 @@ class YearRate:
         return self.verdict if isinstance(self.verdict, NoRate) else None
 
 
-def _fiscal_years(rows: Sequence[FigureRow], what: str) -> dict[tuple[str, date], FigureRow]:
-    """Return the fiscal years of a figure, by company and last day, in the order of the file."""
+def fiscal_years(rows: Sequence[FigureRow], what: str) -> dict[tuple[str, date], FigureRow]:
+    """Return the fiscal years of a figure, by company and last day, in the order of the file.
+
+    Args:
+        rows: The rows of the figure, as a run's file gives them.
+        what: The figure in plain words, for the error.
+
+    Raises:
+        Poc2Error: If the figure has one fiscal year of a company twice.
+    """
     years: dict[tuple[str, date], FigureRow] = {}
     for row in rows:
         if row.period != FISCAL_YEAR:
@@ -173,8 +180,8 @@ def year_rates(pretax: Sequence[FigureRow], tax: Sequence[FigureRow]) -> tuple[Y
     Raises:
         Poc2Error: If a figure has one fiscal year of a company twice.
     """
-    pretax_years = _fiscal_years(pretax, "pretax income")
-    tax_years = _fiscal_years(tax, "income tax")
+    pretax_years = fiscal_years(pretax, "pretax income")
+    tax_years = fiscal_years(tax, "income tax")
     # A dict keeps the order things were put in, so the companies stay in
     # the order of the files and the output is the same bytes every time.
     days: dict[str, set[date]] = {}
@@ -230,10 +237,14 @@ def percent(rate: Fraction) -> str:
     """Write a rate as a percentage with two decimals: a quarter is `25.00`.
 
     The rounding is done on the fraction, half to even, so no binary
-    fraction comes in and the same rate is the same text everywhere.
+    fraction comes in and the same rate is the same text everywhere. A tax
+    rate is never below zero, but a return on capital can be (ADR 0150): the
+    sign is written apart, so that -1.2% is `-1.20` and not the `-2.80` that
+    whole division of a negative number gives.
     """
     hundredths = round(rate * 10_000)
-    return f"{hundredths // 100}.{hundredths % 100:02d}"
+    whole, rest = divmod(abs(hundredths), 100)
+    return f"{'-' if hundredths < 0 else ''}{whole}.{rest:02d}"
 
 
 def _whole(value: int | None) -> str:

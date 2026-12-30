@@ -1,0 +1,356 @@
+"""Gates 1, 2 and 13 of the screen, worked out by code (ADR 0150).
+
+The three gates that read the return on capital (``docs/qarp-screen.md``):
+
+- **Gate 1**, ``return_on_capital_years``: seven or more of the ten newest
+  fiscal years have a return above 12%.
+- **Gate 2**, ``return_on_capital_worst_year``: every one of the ten has a
+  return of at least 7%.
+- **Gate 13**, ``return_on_added_capital``: the rise in after-tax operating
+  profit over five years, divided by the rise in invested capital, is at
+  least 12%.
+
+What a year's return is, and which tax rate it is taken at, is
+``pyvalue.poc2.returns``. Three rules are the gates' own:
+
+- **A profitable year on no capital clears both limits** (the author's
+  choice of 2026-12-29). A year whose average invested capital is zero or
+  below has no return, but a business that earns a profit with no capital of
+  its own is what gates 1 and 2 look for. With an operating profit of zero
+  or below such a year counts against the company.
+- **Capital that did not rise passes gate 13 where the profit rose** (the
+  author's choice of the same day): profit that grew with no capital added
+  is the best answer to the gate's question, and the ratio itself would be
+  negative or without a meaning.
+- **A gate says only what is certain.** Where a figure has no amount, gate 1
+  still passes on seven sure years and gate 2 still fails on one sure year
+  below its limit; otherwise the gate is not worked out, and says what is
+  missing. A company with fewer fiscal years than a gate reads is too young
+  for it, as in the first trial.
+
+A gate's name and the fiscal years it reads are the first trial's table
+(``pyvalue.poc.screen``), so that they stay in one place. The limits are
+here: that table holds none.
+
+Author: Emre Tezel
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import timedelta
+from enum import StrEnum
+from fractions import Fraction
+from pathlib import Path
+
+from pyvalue.csv_file import write_csv
+from pyvalue.poc.screen import GATES, Gate
+from pyvalue.poc2.errors import Poc2Error
+from pyvalue.poc2.returns import NoReturn, YearReturn
+from pyvalue.poc2.tax_rate import percent
+
+# Gate 1: a year counts where its return is above this, and the gate passes
+# with this many such years of the ten. The limits of the legacy screen,
+# kept as the reference (``docs/qarp-screen.md``).
+ABOVE: Fraction = Fraction(12, 100)
+YEARS_ABOVE: int = 7
+# Gate 2: the lowest return a year may have.
+WORST: Fraction = Fraction(7, 100)
+# Gate 13: the lowest return on the capital added.
+ADDED: Fraction = Fraction(12, 100)
+
+_SCREEN: dict[str, Gate] = {gate.key: gate for gate in GATES}
+YEARS_GATE: Gate = _SCREEN["return_on_capital_years"]
+WORST_GATE: Gate = _SCREEN["return_on_capital_worst_year"]
+ADDED_GATE: Gate = _SCREEN["return_on_added_capital"]
+
+# The file of the gates, in the folder of what code works out of several
+# runs (``output.WORKED_FOLDER``).
+GATES_FILE: str = "gates.csv"
+GATES_HEADER: tuple[str, ...] = ("company", "number", "gate", "verdict", "value", "reason")
+
+
+class GateVerdict(StrEnum):
+    """What a gate comes to for a company."""
+
+    PASSES = "passes"
+    FAILS = "fails"
+    # The company is too young for the gate, or a figure the verdict turns
+    # on has no amount.
+    NOT_WORKED_OUT = "not_worked_out"
+
+
+@dataclass(frozen=True, slots=True)
+class GateResult:
+    """One gate of one company.
+
+    Attributes:
+        company: The company's name.
+        number: Its SEC number.
+        gate: The gate's name, as the screen's table has it.
+        verdict: What the gate comes to.
+        value: What the gate measured, as a file writes it: `9 of 10` for
+            gate 1, a percentage with two decimals for gates 2 and 13;
+            empty where nothing was measured.
+        reason: What a reader needs beside the value: the year the value is
+            of, what is missing, why nothing was divided.
+    """
+
+    company: str
+    number: str
+    gate: str
+    verdict: GateVerdict
+    value: str
+    reason: str
+
+
+def _result(
+    gate: Gate, years: Sequence[YearReturn], verdict: GateVerdict, value: str, reason: str
+) -> GateResult:
+    """Make a gate's result for the company the years are of."""
+    newest = years[-1]
+    return GateResult(newest.company, newest.number, gate.key, verdict, value, reason)
+
+
+def _following(years: Sequence[YearReturn]) -> tuple[YearReturn, ...]:
+    """Return the newest years that follow one another, the oldest first.
+
+    A gate reads "the ten newest fiscal years", and five years apart means
+    five years: a year the file lacks must not be counted over. The saved
+    runs have none (measured on 2026-12-29), so this only guards.
+    """
+    kept = list(years[-1:])
+    for year in reversed(years[:-1]):
+        first = kept[0].first_day
+        if first is None or year.last_day != first - timedelta(days=1):
+            break
+        kept.insert(0, year)
+    return tuple(kept)
+
+
+def _young(gate: Gate, years: Sequence[YearReturn]) -> GateResult | None:
+    """Say that a company has too few fiscal years for a gate; None where it has enough."""
+    if len(years) >= gate.fiscal_years:
+        return None
+    reason = f"young: {len(years)} fiscal years that follow one another, of {gate.fiscal_years}"
+    return _result(gate, years, GateVerdict.NOT_WORKED_OUT, "", reason)
+
+
+def _clears(year: YearReturn, limit: Fraction, *, strictly: bool) -> bool | None:
+    """Say whether a year's return clears a limit; None where it cannot be told.
+
+    Args:
+        year: The year.
+        limit: The limit.
+        strictly: Whether the return has to be above the limit (gate 1), not
+            only at it (gate 2).
+    """
+    found = year.verdict
+    if isinstance(found, Fraction):
+        return found > limit if strictly else found >= limit
+    if found is NoReturn.MISSING:
+        return None
+    # No capital (ADR 0150, decision 2): a profit earned on no capital
+    # clears any limit, and a loss clears none. The profit has an amount
+    # here: a year without one is missing, not on no capital.
+    return year.operating_profit is not None and year.operating_profit > 0
+
+
+def _the_year(year: YearReturn) -> str:
+    """Name a year by its last day."""
+    return f"the year to {year.last_day.isoformat()}"
+
+
+def _notes(years: Sequence[YearReturn]) -> list[str]:
+    """Say what a reader of gates 1 and 2 needs to know beside the value.
+
+    The years on no capital, which have no return and still count; and the
+    years a figure is missing in, the newest named with what it lacks.
+    """
+    notes: list[str] = []
+    on_none = [year for year in years if year.verdict is NoReturn.NO_CAPITAL]
+    earning = [year for year in on_none if year.operating_profit and year.operating_profit > 0]
+    losing = [year for year in on_none if year not in earning]
+    if earning:
+        years_word = "year" if len(earning) == 1 else "years"
+        notes.append(
+            f"{len(earning)} profitable {years_word} on no capital, counted as clearing the limit"
+        )
+    if losing:
+        notes.append(f"no operating profit on no capital in {_the_year(losing[-1])}")
+    missing = [year for year in years if year.verdict is NoReturn.MISSING]
+    if missing:
+        more = f", and in {len(missing) - 1} more years" if len(missing) > 1 else ""
+        notes.append(f"missing in {_the_year(missing[-1])}: {', '.join(missing[-1].lacking)}{more}")
+    return notes
+
+
+def years_above(years: Sequence[YearReturn]) -> GateResult:
+    """Work out gate 1: seven or more of the ten newest years above 12%.
+
+    Args:
+        years: One company's fiscal years that follow one another, the
+            oldest first.
+
+    Returns:
+        The gate's result. Its value is the years above the limit of the
+        years read: `9 of 10`.
+    """
+    gate = YEARS_GATE
+    young = _young(gate, years)
+    if young is not None:
+        return young
+    read = years[-gate.fiscal_years :]
+    marks = [_clears(year, ABOVE, strictly=True) for year in read]
+    above, unknown = marks.count(True), marks.count(None)
+    if above >= YEARS_ABOVE:
+        # Sure whatever the years not known hold.
+        verdict = GateVerdict.PASSES
+    elif above + unknown < YEARS_ABOVE:
+        # Sure too: with every year not known above the limit, still too few.
+        verdict = GateVerdict.FAILS
+    else:
+        verdict = GateVerdict.NOT_WORKED_OUT
+    return _result(gate, read, verdict, f"{above} of {len(read)}", "; ".join(_notes(read)))
+
+
+def worst_year(years: Sequence[YearReturn]) -> GateResult:
+    """Work out gate 2: every one of the ten newest years at 7% or above.
+
+    Args:
+        years: One company's fiscal years that follow one another, the
+            oldest first.
+
+    Returns:
+        The gate's result. Its value is the lowest return of the years that
+        have one, and the reason names that year.
+    """
+    gate = WORST_GATE
+    young = _young(gate, years)
+    if young is not None:
+        return young
+    read = years[-gate.fiscal_years :]
+    marks = [_clears(year, WORST, strictly=False) for year in read]
+    if False in marks:
+        # One year below the limit is enough, whatever the others hold.
+        verdict = GateVerdict.FAILS
+    elif None in marks:
+        verdict = GateVerdict.NOT_WORKED_OUT
+    else:
+        verdict = GateVerdict.PASSES
+
+    value, notes = "", _notes(read)
+    returns = [(year.verdict, year) for year in read if isinstance(year.verdict, Fraction)]
+    if returns:
+        # The oldest of two years with the same return: the first met.
+        lowest, of = min(returns, key=lambda each: each[0])
+        value = percent(lowest)
+        notes.insert(0, f"lowest in {_the_year(of)}")
+    return _result(gate, read, verdict, value, "; ".join(notes))
+
+
+def added_capital(years: Sequence[YearReturn]) -> GateResult:
+    """Work out gate 13: the return on the capital added in five years.
+
+    The newest fiscal year is held against the fifth before it: the rise in
+    after-tax operating profit over the rise in invested capital, at the
+    two years' last days.
+
+    Args:
+        years: One company's fiscal years that follow one another, the
+            oldest first.
+
+    Returns:
+        The gate's result. Its value is the ratio, where one was divided.
+    """
+    gate = ADDED_GATE
+    young = _young(gate, years)
+    if young is not None:
+        return young
+    read = years[-gate.fiscal_years :]
+    old, new = read[0], read[-1]
+    span = f"{old.last_day.isoformat()} to {new.last_day.isoformat()}"
+
+    def result(verdict: GateVerdict, value: str, note: str) -> GateResult:
+        return _result(gate, read, verdict, value, f"{span}; {note}" if note else span)
+
+    def missing(lacking: Sequence[str]) -> GateResult:
+        return result(GateVerdict.NOT_WORKED_OUT, "", f"missing: {', '.join(lacking)}")
+
+    before, after = old.after_tax, new.after_tax
+    if before is None or after is None:
+        return missing(
+            [f"{name} in {_the_year(year)}" for year in (old, new) for name in year.lacking_profit]
+        )
+    rise = after - before
+    if rise <= 0:
+        # Sure whatever the capital did: no rise in profit earns nothing on
+        # capital that was added, and is no growth on capital that was not.
+        return result(GateVerdict.FAILS, "", "the after-tax profit did not rise")
+    first, last = old.closing.invested, new.closing.invested
+    if first is None or last is None:
+        return missing([*old.closing.lacking, *new.closing.lacking])
+    added = last - first
+    if added <= 0:
+        # ADR 0150, decision 3: the profit grew with no capital added.
+        return result(GateVerdict.PASSES, "", "the capital did not rise")
+    ratio = rise / added
+    verdict = GateVerdict.PASSES if ratio >= ADDED else GateVerdict.FAILS
+    return result(verdict, percent(ratio), "")
+
+
+def company_gates(years: Sequence[YearReturn]) -> tuple[GateResult, ...]:
+    """Work out the three gates of one company.
+
+    Args:
+        years: The company's fiscal years, the oldest first; at least one.
+
+    Returns:
+        Gates 1, 2 and 13, in that order.
+    """
+    following = _following(years)
+    return (years_above(following), worst_year(following), added_capital(following))
+
+
+def gates_of(years: Sequence[YearReturn]) -> tuple[GateResult, ...]:
+    """Work out the three gates of every company.
+
+    Args:
+        years: The fiscal years of the companies, a company's years the
+            oldest first (``returns.year_returns``).
+
+    Returns:
+        Three results a company, the companies in the order they first come
+        in.
+    """
+    # A dict keeps the order things were put in, so the output is the same
+    # bytes every time.
+    of_company: dict[str, list[YearReturn]] = {}
+    for year in years:
+        of_company.setdefault(year.number, []).append(year)
+    return tuple(result for each in of_company.values() for result in company_gates(each))
+
+
+def write_gates(folder: Path, results: Sequence[GateResult]) -> Path:
+    """Write the gates into a folder, one row a company and gate.
+
+    Args:
+        folder: The folder; it is made where it is missing.
+        results: The results, in the order they are written.
+
+    Returns:
+        The file.
+
+    Raises:
+        Poc2Error: If the file cannot be written.
+    """
+    path = folder / GATES_FILE
+    write_csv(
+        path,
+        GATES_HEADER,
+        [
+            [each.company, each.number, each.gate, each.verdict.value, each.value, each.reason]
+            for each in results
+        ],
+        Poc2Error,
+    )
+    return path

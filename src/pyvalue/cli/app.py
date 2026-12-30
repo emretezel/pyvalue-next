@@ -59,14 +59,20 @@ from pyvalue.poc2 import (
     TOTAL_DEBT,
     WORKED_FOLDER,
     Agreement,
+    GateVerdict,
     NoRate,
+    SixRuns,
+    gates_of,
     named,
     picked_for,
     rates_of_runs,
+    returns_of_runs,
     run_companies,
     score_figure,
     score_kinds,
+    write_gates,
     write_rates,
+    write_returns,
     write_run,
     write_score,
 )
@@ -577,6 +583,49 @@ def _poc2_rate(arguments: argparse.Namespace) -> int:
     return 0
 
 
+# The runs the gates' six figures are taken from: the option that names each,
+# and the figure in plain words. Their order is the order they are printed in.
+_POC2_GATE_RUNS: tuple[tuple[str, str], ...] = (
+    ("operating", "operating profit"),
+    ("pretax", "pretax income"),
+    ("tax", "income tax"),
+    ("debt", "total debt"),
+    ("cash", "cash"),
+    ("equity", "equity"),
+)
+
+
+def _poc2_gates(arguments: argparse.Namespace) -> int:
+    """Work out gates 1, 2 and 13 from six saved runs of the second trial."""
+    runs = DEFAULT_POC2_DIR / RUNS_FOLDER
+    # Each figure is asked in a conversation of its own, and often in a run
+    # of its own, so the six runs are named apart.
+    named_runs: dict[str, str] = {
+        option: getattr(arguments, f"{option}_run") for option, _ in _POC2_GATE_RUNS
+    }
+    years = returns_of_runs(SixRuns(**{option: runs / run for option, run in named_runs.items()}))
+    results = gates_of(years)
+    folder = DEFAULT_POC2_DIR / WORKED_FOLDER / arguments.name
+    returns_file = write_returns(folder, years)
+    gates_file = write_gates(folder, results)
+
+    for option, figure in _POC2_GATE_RUNS:
+        print(f"{figure.capitalize()}: the run {named_runs[option]}")
+    print(f"Companies: {len({each.number for each in years}):,}")
+    print(f"Fiscal years: {len(years):,}")
+    # The gates in the order they are worked out in, each once.
+    for gate in dict.fromkeys(each.gate for each in results):
+        counts = ", ".join(
+            f"{sum(1 for each in results if each.gate == gate and each.verdict is verdict):,} "
+            f"{verdict.value}"
+            for verdict in GateVerdict
+        )
+        print(f"  {gate}: {counts}")
+    print(f"The return of every fiscal year: {returns_file}")
+    print(f"The gates of every company: {gates_file}")
+    return 0
+
+
 def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     """Add the commands of the second trial (ADR 0139)."""
     poc2 = groups.add_parser(
@@ -771,6 +820,41 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
         help="the folder the rates are written to (default: the two runs' names joined by `_`)",
     )
     rate.set_defaults(run=_poc2_rate)
+
+    gates = commands.add_parser(
+        "gates",
+        help="work out gates 1, 2 and 13 of the screen from six saved runs",
+        description=(
+            "Work out the return on capital of each fiscal year and the three gates that read "
+            "it (ADR 0150), from six saved runs: operating profit, pretax income, income tax, "
+            "total debt, cash and equity. A year's return is its operating profit after tax "
+            "over the average of debt plus equity less cash at its two ends. A year without a "
+            "tax rate of its own is taxed at 0% for a loss before tax or a tax benefit, and at "
+            "50% for a tax above half the pretax income. Gate 1 passes with seven of the ten "
+            "newest fiscal years above 12%, gate 2 where every one of them is at least 7%, and "
+            "gate 13 where the rise in after-tax operating profit over five years is at least "
+            "12% of the rise in invested capital. A profitable year on no capital clears the "
+            "limits of gates 1 and 2, and capital that did not rise passes gate 13 where the "
+            "profit rose. A gate is `not_worked_out` for a company with too few fiscal years, "
+            "or where a figure its verdict turns on has no amount. One row a fiscal year is "
+            f"written to {DEFAULT_POC2_DIR}/{WORKED_FOLDER}/<name>/returns.csv and one row a "
+            "company and gate to gates.csv beside it. No model is asked."
+        ),
+    )
+    for option, figure in _POC2_GATE_RUNS:
+        gates.add_argument(
+            f"--{option}-run",
+            required=True,
+            metavar="NAME",
+            help=f"the run {figure} is taken from",
+        )
+    gates.add_argument(
+        "--name",
+        required=True,
+        metavar="NAME",
+        help="the folder the returns and the gates are written to",
+    )
+    gates.set_defaults(run=_poc2_gates)
 
 
 def _dollars(text: str) -> Decimal:
