@@ -10,7 +10,7 @@
 - Two faults that pretax income left open were mended the same day ([ADR 0147](adr/0147-a-quarter-worked-out-of-two-reports-is-on-one-basis.md)): operating profit worked out from pretax income is held to the line the tax is taken from, and a quarter worked out of a restated amount and one that never was restated is taken as first reported, with the newest twelve months. See "After pretax income: one basis for a quarter" at the end.
 - A seventh figure, income tax, was built and run on 2026-12-29 ([ADR 0148](adr/0148-the-second-trial-reads-income-tax-the-line-taken-off-pretax-income.md)): the line the income statement takes off its pretax income, on 26 companies. It agrees with 122 of 130 blind readings, and none of the other eight is an error of reading, at a quarter of a cent a company. With it the trial reads all six figures of the first gate. See "The seventh figure: income tax" at the end.
 - The tax rate was decided, built and measured on 2026-12-29 ([ADR 0149](adr/0149-the-second-trial-works-out-the-tax-rate-and-a-year-may-have-none.md)): code divides the income tax of a fiscal year by its pretax income, and a year with a loss before tax, a tax below zero or a rate above 50% has no rate. No request was made. Of the 237 fiscal years of the 24 companies, 190 have a rate. See "The tax rate" at the end.
-- Gates 1, 2 and 13, which read the return on capital, were decided and built on 2026-12-29 and measured on 2026-12-30 ([ADR 0150](adr/0150-the-second-trial-works-out-gates-1-2-and-13.md)): code joins the six figures of six saved runs and works the gates out. No request was made. Of the 16 companies that have all six figures, six pass all three. See "The first gates: 1, 2 and 13" at the end.
+- Gates 1, 2 and 13, which read the return on capital, were decided and built on 2026-12-29 and measured on 2026-12-30 ([ADR 0150](adr/0150-the-second-trial-works-out-gates-1-2-and-13.md)): code joins the six figures of six saved runs and works the gates out. No request was made. Of the 16 companies that have all six figures, six pass all three. The six companies that missed a balance were run the same day (USD 0.28): HCA Healthcare passes all three and the other five do not. See "The first gates: 1, 2 and 13" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -857,7 +857,7 @@ What the author's rules decide here:
 | Caterpillar | 2016 and 2017, a tax above half | Read at 50%: 1.35% and 5.52%, and gate 2 fails | Left out, the worst year is 8.1% and gate 2 passes |
 | HP | 2017 to 2020, on no capital | Four years more above 12%: 10 of 10, and both gates pass | Counted against, 6 of 10: gate 1 fails |
 
-The six companies operating profit was run on and another figure was not are in the two files with every gate not worked out: PACCAR and Insulet have no total debt, Coherent and S&P Global no total debt and no cash, HCA Healthcare and Chevron none of the three balances. The files have 217 fiscal years and 66 rows of gates: `data/poc2/worked/first-gates/returns.csv` and `gates.csv`. The command run twice writes the same bytes.
+The six companies operating profit was run on and another figure was not are in the two files with every gate not worked out: PACCAR and Insulet have no total debt, Coherent and S&P Global no total debt and no cash, HCA Healthcare and Chevron none of the three balances. They were run afterwards: see "The six companies run afterwards" below. The files have 217 fiscal years and 66 rows of gates: `data/poc2/worked/first-gates/returns.csv` and `gates.csv`. The command run twice writes the same bytes.
 
 ### The gates against what was counted before
 
@@ -889,6 +889,38 @@ A value close to its limit is where one figure a little off changes a verdict.
 | 10% | Kroger | 2, passes | 7.61% | No: gate 1 fails with 4 of 10 |
 | 10% | PulteGroup | 2, fails | 6.35% | Yes: with gate 2 passed it would pass all three |
 | 10% | PulteGroup | 13, passes | 12.98% against 12% | Only together with gate 2 |
+
+### The six companies run afterwards
+
+On 2026-12-30 the author asked for the figures the six companies missed: total debt at all six, cash at Coherent, S&P Global, HCA Healthcare and Chevron, and equity at HCA Healthcare and Chevron. They were twelve conversations on `claude-haiku-5-5` at high effort, all kept, for USD 0.28; the ledger stands at USD 29.01. No conversation on the kind of company was held.
+
+The three runs are new ones: `stays-2`, `cash-3` and `equity-4`. The saved answers of `stays-1`, `cash-2` and `equity-3` were copied into them and replayed with no request, so each new run holds the old run's companies and the new ones, and a gate reads every company from one run a figure. The old runs are as they were, and the rows of their companies are the same in the new runs. Each of the six has an amount on every wanted day.
+
+The gates on these runs are in `data/poc2/worked/gates-22/` (`--debt-run stays-2 --cash-run cash-3 --equity-run equity-4 --name gates-22`): 22 companies, and the rows of the 16 are the same as in `first-gates`.
+
+| Company | Gate 1: years above 12% | Gate 2: worst year | Gate 13: added capital |
+|---|---|---|---|
+| HCA Healthcare | passes, 10 of 10 | passes, 14.50% | passes, 36.82% |
+| S&P Global | passes, 7 of 10 | fails, 6.49% | fails, 4.93% |
+| PACCAR | fails, 6 of 10 | fails, 5.07% | passes, 14.22% |
+| Insulet | fails, 3 of 10 | fails, -11.87% | passes, 29.87% |
+| Chevron | fails, 2 of 10 | fails, -4.00% | passes, 36.24% |
+| Coherent | fails, 0 of 10 | fails, -0.93% | fails, 7.19% |
+
+Of the 22 companies, seven now pass all three gates: the six above and HCA Healthcare. Airbnb alone is not worked out, for its seven fiscal years.
+
+| Check | Result |
+|---|---|
+| Blind readings | None of the twelve figures was read blind: the readings of total debt, cash and equity do not hold these companies for these figures |
+| The first trial's figures at the fiscal year ends | 11 of 11 agree within 5% at every company and figure but one |
+| The one that differs: cash at HCA Healthcare, 1 of 11 | The first trial adds the current investments of its insurance subsidiaries (147 million in 2019, 103 million in 2025); the second trial leaves them out, as money set aside for claims. On capital of 25 to 43 billion it moves a return by less than 0.1 of a point |
+
+| Near a limit | Company | Gate | Value | Does the shortlist turn on it |
+|---|---|---|---|---|
+| Within 5% | PACCAR | 1, fails | 6 of 10, the seventh year (2021) at 11.83% against 12% | Only together with gate 2 |
+| Within 10% | S&P Global | 2, fails | 6.49% in 2023 against 7% | No: gate 13 fails at 4.93% |
+
+PACCAR's gate 2 fails on one year, 2016, whose tax was 53.85% of its pretax income: read at 50% the year is 5.07%, at its own rate 4.68%. Left out, the worst year is 8.93% and gate 2 passes. So PACCAR is kept off the shortlist by two years, 2016 and 2021.
 
 ### What is not shown by this
 
