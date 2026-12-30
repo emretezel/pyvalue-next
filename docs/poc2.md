@@ -11,7 +11,7 @@
 - A seventh figure, income tax, was built and run on 2026-12-29 ([ADR 0148](adr/0148-the-second-trial-reads-income-tax-the-line-taken-off-pretax-income.md)): the line the income statement takes off its pretax income, on 26 companies. It agrees with 122 of 130 blind readings, and none of the other eight is an error of reading, at a quarter of a cent a company. With it the trial reads all six figures of the first gate. See "The seventh figure: income tax" at the end.
 - The tax rate was decided, built and measured on 2026-12-29 ([ADR 0149](adr/0149-the-second-trial-works-out-the-tax-rate-and-a-year-may-have-none.md)): code divides the income tax of a fiscal year by its pretax income, and a year with a loss before tax, a tax below zero or a rate above 50% has no rate. No request was made. Of the 237 fiscal years of the 24 companies, 190 have a rate. See "The tax rate" at the end.
 - Gates 1, 2 and 13, which read the return on capital, were decided and built on 2026-12-29 and measured on 2026-12-30 ([ADR 0150](adr/0150-the-second-trial-works-out-gates-1-2-and-13.md)): code joins the six figures of six saved runs and works the gates out. No request was made. Of the 16 companies that have all six figures, six pass all three. The six companies that missed a balance were run the same day (USD 0.28): HCA Healthcare passes all three and the other five do not. See "The first gates: 1, 2 and 13" at the end.
-- On 2026-12-30 the author decided that a conversation opens with every unique tag of the company's reports, the same list for every figure, above which today's table of amounts by day stays ([ADR 0151](adr/0151-a-conversation-opens-with-every-unique-tag-of-the-companys-reports.md)). Its code was built the same day, with no request: every opening ends with the list, and each figure's words are a version higher. The checks of every company's opening and the runs are each to be planned. See "Every tag in the opening" at the end.
+- On 2026-12-30 the author decided that a conversation opens with every unique tag of the company's reports, the same list for every figure, above which today's table of amounts by day stays ([ADR 0151](adr/0151-a-conversation-opens-with-every-unique-tag-of-the-companys-reports.md)). Its code was built the same day, with no request: every opening ends with the list, and each figure's words are a version higher. It was checked with no request the same day: every tag an agent ever named is in its company's list, every saved answer is judged as before, the largest request fits the model's window, and one pass of the six figures is priced at USD 10.62 against 4.18. The runs are to be planned. See "Every tag in the opening" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -951,18 +951,59 @@ A conversation's opening is what it was, with one list added below its tables an
 
 The opening on cash, built from the saved reports:
 
-| Company | Tags | Of them in notes only | Stated for parts only | The list, in characters | The opening | The first request, about |
-|---|---|---|---|---|---|---|
-| Airbnb | 382 | 278 | 70 | 72,800 | 76,700 | 38,000 tokens |
-| PayPal | 561 | 407 | 172 | 123,400 | 131,800 | 61,000 |
-| Caterpillar | 595 | 468 | 277 | 143,600 | 149,200 | 69,000 |
-| Ford | 521 | 364 | 517 | 163,200 | 169,300 | 77,000 |
-| Sempra | 968 | 651 | 863 | 284,600 | 291,000 | 128,000 |
+| Company | Tags | Of them in notes only | Stated for parts only | The list, in characters | The opening |
+|---|---|---|---|---|---|
+| Airbnb | 382 | 278 | 70 | 72,800 | 76,700 |
+| PayPal | 561 | 407 | 172 | 123,400 | 131,800 |
+| Caterpillar | 595 | 468 | 277 | 143,600 | 149,200 |
+| Ford | 521 | 364 | 517 | 163,200 | 169,300 |
+| Sempra | 968 | 651 | 863 | 284,600 | 291,000 |
 
-The tokens are worked out from the characters, at 2.4 characters a token, with 15,200 characters of words and tools. The counts differ from those of ADR 0151 by the tags that state both a balance and a period's amount, and by one tag of Ford's, its cash, cash equivalents and short-term investments, which a note states for the company and a balance sheet prints by parts: it stands on the balance sheet.
+What these are in tokens is measured under "Checked with no request" below. The counts differ from those of ADR 0151 by the tags that state both a balance and a period's amount, and by one tag of Ford's, its cash, cash equivalents and short-term investments, which a note states for the company and a balance sheet prints by parts: it stands on the balance sheet.
+
+### Checked with no request
+
+Checked on 2026-12-30, phase 3 of ADR 0151, from the saved reports, the 762 saved conversations on a figure and the ledger. No model was asked. The scripts were run once and are not in the repository.
+
+| # | Check | Result |
+|---|---|---|
+| 1 | Every tag a saved, kept answer names is in the list of its company | 757 answers name 3,876 tags. None is missing |
+| 2 | Every saved answer judged by the code before phase 2 (`f717460`) and by today's | 762 answers: the same verdict and the same words from code for every one, byte for byte. 18 are refused by both for their form: answers on short-term debt of the first runs in which two lines hold for the same days, refused since ADR 0140 |
+| 3 | Every opening built | 434: the 62 companies a run can name, by 7 figures. 29 of the 62 have a saved conversation |
+| 4 | The newest conversation of every company and figure priced again with the larger opening | 144 conversations of 575 requests: USD 10.62 for one pass of the six figures, where they cost USD 4.18. The largest request is 339,463 tokens, in a window of 1,000,000 |
+
+**Tokens are measured, not guessed.** The ledger gives the first request of a saved conversation in tokens, and the saved conversation its opening in characters. Fitted within each run and figure, a token is 1.94 characters of an opening that holds a list of every line (111 conversations of 9 runs, with a spread of 422 tokens around the fit) and 1.82 characters of an opening of tables (580 conversations of 30 runs, a spread of 114). The words and tools of a figure are 5,600 to 8,200 tokens. So an opening is about a quarter more tokens than the 2.4 characters a token of ADR 0151 gave.
+
+The first request of each figure, in tokens, over the 62 companies:
+
+| Figure | Median | Smallest: Reddit | Largest: Sempra | Start above 100,000 |
+|---|---|---|---|---|
+| Total debt | 66,700 | 27,300 | 171,800 | 8: Berkshire Hathaway, Charles Schwab, Deere, Duke Energy, Ford, Northern Trust, Sempra, Warner Bros. Discovery |
+| Short-term debt | 67,500 | 27,400 | 186,700 | 9: those, and Ares |
+| Cash | 62,400 | 24,300 | 156,200 | 3: Deere, Northern Trust, Sempra |
+| Equity | 61,800 | 24,600 | 158,000 | The same 3 |
+| Operating profit | 63,700 | 24,700 | 158,600 | The same 3 |
+| Pretax income | 62,200 | 24,500 | 156,700 | The same 3 |
+| Income tax | 61,100 | 24,200 | 154,800 | The same 3 |
+
+One pass priced again. For each company and figure the newest saved conversation is taken with its own rows of the ledger; the growth of the opening is added to the prompt of every request, written to the cache by the first and read from it after; and each request is priced as the ledger prices it (`pyvalue.poc.agent.model.cost`), at five times above 100,000 tokens:
+
+| Figure | Conversations | Requests | As held | With the list | Requests above 100,000 tokens, as held and with the list |
+|---|---|---|---|---|---|
+| Total debt | 24 | 239 | USD 2.41 | USD 4.87 | 77 and 182 |
+| Cash | 24 | 101 | 0.53 | 1.79 | 8 and 50 |
+| Equity | 24 | 29 | 0.07 | 0.47 | 0 and 3 |
+| Operating profit | 22 | 97 | 0.82 | 1.99 | 12 and 45 |
+| Pretax income | 24 | 72 | 0.29 | 0.97 | 3 and 21 |
+| Income tax | 26 | 37 | 0.06 | 0.53 | 0 and 9 |
+| All six | 144 | 575 | 4.18 | 10.62 | 100 and 310 |
+
+- **It fits.** Claude Haiku 5.5 has a window of 1,000,000 tokens (Anthropic's page of the model, read on 2026-12-30). The largest request priced, Sempra's on total debt, leaves 596,537 tokens under the window less a reply of 64,000. The ledger's own largest request was 372,496 tokens.
+- **Most of the added cost is the second price list.** 310 of the 575 requests are above 100,000 tokens with the list, where 100 were.
+- **The pricing is the ledger's.** With no growth added it gives back the USD 4.18 the ledger wrote for these requests.
+- One saved conversation matches no rows of the ledger: Coeur Mining's on operating profit was held twice in the run `op-4`. It is left out of the fit, and the company is priced from its conversation of the run before, under the same words.
 
 ### What is not shown by this
 
 - Whether the agent picks better or worse with the list. No run was held.
-- Whether Sempra's opening leaves room in the model's window to read pages: it starts above the 100,000 tokens at which a request costs five times as much.
-- Whether every tag a saved answer names is in the list of its company. That, and every opening measured, is phase 3.
+- Whether a conversation takes as many requests as before. The cost above assumes it does: with every tag in front of it the agent may look less, or read more.
