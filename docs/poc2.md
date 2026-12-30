@@ -11,7 +11,7 @@
 - A seventh figure, income tax, was built and run on 2026-12-29 ([ADR 0148](adr/0148-the-second-trial-reads-income-tax-the-line-taken-off-pretax-income.md)): the line the income statement takes off its pretax income, on 26 companies. It agrees with 122 of 130 blind readings, and none of the other eight is an error of reading, at a quarter of a cent a company. With it the trial reads all six figures of the first gate. See "The seventh figure: income tax" at the end.
 - The tax rate was decided, built and measured on 2026-12-29 ([ADR 0149](adr/0149-the-second-trial-works-out-the-tax-rate-and-a-year-may-have-none.md)): code divides the income tax of a fiscal year by its pretax income, and a year with a loss before tax, a tax below zero or a rate above 50% has no rate. No request was made. Of the 237 fiscal years of the 24 companies, 190 have a rate. See "The tax rate" at the end.
 - Gates 1, 2 and 13, which read the return on capital, were decided and built on 2026-12-29 and measured on 2026-12-30 ([ADR 0150](adr/0150-the-second-trial-works-out-gates-1-2-and-13.md)): code joins the six figures of six saved runs and works the gates out. No request was made. Of the 16 companies that have all six figures, six pass all three. The six companies that missed a balance were run the same day (USD 0.28): HCA Healthcare passes all three and the other five do not. See "The first gates: 1, 2 and 13" at the end.
-- On 2026-12-30 the author decided that a conversation opens with every unique tag of the company's reports, the same list for every figure, above which today's table of amounts by day stays ([ADR 0151](adr/0151-a-conversation-opens-with-every-unique-tag-of-the-companys-reports.md)). Its code was built the same day, with no request: every opening ends with the list, and each figure's words are a version higher. It was checked with no request the same day: every tag an agent ever named is in its company's list, every saved answer is judged as before, the largest request fits the model's window, and one pass of the six figures is priced at USD 10.62 against 4.18. The runs are to be planned. See "Every tag in the opening" at the end.
+- On 2026-12-30 the author decided that a conversation opens with every unique tag of the company's reports, the same list for every figure, above which today's table of amounts by day stays ([ADR 0151](adr/0151-a-conversation-opens-with-every-unique-tag-of-the-companys-reports.md)). Its code was built the same day, with no request: every opening ends with the list, and each figure's words are a version higher. It was checked with no request the same day: every tag an agent ever named is in its company's list, every saved answer is judged as before, the largest request fits the model's window, and one pass of the six figures is priced at USD 10.62 against 4.18. The pass was run the same day for USD 9.62: the six figures are read as well as before, on equity, pretax income and income tax to the day, and no gate verdict changed but McDonald's, whose total debt was lost to a fault of the conversation's code. See "Every tag in the opening" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -1003,7 +1003,58 @@ One pass priced again. For each company and figure the newest saved conversation
 - **The pricing is the ledger's.** With no growth added it gives back the USD 4.18 the ledger wrote for these requests.
 - One saved conversation matches no rows of the ledger: Coeur Mining's on operating profit was held twice in the run `op-4`. It is left out of the fit, and the company is priced from its conversation of the run before, under the same words.
 
+### The runs with the list
+
+Run on 2026-12-30, phase 4 of ADR 0151: each of the six figures asked once more for the companies of its last run, under the opening that ends with every tag. 144 conversations on 28 companies, Claude Haiku 5.5 at high effort, no conversation on the kind of company. USD 9.62; the ledger stands at USD 38.63 of 55. Phase 3 had priced the pass at USD 10.62.
+
+| Figure | Run, and its last run | Kept | Agrees with the blind readings, then and now | Days or periods the same in both runs | Requests, then and now | Cost, then and now |
+|---|---|---|---|---|---|---|
+| Cash | `cash-4`, `cash-3` | 24 of 24 | 92 and 91 of 100 | 997 of 1,022, 13 more within 5% | 101 and 118 | USD 0.53 and 1.79 |
+| Total debt | `debt-3`, `stays-2` | 23 of 24 | 88 and 84 of 90 | 969 of 1,022; 44 of the others are McDonald's | 239 and 239 | 2.41 and 4.90 |
+| Equity | `equity-5`, `equity-4` | 24 of 24 | 110 and 110 of 110 | All 1,022 | 29 and 34 | 0.07 and 0.48 |
+| Operating profit | `op-5`, `op-4` | 22 of 22 | 100 and 100 of 110, 7 inside a longer row | 1,104 of 1,158, 44 more within 5% | 98 and 57 | 0.71 and 1.07 |
+| Pretax income | `pt-4`, `pt-3` | 24 of 24 | 114 and 114 of 120, 5 inside a longer row | All 1,266 | 72 and 62 | 0.29 and 0.98 |
+| Income tax | `tax-3`, `tax-2` | 26 of 26 | 122 and 122 of 130, 7 inside a longer row | All 1,363 | 37 and 41 | 0.06 and 0.40 |
+
+285 of the 551 requests were above 100,000 tokens, and the largest was 362,395 (Ford, total debt).
+
+**The gates.** Gates 1, 2 and 13 were worked out from the six new runs (`data/poc2/worked/gates-22-list/`) and held against those of the last runs (`gates-22`), on the 22 companies that have all six figures. Of 66 verdicts, three changed, all at one company:
+
+| Company | Gate | The last runs | The new runs |
+|---|---|---|---|
+| McDonald's | 1, 2 and 13 | Passes all three | Not worked out: its total debt has no amount |
+
+Four values moved under an unchanged verdict: PulteGroup's gate 13 from 12.98 to 13.45 and its worst year from 6.35 to 6.37, HP's worst year from 50.96 to 50.99, Intuit's gate 13 from 21.84 to 21.81.
+
+**McDonald's is a fault of the code, and not a reading.** Total debt is read by all three gates, in invested capital. In its twelfth request the agent called `submit` twice in one reply: first with its answer, which `try_lines` had just said code would keep, and then with no line at all and the reason "placeholder". The loop carries out every call of a reply (`pyvalue.poc.agent.loop.talk`), and the worker takes the last answer given as the conversation's end (`pyvalue.poc2.work`), so the kept answer was replaced by a refused one. The answer that code would have kept gives the last run's amount on 43 of the 44 days, and on 2025-12-31 it gives 39,973 million, the blind reading's own amount, where the last run gave 40,698. With it total debt would agree with 89 of the 90 blind readings. The fault is not mended in this phase.
+
+**What moved against the blind readings**
+
+| Figure | Reading | Then | Now | Why |
+|---|---|---|---|---|
+| Total debt | McDonald's, five days | Agreed | No amount | The fault above |
+| Total debt | Amazon, 2017-06-30 | 8,746 million, differed | 11,819, agrees to the dollar | The answer names Amazon's financing-lease obligations of 2017, which its reports state only by kind of debt: a tag stated for parts only, which the list shows and no opening showed before. 2017-09-30 rises from 25,747 to 30,286 for the same reason. Both are quarter ends, which no gate reads |
+| Cash | Caterpillar, 2018-03-31 | 7,888 million, agreed | 8,964, differs | `cash-3` read that day and the next quarter without the securities it counted on every other day. `cash-4` quotes both days from the page with them. The blind reader leaves those securities out on all five days of Caterpillar, a difference of judgement already on record |
+
+**What the list was used for.** The tags an answer names that the tables of its opening do not show:
+
+| Figure | The last run | The new run | The new ones |
+|---|---|---|---|
+| Cash | 6 | 11 | The cash of a business held for sale at Kroger, S&P Global, Deere and Sempra: tags stated only for a disposal group, which no opening showed before. Kroger about 15 million, Deere about 110 million |
+| Total debt | 20 | 21 | Amazon's capital lease obligations of 2017, stated only by kind of debt. The others are the kinds of tag the last run named too, which it found with a search |
+| Operating profit | 2 | 1 | None |
+| Equity, pretax income, income tax | 0 | 0 | None |
+
+PayPal's cash of its early years is read from the note's marketable securities now, and no longer from the general line of long-term investments: 5,707 million on 2015-12-31, the blind reading's own amount, where the last run gave 5,759. Its year ends of 2016 and 2017 are about 8% lower than in the last run. No gate verdict of PayPal's changed.
+
+### What these runs say
+
+- **The agent reads as well with the list as without it.** Equity, pretax income and income tax are the same on every day and period. Operating profit agrees as before. Cash is one reading lower for a day that is now read like its neighbours. Total debt is lower only for the fault at McDonald's.
+- **The list found little on this sample that was not found before.** What is new is small: cash held for sale at four companies, and Amazon's financing-lease obligations on two quarter ends of 2017. That is what phase 3 expected: the list is insurance for names the sample does not use.
+- **It costs 2.4 times as much**: USD 9.62 for the pass against 4.07 for the same conversations before. The requests are no more: 551 against 576.
+- **One run a figure was held.** A difference of one reading is within what two runs of the same words differed by before.
+
 ### What is not shown by this
 
-- Whether the agent picks better or worse with the list. No run was held.
-- Whether a conversation takes as many requests as before. The cost above assumes it does: with every tag in front of it the agent may look less, or read more.
+- Whether the list finds a line on a company outside the sample that the names would have missed. No company of the 28 has such a line.
+- What a second run of the same words would give. The pass was held once.
