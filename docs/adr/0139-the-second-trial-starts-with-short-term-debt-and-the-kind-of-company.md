@@ -139,6 +139,7 @@ Each phase gets its own plan when the author asks for it. This table is kept up 
 | 1c | Cash, asked directly, on the shortest exchange (ADR 0143) | Cash against the blind readings and the first trial on 20 companies, and what a conversation costs | All six steps of ADR 0143 done on 2026-12-28. The author's verdict is open |
 | 1d | Equity, asked directly, checked by the balance sheet's own sum (ADR 0144) | Equity against the blind readings and the first trial on 22 companies, which completes invested capital | All six steps of ADR 0144 done on 2026-12-28. The author's verdict is open |
 | 2 | A figure of the income or the cash-flow statement, where a quarter is worked out from the year to date: operating profit, asked directly (ADR 0145) | Operating profit against the blind readings and the first trial on 22 companies, by quarter and by fiscal year | All six steps of ADR 0145 done on 2026-12-29. The author's verdict is open |
+| 2b | A conversation opens with every unique tag of the company's reports, the same list for every figure (ADR 0151) | Each figure against its blind readings and its last run, and what the longer opening costs | The record written on 2026-12-30. Its code, its checks and its runs are not planned |
 | 3 | Tagged reports shown as pages only, the page reading measured against the hidden tags | To be planned | Not planned |
 | 4 | Every figure of a company, and the gates | To be planned | Not planned |
 | 5 | The first trial's 36 companies, then all US companies, compared with the first trial | To be planned | Not planned |
