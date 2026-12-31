@@ -15,6 +15,7 @@
 - On 2026-12-30 the author decided that each figure is of one of two kinds, one that cannot be below zero and one that can, and that a figure of the first kind is never kept below zero ([ADR 0152](adr/0152-a-figure-that-cannot-be-below-zero-is-never-kept-below-zero.md)). Debt and cash are of the first kind; equity, operating profit, pretax income and income tax of the second. Code refuses an answer that gives debt or cash below zero and doubts a line a report states below zero, and the agent settles the sign. Measured with no request: no day of 14,013 is below zero, and one line is stated below zero on two days, McDonald's cash of businesses held for sale, where the agent turned the sign itself. Its code was built the same day and every saved answer judged again with it, with no request: "A figure that cannot be below zero" below. No answer is refused, and McDonald's on cash has the new doubt in each of its six runs. McDonald's was asked again on cash the same day, and its answer is kept with a reason under the doubt.
 - An eighth figure, revenue, was planned, built and run on 2026-12-31 ([ADR 0153](adr/0153-the-second-trial-reads-revenue-the-total-the-costs-are-taken-off.md)): the total the income statement takes its costs off, as printed, on 28 companies. The author chose that a lending arm's income and other income inside that total stay in it, and that an excise tax printed among the costs is not taken off. It agrees with 133 of 140 blind readings in two runs, and none of the other seven is an error of reading, at three cents a company. See "The eighth figure: revenue" at the end.
 - Gate 5, the lowest operating margin of seven fiscal years, was planned, built and measured on 2026-12-31 ([ADR 0154](adr/0154-the-second-trial-works-out-gate-5.md)): code divides the operating profit of a fiscal year by its revenue, from two saved runs, and a year whose revenue is zero or below fails the gate. No request was made. Of the 22 companies that have both figures, 13 pass, and six pass gates 1, 2, 5 and 13: Amazon, which passes the other three, fails on its margin of 2022. See "Gate 5: the lowest operating margin" at the end.
+- A ninth figure, net income, was planned, built and run on 2026-12-31 ([ADR 0155](adr/0155-the-second-trial-reads-net-income-the-groups-as-printed.md)): the last profit of the income statement before a part of it is taken off for an owner, on the 28 companies of revenue. The author chose the group's net income, with the part of the outside owners of subsidiaries in it, as printed, with a business sold or closed in it, and one pass in place of two runs held against each other. It agrees with 135 of 140 blind readings, and the other five are quarters that cannot be compared, at a cent and a half a company. Gate 10 reads it alone, and is not built. See "The ninth figure: net income" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -1303,3 +1304,110 @@ One value is within 5% of the limit: HP's 5.13% in the year to 2026-10-31. Both 
 - **The gate reads fiscal years.** What a margin of the trailing twelve months means on a revenue of zero or below, which gate 3 reads, is not decided.
 - **A company that sells at a thin margin by its trade fails as the gate stands**: Kroger's highest margin of the seven years is 2.78%.
 - **A company left out by its kind is not taken out of the files**, as for gates 1, 2 and 13.
+
+## The ninth figure: net income
+
+The last profit of the income statement before a part of it is taken off for an owner (ADR 0155, which holds its rules, its doubt and what changed while it was built). Its description is `pyvalue.poc2.net_income`. Two runs on 2026-12-31, Claude Haiku 5.5 at high effort, USD 0.44; the ledger stands at USD 41.60 of 55. Gate 10 reads net income alone, and gates 6 and 7 divide the operating cash flow by it.
+
+The author's choices of that day, each asked on a made-up statement: income from the continuing business 14, a loss of 20 on a sold business, a net income of 6 below zero, of which 1 belongs to the outside owners of a subsidiary.
+
+| Choice | On the example |
+|---|---|
+| Net income is the group's, before the outside owners' part is taken off. One figure for gates 10, 6 and 7 | -6, not -7 |
+| It is as printed, with a business sold or closed in it | -6, not 14 |
+| It is tried on the 28 companies of revenue, none added, in one pass: the 23 picked, then the 5 drawn with the words frozen | |
+
+So two runs of the same companies are not held against each other, as they were for every figure before.
+
+| Measure | `ni-picked-1` | `ni-drawn-1` |
+|---|---|---|
+| Version of the words | 1 | 1 |
+| Companies | 23 picked | 5 drawn |
+| Answers kept | 23 | 5 |
+| Readings that agree | 110 of 115 | 25 of 25 |
+| Readings that differ | 0 | 0 |
+| Quarter inside a longer row | 5 | 0 |
+| Cost | USD 0.40 | USD 0.04 |
+
+**No word was tuned.** The first run kept every answer and differed from no reading, so the five drawn companies were run under the words as first written.
+
+**The five readings that cannot be compared** are quarters inside a year that a later report restated without its quarters: Ford's fourth of 2016, HP's to 2020-07-31 and to 2022-04-30, Berkshire Hathaway's third of 2021 and Yum! Brands' to 2016-09-03.
+
+**What the answers are:**
+
+| Company | The answer | What it gives |
+|---|---|---|
+| Deere, Ford, Caterpillar, Sempra, Coherent, S&P Global, HCA Healthcare, Chevron, Berkshire Hathaway, Kimberly-Clark, Altria, Blackstone, Kroger | The line above the outside owners' part, one tag | The group's net income: Caterpillar's "Profit of consolidated and affiliated companies", Kroger's "Net earnings including noncontrolling interests" |
+| PayPal, ADP, McDonald's, Amazon, HP, Airbnb, PACCAR, Insulet, Revolution Medicines, CoStar Group, PulteGroup, Coeur Mining, Intuit | The statement's one net income, tagged as the parent's | The one number counts as both |
+| Monster Beverage | Its one net income, tagged as the income available to common shareholders | The printed name decides, not the tag's |
+| Yum! Brands | The group's line in the three quarters of 2015 and 2016 whose statements print one, and the one net income elsewhere | Four lines, split on the days its statements changed |
+
+27 answers are one line, and every line is a sum. 22 of the 28 conversations end with the first reply. In no conversation did code have to refuse a line: the six that took more requests looked at a statement or searched first, and Deere's quoted quarters from pages, which the words say not to do, before it gave the plain line.
+
+**What the runs read:** 1,471 periods, 1,168 quarters, 275 fiscal years and 28 newest twelve months. 84 of the quarters are inside a longer row. 160 amounts are below zero, 31 of them fiscal years, at eleven companies:
+
+| Company | Fiscal years below zero |
+|---|---|
+| Revolution Medicines | All eight it has, 2018 to 2025 |
+| Coeur Mining | 2017, 2018, 2019, 2021, 2022, 2023 |
+| Airbnb | 2019, 2020, 2021 |
+| Ford | 2020, 2022, 2025 |
+| Coherent | The years to June 2020, 2023 and 2024 |
+| Insulet | 2016, 2017 |
+| Chevron | 2016, 2020 |
+| Amazon, Berkshire Hathaway | 2022 |
+| Altria | 2019 |
+| Caterpillar | 2016 |
+
+The other 17 have none among their ten years. Gate 10 is not built: what it says of a company with fewer than ten fiscal years is not decided.
+
+**The check on the line the sums end in.** A report's own sums say which line is the last profit before it is divided among its owners (`pyvalue.poc2.net_income_sums`): the line an owner's part is taken off, or the end of the way from the sum that takes the tax off where nothing is divided. Judged with no request before any run:
+
+| Answer tried at each of the 28 | Code |
+|---|---|
+| The line the newest report that states a year ends in, for each fiscal year, made by code | Kept at 28, with no doubt. 274 of the 275 fiscal years agree with the first trial within 0.5% |
+| The same lines with the sign turned | Refused at 28 |
+| The 17 other lines the tables show, each alone: the shareholders' part where the statement prints the group's above it, the income available to common shareholders | All refused |
+| 'none' for every period | Refused at 28 |
+
+The sums name a line in 1,146 of the 1,200 yearly and quarterly reports, and say nothing of the others: eleven of Sempra's reports have one sum that takes the tax and the owners' parts off at once, eight of Yum! Brands' have no sum that adds its spun-off business in or do not add up, and five of ADP's have no sum that takes the tax off.
+
+**What step 4 changed**, each found with no request (ADR 0155, "What changed while it was built"):
+
+| Found | Changed |
+|---|---|
+| Followed up from the tax, the way ended a line too early at Kimberly-Clark: its quarterly reports of 2020 leave out the sum that adds its share of affiliates' profit | Where a sum takes an owner's part off, that sum names the line, and the way from the tax is not asked |
+| The same at ADP, whose quarterly reports of 2016 leave out the sum that adds its sold business | Where the statement states a last profit of another amount under a standard tag, code says nothing |
+| Altria's operating income takes a cost of an "income tax sharing agreement" off, which the tag alone told as an income tax | The sum that takes the tax off is told as the reading of the tax tells it, by `tax_sums.taxed_sums`. The 458 saved answers on operating profit, pretax income, income tax and revenue are judged the same before and after, in 24,028 lines |
+
+### Net income against the first trial
+
+Of the 275 fiscal years both have, the runs agree with the first trial's group net income within 0.5% on 274. Yum! Brands' 2016 is 1,619 million in the runs and 1,629 in the first trial, 0.6% apart: see below.
+
+### Net income against pretax income less income tax
+
+Of the 237 fiscal years that the saved runs of pretax income and income tax have too, 201 are the one less the other within 0.5%. In 35 of the other 36 the difference is a line the statement prints, by the report's own amounts: a share of affiliates' profit added after the tax or a sold business, at Deere, Caterpillar, Sempra, Kimberly-Clark, Amazon, Coeur Mining and Insulet. One is a year of Sempra that no sum tells.
+
+### What net income costs
+
+| A company, on average | Revenue, `rev-2` | Net income, `ni-picked-1` | Net income, `ni-drawn-1` |
+|---|---|---|---|
+| Requests | 2.0 | 1.4 | 1.2 |
+| Tokens written by the model | 11,700 | 4,500 | 2,700 |
+| Tokens read from the cache | 86,100 | 40,000 | 16,200 |
+| Cost | USD 0.025 | USD 0.017 | USD 0.008 |
+
+Sempra's one request costs USD 0.10, a quarter of the first run: its opening is above 100,000 tokens. Ford's three requests cost USD 0.06 and Deere's four USD 0.06.
+
+### What is not shown by this
+
+- **Two runs were not held against each other**, the author's choice for the money left. For debt and for pretax income that comparison found faults the readings had missed; for income tax and revenue it found none.
+- **Yum! Brands' 2016 is 10 million below the group's profit.** The statement of that year prints one net income, 1,619 million, after the outside owners' part of the business in China it then spun off, which only a note states. The rule for a statement with one net income reads that line, and so did the blind reader, who gave 1,630 as a second reading. No gate turns on 0.6%.
+- **Yum! Brands' later reports state 2016 again as a calendar year**, 1,643 million. The year its own report states began on 2015-12-27, so the two are different periods to the load, and the run reads the year's own report. Revenue and income tax read it so too.
+- **`bottom` refused nothing in a live conversation.** Every first answer named the right line. What it refuses is tested on made-up reports and on the answers tried in step 4.
+- **A statement that prints the shareholders' part and the outside owners' part, and no line for the two together**, is tested on no company: code says nothing of such a report, and the words tell the agent to name the cash-flow statement's line.
+- **No answer needed two tags in a line or a part of the company.**
+- **Five readings cannot be compared**: the quarter is inside a year a later report restated without its quarters.
+- **A restatement under half a percent passes `bottom`**, as for `top` (ADR 0153).
+- **No gate is worked out.**
+- **The blind readers were given the author's rules.** They are no test of the rules themselves.
