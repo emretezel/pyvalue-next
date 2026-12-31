@@ -13,6 +13,7 @@
 - Gates 1, 2 and 13, which read the return on capital, were decided and built on 2026-12-29 and measured on 2026-12-30 ([ADR 0150](adr/0150-the-second-trial-works-out-gates-1-2-and-13.md)): code joins the six figures of six saved runs and works the gates out. No request was made. Of the 16 companies that have all six figures, six pass all three. The six companies that missed a balance were run the same day (USD 0.28): HCA Healthcare passes all three and the other five do not. See "The first gates: 1, 2 and 13" at the end.
 - On 2026-12-30 the author decided that a conversation opens with every unique tag of the company's reports, the same list for every figure, above which today's table of amounts by day stays ([ADR 0151](adr/0151-a-conversation-opens-with-every-unique-tag-of-the-companys-reports.md)). Its code was built the same day, with no request: every opening ends with the list, and each figure's words are a version higher. It was checked with no request the same day: every tag an agent ever named is in its company's list, every saved answer is judged as before, the largest request fits the model's window, and one pass of the six figures is priced at USD 10.62 against 4.18. The pass was run the same day for USD 9.62: the six figures are read as well as before, on equity, pretax income and income tax to the day, and no gate verdict changed. McDonald's total debt was first lost to a fault of the conversation's code, a kept answer replaced by an empty second answer of the same reply, which was mended the same day. See "Every tag in the opening" at the end.
 - On 2026-12-30 the author decided that each figure is of one of two kinds, one that cannot be below zero and one that can, and that a figure of the first kind is never kept below zero ([ADR 0152](adr/0152-a-figure-that-cannot-be-below-zero-is-never-kept-below-zero.md)). Debt and cash are of the first kind; equity, operating profit, pretax income and income tax of the second. Code refuses an answer that gives debt or cash below zero and doubts a line a report states below zero, and the agent settles the sign. Measured with no request: no day of 14,013 is below zero, and one line is stated below zero on two days, McDonald's cash of businesses held for sale, where the agent turned the sign itself. Its code was built the same day and every saved answer judged again with it, with no request: "A figure that cannot be below zero" below. No answer is refused, and McDonald's on cash has the new doubt in each of its six runs. McDonald's was asked again on cash the same day, and its answer is kept with a reason under the doubt.
+- An eighth figure, revenue, was planned, built and run on 2026-12-31 ([ADR 0153](adr/0153-the-second-trial-reads-revenue-the-total-the-costs-are-taken-off.md)): the total the income statement takes its costs off, as printed, on 28 companies. The author chose that a lending arm's income and other income inside that total stay in it, and that an excise tax printed among the costs is not taken off. It agrees with 133 of 140 blind readings in two runs, and none of the other seven is an error of reading, at three cents a company. See "The eighth figure: revenue" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -1141,3 +1142,96 @@ The agent's reason under the new doubt, as the run's `doubts.csv` holds it:
 
 No blind reading is on either day. The agent's check by the cash-flow statement is the only one made, and no person has read the page.
 
+
+## The eighth figure: revenue
+
+The total the income statement takes its costs off, as printed (ADR 0153, which holds its rules, its doubts and what changed while it was built). Its description is `pyvalue.poc2.revenue`. Three runs on 2026-12-31, Claude Haiku 5.5 at high effort, USD 2.39; the ledger stands at USD 41.17 of 55. Gates 3, 4 and 5 read revenue, and with operating profit it is all that gate 5 reads.
+
+The author's choices of that day, each asked on a made-up statement: sales 100, finance and interest income 10, other income 5, a total of 115, and excise taxes of 15 among the costs.
+
+| Choice | On the example |
+|---|---|
+| Revenue is the total the costs are taken off, with the finance income and the other income the statement adds into it | 115 |
+| An excise tax printed among the costs is not taken off | 115, not 100 |
+| It is tried on 28 companies: income tax's 26, with Altria and Blackstone | |
+
+So revenue can be below zero, and the list of ADR 0052 stays as it is.
+
+| Measure | `rev-picked-1` | `rev-1` | `rev-2` |
+|---|---|---|---|
+| Version of the words | 1 | 1 | 1 |
+| Companies | 23 picked | 28 | 28 |
+| Answers kept | 23 | 28 | 28 |
+| Readings that agree | 109 of 115 | 133 of 140 | 133 of 140 |
+| Readings that differ | 0 | 1 | 1 |
+| Quarter inside a longer row | 6 | 6 | 6 |
+| Cost | USD 0.76 | USD 0.93 | USD 0.70 |
+
+**No word was tuned.** The first run kept every answer and differed from no reading, so the words stayed as first written.
+
+**The reading that differs is no error of reading.** Coeur Mining's 2016 is 665.8 million on the page of its year, and 571.9 million in its report for 2017, which took the revenue of a mine it was selling out as discontinued operations. The later report wins. Of the 25 readings at the five drawn companies the other 24 agree, in both runs.
+
+**Two runs on the same words** give the same in 1,466 of 1,471 quarters, years and twelve months. The five are Intuit's fiscal 2017. One run reads the year as a later report restated it, 5,196 million, and leaves its four quarters inside the year. The other reads the year and its quarters as first printed, 5,177 million. The two are 0.4% apart, which is inside the 0.5% that code takes for rounding, so `top` let both stand. By the rule that the latest report wins, the first is the right one.
+
+**What the answers are**, in `rev-2`:
+
+| Company | The answer | What it gives |
+|---|---|---|
+| Chevron | "Total revenues and other income", one tag | 189,031 million for 2025, with its income from affiliates and its other income in it, as the author chose |
+| Deere, Caterpillar, Ford | The total of sales and revenues | With the lending arm's income |
+| Altria | "Net revenues", whose tag changed in 2018 | 23,279 million for 2025: the excise taxes are not taken off |
+| Blackstone | "Total revenues" | 3,076 million below zero in the first quarter of 2020, kept as printed and with no question |
+| HCA Healthcare | Revenues after the provision for doubtful accounts until 2017, the total of revenues since | The line after the statement's own deduction |
+| PACCAR | The total its reports tag for the whole company | Its statement prints two blocks and no such line. The blind readers added the blocks, and came to the same amounts |
+| PulteGroup | Two tags in one line | Its quarterly reports tag the total one way and its yearly ones another. Kept since the change of `twice`, below |
+| Yum! Brands | The revenue of the continuing operations, stated by a part, until 2016; the line of the whole company from 2017 | As for income tax |
+| Revolution Medicines | One tag | Zero in nine periods, where its reports tag a zero and the page prints a dash. No period needed 'none' |
+
+Eleven answers are one line, twelve two, three three and two four. Every line is a sum, and a second line is nearly always there because the tag of the one line changed.
+
+**The check on the line the costs are taken off.** A report's own sum says which line it takes its costs off (`pyvalue.poc2.revenue_sums`). Judged with no request before any run:
+
+| Answer tried at each of the 28 | Code |
+|---|---|
+| The line the newest report that states a year takes its costs off, for each fiscal year; made by code at 27 companies, written by hand at PulteGroup | Kept at 28, with no doubt. All 275 fiscal years agree with the first trial within 0.5% |
+| The same lines with the sign turned | Refused at 28 |
+| The 65 other lines the tables show, each alone: one kind of revenue, a business's revenue, a note's revenue from contracts, revenue before a deduction | All refused |
+| 'none' for every period | Refused at 28 |
+
+The sums tell the line in 1,038 of the 1,200 yearly and quarterly reports. They tell least at PACCAR (8 of 44 reports), Sempra (10) and PulteGroup (22), whose costs are stated by business only. In `rev-2` a sum was asked for 930 of the 1,316 quarters and fiscal years read, 222 of the 275 fiscal years among them. Most of the others are fourth quarters, which no report states by itself. It refused none.
+
+**What step 4 changed**, each found with no request (ADR 0153, "What changed while it was built"):
+
+| Found | Changed |
+|---|---|
+| PulteGroup's right answer was refused: it names a total and a line that the sums of another report add into it, and no period reads both | For a figure of a period, `twice` refuses only a period that reads both. None of the 379 saved answers on operating profit, pretax income and income tax is judged otherwise |
+| None of PACCAR's 44 reports told the line: the costs taken off are a subtotal that no line states | The subtotal is added up by the report's own sum of it. Eight reports tell the line |
+| Chevron's tables held 52 lines in 25,500 characters: its notes split a revenue stated by product again by segment and by country | A part of a part is not listed. Six lines in 6,600 characters |
+| An answer made of each year's own yearly report was refused at Insulet: its report for 2022 states 2021 again as a revenue of 1,040.6 million and a revenue from a related party beside it, 1,098.8 in all | Nothing: `top` named the total. It is the case the check is for |
+
+One period is below zero in every run, and it is stated so: Blackstone's first quarter of 2020. None is worked out below zero, so no doubt was built for one.
+
+### Revenue against the first trial
+
+Of the 275 fiscal years both have, `rev-2` agrees with the first trial within 0.5% on all 275.
+
+### What revenue costs
+
+| A company, on average | Income tax, `tax-2` | Revenue, `rev-picked-1` | Revenue, `rev-1` | Revenue, `rev-2` |
+|---|---|---|---|---|
+| Requests | 1.4 | 2.0 | 2.3 | 2.0 |
+| Tokens written by the model | 3,300 | 12,900 | 14,200 | 11,700 |
+| Tokens read from the cache | 22,500 | 93,800 | 114,400 | 86,100 |
+| Cost | USD 0.0025 | USD 0.033 | USD 0.033 | USD 0.025 |
+
+Income tax was run before every opening ended with the list of every tag (ADR 0151), which is most of the difference. 14 or 15 of each run's conversations end with the first reply. One long conversation is between a sixth and over a third of a run's cost: ADP's took eight requests and USD 0.28 in the first run, Ford's six and USD 0.15 in the second, Coeur Mining's nine and USD 0.20 in the third. ADP's quoted from pages the quarters that the table shows as a dash, which the words say not to do, and code refused them. Sempra's opening is above 100,000 tokens, so its one request costs USD 0.10.
+
+### What is not shown by this
+
+- **'none' was never needed.** Revolution Medicines' reports tag a zero where the page prints a dash, so a period whose statement prints no revenue line (decision 5 of ADR 0153) is tested on made-up reports only.
+- **A statement that prints its revenues one by one, with no total and no tag for the whole company**, is tested on made-up reports only. PACCAR's reports tag the total.
+- **Berkshire Hathaway's newer statements print its investment gains below its total of revenues**, and take the costs off the two together; its statements of 2016 and 2017 have the gains inside the total. The run and the blind reader both read the total as printed, so the older years hold gains that the newer ones do not.
+- **A restatement under half a percent passes `top`**, as Intuit's fiscal 2017 did.
+- **Six readings cannot be compared**: the quarter is inside a year a later report restated without its quarters.
+- **No gate is worked out.** What a margin means on a revenue of zero or below is decided with gate 5.
+- **The blind readers were given the author's rules.** They are no test of the rules themselves: 17 readings have a second reading that the rules do not call for.

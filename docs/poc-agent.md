@@ -2191,7 +2191,7 @@ Since 2026-12-21, what the meaning of cost of revenue adds (see "The meaning of 
 |---|---|
 | 7 | **Darden is right**: its gross profit matches the page in all eleven periods, in three runs of three, with the words of the meaning alone. No check of a cost row was built. AT&T's cost of revenue was right in the run of the seven |
 | 17, new | **A row that leaves older years to the plain load.** Duke's cost of revenue is right from 2021 in every run, and before 2021 only in one of three: the whole-company amount of its tag is fuel alone, and the cost of gas is given only as a part, which nothing raises. To decide: whether the check compares a row's figure with the plain load's in the years the row leaves out, or the prompt asks a row to reach back to the first year the screen reads |
-| 18, new | **Revenue of a company that prints excise taxes below its revenue.** Altria prints "Net revenues" of 23,279 with excise taxes of 3,140 below it; under the new meaning the agent took the taxes off revenue. To decide: whether an excise tax is a sales tax for the meaning of revenue |
+| 18, new | **Revenue of a company that prints excise taxes below its revenue.** Altria prints "Net revenues" of 23,279 with excise taxes of 3,140 below it; under the new meaning the agent took the taxes off revenue. To decide: whether an excise tax is a sales tax for the meaning of revenue. Decided by the author on 2026-12-31, for the second trial: an excise tax a statement prints among its costs is not taken off, so Altria's revenue is its net revenues as printed (ADR 0153). The first trial's figures are as they were |
 
 Since 2026-12-21, what the author decided on debt (ADR 0079):
 
