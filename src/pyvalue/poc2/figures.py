@@ -28,6 +28,7 @@ from pyvalue.poc2.income_tax import INCOME_TAX
 from pyvalue.poc2.lines import Line, current_lines
 from pyvalue.poc2.operating_profit import OPERATING_PROFIT
 from pyvalue.poc2.pretax_income import PRETAX_INCOME
+from pyvalue.poc2.revenue import REVENUE
 from pyvalue.poc2.spec import FigureSpec, Naming, Place
 from pyvalue.statements.figures import Figure
 
@@ -401,5 +402,6 @@ FIGURES: Mapping[str, FigureSpec] = {
         OPERATING_PROFIT,
         PRETAX_INCOME,
         INCOME_TAX,
+        REVENUE,
     )
 }

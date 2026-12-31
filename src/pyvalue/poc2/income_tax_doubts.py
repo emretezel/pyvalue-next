@@ -20,7 +20,8 @@ from pyvalue.poc2.doubts import Doubt, listed
 from pyvalue.poc2.flows import Calendar, FlowLine, PeriodsRead
 from pyvalue.poc2.income_tax import can_be_income_tax
 from pyvalue.poc2.reading import Answer, DayRead, DayState
-from pyvalue.poc2.tax_sums import TaxSum, TaxSums, one_amount, tax_sums
+from pyvalue.poc2.sums import one_amount, said_by_sums
+from pyvalue.poc2.tax_sums import TaxSum, TaxSums, tax_sums
 from pyvalue.statements.periods import NEAR
 
 # What a period is called whose tax the sums show to be zero.
@@ -63,17 +64,12 @@ def taken_off_elsewhere(filings: CompanyFilings, read: PeriodsRead) -> list[Doub
         filings: The company and its reports.
         read: The figure for every wanted period, as the answer gives it.
     """
-    sums = [(report.printed.report.filing, tax_sums(report)) for report in filings.reports]
-    place = {filing: index for index, (filing, _) in enumerate(sums)}
+    sums = said_by_sums(filings, tax_sums)
     found: dict[tuple[str, str], list[date]] = {}
     for each in (*read.years, *read.quarters):
-        if each.first_day is None or each.state is not DayState.READ:
+        if each.state is not DayState.READ:
             continue
-        period = (each.first_day, each.day)
-        since = sums[place.get(each.filing, 0) :]
-        line = _other_line(
-            each, [by_period[period] for _, by_period in since if period in by_period]
-        )
+        line = _other_line(each, sums.of(each))
         if line is not None:
             written = " + ".join(sorted(part.written for part in each.parts))
             found.setdefault((written, line), []).append(each.day)

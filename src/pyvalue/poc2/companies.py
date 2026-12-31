@@ -1,4 +1,4 @@
-"""The companies of the second trial: sixteen, and more by figure (ADR 0139, 0141, 0143).
+"""The companies of the second trial: sixteen, and more by figure (ADR 0139 to 0153).
 
 They are written down because they were chosen. Eleven were picked for a
 difficulty known beforehand, and the prompt and the tools are tuned on them.
@@ -115,6 +115,17 @@ ADDED_FOR_INCOME_TAX: tuple[Company, ...] = (
     Company("Revolution Medicines", "0001628171"),
 )
 
+# The two the author added for revenue on 2026-12-31 (ADR 0153), picked and so
+# tuned on. Both are among the first trial's companies.
+ADDED_FOR_REVENUE: tuple[Company, ...] = (
+    # Prints the excise taxes on its products among its costs, below its
+    # net revenues: they are not taken off.
+    Company("Altria", "0000764180"),
+    # Its total of revenues holds its investment income, and is below zero
+    # in the first quarter of 2020.
+    Company("Blackstone", "0001393818"),
+)
+
 # The two that are left out of the screen as a bank and a broker (ADR 0139),
 # and that operating profit is not tried on.
 _LEFT_OUT: frozenset[str] = frozenset({"Northern Trust", "Charles Schwab"})
@@ -140,6 +151,10 @@ PICKED_FOR: Mapping[str, tuple[Company, ...]] = {
     "operating_income": _FOR_OPERATING_PROFIT,
     "pretax_income": _FOR_OPERATING_PROFIT + ADDED_FOR_PRETAX_INCOME,
     "income_tax": _FOR_OPERATING_PROFIT + ADDED_FOR_PRETAX_INCOME + ADDED_FOR_INCOME_TAX,
+    "revenue": _FOR_OPERATING_PROFIT
+    + ADDED_FOR_PRETAX_INCOME
+    + ADDED_FOR_INCOME_TAX
+    + ADDED_FOR_REVENUE,
 }
 
 
@@ -165,6 +180,7 @@ KNOWN: tuple[Company, ...] = tuple(
         + ADDED_FOR_OPERATING_PROFIT
         + ADDED_FOR_PRETAX_INCOME
         + ADDED_FOR_INCOME_TAX
+        + ADDED_FOR_REVENUE
         + COMPANIES
     )
 )

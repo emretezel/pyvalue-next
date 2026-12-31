@@ -24,7 +24,8 @@ from pyvalue.poc2.flows import Calendar, FlowLine, PeriodsRead
 from pyvalue.poc2.lines import name_of
 from pyvalue.poc2.pretax_income import speaks_of_pretax_income
 from pyvalue.poc2.reading import Answer, DayRead, Part
-from pyvalue.poc2.tax_sums import TaxSums, one_amount, tax_sums
+from pyvalue.poc2.sums import one_amount, said_by_sums
+from pyvalue.poc2.tax_sums import TaxSums, tax_sums
 from pyvalue.sources.sec import StatementKind
 
 # How the standard tag of income before tax and before equity earnings ends.
@@ -68,19 +69,16 @@ def taxed_elsewhere(
     A period read from that line alone is right, whatever its amount: CoStar
     prints 6.7 million one year and 7 the next, when it rounds to millions.
     """
-    taxed = [(report.printed.report.filing, tax_sums(report)) for report in filings.reports]
-    place = {filing: index for index, (filing, _) in enumerate(taxed)}
+    taxed = said_by_sums(filings, tax_sums)
     found: dict[tuple[str, str], list[date]] = {}
 
     def other_line(each: DayRead) -> str | None:
         """Name the line the newest report takes the tax from, where the period reads another."""
         pretax = pretax_of(each)
-        if each.first_day is None or pretax is None:
+        if pretax is None:
             return None
         value, parts = pretax
-        period = (each.first_day, each.day)
-        since = taxed[place.get(each.filing, 0) :]
-        stated = [sums[period].before for _, sums in since if period in sums]
+        stated = [said.before for said in taxed.of(each)]
         if not stated or (len(parts) == 1 and parts[0].tag in stated[-1]):
             return None
         if any(one_amount(value, amount, beside=amount) for amount in stated[-1].values()):

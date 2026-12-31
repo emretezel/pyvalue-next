@@ -27,7 +27,7 @@ from pyvalue.poc2 import (
     RunFiles,
     RunOutcome,
 )
-from pyvalue.poc2.companies import ADDED_FOR_TOTAL_DEBT
+from pyvalue.poc2.companies import ADDED_FOR_TOTAL_DEBT, picked_for
 from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.kinds import Kind, KindAnswer
 from pyvalue.poc2.output import DAYS_HEADER, PERIODS_HEADER, days_file
@@ -182,7 +182,7 @@ def test_the_commands_refuse_a_figure_the_trial_does_not_have(
 
     for command in (["run", "--sample"], ["score", "--run", "first"]):
         with pytest.raises(SystemExit):
-            main(["poc2", *command, "--figure", "revenue"])
+            main(["poc2", *command, "--figure", "gross_profit"])
         assert "short_term_debt" in capsys.readouterr().err
 
 
@@ -198,6 +198,13 @@ def test_the_run_command_takes_which_companies_a_model_a_name_and_a_limit(
     assert seen["companies"] == PICKED + ADDED_FOR_TOTAL_DEBT
     assert main(["poc2", "run", "--picked", "--figure", "short_term_debt"]) == 0
     assert seen["companies"] == PICKED
+    # Revenue is tuned on 23: income tax's 21, with Altria and Blackstone (ADR 0153).
+    assert main(["poc2", "run", "--picked", "--figure", "revenue"]) == 0
+    assert seen["companies"] == picked_for(["revenue"])
+    assert [company.name for company in picked_for(["revenue"])][-2:] == [
+        "Altria",
+        "Blackstone",
+    ]
     assert main(["poc2", "run", "--drawn"]) == 0
     assert seen["companies"] == DRAWN
     status = main(

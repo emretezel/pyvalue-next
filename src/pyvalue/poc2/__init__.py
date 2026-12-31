@@ -12,7 +12,8 @@ handed (``figures``), so that a second figure is no second copy of the code.
 The second is total debt, which the gates of the screen read, asked directly
 (ADR 0141). Cash, equity and operating profit follow, the last the first figure
 of a period (ADR 0143, 0144, 0145), pretax income (ADR 0146) and income tax
-(ADR 0148), the last of the six figures the first gate reads. The tax rate
+(ADR 0148), the last of the six figures the first gate reads. Revenue, the
+total the costs are taken off, is the eighth figure (ADR 0153). The tax rate
 that gate takes off the operating profit is worked out by code from the last
 two, and a year may have none (ADR 0149, ``tax_rate``). The three gates that
 read the return on capital, 1, 2 and 13, are worked out by code from six
@@ -34,6 +35,7 @@ from pyvalue.poc2.operating_profit import OPERATING_PROFIT
 from pyvalue.poc2.output import WORKED_FOLDER, RunFiles, write_run
 from pyvalue.poc2.pretax_income import PRETAX_INCOME
 from pyvalue.poc2.returns import SixRuns, YearReturn, returns_of_runs, write_returns
+from pyvalue.poc2.revenue import REVENUE
 from pyvalue.poc2.run import (
     AGENTS_SIDE_BY_SIDE,
     DEFAULT_LIMIT,
@@ -68,6 +70,7 @@ __all__ = [
     "LEDGER_FILE",
     "PICKED",
     "PRETAX_INCOME",
+    "REVENUE",
     "RUNS_FOLDER",
     "SAMPLE",
     "SHORT_TERM_DEBT",

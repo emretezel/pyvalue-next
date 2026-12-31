@@ -10,7 +10,7 @@ from collections.abc import Callable
 from datetime import date
 
 from pyvalue.poc.filings import CompanyFilings
-from pyvalue.poc2.tax_sums import one_amount, tax_sums
+from pyvalue.poc2.tax_sums import tax_sums
 
 type MakeEarner = Callable[..., CompanyFilings]
 
@@ -90,10 +90,3 @@ def test_a_current_and_a_deferred_tax_printed_apart_are_both_taken_off(
     of_year = tax_sums(filings.reports[-1])[_YEAR]
 
     assert set(of_year.tax) == {CURRENT, DEFERRED} and of_year.taken_off == 80 * _MILLION
-
-
-def test_two_amounts_are_one_within_what_rounding_moves() -> None:
-    """Half a percent of the amount they are held against, and no more."""
-    assert one_amount(1_000, 1_005, beside=1_000)
-    assert not one_amount(1_000, 1_006, beside=1_000)
-    assert one_amount(0, 0, beside=0) and not one_amount(0, 1, beside=0)

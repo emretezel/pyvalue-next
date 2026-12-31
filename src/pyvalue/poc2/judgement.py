@@ -11,7 +11,7 @@ zero, and a line of it that a report states below zero is asked about (ADR
 A figure of a period is read by quarter and by fiscal year. Its doubts are
 those of any such figure (``flow_doubts``, ADR 0145) and those of the figure
 alone (``operating_profit_doubts``, ``pretax_income_doubts``,
-``income_tax_doubts``).
+``income_tax_doubts``, ``revenue_doubts``).
 
 Author: Emre Tezel
 """
@@ -40,11 +40,13 @@ from pyvalue.poc2.doubts import (
     stated_below_zero,
     sum_beside_its_parts,
     unknown_lines,
+    written_twice,
 )
 from pyvalue.poc2.flow_doubts import (
     lines_not_stated,
     outside_the_statement,
     periods_empty,
+    total_beside_its_part,
     under_two_tags,
     uneven,
 )
@@ -63,6 +65,7 @@ from pyvalue.poc2.place_doubts import (
 )
 from pyvalue.poc2.pretax_income_doubts import pretax_income_doubts
 from pyvalue.poc2.reading import NO_MAPPING, Answer, DayRead, read_days
+from pyvalue.poc2.revenue_doubts import revenue_doubts
 from pyvalue.statements.figures import Figure
 
 # What tells the doubts of one figure of a period alone.
@@ -75,6 +78,7 @@ _OWN: Mapping[Figure, OwnDoubts] = {
     Figure.OPERATING_INCOME: operating_profit_doubts,
     Figure.PRETAX_INCOME: pretax_income_doubts,
     Figure.INCOME_TAX: income_tax_doubts,
+    Figure.REVENUE: revenue_doubts,
 }
 
 
@@ -180,7 +184,8 @@ def period_doubts_of(
         *said_and_read(read.quarters, answer),
         *quoted_and_none(answer),
         *lines_not_stated(filings, lines, calendar, answer),
-        *counted_twice(held_by_sums(filings), answer),
+        *written_twice(answer),
+        *total_beside_its_part(held_by_sums(filings), read),
         *part_counted_twice(read.quarters),
         *_OWN[answer.spec.figure](filings, lines, calendar, read, answer),
         *outside_the_statement(lines, answer),

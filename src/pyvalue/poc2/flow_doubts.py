@@ -9,6 +9,8 @@ fits a period, whichever figure it is of:
   ``unused``);
 - a named line stands on no income statement (``outside``);
 - one amount is read under two tags of one report (``same``);
+- a period reads a sum of the income statement and a line a report adds
+  into it (``twice``);
 - a year and the year to date taken from it are read from different lines,
   so that the last quarter is wrong (``uneven``).
 
@@ -19,7 +21,7 @@ rises, so a hole or a low is not asked about.
 Author: Emre Tezel
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date
 from itertools import combinations
 
@@ -188,6 +190,46 @@ def under_two_tags(read: PeriodsRead) -> list[Doubt]:
             refused=True,
         )
         for lines, days in sorted(found.items())
+    ]
+
+
+def total_beside_its_part(holds: Mapping[str, set[str]], read: PeriodsRead) -> list[Doubt]:
+    """Refuse a period that reads a sum of the income statement and a line added into it.
+
+    Only where a report states both for the period, so that the amount is
+    there twice. That an answer names both is no fault by itself: a company
+    may tag one total two ways, and the sums of another report may add the
+    one into the other. PulteGroup's total of revenues is one tag in its
+    quarterly reports and another in its yearly ones, and its quarterly
+    reports add the second, stated by business, into the first. The answer
+    has to name both, and no period reads both.
+
+    Args:
+        holds: For every sum of a report, the lines added into it, however
+            deep (``doubts.held_by_sums``).
+        read: The figure for every wanted period, as the answer gives it.
+    """
+    found: dict[tuple[str, str], list[date]] = {}
+    for each in (*read.years, *read.quarters):
+        for stated in each.stretches:
+            whole = {
+                tag_key(part.tag): part.tag
+                for part in stated
+                if part.tag and part.breakdown is None and part.weight > 0 and part.value
+            }
+            for total, tag in whole.items():
+                for inside in sorted(holds.get(total, set()) & set(whole)):
+                    found.setdefault((tag, whole[inside]), []).append(each.day)
+    return [
+        Doubt(
+            f"twice:{tag}+{inside}",
+            f"For the periods that end on {listed(sorted(set(days)))} one report states both "
+            f"{tag} and {inside}, which the income statement adds into {tag}: the amount counts "
+            f"twice. Name {tag} alone for them, and split the line with 'since' and 'until' "
+            "where other years need the other.",
+            refused=True,
+        )
+        for (tag, inside), days in sorted(found.items())
     ]
 
 

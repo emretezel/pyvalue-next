@@ -683,6 +683,9 @@ def poc2_earner(poc_report: PocReport) -> Poc2Earner:
 
     A quarterly report states its quarter and the year to date, a yearly
     one the year alone, as companies do: no report states a fourth quarter.
+    Every report prints a revenue of 100 a quarter, unless the year's lines
+    name the revenue themselves: with no amounts, the statements of that
+    year print no revenue line at all.
     """
 
     def stated(
@@ -718,7 +721,8 @@ def poc2_earner(poc_report: PocReport) -> Poc2Earner:
                 in_notes: dict[tuple[date | None, date], dict[str, int]] = {}
                 by_part: dict[tuple[date | None, date], dict[str, dict[str, int]]] = {}
                 for period, quarters in periods.items():
-                    revenue = {_POC_REVENUE: 100 * len(quarters)}
+                    own = _POC_REVENUE in lines
+                    revenue = {} if own else {_POC_REVENUE: 100 * len(quarters)}
                     columns[period] = {**revenue, **stated(lines, quarters)}
                     in_notes[period] = {
                         **stated((notes or {}).get(year, {}), quarters),

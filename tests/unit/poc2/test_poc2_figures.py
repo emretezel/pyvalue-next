@@ -106,8 +106,12 @@ def test_short_term_debt_is_a_figure_and_says_where_its_lines_stand() -> None:
     assert CURRENT_LIABILITIES.lines is current_lines
 
 
-def test_debt_and_cash_cannot_be_below_zero_and_equity_and_profits_can() -> None:
-    """The kind is read from the list of ADR 0052, which no figure repeats (ADR 0152)."""
+def test_debt_and_cash_cannot_be_below_zero_and_equity_profits_and_revenue_can() -> None:
+    """The kind is read from the list of ADR 0052, which no figure repeats (ADR 0152).
+
+    Revenue is the total a statement takes its costs off, and an investment
+    firm's is below zero in a quarter of losses (ADR 0153).
+    """
     cannot = {key for key, spec in FIGURES.items() if spec.never_below_zero}
 
     assert cannot == {"total_debt", "short_term_debt", "cash"}
@@ -116,6 +120,7 @@ def test_debt_and_cash_cannot_be_below_zero_and_equity_and_profits_can() -> None
         "operating_income",
         "pretax_income",
         "income_tax",
+        "revenue",
     }
 
 

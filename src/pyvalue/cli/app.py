@@ -54,6 +54,7 @@ from pyvalue.poc2 import (
     KNOWN,
     OPERATING_PROFIT,
     PRETAX_INCOME,
+    REVENUE,
     RUNS_FOLDER,
     SHORT_TERM_DEBT,
     TOTAL_DEBT,
@@ -454,6 +455,7 @@ POC2_READINGS: Mapping[str, Path] = {
     OPERATING_PROFIT.key: Path("docs/readings/poc2-operating-profit-110.csv"),
     PRETAX_INCOME.key: Path("docs/readings/poc2-pretax-income-120.csv"),
     INCOME_TAX.key: Path("docs/readings/poc2-income-tax-130.csv"),
+    REVENUE.key: Path("docs/readings/poc2-revenue-140.csv"),
 }
 POC2_KIND_READINGS: Path = Path("docs/readings/poc2-kinds-18.csv")
 

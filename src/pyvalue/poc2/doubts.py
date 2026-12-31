@@ -230,24 +230,36 @@ def unknown_lines(filings: CompanyFilings, lines: Sequence[Line], answer: Answer
     return doubts
 
 
+def _written_twice(row: AgentRow) -> list[Doubt]:
+    """Refuse a row that writes one line more than once: it is added as often."""
+    written = [(tag_key(term.tag), term.breakdown) for term in row.terms]
+    return [
+        Doubt(
+            f"twice:{key}",
+            f"One row names {key}{'' if breakdown is None else f'[{breakdown}]'} more "
+            "than once: the amount would count twice.",
+            refused=True,
+        )
+        for key, breakdown in sorted({each for each in written if written.count(each) > 1})
+    ]
+
+
+def written_twice(answer: Answer) -> list[Doubt]:
+    """Refuse an answer a row of which writes one line more than once."""
+    return [doubt for row in answer.rows for doubt in _written_twice(row)]
+
+
 def counted_twice(holds: Mapping[str, set[str]], answer: Answer) -> list[Doubt]:
-    """Refuse a row that counts money twice.
+    """Refuse a row of a figure of a day that counts money twice.
 
     A line written twice in one row is added twice. So is a sum of the
-    balance sheet named beside a line added into it.
+    balance sheet named beside a line added into it. A figure of a period is
+    asked the second of a period that reads both
+    (``flow_doubts.total_beside_its_part``).
     """
     doubts: list[Doubt] = []
     for row in answer.rows:
-        written = [(tag_key(term.tag), term.breakdown) for term in row.terms]
-        for key, breakdown in sorted({each for each in written if written.count(each) > 1}):
-            doubts.append(
-                Doubt(
-                    f"twice:{key}",
-                    f"One row names {key}{'' if breakdown is None else f'[{breakdown}]'} more "
-                    "than once: the amount would count twice.",
-                    refused=True,
-                )
-            )
+        doubts.extend(_written_twice(row))
         named = {
             tag_key(term.tag): term.tag
             for term in row.terms
