@@ -112,11 +112,13 @@ def test_debt_and_cash_cannot_be_below_zero_and_equity_profits_and_revenue_can()
     Revenue is the total a statement takes its costs off, and an investment
     firm's is below zero in a quarter of losses (ADR 0153). A net income
     below zero is a loss (ADR 0155), and an operating cash flow below zero is
-    cash the company used (ADR 0157).
+    cash the company used (ADR 0157). Depreciation and amortisation is a cost
+    charged, and the first figure of a period that cannot be below zero (ADR
+    0159).
     """
     cannot = {key for key, spec in FIGURES.items() if spec.never_below_zero}
 
-    assert cannot == {"total_debt", "short_term_debt", "cash"}
+    assert cannot == {"total_debt", "short_term_debt", "cash", "depreciation_amortization"}
     assert set(FIGURES) - cannot == {
         "total_equity",
         "operating_income",

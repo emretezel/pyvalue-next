@@ -18,6 +18,17 @@ What is a figure's own is in a module of its own
 (``operating_profit_doubts``, ``pretax_income_doubts``). A profit falls and
 rises, so a hole or a low is not asked about.
 
+A figure of a period that cannot be below zero, as depreciation and
+amortisation, is never kept below zero (ADR 0152, ADR 0159):
+
+- a fiscal year, a quarter or a year to date the lines give below zero
+  (``below_zero``) refuses the answer;
+- a line read that a report states below zero is asked about
+  (``below:<line>``), whichever sign the answer gives it;
+- a quarter the difference of two years to date would make below zero is
+  asked about (``negative_quarter``, ADR 0099): the load writes no such
+  quarter, and the two reports may print different lines.
+
 The doubts about the lines of a reading are asked of the lines the answer
 names (``named_alone``). A line code adds by itself, for receivables a
 company sold (ADR 0157), is not the agent's to mend.
@@ -30,6 +41,7 @@ from dataclasses import replace
 from datetime import date
 from itertools import combinations
 
+from pyvalue.poc.agent.views import millions
 from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.mapping import breakdown_key, tag_key
 from pyvalue.poc.overrides import RowKind
@@ -38,10 +50,15 @@ from pyvalue.poc2.flows import Calendar, FlowLine, PeriodsRead, stated_for
 from pyvalue.poc2.lines import name_of
 from pyvalue.poc2.pretax_income import speaks_of_pretax_income
 from pyvalue.poc2.reading import Answer, DayRead, DayState, Part, StretchRead
+from pyvalue.poc2.spec import FigureSpec
 
 # Interest under this share of the profit is not asked about where it is
 # missing: PulteGroup's is half a million of 2,500.
 _TOO_SMALL: float = 0.01
+
+# How many periods one doubt lists before it says how many more there are: a
+# period is written by its two ends, twice as long as a day.
+_MOST_PERIODS: int = 6
 
 
 def is_small(parts: Sequence[Part], beside: int | None) -> bool:
@@ -81,6 +98,7 @@ def named_alone(read: PeriodsRead, answer: Answer) -> PeriodsRead:
         tuple(of(each) for each in read.quarters),
         tuple(of(each) for each in read.years),
         None if read.twelve_months is None else of(read.twelve_months),
+        read.negatives,
     )
 
 
@@ -104,6 +122,159 @@ def periods_empty(read: PeriodsRead) -> list[Doubt]:
             f"No amount for {which}. Name a line a report states for them, quote the number "
             "from a page, or say no report states it ('not_stated').",
             refused=True,
+        )
+    ]
+
+
+def _stretch_words(first_day: date, last_day: date) -> str:
+    """Write one period by its two ends."""
+    return f"{first_day.isoformat()} to {last_day.isoformat()}"
+
+
+def _stretches_listed(periods: Sequence[tuple[date, date]]) -> str:
+    """Write some periods, the first six and how many more there are."""
+    shown = ", ".join(_stretch_words(*each) for each in periods[:_MOST_PERIODS])
+    more = len(periods) - _MOST_PERIODS
+    return f"{shown} and {more} more" if more > 0 else shown
+
+
+def periods_below_zero(read: PeriodsRead, spec: FigureSpec) -> list[Doubt]:
+    """Refuse an answer that gives a figure of a period below zero that cannot be (ADR 0152).
+
+    Depreciation is a cost charged, and no period has less than none of it.
+    Two things are below zero here: a year to date a report states so by
+    the lines named, which the load then reads nothing from (ADR 0064), and
+    a period whose amount comes out below zero all the same, as one put on
+    the basis of its first report can (ADR 0147). No reason makes either
+    right.
+
+    Args:
+        read: The figure for every wanted period, as the answer gives it.
+        spec: The figure.
+    """
+    if not spec.never_below_zero:
+        return []
+    below: dict[tuple[date, date], int] = {
+        (each.first_day, each.last_day): each.value for each in read.negatives if each.stated
+    }
+    newest = () if read.twelve_months is None else (read.twelve_months,)
+    for each in (*read.years, *read.quarters, *newest):
+        if each.value is not None and each.value < 0 and each.first_day is not None:
+            below.setdefault((each.first_day, each.day), each.value)
+    if not below:
+        return []
+    periods = sorted(below)
+    first = periods[0]
+    return [
+        Doubt(
+            "below_zero",
+            f"{spec.name.capitalize()} cannot be below zero, and the lines the answer names give "
+            f"it below zero for {len(periods)} periods: {_stretches_listed(periods)}. For "
+            f"{_stretch_words(*first)} they give {millions(below[first])} million. A report may "
+            "state a line with the other sign than its page prints, or state below zero what the "
+            "page takes off, and a line named may be no part of the figure. Look at the "
+            f"{spec.place.words} of the report that states the period. Then, for those periods "
+            "alone: give the line the sign ('+' or '-') that counts it as the page shows, or "
+            "name another line, or quote the whole figure from the page in 'page_amounts', or "
+            "let no line hold for them and say 'not_stated'.",
+            refused=True,
+        )
+    ]
+
+
+def lines_below_zero(read: PeriodsRead, spec: FigureSpec) -> list[Doubt]:
+    """Ask about a line read that a report states below zero, in a figure that cannot be.
+
+    The figure may stay above zero and hide it (ADR 0152): Ford adds back
+    "Other amortization" of 1,700 million below zero beside its
+    depreciation. Such a line may be a part of the figure the page takes
+    off, a line stated with the other sign than its page prints, or no part
+    of the figure at all. Code cannot tell them apart and the page can, so
+    the line is asked about whichever sign the answer gives it, and code
+    turns no sign itself.
+
+    Every stretch a period is made of is looked at, as a report states it: a
+    quarter is the difference of two years to date, and a line that is
+    below zero in both may come out above zero in the quarter.
+
+    Args:
+        read: The figure for every wanted period, with the lines the answer
+            names (``named_alone``).
+        spec: The figure.
+
+    Returns:
+        One doubt a line, in the order the lines are first read below zero.
+    """
+    if not spec.never_below_zero:
+        return []
+    found: dict[str, dict[tuple[date, date], tuple[StretchRead, Part]]] = {}
+    for each in (*read.years, *read.quarters):
+        for stretch in each.stretches:
+            for part in stretch.parts:
+                if part.value is not None and part.value < 0:
+                    found.setdefault(part.written, {}).setdefault(
+                        (stretch.first_day, stretch.last_day), (stretch, part)
+                    )
+    doubts: list[Doubt] = []
+    for written, stated in found.items():
+        periods = sorted(stated)
+        stretch, part = stated[periods[0]]
+        does = (
+            f"takes it away, which makes {spec.name} larger"
+            if part.weight < 0
+            else f"adds it, which makes {spec.name} smaller"
+        )
+        doubts.append(
+            Doubt(
+                f"below:{written}",
+                f"A report states {written} below zero for {len(periods)} periods: "
+                f"{_stretches_listed(periods)}. For {_stretch_words(*periods[0])} the report "
+                f"{stretch.filing} states {millions(part.value)} million and the answer {does}. "
+                f"{spec.name.capitalize()} cannot be below zero, so such a line is stated with "
+                "the other sign than its page prints, or is something the page takes off, or is "
+                f"no part of the figure. Look at the {spec.place.words} of that report. Then "
+                "give the line the sign ('+' or '-') that counts it as the page shows, or take "
+                "it out where it is no part of the figure. Where the answer is right as it "
+                "stands, say why under this key.",
+            )
+        )
+    return doubts
+
+
+def negative_quarters(read: PeriodsRead, spec: FigureSpec) -> list[Doubt]:
+    """Ask about a quarter that the difference of two years to date would make below zero.
+
+    The load writes no such quarter: it is inside a longer period (ADR
+    0064). Two amounts a company printed are not wrong for that, but their
+    difference is a sign that the two may not be the same line (ADR 0099):
+    Comfort Systems' depreciation was one line for nine months and another
+    for the year. The agent reads both reports and says which it is.
+
+    Args:
+        read: The figure for every wanted period, as the answer gives it.
+        spec: The figure.
+    """
+    if not spec.never_below_zero:
+        return []
+    made = {
+        (each.first_day, each.last_day): each.value for each in read.negatives if not each.stated
+    }
+    if not made:
+        return []
+    periods = sorted(made)
+    first = periods[0]
+    return [
+        Doubt(
+            "negative_quarter",
+            f"The years to date the answer reads would make {spec.name} below zero in "
+            f"{len(periods)} quarters: {_stretches_listed(periods)}. For "
+            f"{_stretch_words(*first)} the year to date that ends there is "
+            f"{millions(-made[first])} million below the one before it. Code writes no such "
+            "quarter: it stays inside a longer period. The two reports may print different "
+            "lines: one may print a second line the other keeps in a note. Then name for each "
+            "the lines its report prints, split with 'since' and 'until' where they change. "
+            "Where both reports print the same lines with the amounts read, say so under this "
+            "key.",
         )
     ]
 

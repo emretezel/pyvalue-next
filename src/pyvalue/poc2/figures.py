@@ -23,6 +23,7 @@ from pyvalue.poc2.borrowing import (
     speaks_of_something_else,
 )
 from pyvalue.poc2.cash import CASH
+from pyvalue.poc2.depreciation import DEPRECIATION
 from pyvalue.poc2.equity import EQUITY
 from pyvalue.poc2.income_tax import INCOME_TAX
 from pyvalue.poc2.lines import Line, current_lines
@@ -407,5 +408,6 @@ FIGURES: Mapping[str, FigureSpec] = {
         REVENUE,
         NET_INCOME,
         OPERATING_CASH_FLOW,
+        DEPRECIATION,
     )
 }

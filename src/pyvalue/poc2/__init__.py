@@ -35,6 +35,7 @@ Author: Emre Tezel
 from pyvalue.poc2.cash import CASH
 from pyvalue.poc2.companies import DRAWN, KNOWN, PICKED, SAMPLE, named, picked_for
 from pyvalue.poc2.conversion import Conversion, conversions_of_runs, write_conversions
+from pyvalue.poc2.depreciation import DEPRECIATION
 from pyvalue.poc2.equity import EQUITY
 from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.figures import FIGURES, SHORT_TERM_DEBT, TOTAL_DEBT
@@ -79,6 +80,7 @@ __all__ = [
     "CASH",
     "DEFAULT_LIMIT",
     "DEFAULT_POC2_DIR",
+    "DEPRECIATION",
     "DRAWN",
     "EQUITY",
     "FIGURES",

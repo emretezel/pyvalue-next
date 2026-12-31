@@ -71,6 +71,7 @@ from pyvalue.poc.working_capital import (
     parts_under,
     sold_receivables_weight,
 )
+from pyvalue.sources.sec import StatementKind
 from pyvalue.sources.xbrl import Fact
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, NEVER_NEGATIVE, Figure
 from pyvalue.statements.load.report_view import STATEMENT_OF
@@ -438,6 +439,18 @@ def _fullest(
     is read from the reports that state the most of its tags for the
     period, and of those from the newest.
 
+    A period of a figure of the cash-flow statement is held against every
+    longer one that ends on its last day too (ADR 0159). That statement
+    states the year to date and no quarter, and a note may state one of a
+    figure's lines for the quarter alone: Revolution Medicines' reports
+    state the amortisation of its intangible assets for three months and
+    its depreciation for nine. Read as stated, that quarter would be the
+    one line, 0.3 million where the two make 3.0. So a period for which the
+    reports state fewer of the row's tags than for the year to date that
+    ends with it is not read as stated: it is worked out of the years to
+    date. A figure of the income statement is stated by quarter, and is
+    read as before.
+
     Empty where no row is of that kind, which is every load of the first
     trial.
     """
@@ -464,6 +477,17 @@ def _fullest(
                 )
                 key = (figure, first_day, last_day)
                 fullest[key] = max(fullest.get(key, 0), count)
+    # The most tags stated for each period of a figure, by the period's last
+    # day: a shorter period is held against the longer ones that end with it.
+    ending: dict[tuple[Figure, date], list[tuple[date, int]]] = {}
+    for (figure, first_day, last_day), count in fullest.items():
+        if first_day is not None and STATEMENT_OF[figure] is StatementKind.CASH_FLOW:
+            ending.setdefault((figure, last_day), []).append((first_day, count))
+    for figure, first_day, last_day in fullest:
+        if first_day is not None and (figure, last_day) in ending:
+            fullest[(figure, first_day, last_day)] = max(
+                count for start, count in ending[(figure, last_day)] if start <= first_day
+            )
     return fullest
 
 

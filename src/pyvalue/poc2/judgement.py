@@ -7,12 +7,12 @@ has (``doubts``), and those that depend on where the figure's lines stand on
 a balance sheet (``place_doubts``). An answer says which figure it is of, so
 nothing else has to. A figure that cannot be below zero is refused below
 zero, and a line of it that a report states below zero is asked about (ADR
-0152): for a day, since no figure of a period built so far is of that kind.
+0152): for a day, and for a period too (ADR 0159).
 A figure of a period is read by quarter and by fiscal year. Its doubts are
 those of any such figure (``flow_doubts``, ADR 0145) and those of the figure
 alone (``operating_profit_doubts``, ``pretax_income_doubts``,
 ``income_tax_doubts``, ``revenue_doubts``, ``net_income_doubts``,
-``operating_cash_flow_doubts``).
+``operating_cash_flow_doubts``, ``depreciation_doubts``).
 
 Author: Emre Tezel
 """
@@ -24,6 +24,7 @@ from datetime import date
 from pyvalue.poc.accept import page_refusals
 from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.pages import Pages
+from pyvalue.poc2.depreciation_doubts import depreciation_doubts
 from pyvalue.poc2.doubts import (
     Doubt,
     below_zero,
@@ -44,9 +45,12 @@ from pyvalue.poc2.doubts import (
     written_twice,
 )
 from pyvalue.poc2.flow_doubts import (
+    lines_below_zero,
     lines_not_stated,
     named_alone,
+    negative_quarters,
     outside_the_statement,
+    periods_below_zero,
     periods_empty,
     total_beside_its_part,
     under_two_tags,
@@ -85,6 +89,7 @@ _OWN: Mapping[Figure, OwnDoubts] = {
     Figure.REVENUE: revenue_doubts,
     Figure.NET_INCOME: net_income_doubts,
     Figure.OPERATING_CASH_FLOW: operating_cash_flow_doubts,
+    Figure.DEPRECIATION_AMORTIZATION: depreciation_doubts,
 }
 
 
@@ -190,6 +195,10 @@ def period_doubts_of(
     own = named_alone(read, answer)
     found = [
         *periods_empty(read),
+        # Of a figure that cannot be below zero alone (ADR 0152, ADR 0159).
+        *periods_below_zero(read, answer.spec),
+        *lines_below_zero(own, answer.spec),
+        *negative_quarters(read, answer.spec),
         *said_and_read(read.quarters, answer),
         *quoted_and_none(answer),
         *lines_not_stated(filings, lines, calendar, answer),

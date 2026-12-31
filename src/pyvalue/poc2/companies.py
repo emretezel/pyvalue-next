@@ -1,4 +1,4 @@
-"""The companies of the second trial: sixteen, and more by figure (ADR 0139 to 0158).
+"""The companies of the second trial: sixteen, and more by figure (ADR 0139 to 0159).
 
 They are written down because they were chosen. Eleven were picked for a
 difficulty known beforehand, and the prompt and the tools are tuned on them.
@@ -139,6 +139,20 @@ ADDED_FOR_OPERATING_CASH_FLOW: tuple[Company, ...] = (
     Company("Archer-Daniels-Midland", "0000007084"),
 )
 
+# The two the author added for depreciation and amortisation on 2026-12-31
+# (ADR 0159), picked and so tuned on. Each prints a form none of the others
+# has. Neither is among the first trial's 36 companies; both are among its
+# 406.
+ADDED_FOR_DEPRECIATION: tuple[Company, ...] = (
+    # Prints "Amortization of purchased intangibles" beside "Depreciation
+    # and amortization": the first trial read 108 million where 331 is right
+    # (ADR 0109).
+    Company("CME Group", "0001156375"),
+    # Adds back 16,422 million of content amortisation beside 333 of
+    # depreciation and amortisation: the content is not the figure.
+    Company("Netflix", "0001065280"),
+)
+
 # The two that are left out of the screen as a bank and a broker (ADR 0139),
 # and that operating profit is not tried on.
 _LEFT_OUT: frozenset[str] = frozenset({"Northern Trust", "Charles Schwab"})
@@ -176,6 +190,11 @@ PICKED_FOR: Mapping[str, tuple[Company, ...]] = {
     # net income, so the two figures are read on the same companies.
     "net_income": _FOR_REVENUE + ADDED_FOR_OPERATING_CASH_FLOW,
     "operating_cash_flow": _FOR_REVENUE + ADDED_FOR_OPERATING_CASH_FLOW,
+    # Those of operating cash flow, whose statement the figure stands on,
+    # and the two added for it (ADR 0159, the author's choice of 2026-12-31).
+    "depreciation_amortization": (
+        _FOR_REVENUE + ADDED_FOR_OPERATING_CASH_FLOW + ADDED_FOR_DEPRECIATION
+    ),
 }
 
 
@@ -203,6 +222,7 @@ KNOWN: tuple[Company, ...] = tuple(
         + ADDED_FOR_INCOME_TAX
         + ADDED_FOR_REVENUE
         + ADDED_FOR_OPERATING_CASH_FLOW
+        + ADDED_FOR_DEPRECIATION
         + COMPANIES
     )
 )

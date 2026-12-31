@@ -32,7 +32,13 @@ from datetime import date, timedelta
 from itertools import product
 
 from pyvalue.poc.filings import CompanyFilings, Report, label_of, statement_labels
-from pyvalue.poc.load import Loaded, load, quarters_tagged_as_years, stated_by_a_report
+from pyvalue.poc.load import (
+    Loaded,
+    Negative,
+    load,
+    quarters_tagged_as_years,
+    stated_by_a_report,
+)
 from pyvalue.poc.mapping import tag_key
 from pyvalue.poc.overrides import RowKind
 from pyvalue.poc2.bases import Read, Silent, Stretch, on_one_basis
@@ -158,11 +164,17 @@ class PeriodsRead:
         years: The closed fiscal years, the oldest first.
         twelve_months: The twelve months to the newest quarter; None where
             they cannot be made.
+        negatives: For a figure that cannot be below zero, the periods the
+            answer's lines give below zero, which the load reads nothing
+            from (ADR 0064): a year to date a report states so, and a
+            quarter the difference of two years to date would make so.
+            Empty for any other figure.
     """
 
     quarters: tuple[DayRead, ...]
     years: tuple[DayRead, ...]
     twelve_months: DayRead | None
+    negatives: tuple[Negative, ...] = ()
 
 
 def _whole_years(years: Sequence[Year]) -> set[tuple[date, date]]:
@@ -648,7 +660,10 @@ def read_periods(filings: CompanyFilings, calendar: Calendar, answer: Answer) ->
         for day in calendar.quarters
     )
     newest = _twelve_months(filings, loaded, answer, calendar, silent)
-    return PeriodsRead(quarters, tuple(years), newest)
+    # The load says what it left unread for being below zero, of every
+    # figure that cannot be (ADR 0152, ADR 0159).
+    negatives = tuple(each for each in loaded.negatives if each.figure is answer.spec.figure)
+    return PeriodsRead(quarters, tuple(years), newest, negatives)
 
 
 def _twelve_months(
