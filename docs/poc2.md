@@ -20,6 +20,7 @@
 - A tenth figure, operating cash flow, was planned, built and run on 2026-12-31 ([ADR 0157](adr/0157-the-second-trial-reads-operating-cash-flow-as-printed.md)): the net cash of the operating activities, the first figure on the cash-flow statement, on 30 companies: those of net income, and T-Mobile and Archer-Daniels-Midland. The author chose it as printed, with a business sold or closed in it, and the two companies added, which collect on receivables they sold: that cash counts as operating cash (ADR 0137), and code adds it. It agrees with 137 of 150 blind readings; four differ by a later restatement and nine are quarters that cannot be compared, at two and a half cents a company. Gates 6 and 7, which divide it by net income, are not worked out yet. See "The tenth figure: operating cash flow" at the end.
 - Gates 6 and 7, whether profits arrive as cash, were planned, built and measured on 2026-12-31 ([ADR 0158](adr/0158-the-second-trial-works-out-gates-6-and-7.md)): code divides the operating cash flow of a period by its net income, from two saved runs, for the newest twelve months and for ten fiscal years. The author chose that twelve months without a profit fail gate 6, and that net income is read for T-Mobile and Archer-Daniels-Midland too: two conversations, two cents. Of the 30 companies, 22 pass gate 6 and 25 gate 7, and the six that pass gates 1, 2, 5, 10 and 13 pass both. See "Gates 6 and 7: cash conversion" at the end.
 - An eleventh figure, depreciation and amortisation, was planned, built and run on 2026-12-31 ([ADR 0159](adr/0159-the-second-trial-reads-depreciation-and-amortisation.md)): what the cash-flow statement adds back for the wear of property and for intangible assets, on 32 companies: those of operating cash flow, and CME Group and Netflix. The author chose that the amortisation of contract costs, of debt costs and of the like is not in it. It is the first figure of a period that cannot be below zero. It agrees with 182 of 192 blind readings, 30 of them newest twelve months, which were read blind for the first time; six differ, none by a line misread, and four are quarters that cannot be compared, at five cents a company. One answer of 32 is refused. Gate 8, which reads it, is not worked out yet. See "The eleventh figure: depreciation and amortisation" at the end.
+- Gate 8, the leverage, was planned, built and measured on 2026-12-31 ([ADR 0160](adr/0160-the-second-trial-works-out-gate-8.md)): code holds the total debt less the cash on the last day of the newest twelve months against their operating profit plus their depreciation and amortisation, from four saved runs. The author chose that a company whose cash is at or above its debt passes whatever it earns, and that the gate is worked out on the 22 companies that have all four figures, with no conversation. Of the 22, 17 pass and 5 fail. Of the six that pass gates 1, 2, 5, 6, 7, 10 and 13, four pass it: McDonald's fails at 2.52 against a limit of 2.5, and HCA Healthcare at 3.11. See "Gate 8: leverage" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -1865,3 +1866,97 @@ Three conversations are three quarters of the first run: Revolution Medicines' n
 - **Ford's figure is half of the first trial's from 2025**: 8,140 million of depreciation stands inside a write-down line, which is left out as printed.
 - **An amortisation left out here may be paid for among the changes in working capital**, as ADP's contract costs are. Owner earnings, for gates 12 and 14, have to hold the two together.
 - **77 of 1,340 quarters have no amount of their own**, for the reason given for operating cash flow.
+
+## Gate 8: leverage
+
+Gate 8, `leverage`, is worked out by code from four saved runs, of operating profit, depreciation and amortisation, total debt and cash, with no conversation ([ADR 0160](adr/0160-the-second-trial-works-out-gate-8.md), which holds the rules and their small example): `pyvalue poc2 gates --operating-run op-5 --pretax-run pt-4 --tax-run tax-3 --debt-run debt-3 --cash-run cash-4 --equity-run equity-5 --revenue-run rev-2 --net-income-run ni-2 --operating-cash-flow-run ocf-1 --depreciation-run da-1 --name gates-30-leverage`, on 2026-12-31. A company's leverage, its total debt less its cash on the last day of the newest twelve months over their operating profit plus their depreciation and amortisation, is in `pyvalue.poc2.leverage`, and `leverage.csv` holds it with what it is made of: one row a company, 22 rows. The gate is in `pyvalue.poc2.gates`, and one file holds the eight gates of a company. No request was made: the ledger stands at USD 43.92 of 55.
+
+The author's choices of that day. Asked on a made-up company with a debt of 100, a cash of 150 and earnings of -20: it passes gate 8, where the other answers were a fail and no verdict. And asked between the 22 companies that have all four figures, all 32 of depreciation and amortisation, and the 22 with seven more: the 22, with no conversation.
+
+| Rule | In the periods the gate reads at the 22 companies |
+|---|---|
+| Gate 8 passes where the net debt is at most 2.5 times the earnings of the newest twelve months | 22 twelve months; 19 have net debt, and 14 of them owe 2.5 times their earnings or less |
+| Where the cash is at or above the debt, the gate passes, whatever the earnings, and nothing is divided | Monster Beverage, which has no debt, Airbnb and Coeur Mining. All three have earnings above zero |
+| Where there is net debt and the earnings are zero or below, the gate fails | None. Ford's operating loss of 7,136 million is less than its depreciation and amortisation of 7,849 |
+| Where an amount is missing, or the twelve months of operating profit are, the gate is not worked out | None |
+
+### The run `da-1`
+
+Depreciation and amortisation was read in two runs, `da-picked-1` of 27 companies and `da-drawn-1` of five, and the command takes one run a figure. `da-1` holds the 32: the saved answers of the two runs were copied into it and replayed, as `ni-1` and `ocf-1` were made. 31 answers are kept and Revolution Medicines' is refused, as in `da-picked-1`; no row was added to the ledger, and the 1,687 rows of its `depreciation_amortization.csv` are those of the two runs. The replay was given a limit five cents above the ledger, USD 43.97, and one company at a time.
+
+### The 22 companies
+
+Millions of dollars: total debt and cash on the last day of the twelve months, operating profit and depreciation and amortisation of the twelve months. The other seven gates are those of `gates-30`.
+
+| Company | Gate 8 | Leverage | Total debt | Cash | Net debt | Operating profit | Depreciation and amortisation | Earnings | Gates 1, 2, 5, 6, 7, 10 and 13 | All eight |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Airbnb | passes | no net debt | 2,371 | 12,590 | -10,219 | 3,134 | 76 | 3,210 | 5 fails; 1, 2, 7 and 10 not worked out | |
+| Monster Beverage | passes | no net debt | 0 | 4,631 | -4,631 | 2,732 | 122 | 2,854 | pass | pass |
+| Coeur Mining | passes | no net debt | 702 | 1,173 | -471 | 1,068 | 691 | 1,758 | 1, 2, 5 and 10 fail | |
+| PayPal | passes | 0.02 | 13,472 | 13,337 | 135 | 5,828 | 969 | 6,797 | pass | pass |
+| Intuit | passes | 0.17 | 6,922 | 5,692 | 1,230 | 6,218 | 849 | 7,067 | pass | pass |
+| ADP | passes | 0.25 | 5,178 | 3,522 | 1,656 | 5,946 | 594 | 6,541 | pass | pass |
+| Chevron | passes | 0.32 | 33,534 | 12,804 | 20,730 | 40,216 | 24,046 | 64,262 | 1, 2, 5 and 10 fail | |
+| PulteGroup | passes | 0.33 | 2,192 | 1,370 | 822 | 2,353 | 114 | 2,466 | 2, 6 and 7 fail | |
+| Amazon | passes | 0.41 | 190,058 | 114,226 | 75,832 | 104,366 | 79,353 | 183,719 | 5 and 10 fail | |
+| Insulet | passes | 0.54 | 962 | 584 | 378 | 588 | 106 | 693 | 1, 2, 5 and 10 fail | |
+| CoStar Group | passes | 0.89 | 994 | 500 | 494 | 212 | 346 | 558 | 1, 2, 5 and 13 fail | |
+| PACCAR | passes | 1.16 | 14,959 | 9,400 | 5,559 | 3,941 | 841 | 4,782 | 1 and 2 fail | |
+| HP | passes | 1.18 | 9,275 | 4,506 | 4,769 | 3,107 | 944 | 4,051 | 13 fails | |
+| S&P Global | passes | 1.28 | 13,062 | 2,441 | 10,621 | 7,301 | 981 | 8,282 | 2 and 13 fail | |
+| Coherent | passes | 1.31 | 4,001 | 1,753 | 2,248 | 1,167 | 547 | 1,714 | 1, 2, 5, 6, 10 and 13 fail | |
+| Caterpillar | passes | 2.00 | 45,201 | 11,923 | 33,278 | 14,254 | 2,424 | 16,678 | 2 and 10 fail | |
+| Kroger | passes | 2.11 | 17,743 | 1,310 | 16,433 | 4,619 | 3,171 | 7,790 | 1, 5 and 13 fail | |
+| McDonald's | fails | 2.52 | 39,820 | 1,193 | 38,627 | 13,043 | 2,274 | 15,317 | pass | |
+| HCA Healthcare | fails | 3.11 | 50,493 | 908 | 49,585 | 12,185 | 3,739 | 15,924 | pass | |
+| Deere | fails | 4.54 | 61,217 | 8,535 | 52,682 | 9,246 | 2,361 | 11,607 | 1, 2 and 13 fail | |
+| Sempra | fails | 8.32 | 47,177 | 212 | 46,965 | 3,171 | 2,473 | 5,644 | 1, 2 and 13 fail | |
+| Ford | fails | 180.89 | 163,082 | 34,107 | 128,975 | -7,136 | 7,849 | 713 | 1, 2, 5, 6, 10 and 13 fail | |
+
+Gate 8: 17 pass and 5 fail. **Gate 8 takes two companies off the list of those that pass gates 1, 2, 5, 6, 7, 10 and 13**: McDonald's, at 2.52 against a limit of 2.5, and HCA Healthcare, at 3.11. Four pass all eight: Monster Beverage, ADP, Intuit and PayPal.
+
+Deere and Ford fail with the debt of their lending arms in the figure; Caterpillar and PACCAR, which have one too, pass. Sempra, a utility, owes more than eight times what it earns before depreciation.
+
+### The gate against what was counted before
+
+| Measure | Found |
+|---|---|
+| The verdicts and the values of the 22 against the count made by hand before the code (ADR 0160) | The same at all 22 |
+| The rows of `da-1` against `da-picked-1` and `da-drawn-1` | The same 1,687 rows |
+| The rows of gates 1, 2, 5, 6, 7, 10 and 13 in `gates-30-leverage/gates.csv` against `gates-30`, and `returns.csv`, `margins.csv` and `conversions.csv` beside them, made from the same nine runs | The same rows, and the three files the same bytes |
+| The same code on the first trial's figures of the same 22 (`data/poc/all-us-adr-0137/years.csv`: the twelve months and the newest balance, cash there being cash and short-term investments) | The same verdict at all 22, with Monster Beverage's debt, which the first trial has as answered "not printed", read as zero (ADR 0079). The value differs at eleven; the largest are named below |
+| The command run twice | The same bytes in the five files |
+
+Where the value differs from the first trial's most: Ford is 14.57 there, on a depreciation of 15,989 million, which holds the write-down line the second trial leaves out as printed (ADR 0159), and 180.89 here, on 7,849; Deere is 5.70 there, on an operating profit of 6,151 million and a debt of 55,714, and 4.54 here, on 9,246, pretax income with the interest added back (ADR 0145), and 61,217; PACCAR is 1.84 and 1.16, Caterpillar 2.23 and 2.00, and PayPal 0.47 and 0.02, each on a larger cash here, where long-term marketable securities count (ADR 0143); S&P Global's twelve months end in June 2026 there (ADR 0112) and in September here.
+
+### The blind readings in place of the run's amounts
+
+| Figure | Readings on the period the gate reads | Against the run | With each in place of the run's amount |
+|---|---|---|---|
+| Total debt, on the last day of the twelve months | 16 of the 22 companies | 15 the same, Monster Beverage's "none" among them. Sempra's is 47,751 million against 47,177 | No verdict changes. Sempra's value moves from 8.32 to 8.42 |
+| Cash, on the same day | 18 | 14 the same. The run counts securities the reader left out: ADP's is 3,327 million against 3,522, the pledged long-term securities; HP's 4,466 against 4,506, those restricted to fund a benefit plan; Caterpillar's 9,501 against 11,923, more of its securities; Intuit's 5,321 against 5,692, long-term stakes in private companies, which the author left as they are on 2026-12-28 | No verdict changes. Caterpillar's value moves from 2.00 to 2.14, Intuit's from 0.17 to 0.23, ADP's from 0.25 to 0.28 and HP's from 1.18 to 1.19 |
+| Operating profit, of the twelve months | None | | |
+| Depreciation and amortisation, of the twelve months | All 22 | 20 the same. S&P Global's is 1,219 million against 981: the reader takes last year's nine months as the newest report restates them and the run as first reported, and neither is a figure on one basis (ADR 0159). The reader found Airbnb's not stated, where the run quotes 76 from a table of the report's discussion | No verdict changes. S&P Global's value moves from 1.28 to 1.25; Airbnb has no net debt, and passes without the figure |
+
+### Verdicts that rest on a value near the limit
+
+Within 5% of 2.5, from 2.375 to 2.625:
+
+| Company | Gate | Value | Net debt and earnings | The first trial | A blind reading |
+|---|---|---|---|---|---|
+| McDonald's | 8, fails | 2.52 | 38,627 and 15,317 million | The same, 2.52 | Its total debt, its cash and its depreciation and amortisation were each read blind on the period, and each agrees to the unit. Its operating profit of the twelve months, 13,043 million, was not |
+
+McDonald's would pass with a net debt 335 million lower, or with earnings 134 million higher. Its lease liabilities are not in its debt (ADR 0142). Kroger's 2.11 and Caterpillar's 2.00 are the next nearest below the limit.
+
+### What is not shown by this
+
+- **The twelve months of operating profit were never read blind.** They are worked out of quarters and fiscal years that were, in part; for gate 8 they are held against the first trial's twelve months and no page.
+- **No company of the 22 has net debt with earnings of zero or below, or cash above debt with them.** Decision 3 of ADR 0160, and the author's choice for a company without net debt and without earnings, are tested on made-up amounts only. Of the first trial's 406 companies 13 have such earnings, eight with cash above their debt and five with net debt; each of the 13 fails gate 10.
+- **No company of the 22 lacks an amount, or the twelve months of operating profit.** Decision 6 is tested on made-up periods only: the newest fiscal year in the twelve months' place (ADR 0092) is not built.
+- **Ten of depreciation's 32 companies have no gate 8**: Altria, Archer-Daniels-Midland, Berkshire Hathaway, Blackstone, CME Group, Kimberly-Clark, Netflix, Revolution Medicines, T-Mobile and Yum! Brands have no debt, cash or operating profit read (the author's choice of 2026-12-31).
+- **Six companies have no blind reading of the debt on the day, and four none of the cash**: Chevron, Coherent, HCA Healthcare and S&P Global of both, Insulet and PACCAR of the debt. Their balances were run after the readings (2026-12-30), and agree with the first trial at year ends. HCA Healthcare's 3.11 rests on them; the first trial's figures give 3.11 too.
+- **Leases are not debt** (ADR 0142), and the amortisation a company prints apart from that of property and intangible assets is not in the earnings (ADR 0159): each makes the leverage of a company with many leases lower, and of one with such amortisation higher, than a reader who counts them would have it.
+- **The debt of a lending arm is in the figure.** Deere and Ford fail on it; whether gate 8 means anything for a maker with a lending arm is not decided (ADR 0160).
+- **A depreciation on another basis than the operating profit moves the value**: S&P Global's twelve months are made of a year with the business it is selling and of nine months without it, 981 million in the run and 1,219 in the reading, and its leverage is 1.28 or 1.25.
+- **A company left out by its kind is not taken out of the files**, as for the other gates.
+- **`da-1` is a replay**: it shows nothing of the agent that `da-picked-1` and `da-drawn-1` did not.
