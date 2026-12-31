@@ -18,6 +18,7 @@
 - A ninth figure, net income, was planned, built and run on 2026-12-31 ([ADR 0155](adr/0155-the-second-trial-reads-net-income-the-groups-as-printed.md)): the last profit of the income statement before a part of it is taken off for an owner, on the 28 companies of revenue. The author chose the group's net income, with the part of the outside owners of subsidiaries in it, as printed, with a business sold or closed in it, and one pass in place of two runs held against each other. It agrees with 135 of 140 blind readings, and the other five are quarters that cannot be compared, at a cent and a half a company. Gate 10 reads it alone. See "The ninth figure: net income" near the end.
 - Gate 10, no loss in ten fiscal years, was planned, built and measured on 2026-12-31 ([ADR 0156](adr/0156-the-second-trial-works-out-gate-10.md)): code reads the fiscal years of one saved run of net income. The author chose that a company with fewer than ten fiscal years has no verdict, also where one of its years is a loss. No request was made. Of the 28 companies, 17 pass, 9 fail and 2 are too young, and the six that pass gates 1, 2, 5 and 13 pass it too. See "Gate 10: no loss in ten years" at the end.
 - A tenth figure, operating cash flow, was planned, built and run on 2026-12-31 ([ADR 0157](adr/0157-the-second-trial-reads-operating-cash-flow-as-printed.md)): the net cash of the operating activities, the first figure on the cash-flow statement, on 30 companies: those of net income, and T-Mobile and Archer-Daniels-Midland. The author chose it as printed, with a business sold or closed in it, and the two companies added, which collect on receivables they sold: that cash counts as operating cash (ADR 0137), and code adds it. It agrees with 137 of 150 blind readings; four differ by a later restatement and nine are quarters that cannot be compared, at two and a half cents a company. Gates 6 and 7, which divide it by net income, are not worked out yet. See "The tenth figure: operating cash flow" at the end.
+- Gates 6 and 7, whether profits arrive as cash, were planned, built and measured on 2026-12-31 ([ADR 0158](adr/0158-the-second-trial-works-out-gates-6-and-7.md)): code divides the operating cash flow of a period by its net income, from two saved runs, for the newest twelve months and for ten fiscal years. The author chose that twelve months without a profit fail gate 6, and that net income is read for T-Mobile and Archer-Daniels-Midland too: two conversations, two cents. Of the 30 companies, 22 pass gate 6 and 25 gate 7, and the six that pass gates 1, 2, 5, 10 and 13 pass both. See "Gates 6 and 7: cash conversion" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -1621,3 +1622,116 @@ Sempra's two requests cost USD 0.18, a quarter of the first run: its opening is 
 - **Nine readings cannot be compared**, and four differ by a restatement, so 137 of 150 are held against an amount of the same report.
 - **The blind readers were given the author's rules.** They are no test of the rules themselves.
 
+## Gates 6 and 7: cash conversion
+
+Gates 6 and 7, `cash_conversion` and `cash_conversion_ten_years`, are worked out by code from two saved runs, of net income and of operating cash flow, with no conversation ([ADR 0158](adr/0158-the-second-trial-works-out-gates-6-and-7.md), which holds the rules and their small example): `pyvalue poc2 gates --operating-run op-5 --pretax-run pt-4 --tax-run tax-3 --debt-run debt-3 --cash-run cash-4 --equity-run equity-5 --revenue-run rev-2 --net-income-run ni-2 --operating-cash-flow-run ocf-1 --name gates-30`, on 2026-12-31. A period's cash conversion, its operating cash flow over its net income, is in `pyvalue.poc2.conversion`, and `conversions.csv` holds it for every fiscal year and for the newest twelve months: 295 years and 30 twelve months. The gates are in `pyvalue.poc2.gates`, and one file holds the seven gates of a company. They are the first gates of the second trial that read the twelve months.
+
+The author's choices of that day. Asked on a made-up company with a net income of -50 and a cash flow of 80 in its twelve months: it fails gate 6, where the other answers were a pass on the cash above zero and no verdict. And asked between the 28 companies that had both figures and the 30 of operating cash flow: net income is read for the two that lacked it.
+
+| Rule | In the periods the gates read at the 30 companies |
+|---|---|
+| Gate 6 passes where the conversion of the newest twelve months is at least 0.90 | 30 twelve months; 28 hold a profit, and 22 of them convert 0.90 or more |
+| Twelve months without a profit fail gate 6, whatever their cash | Ford, a loss of 7,776 million beside a cash flow of 14,972, and Revolution Medicines, a loss of 1,871 beside 1,431 used |
+| Gate 7 passes where the middle value of the ten newest fiscal years is at least 0.90, a year without a profit left out | 280 years at 28 companies; 20 of them have no profit, at nine companies. Coeur Mining's middle value is of four years, Ford's and Coherent's of seven |
+| Where no year has a profit, gate 7 fails | None |
+| A company with fewer than ten fiscal years has no verdict in gate 7 | Airbnb, seven years, and Revolution Medicines, eight |
+| Where an amount is missing, or the twelve months are, the gate is not worked out | None |
+
+### The runs `ni-2` and `ocf-1`
+
+The command takes one run a figure, and net income was read for 28 companies.
+
+| Run | What it is | Found |
+|---|---|---|
+| `ni-2`, the 28 | The saved answers of `ni-1` copied in and replayed | All 28 kept, no row added to the ledger, the 1,471 rows of `ni-1` |
+| `ni-2`, the two | Net income asked of T-Mobile and Archer-Daniels-Midland, Claude Haiku 5.5 at high effort | Both kept on the first reply, with no doubt raised: one request each, USD 0.019 together. The ledger stands at USD 42.38 of 55. T-Mobile's is `us-gaap:NetIncomeLoss`, its "Net income", and Archer-Daniels-Midland's `us-gaap:ProfitLoss`, its "Net Earnings Including Non-controlling Interests". 108 rows: 20 fiscal years, 86 quarters and two twelve months, every one read |
+| `ocf-1` | The 30 saved answers of `ocf-picked-1` and `ocf-drawn-1` copied in and replayed | All 30 kept, no row added to the ledger, the 1,579 rows of the two runs |
+
+The net income of the two is held against the first trial's (`data/poc/all-us-adr-0137/years.csv`): the 20 fiscal years and the two twelve months agree within 0.5%. No blind reading of it was made for them. Net income's companies in `pyvalue.poc2.companies` are now the 30 of operating cash flow.
+
+Each replay was given a limit five cents above the ledger and one company at a time, as `ni-1` was: a saved answer that was not found would have cost one conversation at most. None was asked. Scored against the blind readings, `ni-2` agrees with 135 of 140 and differs from none, and `ocf-1` agrees with 137 of 150 and differs from four, as the runs they are made of.
+
+### The 30 companies
+
+Net income and operating cash flow of the twelve months in millions of dollars. The other five gates are those of `gates-28`: eight companies have no operating profit, and of those five gates gate 10 alone.
+
+| Company | Gate 6 | Conversion of the twelve months | Net income | Operating cash flow | Gate 7 | Middle value | Years with a profit | Gates 1, 2, 5, 10 and 13 | All seven |
+|---|---|---|---|---|---|---|---|---|---|
+| CoStar Group | passes | 3.46 | 178 | 617 | passes | 1.76 | 10 | 1, 2, 5 and 13 fail | |
+| T-Mobile | passes | 2.54 | 11,301 | 28,717 | passes | 3.15 | 10 | 10 passes, no operating profit | |
+| Coeur Mining | passes | 2.33 | 693 | 1,614 | passes | 2.62 | 4 | 1, 2, 5 and 10 fail | |
+| Kroger | passes | 2.19 | 3,072 | 6,716 | passes | 2.41 | 10 | 1, 5 and 13 fail | |
+| Intuit | passes | 1.92 | 4,815 | 9,263 | passes | 1.61 | 10 | pass | pass |
+| Chevron | passes | 1.90 | 27,400 | 51,950 | passes | 1.96 | 8 | 1, 2, 5 and 10 fail | |
+| HP | passes | 1.64 | 2,425 | 3,976 | passes | 1.44 | 10 | 13 fails | |
+| Sempra | passes | 1.59 | 3,690 | 5,869 | passes | 1.62 | 10 | 1, 2 and 13 fail | |
+| Airbnb | passes | 1.56 | 3,207 | 5,012 | not worked out: seven years | | | 5 fails; 1, 2 and 10 not worked out | |
+| PayPal | passes | 1.50 | 4,727 | 7,093 | passes | 1.57 | 10 | pass | pass |
+| HCA Healthcare | passes | 1.43 | 7,799 | 11,169 | passes | 1.60 | 10 | pass | pass |
+| PACCAR | passes | 1.33 | 2,762 | 3,665 | passes | 1.28 | 10 | 1 and 2 fail | |
+| Amazon | passes | 1.25 | 134,779 | 168,300 | passes | 3.05 | 9 | 5 and 10 fail | |
+| Deere | passes | 1.23 | 4,853 | 5,978 | passes | 1.14 | 10 | 1, 2 and 13 fail | |
+| McDonald's | passes | 1.22 | 8,995 | 10,951 | passes | 1.20 | 10 | pass | pass |
+| ADP | passes | 1.20 | 4,526 | 5,450 | passes | 1.20 | 10 | pass | pass |
+| Caterpillar | passes | 1.20 | 11,828 | 14,184 | passes | 1.16 | 9 | 2 and 10 fail | |
+| Insulet | passes | 1.19 | 429 | 509 | passes | 5.39 | 8 | 1, 2, 5 and 10 fail | |
+| Altria | passes | 1.16 | 8,112 | 9,422 | passes | 1.20 | 9 | 10 fails, no operating profit | |
+| S&P Global | passes | 1.07 | 5,399 | 5,780 | passes | 1.19 | 10 | 2 and 13 fail | |
+| Kimberly-Clark | passes | 1.01 | 3,335 | 3,380 | passes | 1.43 | 10 | 10 passes, no operating profit | |
+| Monster Beverage | passes | 0.94 | 2,172 | 2,050 | passes | 1.03 | 10 | pass | pass |
+| Blackstone | fails | 0.87 | 6,861 | 5,963 | fails | 0.57 | 10 | 10 passes, no operating profit | |
+| PulteGroup | fails | 0.78 | 1,796 | 1,408 | fails | 0.84 | 10 | 2 fails | |
+| Yum! Brands | fails | 0.59 | 3,443 | 2,015 | passes | 1.08 | 10 | 10 passes, no operating profit | |
+| Archer-Daniels-Midland | fails | 0.59 | 2,495 | 1,475 | passes | 1.47 | 10 | 10 passes, no operating profit | |
+| Berkshire Hathaway | fails | 0.58 | 77,404 | 45,106 | fails | 0.68 | 9 | 10 fails, no operating profit | |
+| Coherent | fails | -0.06 | 943 | -59 | passes | 1.76 | 7 | all five fail | |
+| Ford | fails | no profit | -7,776 | 14,972 | passes | 3.45 | 7 | all five fail | |
+| Revolution Medicines | fails | no profit | -1,871 | -1,431 | not worked out: eight years | | | 10 not worked out, no operating profit | |
+
+Gate 6: 22 pass and 8 fail. Gate 7: 25 pass, 3 fail and 2 are not worked out. **Gates 6 and 7 take no company off the list of those that pass gates 1, 2, 5, 10 and 13**: the six that pass them pass both, McDonald's, Monster Beverage, ADP, Intuit, PayPal and HCA Healthcare. Monster Beverage is the nearest to the limit, at 0.94 in its twelve months.
+
+Four companies fail gate 6 and pass gate 7: Ford, Coherent, Yum! Brands and Archer-Daniels-Midland. Three fail both: Blackstone and Berkshire Hathaway, whose net income holds gains on what they own that are no cash from operating, and PulteGroup, a home builder whose cash goes into land and houses.
+
+Archer-Daniels-Midland's gate 7 is 1.47 with what it collected on receivables it sold counted as operating cash, as ADR 0157 measured it on the first trial's years, where the amounts as printed gave -0.27: the rule of ADR 0137 turns the verdict. T-Mobile's is 3.15.
+
+### The gates against what was counted before
+
+| Measure | Found |
+|---|---|
+| The verdicts and the values of the 28 against the count made by hand before the code (ADR 0158) | The same at all 28, in both gates |
+| The rows of gates 1, 2, 5, 10 and 13 of the 28 in `gates-30/gates.csv` against `gates-28`, and `returns.csv` and `margins.csv` beside them, made from the same eight runs or their replay | The same rows, and the two files the same bytes |
+| The same code on the first trial's net income and operating cash flow of the same 30 | The same verdict in all 60 gates. One value differs: S&P Global's twelve months are 1.08 there, to June 2026, where the first trial stops reading it (ADR 0112), and 1.07 here, to September |
+| The command run twice | The same bytes in the four files |
+
+### The blind readings in place of the run's amounts
+
+No blind reading is of the twelve months, so gate 6 is held against the first trial alone. The fiscal years that were read blind are all years gate 7 reads: 56 of net income and 62 of operating cash flow.
+
+| Figure | Readings | Against the run, as the score counts | With each in place of the run's amount |
+|---|---|---|---|
+| Net income | 56 | All agree; 52 to the unit | No verdict changes. The middle value moves at ADP, 1.20 to 1.22, and at Intuit, 1.61 to 1.63: their years to June and July 2017 are restated in the run, 1,788 for 1,733 and 985 for 971 |
+| Operating cash flow | 62 | 59 agree; 50 to the unit. Three differ, each a year a later report restated: S&P Global's, Archer-Daniels-Midland's and Blackstone's 2016 | No verdict and no value changes |
+
+### Verdicts that rest on a value near the limit
+
+Within 5% of 0.90, from 0.855 to 0.945:
+
+| Company | Gate | Value | Net income and operating cash flow | The first trial | A blind reading |
+|---|---|---|---|---|---|
+| Monster Beverage | 6, passes | 0.94 | 2,172 and 2,050 million | The same | None: the twelve months were not read blind |
+| Blackstone | 6, fails | 0.87 | 6,861 and 5,963 million | The same | None |
+
+Blackstone fails gate 7 too, at 0.57. PulteGroup's 0.84 in gate 7 is the next nearest, and its twelve months fail at 0.78.
+
+### What is not shown by this
+
+- **The twelve months were never read blind.** They are worked out of quarters and fiscal years that were, in part; gate 6's amounts are held against the first trial's twelve months and no page.
+- **No company of the 30 lacks an amount, or the twelve months of a figure.** Decision 7 of ADR 0158 is tested on made-up periods only, and so is a company whose twelve months cannot be made, for which gate 6 is not worked out: the newest fiscal year in their place (ADR 0092) is not built.
+- **No company with ten years has none with a profit**, and none a net income of exactly zero. Decision 5 is tested on made-up years only: Revolution Medicines, whose eight years are all losses, is too young.
+- **Gate 7 asks for no least number of years with a profit.** Coeur Mining passes it on four years of ten and Ford and Coherent on seven; each fails gate 10. Of the first trial's 406 companies 17 have fewer than six such years, and 15 of them would pass gate 7; every one has a year below zero, which fails gate 10.
+- **No verdict of the screen turns on the author's choice for gate 6 at these 30**: Ford fails gate 10 on its loss years, and Revolution Medicines has too few years for it. Of the first trial's 406, four companies with a loss in the twelve months have no loss year in ten: Fiserv, Gilead, Global Payments and Trimble.
+- **The net income of T-Mobile and Archer-Daniels-Midland has no blind reading.** It agrees with the first trial's, and each answer names one tag.
+- **A net income that holds gains that are no cash from operating fails both gates as it stands**: Berkshire Hathaway's holds the change in the value of its shares, and Blackstone's the gains of its funds (ADR 0158, not decided).
+- **Eight companies have net income and operating cash flow and no operating profit**, and gates 6, 7 and 10 alone: Altria, Berkshire Hathaway, Blackstone, Kimberly-Clark, Revolution Medicines, Yum! Brands, T-Mobile and Archer-Daniels-Midland.
+- **A company left out by its kind is not taken out of the files**, as for the other gates.
+- **`ni-2` and `ocf-1` are replays** but for two conversations: they show nothing else of the agent that the earlier runs did not.
