@@ -17,9 +17,10 @@ total the costs are taken off, is the eighth figure (ADR 0153). The tax rate
 that gate takes off the operating profit is worked out by code from the last
 two, and a year may have none (ADR 0149, ``tax_rate``). The three gates that
 read the return on capital, 1, 2 and 13, are worked out by code from six
-saved runs (ADR 0150, ``returns`` and ``gates``). It is still a proof of
-concept, kept plain, until the author merges it into the production part of
-the tree.
+saved runs (ADR 0150, ``returns`` and ``gates``), and gate 5, the lowest
+operating margin of seven years, from the runs of operating profit and of
+revenue (ADR 0154, ``margins``). It is still a proof of concept, kept plain,
+until the author merges it into the production part of the tree.
 
 Author: Emre Tezel
 """
@@ -31,6 +32,7 @@ from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.figures import FIGURES, SHORT_TERM_DEBT, TOTAL_DEBT
 from pyvalue.poc2.gates import GateResult, GateVerdict, gates_of, write_gates
 from pyvalue.poc2.income_tax import INCOME_TAX
+from pyvalue.poc2.margins import YearMargin, margins_of_runs, write_margins
 from pyvalue.poc2.operating_profit import OPERATING_PROFIT
 from pyvalue.poc2.output import WORKED_FOLDER, RunFiles, write_run
 from pyvalue.poc2.pretax_income import PRETAX_INCOME
@@ -86,9 +88,11 @@ __all__ = [
     "RunFiles",
     "RunOutcome",
     "SixRuns",
+    "YearMargin",
     "YearRate",
     "YearReturn",
     "gates_of",
+    "margins_of_runs",
     "named",
     "picked_for",
     "rates_of_runs",
@@ -98,6 +102,7 @@ __all__ = [
     "score_kinds",
     "tax_rate",
     "write_gates",
+    "write_margins",
     "write_rates",
     "write_returns",
     "write_run",

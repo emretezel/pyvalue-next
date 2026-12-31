@@ -1,4 +1,4 @@
-"""Gates 1, 2 and 13 of the screen, worked out by code (ADR 0150).
+"""Gates 1, 2, 5 and 13 of the screen, worked out by code (ADR 0150, ADR 0154).
 
 The three gates that read the return on capital (``docs/qarp-screen.md``):
 
@@ -10,8 +10,16 @@ The three gates that read the return on capital (``docs/qarp-screen.md``):
   profit over five years, divided by the rise in invested capital, is at
   least 12%.
 
+And the one that reads the operating margin:
+
+- **Gate 5**, ``operating_margin_floor``: every one of the seven newest
+  fiscal years has an operating margin of at least 5%. A year without
+  revenue has no margin and counts as below the limit (ADR 0154): a
+  business that sold nothing in a year did not stay profitable in it.
+
 What a year's return is, and which tax rate it is taken at, is
-``pyvalue.poc2.returns``. Three rules are the gates' own:
+``pyvalue.poc2.returns``; what its margin is, ``pyvalue.poc2.margins``.
+Three rules are the gates' own:
 
 - **A profitable year on no capital clears both limits** (the author's
   choice of 2026-12-29). A year whose average invested capital is zero or
@@ -37,14 +45,16 @@ Author: Emre Tezel
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 from enum import StrEnum
 from fractions import Fraction
 from pathlib import Path
+from typing import Protocol
 
 from pyvalue.csv_file import write_csv
 from pyvalue.poc.screen import GATES, Gate
 from pyvalue.poc2.errors import Poc2Error
+from pyvalue.poc2.margins import NoMargin, YearMargin
 from pyvalue.poc2.returns import NoReturn, YearReturn
 from pyvalue.poc2.tax_rate import percent
 
@@ -55,13 +65,20 @@ ABOVE: Fraction = Fraction(12, 100)
 YEARS_ABOVE: int = 7
 # Gate 2: the lowest return a year may have.
 WORST: Fraction = Fraction(7, 100)
+# Gate 5: the lowest operating margin a year may have.
+FLOOR: Fraction = Fraction(5, 100)
 # Gate 13: the lowest return on the capital added.
 ADDED: Fraction = Fraction(12, 100)
 
 _SCREEN: dict[str, Gate] = {gate.key: gate for gate in GATES}
 YEARS_GATE: Gate = _SCREEN["return_on_capital_years"]
 WORST_GATE: Gate = _SCREEN["return_on_capital_worst_year"]
+FLOOR_GATE: Gate = _SCREEN["operating_margin_floor"]
 ADDED_GATE: Gate = _SCREEN["return_on_added_capital"]
+
+# Where each gate stands in the screen: a company's gates are written in the
+# screen's order, whichever figures each is worked out of.
+_PLACE: dict[str, int] = {gate.key: place for place, gate in enumerate(GATES)}
 
 # The file of the gates, in the folder of what code works out of several
 # runs (``output.WORKED_FOLDER``).
@@ -89,7 +106,7 @@ class GateResult:
         gate: The gate's name, as the screen's table has it.
         verdict: What the gate comes to.
         value: What the gate measured, as a file writes it: `9 of 10` for
-            gate 1, a percentage with two decimals for gates 2 and 13;
+            gate 1, a percentage with two decimals for gates 2, 5 and 13;
             empty where nothing was measured.
         reason: What a reader needs beside the value: the year the value is
             of, what is missing, why nothing was divided.
@@ -103,15 +120,43 @@ class GateResult:
     reason: str
 
 
+class _Year(Protocol):
+    """What every gate needs of a fiscal year, whatever it is worked out of.
+
+    A year of returns and a year of margins both are one: whose it is, and
+    its two days. The members are read only, so a frozen row meets it.
+    """
+
+    @property
+    def company(self) -> str:
+        """The company's name."""
+        ...
+
+    @property
+    def number(self) -> str:
+        """Its SEC number."""
+        ...
+
+    @property
+    def first_day(self) -> date | None:
+        """The year's first day; None where it is not known."""
+        ...
+
+    @property
+    def last_day(self) -> date:
+        """The year's last day."""
+        ...
+
+
 def _result(
-    gate: Gate, years: Sequence[YearReturn], verdict: GateVerdict, value: str, reason: str
+    gate: Gate, years: Sequence[_Year], verdict: GateVerdict, value: str, reason: str
 ) -> GateResult:
     """Make a gate's result for the company the years are of."""
     newest = years[-1]
     return GateResult(newest.company, newest.number, gate.key, verdict, value, reason)
 
 
-def _following(years: Sequence[YearReturn]) -> tuple[YearReturn, ...]:
+def _following[Y: _Year](years: Sequence[Y]) -> tuple[Y, ...]:
     """Return the newest years that follow one another, the oldest first.
 
     A gate reads "the ten newest fiscal years", and five years apart means
@@ -127,7 +172,7 @@ def _following(years: Sequence[YearReturn]) -> tuple[YearReturn, ...]:
     return tuple(kept)
 
 
-def _young(gate: Gate, years: Sequence[YearReturn]) -> GateResult | None:
+def _young(gate: Gate, years: Sequence[_Year]) -> GateResult | None:
     """Say that a company has too few fiscal years for a gate; None where it has enough."""
     if len(years) >= gate.fiscal_years:
         return None
@@ -155,9 +200,16 @@ def _clears(year: YearReturn, limit: Fraction, *, strictly: bool) -> bool | None
     return year.operating_profit is not None and year.operating_profit > 0
 
 
-def _the_year(year: YearReturn) -> str:
+def _the_year(year: _Year) -> str:
     """Name a year by its last day."""
     return f"the year to {year.last_day.isoformat()}"
+
+
+def _more(count: int) -> str:
+    """Say in how many more years something holds, beside the one that is named."""
+    if count < 2:
+        return ""
+    return f", and in {count - 1} more year{'' if count == 2 else 's'}"
 
 
 def _notes(years: Sequence[YearReturn]) -> list[str]:
@@ -179,8 +231,8 @@ def _notes(years: Sequence[YearReturn]) -> list[str]:
         notes.append(f"no operating profit on no capital in {_the_year(losing[-1])}")
     missing = [year for year in years if year.verdict is NoReturn.MISSING]
     if missing:
-        more = f", and in {len(missing) - 1} more years" if len(missing) > 1 else ""
-        notes.append(f"missing in {_the_year(missing[-1])}: {', '.join(missing[-1].lacking)}{more}")
+        lacking = ", ".join(missing[-1].lacking)
+        notes.append(f"missing in {_the_year(missing[-1])}: {lacking}{_more(len(missing))}")
     return notes
 
 
@@ -298,8 +350,53 @@ def added_capital(years: Sequence[YearReturn]) -> GateResult:
     return result(verdict, percent(ratio), "")
 
 
-def company_gates(years: Sequence[YearReturn]) -> tuple[GateResult, ...]:
-    """Work out the three gates of one company.
+def margin_floor(years: Sequence[YearMargin]) -> GateResult:
+    """Work out gate 5: every one of the seven newest years at a margin of 5% or above.
+
+    Args:
+        years: One company's fiscal years that follow one another, the
+            oldest first.
+
+    Returns:
+        The gate's result. Its value is the lowest margin of the years that
+        have one, and the reason names that year, the years without revenue
+        and what is missing.
+    """
+    gate = FLOOR_GATE
+    young = _young(gate, years)
+    if young is not None:
+        return young
+    read = years[-gate.fiscal_years :]
+    margins = [(year.verdict, year) for year in read if isinstance(year.verdict, Fraction)]
+    # ADR 0154, decision 2: a year without revenue has no margin, and is
+    # below any limit. Both its figures are read, so nothing is missing.
+    unsold = [year for year in read if year.verdict is NoMargin.NO_REVENUE]
+    missing = [year for year in read if year.verdict is NoMargin.MISSING]
+    if unsold or any(margin < FLOOR for margin, _ in margins):
+        # One year below the limit is enough, whatever the others hold.
+        verdict = GateVerdict.FAILS
+    elif missing:
+        verdict = GateVerdict.NOT_WORKED_OUT
+    else:
+        verdict = GateVerdict.PASSES
+
+    value = ""
+    notes: list[str] = []
+    if margins:
+        # The oldest of two years with the same margin: the first met.
+        lowest, of = min(margins, key=lambda each: each[0])
+        value = percent(lowest)
+        notes.append(f"lowest in {_the_year(of)}")
+    if unsold:
+        notes.append(f"no revenue in {_the_year(unsold[-1])}{_more(len(unsold))}")
+    if missing:
+        lacking = ", ".join(missing[-1].lacking)
+        notes.append(f"missing in {_the_year(missing[-1])}: {lacking}{_more(len(missing))}")
+    return _result(gate, read, verdict, value, "; ".join(notes))
+
+
+def return_gates(years: Sequence[YearReturn]) -> tuple[GateResult, ...]:
+    """Work out the three gates of one company that read the return on capital.
 
     Args:
         years: The company's fiscal years, the oldest first; at least one.
@@ -311,23 +408,45 @@ def company_gates(years: Sequence[YearReturn]) -> tuple[GateResult, ...]:
     return (years_above(following), worst_year(following), added_capital(following))
 
 
-def gates_of(years: Sequence[YearReturn]) -> tuple[GateResult, ...]:
-    """Work out the three gates of every company.
-
-    Args:
-        years: The fiscal years of the companies, a company's years the
-            oldest first (``returns.year_returns``).
-
-    Returns:
-        Three results a company, the companies in the order they first come
-        in.
-    """
+def _by_company[Y: _Year](years: Sequence[Y]) -> dict[str, list[Y]]:
+    """Put the years of each company together, the companies in the order they first come in."""
     # A dict keeps the order things were put in, so the output is the same
     # bytes every time.
-    of_company: dict[str, list[YearReturn]] = {}
+    of_company: dict[str, list[Y]] = {}
     for year in years:
         of_company.setdefault(year.number, []).append(year)
-    return tuple(result for each in of_company.values() for result in company_gates(each))
+    return of_company
+
+
+def gates_of(
+    returns: Sequence[YearReturn], margins: Sequence[YearMargin]
+) -> tuple[GateResult, ...]:
+    """Work out the gates of every company.
+
+    Args:
+        returns: The fiscal years of the companies with their return on
+            capital, a company's years the oldest first
+            (``returns.year_returns``).
+        margins: The same with their operating margin
+            (``margins.year_margins``).
+
+    Returns:
+        A company's gates in the order of the screen: 1, 2, 5 and 13. The
+        companies are in the order they first come in, those of the returns
+        first. Both are made from the years of operating profit, so a
+        company is in both; one that is in one alone gets the gates that
+        can be worked out of it.
+    """
+    earned, kept = _by_company(returns), _by_company(margins)
+    found: list[GateResult] = []
+    for number in dict.fromkeys([*earned, *kept]):
+        of_company: list[GateResult] = []
+        if number in earned:
+            of_company.extend(return_gates(earned[number]))
+        if number in kept:
+            of_company.append(margin_floor(_following(kept[number])))
+        found.extend(sorted(of_company, key=lambda each: _PLACE[each.gate]))
+    return tuple(found)
 
 
 def write_gates(folder: Path, results: Sequence[GateResult]) -> Path:

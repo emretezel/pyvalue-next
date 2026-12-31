@@ -64,6 +64,7 @@ from pyvalue.poc2 import (
     NoRate,
     SixRuns,
     gates_of,
+    margins_of_runs,
     named,
     picked_for,
     rates_of_runs,
@@ -72,6 +73,7 @@ from pyvalue.poc2 import (
     score_figure,
     score_kinds,
     write_gates,
+    write_margins,
     write_rates,
     write_returns,
     write_run,
@@ -585,9 +587,10 @@ def _poc2_rate(arguments: argparse.Namespace) -> int:
     return 0
 
 
-# The runs the gates' six figures are taken from: the option that names each,
-# and the figure in plain words. Their order is the order they are printed in.
-_POC2_GATE_RUNS: tuple[tuple[str, str], ...] = (
+# The runs the six figures of the return on capital are taken from: the option
+# that names each, which is the name ``SixRuns`` has for it, and the figure in
+# plain words.
+_POC2_RETURN_RUNS: tuple[tuple[str, str], ...] = (
     ("operating", "operating profit"),
     ("pretax", "pretax income"),
     ("tax", "income tax"),
@@ -595,20 +598,34 @@ _POC2_GATE_RUNS: tuple[tuple[str, str], ...] = (
     ("cash", "cash"),
     ("equity", "equity"),
 )
+# The run revenue is taken from: the operating margin of gate 5 holds it
+# against the operating profit of the run named above.
+_POC2_REVENUE_RUN: str = "revenue"
+# Every run the gates' figures are taken from, in the order they are printed in.
+_POC2_GATE_RUNS: tuple[tuple[str, str], ...] = (
+    *_POC2_RETURN_RUNS,
+    (_POC2_REVENUE_RUN, "revenue"),
+)
 
 
 def _poc2_gates(arguments: argparse.Namespace) -> int:
-    """Work out gates 1, 2 and 13 from six saved runs of the second trial."""
+    """Work out gates 1, 2, 5 and 13 from seven saved runs of the second trial."""
     runs = DEFAULT_POC2_DIR / RUNS_FOLDER
     # Each figure is asked in a conversation of its own, and often in a run
-    # of its own, so the six runs are named apart.
+    # of its own, so the seven runs are named apart.
     named_runs: dict[str, str] = {
         option: getattr(arguments, f"{option}_run") for option, _ in _POC2_GATE_RUNS
     }
-    years = returns_of_runs(SixRuns(**{option: runs / run for option, run in named_runs.items()}))
-    results = gates_of(years)
+    years = returns_of_runs(
+        SixRuns(**{option: runs / named_runs[option] for option, _ in _POC2_RETURN_RUNS})
+    )
+    margins = margins_of_runs(runs / named_runs["operating"], runs / named_runs[_POC2_REVENUE_RUN])
+    results = gates_of(years, margins)
+    # Everything is read before anything is written: a run that cannot be
+    # read leaves no folder behind.
     folder = DEFAULT_POC2_DIR / WORKED_FOLDER / arguments.name
     returns_file = write_returns(folder, years)
+    margins_file = write_margins(folder, margins)
     gates_file = write_gates(folder, results)
 
     for option, figure in _POC2_GATE_RUNS:
@@ -624,6 +641,7 @@ def _poc2_gates(arguments: argparse.Namespace) -> int:
         )
         print(f"  {gate}: {counts}")
     print(f"The return of every fiscal year: {returns_file}")
+    print(f"The margin of every fiscal year: {margins_file}")
     print(f"The gates of every company: {gates_file}")
     return 0
 
@@ -825,11 +843,13 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
 
     gates = commands.add_parser(
         "gates",
-        help="work out gates 1, 2 and 13 of the screen from six saved runs",
+        help="work out gates 1, 2, 5 and 13 of the screen from seven saved runs",
         description=(
             "Work out the return on capital of each fiscal year and the three gates that read "
             "it (ADR 0150), from six saved runs: operating profit, pretax income, income tax, "
-            "total debt, cash and equity. A year's return is its operating profit after tax "
+            "total debt, cash and equity; and the operating margin of each fiscal year and "
+            "gate 5, which reads it (ADR 0154), from the run of operating profit and a seventh, "
+            "of revenue. A year's return is its operating profit after tax "
             "over the average of debt plus equity less cash at its two ends. A year without a "
             "tax rate of its own is taxed at 0% for a loss before tax or a tax benefit, and at "
             "50% for a tax above half the pretax income. Gate 1 passes with seven of the ten "
@@ -837,10 +857,13 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
             "gate 13 where the rise in after-tax operating profit over five years is at least "
             "12% of the rise in invested capital. A profitable year on no capital clears the "
             "limits of gates 1 and 2, and capital that did not rise passes gate 13 where the "
-            "profit rose. A gate is `not_worked_out` for a company with too few fiscal years, "
-            "or where a figure its verdict turns on has no amount. One row a fiscal year is "
-            f"written to {DEFAULT_POC2_DIR}/{WORKED_FOLDER}/<name>/returns.csv and one row a "
-            "company and gate to gates.csv beside it. No model is asked."
+            "profit rose. A year's margin is its operating profit over its revenue, and gate 5 "
+            "passes where every one of the seven newest fiscal years is at least 5%; a year "
+            "whose revenue is zero or below has no margin and fails it. A gate is "
+            "`not_worked_out` for a company with too few fiscal years, or where a figure its "
+            "verdict turns on has no amount. One row a fiscal year is written to "
+            f"{DEFAULT_POC2_DIR}/{WORKED_FOLDER}/<name>/returns.csv and to margins.csv beside "
+            "it, and one row a company and gate to gates.csv. No model is asked."
         ),
     )
     for option, figure in _POC2_GATE_RUNS:
@@ -854,7 +877,7 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
         "--name",
         required=True,
         metavar="NAME",
-        help="the folder the returns and the gates are written to",
+        help="the folder the returns, the margins and the gates are written to",
     )
     gates.set_defaults(run=_poc2_gates)
 

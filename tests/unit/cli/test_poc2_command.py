@@ -445,9 +445,10 @@ def test_a_run_the_rate_command_cannot_read_is_one_line_and_status_one(
     assert not (DEFAULT_POC2_DIR / "worked").exists()
 
 
-# The six options that name the runs the gates' figures are taken from.
+# The seven options that name the runs the gates' figures are taken from.
 _GATE_RUNS: tuple[str, ...] = (
     "--operating-run", "--pretax-run", "--tax-run", "--debt-run", "--cash-run", "--equity-run",
+    "--revenue-run",
 )  # fmt: skip
 
 
@@ -457,11 +458,13 @@ def _gates_of(run: str, name: str) -> list[str]:
     return ["poc2", "gates", *named_runs, "--name", name]
 
 
-def _a_run_with_six_figures() -> None:
+def _a_run_with_seven_figures() -> None:
     """Ten calendar years of Deere in one run: a return of 15%, and of 20% in the newest.
 
     The capital is 100 on every year end and 200 on the newest, held as debt
     alone; the profit is 20 a year and 40 in the newest, taxed at a quarter.
+    The revenue is 200 a year and 500 in the newest: a margin of 10%, and of
+    8% in the newest.
     """
     run = DEFAULT_POC2_DIR / "runs" / "all"
     years = [str(year) for year in range(2016, 2026)]
@@ -469,6 +472,7 @@ def _a_run_with_six_figures() -> None:
         ("operating_income", "20", "40"),
         ("pretax_income", "100", "100"),
         ("income_tax", "25", "25"),
+        ("revenue", "200", "500"),
     ):
         write_csv(
             days_file(run, figure),
@@ -516,12 +520,12 @@ def _a_run_with_six_figures() -> None:
         )
 
 
-def test_the_gates_command_works_out_three_gates_of_six_runs_and_prints_its_counts_once(
+def test_the_gates_command_works_out_four_gates_of_seven_runs_and_prints_its_counts_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """ADR 0150: a return for every fiscal year, a verdict for every gate, and no model asked."""
+    """ADR 0150 and 0154: a return and a margin a fiscal year, a verdict a gate, no model asked."""
     monkeypatch.chdir(tmp_path)
-    _a_run_with_six_figures()
+    _a_run_with_seven_figures()
 
     status = main(_gates_of("all", "first"))
 
@@ -534,12 +538,15 @@ def test_the_gates_command_works_out_three_gates_of_six_runs_and_prints_its_coun
         "Total debt: the run all",
         "Cash: the run all",
         "Equity: the run all",
+        "Revenue: the run all",
         "Companies: 1",
         "Fiscal years: 10",
         "  return_on_capital_years: 1 passes, 0 fails, 0 not_worked_out",
         "  return_on_capital_worst_year: 1 passes, 0 fails, 0 not_worked_out",
+        "  operating_margin_floor: 1 passes, 0 fails, 0 not_worked_out",
         "  return_on_added_capital: 1 passes, 0 fails, 0 not_worked_out",
         f"The return of every fiscal year: {folder / 'returns.csv'}",
+        f"The margin of every fiscal year: {folder / 'margins.csv'}",
         f"The gates of every company: {folder / 'gates.csv'}",
     ]
     returns = (folder / "returns.csv").read_text(encoding="utf-8").splitlines()
@@ -553,14 +560,21 @@ def test_the_gates_command_works_out_three_gates_of_six_runs_and_prints_its_coun
         "Deere,0000315189,return_on_capital_years,passes,10 of 10,",
         "Deere,0000315189,return_on_capital_worst_year,passes,15.00,"
         "lowest in the year to 2016-12-31",
+        # The newest of the seven years the gate reads: 40 over 500.
+        "Deere,0000315189,operating_margin_floor,passes,8.00,lowest in the year to 2025-12-31",
         # 30 less 15 after tax, over 200 less 100.
         "Deere,0000315189,return_on_added_capital,passes,15.00,2020-12-31 to 2025-12-31",
     ]
 
+    margins = (folder / "margins.csv").read_text(encoding="utf-8").splitlines()
+    assert len(margins) == 11
+    assert margins[1] == "Deere,0000315189,2016-01-01,2016-12-31,20,200,10.00,"
+    assert margins[-1] == "Deere,0000315189,2025-01-01,2025-12-31,40,500,8.00,"
+
     # The same runs write the same bytes.
     assert main(_gates_of("all", "again")) == 0
     again = DEFAULT_POC2_DIR / "worked" / "again"
-    for file in ("returns.csv", "gates.csv"):
+    for file in ("returns.csv", "margins.csv", "gates.csv"):
         assert (again / file).read_bytes() == (folder / file).read_bytes()
 
 
@@ -583,7 +597,7 @@ def test_a_run_the_gates_command_cannot_read_is_one_line_and_status_one(
 ) -> None:
     """A run that is not there: nothing is written."""
     monkeypatch.chdir(tmp_path)
-    _a_run_with_six_figures()
+    _a_run_with_seven_figures()
 
     status = main(_gates_of("nowhere", "first"))
 
