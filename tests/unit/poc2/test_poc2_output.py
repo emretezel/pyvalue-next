@@ -1,7 +1,9 @@
 """Tests for ``pyvalue.poc2.output.read_figure``: a figure of a run read back from its file.
 
 And for ``read_figure_with``, which what code works out of saved runs reads
-a figure by: a run without a row of the kind it works with is refused.
+a figure by: a run without a row of the kind it works with is refused. For
+``periods_of``, which gives such code a figure's periods of one kind, and
+for ``two_decimals``, which writes what it works out.
 
 What a run writes is tested with the runs and the figures; this is the way
 back, which the score and the tax rate read (ADR 0149).
@@ -10,9 +12,12 @@ Author: Emre Tezel
 """
 
 from datetime import date
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from pyvalue.csv_file import write_csv
 from pyvalue.poc2.errors import Poc2Error
@@ -22,10 +27,13 @@ from pyvalue.poc2.output import (
     FISCAL_YEAR,
     PERIODS_HEADER,
     QUARTER,
+    TWELVE_MONTHS,
     FigureRow,
     days_file,
+    periods_of,
     read_figure,
     read_figure_with,
+    two_decimals,
     whole_amount,
 )
 
@@ -158,3 +166,71 @@ def test_an_amount_is_whole_units_and_an_empty_cell_is_none() -> None:
     assert whole_amount(" -5 ", "a row") == -5
     assert whole_amount("", "a row") is None
     assert whole_amount("  ", "a row") is None
+
+
+def _row(kind: str, last_day: str, amount: int, *, number: str = _NUMBER) -> FigureRow:
+    """One period of a figure, read back."""
+    return FigureRow("Alpha", number, kind, None, date.fromisoformat(last_day), "read", amount, "")
+
+
+def test_the_periods_of_one_kind_are_given_by_company_and_last_day() -> None:
+    """The fiscal years, or the twelve months: the other rows are passed over (ADR 0158)."""
+    rows = [
+        _row(QUARTER, "2025-12-31", 2),
+        _row(FISCAL_YEAR, "2025-12-31", 9),
+        _row(FISCAL_YEAR, "2024-12-31", 8),
+        _row(TWELVE_MONTHS, "2026-03-31", 10),
+        _row(FISCAL_YEAR, "2025-12-31", 7, number="0000002002"),
+    ]
+
+    years = periods_of(rows, FISCAL_YEAR, "net income")
+    newest = periods_of(rows, TWELVE_MONTHS, "net income")
+
+    # In the order of the file.
+    assert [(number, day.isoformat(), row.amount) for (number, day), row in years.items()] == [
+        (_NUMBER, "2025-12-31", 9),
+        (_NUMBER, "2024-12-31", 8),
+        ("0000002002", "2025-12-31", 7),
+    ]
+    assert [row.amount for row in newest.values()] == [10]
+
+
+def test_a_period_a_figure_has_twice_is_refused_in_the_words_of_its_kind() -> None:
+    """Which of two amounts is the period's cannot be told."""
+    year, twelve = _row(FISCAL_YEAR, "2025-12-31", 9), _row(TWELVE_MONTHS, "2026-03-31", 10)
+
+    with pytest.raises(
+        Poc2Error, match="the cash of Alpha has the fiscal year to 2025-12-31 twice"
+    ):
+        periods_of([year, year], FISCAL_YEAR, "cash")
+    with pytest.raises(Poc2Error, match="of Alpha has the twelve months to 2026-03-31 twice"):
+        periods_of([twelve, year, twelve], TWELVE_MONTHS, "cash")
+    # Twice among the rows of another kind is not asked about.
+    assert list(periods_of([twelve, year, twelve], FISCAL_YEAR, "cash").values()) == [year]
+
+
+def test_a_fraction_is_written_with_two_decimals_and_its_sign_apart() -> None:
+    """Rounded on the fraction, half to even: no binary fraction comes in."""
+    assert two_decimals(Fraction(11, 10)) == "1.10"
+    assert two_decimals(Fraction(9, 10)) == "0.90"
+    assert two_decimals(Fraction(0)) == "0.00"
+    assert two_decimals(Fraction(1, 3)) == "0.33"
+    assert two_decimals(Fraction(2, 3)) == "0.67"
+    assert two_decimals(Fraction(254, 10)) == "25.40"
+    # Half to even: 0.125 goes down, 0.135 up.
+    assert two_decimals(Fraction(1, 8)) == "0.12"
+    assert two_decimals(Fraction(27, 200)) == "0.14"
+    # Below zero the sign is written apart: not the `-2.80` of whole division.
+    assert two_decimals(Fraction(-6, 5)) == "-1.20"
+    assert two_decimals(Fraction(-1, 1000)) == "0.00"
+
+
+@given(
+    hundredths=st.integers(min_value=-(10**9), max_value=10**9),
+)
+def test_a_value_of_whole_hundredths_is_written_as_it_is(hundredths: int) -> None:
+    """What is written reads back as the same fraction."""
+    written = two_decimals(Fraction(hundredths, 100))
+
+    assert Fraction(written) == Fraction(hundredths, 100)
+    assert len(written.split(".")[1]) == 2

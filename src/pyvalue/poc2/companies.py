@@ -1,4 +1,4 @@
-"""The companies of the second trial: sixteen, and more by figure (ADR 0139 to 0157).
+"""The companies of the second trial: sixteen, and more by figure (ADR 0139 to 0158).
 
 They are written down because they were chosen. Eleven were picked for a
 difficulty known beforehand, and the prompt and the tools are tuned on them.
@@ -170,9 +170,11 @@ PICKED_FOR: Mapping[str, tuple[Company, ...]] = {
     "pretax_income": _FOR_OPERATING_PROFIT + ADDED_FOR_PRETAX_INCOME,
     "income_tax": _FOR_OPERATING_PROFIT + ADDED_FOR_PRETAX_INCOME + ADDED_FOR_INCOME_TAX,
     "revenue": _FOR_REVENUE,
-    # Those of revenue, and none added (ADR 0155): they hold every form a
-    # net income is printed in.
-    "net_income": _FOR_REVENUE,
+    # Those of revenue, which hold every form a net income is printed in
+    # (ADR 0155), and the two added for operating cash flow (ADR 0158, the
+    # author's choice of 2026-12-31): gates 6 and 7 divide the cash by the
+    # net income, so the two figures are read on the same companies.
+    "net_income": _FOR_REVENUE + ADDED_FOR_OPERATING_CASH_FLOW,
     "operating_cash_flow": _FOR_REVENUE + ADDED_FOR_OPERATING_CASH_FLOW,
 }
 

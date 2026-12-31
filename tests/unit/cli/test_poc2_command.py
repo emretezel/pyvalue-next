@@ -445,11 +445,15 @@ def test_a_run_the_rate_command_cannot_read_is_one_line_and_status_one(
     assert not (DEFAULT_POC2_DIR / "worked").exists()
 
 
-# The eight options that name the runs the gates' figures are taken from.
+# The nine options that name the runs the gates' figures are taken from.
 _GATE_RUNS: tuple[str, ...] = (
     "--operating-run", "--pretax-run", "--tax-run", "--debt-run", "--cash-run", "--equity-run",
-    "--revenue-run", "--net-income-run",
+    "--revenue-run", "--net-income-run", "--operating-cash-flow-run",
 )  # fmt: skip
+
+# The twelve months to the end of March 2026 of the two figures that gate 6
+# reads: a net income of 40 and a cash of 36, exactly on its limit.
+_TWELVE_MONTHS: dict[str, str] = {"net_income": "40", "operating_cash_flow": "36"}
 
 
 def _gates_of(run: str, name: str) -> list[str]:
@@ -458,13 +462,15 @@ def _gates_of(run: str, name: str) -> list[str]:
     return ["poc2", "gates", *named_runs, "--name", name]
 
 
-def _a_run_with_eight_figures() -> None:
+def _a_run_with_nine_figures() -> None:
     """Ten calendar years of Deere in one run: a return of 15%, and of 20% in the newest.
 
     The capital is 100 on every year end and 200 on the newest, held as debt
     alone; the profit is 20 a year and 40 in the newest, taxed at a quarter.
     The revenue is 200 a year and 500 in the newest: a margin of 10%, and of
-    8% in the newest. The net income is 15 a year and 30 in the newest.
+    8% in the newest. The net income is 15 a year and 30 in the newest, and
+    the operating cash flow 18 and 45: a cash conversion of 1.20, and of 1.50
+    in the newest. The twelve months of the two are ``_TWELVE_MONTHS``.
     """
     run = DEFAULT_POC2_DIR / "runs" / "all"
     years = [str(year) for year in range(2016, 2026)]
@@ -474,28 +480,41 @@ def _a_run_with_eight_figures() -> None:
         ("income_tax", "25", "25"),
         ("revenue", "200", "500"),
         ("net_income", "15", "30"),
+        ("operating_cash_flow", "18", "45"),
     ):
-        write_csv(
-            days_file(run, figure),
-            PERIODS_HEADER,
+        rows = [
             [
+                "Deere",
+                "0000315189",
+                "fiscal_year",
+                f"{year}-01-01",
+                f"{year}-12-31",
+                "read",
+                "printed",
+                newest if year == "2025" else amount,
+                "",
+                "",
+                "",
+            ]  # fmt: skip
+            for year in years
+        ]
+        if figure in _TWELVE_MONTHS:
+            rows.append(
                 [
                     "Deere",
                     "0000315189",
-                    "fiscal_year",
-                    f"{year}-01-01",
-                    f"{year}-12-31",
+                    "twelve_months",
+                    "2025-04-01",
+                    "2026-03-31",
                     "read",
-                    "printed",
-                    newest if year == "2025" else amount,
+                    "worked out",
+                    _TWELVE_MONTHS[figure],
                     "",
                     "",
                     "",
                 ]  # fmt: skip
-                for year in years
-            ],
-            Poc2Error,
-        )
+            )
+        write_csv(days_file(run, figure), PERIODS_HEADER, rows, Poc2Error)
     for figure, amount, newest in (
         ("total_debt", "100", "200"),
         ("cash", "0", "0"),
@@ -521,12 +540,12 @@ def _a_run_with_eight_figures() -> None:
         )
 
 
-def test_the_gates_command_works_out_five_gates_of_eight_runs_and_prints_its_counts_once(
+def test_the_gates_command_works_out_seven_gates_of_nine_runs_and_prints_its_counts_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """ADR 0150, 0154, 0156: a return and a margin a fiscal year, a verdict a gate, no model."""
+    """ADR 0150 to 0158: a return, a margin and a conversion a year, a verdict a gate, no model."""
     monkeypatch.chdir(tmp_path)
-    _a_run_with_eight_figures()
+    _a_run_with_nine_figures()
 
     status = main(_gates_of("all", "first"))
 
@@ -541,16 +560,21 @@ def test_the_gates_command_works_out_five_gates_of_eight_runs_and_prints_its_cou
         "Equity: the run all",
         "Revenue: the run all",
         "Net income: the run all",
+        "Operating cash flow: the run all",
         "Companies: 1",
         "Fiscal years of operating profit: 10",
         "Fiscal years of net income: 10",
         "  return_on_capital_years: 1 passes, 0 fails, 0 not_worked_out",
         "  return_on_capital_worst_year: 1 passes, 0 fails, 0 not_worked_out",
         "  operating_margin_floor: 1 passes, 0 fails, 0 not_worked_out",
+        "  cash_conversion: 1 passes, 0 fails, 0 not_worked_out",
+        "  cash_conversion_ten_years: 1 passes, 0 fails, 0 not_worked_out",
         "  no_loss_year: 1 passes, 0 fails, 0 not_worked_out",
         "  return_on_added_capital: 1 passes, 0 fails, 0 not_worked_out",
         f"The return of every fiscal year: {folder / 'returns.csv'}",
         f"The margin of every fiscal year: {folder / 'margins.csv'}",
+        "The cash conversion of every fiscal year and of the twelve months: "
+        f"{folder / 'conversions.csv'}",
         f"The gates of every company: {folder / 'gates.csv'}",
     ]
     returns = (folder / "returns.csv").read_text(encoding="utf-8").splitlines()
@@ -566,6 +590,10 @@ def test_the_gates_command_works_out_five_gates_of_eight_runs_and_prints_its_cou
         "lowest in the year to 2016-12-31",
         # The newest of the seven years the gate reads: 40 over 500.
         "Deere,0000315189,operating_margin_floor,passes,8.00,lowest in the year to 2025-12-31",
+        # 36 over 40: exactly on the limit.
+        "Deere,0000315189,cash_conversion,passes,0.90,the twelve months to 2026-03-31",
+        # Nine years of 18 over 15 and one of 45 over 30.
+        "Deere,0000315189,cash_conversion_ten_years,passes,1.20,the middle of 10 years",
         "Deere,0000315189,no_loss_year,passes,15,lowest in the year to 2016-12-31",
         # 30 less 15 after tax, over 200 less 100.
         "Deere,0000315189,return_on_added_capital,passes,15.00,2020-12-31 to 2025-12-31",
@@ -576,10 +604,17 @@ def test_the_gates_command_works_out_five_gates_of_eight_runs_and_prints_its_cou
     assert margins[1] == "Deere,0000315189,2016-01-01,2016-12-31,20,200,10.00,"
     assert margins[-1] == "Deere,0000315189,2025-01-01,2025-12-31,40,500,8.00,"
 
+    # One row a fiscal year, and the twelve months after them.
+    conversions = (folder / "conversions.csv").read_text(encoding="utf-8").splitlines()
+    assert len(conversions) == 12
+    assert conversions[1] == "Deere,0000315189,fiscal_year,2016-01-01,2016-12-31,18,15,1.20,"
+    assert conversions[-2] == "Deere,0000315189,fiscal_year,2025-01-01,2025-12-31,45,30,1.50,"
+    assert conversions[-1] == "Deere,0000315189,twelve_months,2025-04-01,2026-03-31,36,40,0.90,"
+
     # The same runs write the same bytes.
     assert main(_gates_of("all", "again")) == 0
     again = DEFAULT_POC2_DIR / "worked" / "again"
-    for file in ("returns.csv", "margins.csv", "gates.csv"):
+    for file in ("returns.csv", "margins.csv", "conversions.csv", "gates.csv"):
         assert (again / file).read_bytes() == (folder / file).read_bytes()
 
 
@@ -602,7 +637,7 @@ def test_a_run_the_gates_command_cannot_read_is_one_line_and_status_one(
 ) -> None:
     """A run that is not there: nothing is written."""
     monkeypatch.chdir(tmp_path)
-    _a_run_with_eight_figures()
+    _a_run_with_nine_figures()
 
     status = main(_gates_of("nowhere", "first"))
 
@@ -611,14 +646,16 @@ def test_a_run_the_gates_command_cannot_read_is_one_line_and_status_one(
     assert len(errors) == 1 and errors[0].startswith("pyvalue: error: ")
     assert not (DEFAULT_POC2_DIR / "worked").exists()
 
-    # The run of net income alone is not there: it is read before anything
-    # is written, so the returns and the margins leave no folder either.
-    whole = _gates_of("all", "first")
-    whole[whole.index("--net-income-run") + 1] = "nowhere"
+    # The run of net income alone is not there, or that of operating cash
+    # flow: each is read before anything is written, so the returns and the
+    # margins leave no folder either.
+    for option in ("--net-income-run", "--operating-cash-flow-run"):
+        whole = _gates_of("all", "first")
+        whole[whole.index(option) + 1] = "nowhere"
 
-    status = main(whole)
+        status = main(whole)
 
-    errors = capsys.readouterr().err.splitlines()
-    assert status == 1
-    assert len(errors) == 1 and errors[0].startswith("pyvalue: error: ")
-    assert not (DEFAULT_POC2_DIR / "worked").exists()
+        errors = capsys.readouterr().err.splitlines()
+        assert status == 1
+        assert len(errors) == 1 and errors[0].startswith("pyvalue: error: ")
+        assert not (DEFAULT_POC2_DIR / "worked").exists()

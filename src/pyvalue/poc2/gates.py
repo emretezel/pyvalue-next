@@ -1,4 +1,4 @@
-"""Gates 1, 2, 5, 10 and 13 of the screen, worked out by code (ADR 0150, 0154, 0156).
+"""Gates 1, 2, 5, 6, 7, 10 and 13 of the screen, worked out by code (ADR 0150 to 0158).
 
 The three gates that read the return on capital (``docs/qarp-screen.md``):
 
@@ -17,6 +17,19 @@ And the one that reads the operating margin:
   revenue has no margin and counts as below the limit (ADR 0154): a
   business that sold nothing in a year did not stay profitable in it.
 
+And the two that read the cash conversion, operating cash flow over net
+income (ADR 0158):
+
+- **Gate 6**, ``cash_conversion``: the conversion of the newest twelve
+  months is at least 0.90. Twelve months without a profit fail it, whatever
+  their cash (the author's choice of 2026-12-31): the gate asks whether
+  profits arrive as cash, and there is none to arrive.
+- **Gate 7**, ``cash_conversion_ten_years``: the middle value of the
+  conversions of the ten newest fiscal years is at least 0.90. A year
+  without a profit has no conversion and is left out, however many there
+  are: gate 10 is where a loss year is judged, on the same ten years. With
+  no year left to read, the gate fails.
+
 And the one that reads net income:
 
 - **Gate 10**, ``no_loss_year``: none of the ten newest fiscal years has a
@@ -26,7 +39,8 @@ And the one that reads net income:
   stands between.
 
 What a year's return is, and which tax rate it is taken at, is
-``pyvalue.poc2.returns``; what its margin is, ``pyvalue.poc2.margins``.
+``pyvalue.poc2.returns``; what its margin is, ``pyvalue.poc2.margins``; what
+a period's cash conversion is, ``pyvalue.poc2.conversion``.
 Three rules are the gates' own:
 
 - **A profitable year on no capital clears both limits** (the author's
@@ -43,7 +57,9 @@ Three rules are the gates' own:
   below its limit; otherwise the gate is not worked out, and says what is
   missing. A company with fewer fiscal years than a gate reads is too young
   for it, as in the first trial: also for gate 10 where one of the years it
-  has is a loss (the author's choice of 2026-12-31).
+  has is a loss (the author's choice of 2026-12-31). Gate 7 has no such
+  half verdict: a middle value cannot be told with a year not known, so one
+  missing year leaves it not worked out.
 
 A gate's name and the fiscal years it reads are the first trial's table
 (``pyvalue.poc.screen``), so that they stay in one place. The limits are
@@ -58,13 +74,21 @@ from datetime import date, timedelta
 from enum import StrEnum
 from fractions import Fraction
 from pathlib import Path
+from statistics import median
 from typing import Protocol
 
 from pyvalue.csv_file import write_csv
 from pyvalue.poc.screen import GATES, Gate
+from pyvalue.poc2.conversion import Conversion, NoConversion
 from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.margins import NoMargin, YearMargin
-from pyvalue.poc2.output import FISCAL_YEAR, FigureRow, read_figure_with
+from pyvalue.poc2.output import (
+    FISCAL_YEAR,
+    TWELVE_MONTHS,
+    FigureRow,
+    read_figure_with,
+    two_decimals,
+)
 from pyvalue.poc2.returns import NoReturn, YearReturn
 from pyvalue.poc2.tax_rate import fiscal_years, percent
 from pyvalue.statements.figures import Figure
@@ -78,6 +102,9 @@ YEARS_ABOVE: int = 7
 WORST: Fraction = Fraction(7, 100)
 # Gate 5: the lowest operating margin a year may have.
 FLOOR: Fraction = Fraction(5, 100)
+# Gates 6 and 7: the least of a company's net income that has to arrive as
+# operating cash, in the twelve months and in the middle year of ten.
+CONVERSION: Fraction = Fraction(9, 10)
 # Gate 13: the lowest return on the capital added.
 ADDED: Fraction = Fraction(12, 100)
 
@@ -85,6 +112,8 @@ _SCREEN: dict[str, Gate] = {gate.key: gate for gate in GATES}
 YEARS_GATE: Gate = _SCREEN["return_on_capital_years"]
 WORST_GATE: Gate = _SCREEN["return_on_capital_worst_year"]
 FLOOR_GATE: Gate = _SCREEN["operating_margin_floor"]
+CASH_GATE: Gate = _SCREEN["cash_conversion"]
+CASH_YEARS_GATE: Gate = _SCREEN["cash_conversion_ten_years"]
 LOSS_GATE: Gate = _SCREEN["no_loss_year"]
 ADDED_GATE: Gate = _SCREEN["return_on_added_capital"]
 
@@ -119,8 +148,8 @@ class GateResult:
         verdict: What the gate comes to.
         value: What the gate measured, as a file writes it: `9 of 10` for
             gate 1, a percentage with two decimals for gates 2, 5 and 13,
-            an amount in whole units for gate 10; empty where nothing was
-            measured.
+            a ratio with two decimals for gates 6 and 7, an amount in whole
+            units for gate 10; empty where nothing was measured.
         reason: What a reader needs beside the value: the year the value is
             of, what is missing, why nothing was divided.
     """
@@ -136,8 +165,8 @@ class GateResult:
 class _Year(Protocol):
     """What every gate needs of a fiscal year, whatever it is worked out of.
 
-    A year of returns, a year of margins and a row of a figure's file all
-    are one: whose it is, and its two days. The members are read only, so a
+    A year of returns, a year of margins, a period of conversions and a row
+    of a figure's file all are one: whose it is, and its two days. The members are read only, so a
     frozen row meets it.
     """
 
@@ -409,6 +438,80 @@ def margin_floor(years: Sequence[YearMargin]) -> GateResult:
     return _result(gate, read, verdict, value, "; ".join(notes))
 
 
+def cash_conversion(periods: Sequence[Conversion]) -> GateResult:
+    """Work out gate 6: the cash conversion of the newest twelve months at 0.90 or above.
+
+    Args:
+        periods: One company's periods of net income with the cash beside
+            them (``conversion.conversions``): its fiscal years and, where
+            they could be made, its twelve months; at least one period.
+
+    Returns:
+        The gate's result. Its value is the conversion, where one was
+        divided, and the reason names the twelve months by their last day.
+    """
+    gate = CASH_GATE
+    newest = [period for period in periods if period.period == TWELVE_MONTHS]
+    if not newest:
+        # The twelve months of net income could not be made (ADR 0095). The
+        # newest fiscal year in their place (ADR 0092) is not built: no
+        # company of the trial needs it (ADR 0158).
+        reason = "missing: the twelve months of net income"
+        return _result(gate, periods, GateVerdict.NOT_WORKED_OUT, "", reason)
+    twelve = newest[-1]
+    span = f"the twelve months to {twelve.last_day.isoformat()}"
+    found = twelve.verdict
+    if found is NoConversion.NO_PROFIT:
+        # ADR 0158, decision 2: nothing is divided, and the cash is not
+        # looked at. A profit that is not there did not arrive as cash.
+        return _result(gate, periods, GateVerdict.FAILS, "", f"no profit in {span}")
+    if isinstance(found, NoConversion):
+        reason = f"missing in {span}: {', '.join(twelve.lacking)}"
+        return _result(gate, periods, GateVerdict.NOT_WORKED_OUT, "", reason)
+    verdict = GateVerdict.PASSES if found >= CONVERSION else GateVerdict.FAILS
+    return _result(gate, periods, verdict, two_decimals(found), span)
+
+
+def cash_conversion_ten_years(years: Sequence[Conversion]) -> GateResult:
+    """Work out gate 7: the middle cash conversion of the ten newest years at 0.90 or above.
+
+    Args:
+        years: One company's fiscal years that follow one another, the
+            oldest first; at least one.
+
+    Returns:
+        The gate's result. Its value is the middle value of the years that
+        have a profit, and the reason counts them and the years left out.
+    """
+    gate = CASH_YEARS_GATE
+    young = _young(gate, years)
+    if young is not None:
+        return young
+    read = years[-gate.fiscal_years :]
+    found = [(year.verdict, year) for year in read]
+    missing = [year for verdict, year in found if verdict is NoConversion.MISSING]
+    if missing:
+        # One year not known can move the middle value to either side of the
+        # limit, so nothing is said (ADR 0158, decision 7).
+        lacking = ", ".join(missing[-1].lacking)
+        reason = f"missing in {_the_year(missing[-1])}: {lacking}{_more(len(missing))}"
+        return _result(gate, read, GateVerdict.NOT_WORKED_OUT, "", reason)
+    ratios = [verdict for verdict, _ in found if isinstance(verdict, Fraction)]
+    left_out = len(read) - len(ratios)
+    if not ratios:
+        # ADR 0158, decision 5: every figure is read, and they say that no
+        # year had a profit to arrive as cash.
+        return _result(gate, read, GateVerdict.FAILS, "", "no year with a profit")
+    # Of an even number of years, halfway between the two in the middle: a
+    # fraction still, so the limit is held exactly.
+    middle = median(ratios)
+    verdict = GateVerdict.PASSES if middle >= CONVERSION else GateVerdict.FAILS
+    reason = f"the middle of {len(ratios)} year{'' if len(ratios) == 1 else 's'}"
+    if left_out:
+        reason += f"; {left_out} year{'' if left_out == 1 else 's'} without a profit left out"
+    return _result(gate, read, verdict, two_decimals(middle), reason)
+
+
 def no_loss_year(years: Sequence[FigureRow]) -> GateResult:
     """Work out gate 10: none of the ten newest years with a net income below zero.
 
@@ -509,6 +612,7 @@ def gates_of(
     returns: Sequence[YearReturn],
     margins: Sequence[YearMargin],
     net_income: Sequence[FigureRow],
+    conversions: Sequence[Conversion],
 ) -> tuple[GateResult, ...]:
     """Work out the gates of every company.
 
@@ -520,18 +624,24 @@ def gates_of(
             (``margins.year_margins``).
         net_income: The same with their net income, as the run's file gives
             them (``net_income_of_run``).
+        conversions: The periods of the companies with their cash
+            conversion: a company's fiscal years the oldest first, then its
+            twelve months (``conversion.conversions``).
 
     Returns:
-        A company's gates in the order of the screen: 1, 2, 5, 10 and 13.
-        The companies are in the order they first come in: those of the
-        returns, then of the margins, then of net income. The first two are
-        made from the years of operating profit, so a company is in both;
-        net income is a run of its own and may hold other companies. A
-        company gets the gates that can be worked out of what it is in.
+        A company's gates in the order of the screen: 1, 2, 5, 6, 7, 10 and
+        13. The companies are in the order they first come in: those of the
+        returns, then of the margins, then of net income, then of the
+        conversions. The first two are made from the years of operating
+        profit, so a company is in both; net income is a run of its own and
+        may hold other companies, and the conversions are made from its
+        periods. A company gets the gates that can be worked out of what it
+        is in.
     """
     earned, kept, closed = _by_company(returns), _by_company(margins), _by_company(net_income)
+    converted = _by_company(conversions)
     found: list[GateResult] = []
-    for number in dict.fromkeys([*earned, *kept, *closed]):
+    for number in dict.fromkeys([*earned, *kept, *closed, *converted]):
         of_company: list[GateResult] = []
         if number in earned:
             of_company.extend(return_gates(earned[number]))
@@ -539,6 +649,14 @@ def gates_of(
             of_company.append(margin_floor(_following(kept[number])))
         if number in closed:
             of_company.append(no_loss_year(_following(closed[number])))
+        if number in converted:
+            periods = converted[number]
+            of_company.append(cash_conversion(periods))
+            years = [period for period in periods if period.period == FISCAL_YEAR]
+            if years:
+                # Gate 7 reads fiscal years alone. A company met only in
+                # its twelve months has none to count, and no row.
+                of_company.append(cash_conversion_ten_years(_following(years)))
         found.extend(sorted(of_company, key=lambda each: _PLACE[each.gate]))
     return tuple(found)
 

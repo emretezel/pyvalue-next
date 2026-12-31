@@ -31,6 +31,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from pathlib import Path
 
 from pyvalue.csv_file import read_csv, write_csv
@@ -329,6 +330,51 @@ def read_figure_with(run_dir: Path, figure: str, kind: str, name: str) -> tuple[
     if not any(row.period == kind for row in rows):
         raise Poc2Error(f"the run in {run_dir} has no {_KIND_WORDS[kind]} of {name}")
     return rows
+
+
+def periods_of(
+    rows: Sequence[FigureRow], kind: str, what: str
+) -> dict[tuple[str, date], FigureRow]:
+    """Return a figure's periods of one kind, by company and last day, in the order of the file.
+
+    What code works out of two figures joins them by these keys: the fiscal
+    years for a margin or a tax rate, and the twelve months beside them for
+    the cash conversion (ADR 0158).
+
+    Args:
+        rows: The rows of the figure, as a run's file gives them.
+        kind: The kind of period wanted: `fiscal_year` or `twelve_months`.
+        what: The figure in plain words, for the error.
+
+    Raises:
+        Poc2Error: If the figure has one such period of a company twice.
+    """
+    periods: dict[tuple[str, date], FigureRow] = {}
+    for row in rows:
+        if row.period != kind:
+            continue
+        key = (row.number, row.last_day)
+        if key in periods:
+            # Two amounts for one period: which is the period's cannot be told.
+            raise Poc2Error(
+                f"the {what} of {row.company} has the {_KIND_WORDS[kind]} to "
+                f"{row.last_day.isoformat()} twice"
+            )
+        periods[key] = row
+    return periods
+
+
+def two_decimals(value: Fraction) -> str:
+    """Write a fraction with two decimals: a quarter is `0.25`.
+
+    The rounding is done on the fraction, half to even, so no binary
+    fraction comes in and the same value is the same text everywhere. The
+    sign is written apart, so that -1.2 is `-1.20` and not the `-2.80` that
+    whole division of a negative number gives.
+    """
+    hundredths = round(value * 100)
+    whole, rest = divmod(abs(hundredths), 100)
+    return f"{'-' if hundredths < 0 else ''}{whole}.{rest:02d}"
 
 
 def _day(value: object) -> str:

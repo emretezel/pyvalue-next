@@ -240,11 +240,15 @@ def test_the_words_on_operating_cash_flow_are_held_to_their_version() -> None:
 
 
 def test_it_is_a_figure_a_run_can_ask_for_on_thirty_companies() -> None:
-    """Those of net income, and two that collect on receivables they sold (ADR 0157)."""
+    """Those of revenue, and two that collect on receivables they sold (ADR 0157).
+
+    They were net income's too when the two were added; net income is read
+    on the same thirty since ADR 0158.
+    """
     picked = picked_for(["operating_cash_flow"])
 
     assert FIGURES["operating_cash_flow"] is OPERATING_CASH_FLOW
-    assert picked[:23] == picked_for(["net_income"])
+    assert picked[:23] == picked_for(["revenue"])
     assert [company.name for company in picked[23:]] == ["T-Mobile", "Archer-Daniels-Midland"]
     assert len(set(picked + DRAWN)) == 30
 

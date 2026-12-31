@@ -33,7 +33,13 @@ from pathlib import Path
 
 from pyvalue.csv_file import write_csv
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.output import FISCAL_YEAR, FigureRow, read_figure_with
+from pyvalue.poc2.output import (
+    FISCAL_YEAR,
+    FigureRow,
+    periods_of,
+    read_figure_with,
+    two_decimals,
+)
 from pyvalue.statements.figures import Figure
 
 # The highest rate a year's own tax rate is taken at: the author's choice of
@@ -146,19 +152,7 @@ def fiscal_years(rows: Sequence[FigureRow], what: str) -> dict[tuple[str, date],
     Raises:
         Poc2Error: If the figure has one fiscal year of a company twice.
     """
-    years: dict[tuple[str, date], FigureRow] = {}
-    for row in rows:
-        if row.period != FISCAL_YEAR:
-            continue
-        key = (row.number, row.last_day)
-        if key in years:
-            # Two amounts for one year: which is the year's cannot be told.
-            raise Poc2Error(
-                f"the {what} of {row.company} has the fiscal year to "
-                f"{row.last_day.isoformat()} twice"
-            )
-        years[key] = row
-    return years
+    return periods_of(rows, FISCAL_YEAR, what)
 
 
 def year_rates(pretax: Sequence[FigureRow], tax: Sequence[FigureRow]) -> tuple[YearRate, ...]:
@@ -233,15 +227,11 @@ def rates_of_runs(pretax_run: Path, tax_run: Path) -> tuple[YearRate, ...]:
 def percent(rate: Fraction) -> str:
     """Write a rate as a percentage with two decimals: a quarter is `25.00`.
 
-    The rounding is done on the fraction, half to even, so no binary
-    fraction comes in and the same rate is the same text everywhere. A tax
-    rate is never below zero, but a return on capital can be (ADR 0150): the
-    sign is written apart, so that -1.2% is `-1.20` and not the `-2.80` that
-    whole division of a negative number gives.
+    The rounding is that of ``output.two_decimals``: on the fraction, half
+    to even, with the sign written apart. A tax rate is never below zero,
+    but a return on capital can be (ADR 0150): -1.2% is `-1.20`.
     """
-    hundredths = round(rate * 10_000)
-    whole, rest = divmod(abs(hundredths), 100)
-    return f"{'-' if hundredths < 0 else ''}{whole}.{rest:02d}"
+    return two_decimals(rate * 100)
 
 
 def _whole(value: int | None) -> str:

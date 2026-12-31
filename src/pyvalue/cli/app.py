@@ -65,6 +65,7 @@ from pyvalue.poc2 import (
     GateVerdict,
     NoRate,
     SixRuns,
+    conversions_of_runs,
     gates_of,
     margins_of_runs,
     named,
@@ -75,6 +76,7 @@ from pyvalue.poc2 import (
     run_companies,
     score_figure,
     score_kinds,
+    write_conversions,
     write_gates,
     write_margins,
     write_rates,
@@ -608,6 +610,9 @@ _POC2_RETURN_RUNS: tuple[tuple[str, str], ...] = (
 _POC2_REVENUE_RUN: str = "revenue"
 # The run net income is taken from: gate 10 reads it alone (ADR 0156).
 _POC2_NET_INCOME_RUN: str = "net_income"
+# The run operating cash flow is taken from: the cash conversion of gates 6
+# and 7 holds it against the net income of the run named above (ADR 0158).
+_POC2_OPERATING_CASH_FLOW_RUN: str = "operating_cash_flow"
 # Every run the gates' figures are taken from, in the order they are printed
 # in: the name the command's arguments hold each under, less its `_run`, and
 # the figure in plain words.
@@ -615,14 +620,15 @@ _POC2_GATE_RUNS: tuple[tuple[str, str], ...] = (
     *_POC2_RETURN_RUNS,
     (_POC2_REVENUE_RUN, "revenue"),
     (_POC2_NET_INCOME_RUN, "net income"),
+    (_POC2_OPERATING_CASH_FLOW_RUN, "operating cash flow"),
 )
 
 
 def _poc2_gates(arguments: argparse.Namespace) -> int:
-    """Work out gates 1, 2, 5, 10 and 13 from eight saved runs of the second trial."""
+    """Work out gates 1, 2, 5, 6, 7, 10 and 13 from nine saved runs of the second trial."""
     runs = DEFAULT_POC2_DIR / RUNS_FOLDER
     # Each figure is asked in a conversation of its own, and often in a run
-    # of its own, so the eight runs are named apart.
+    # of its own, so the nine runs are named apart.
     named_runs: dict[str, str] = {
         option: getattr(arguments, f"{option}_run") for option, _ in _POC2_GATE_RUNS
     }
@@ -631,12 +637,16 @@ def _poc2_gates(arguments: argparse.Namespace) -> int:
     )
     margins = margins_of_runs(runs / named_runs["operating"], runs / named_runs[_POC2_REVENUE_RUN])
     net_income = net_income_of_run(runs / named_runs[_POC2_NET_INCOME_RUN])
-    results = gates_of(years, margins, net_income)
+    conversions = conversions_of_runs(
+        runs / named_runs[_POC2_NET_INCOME_RUN], runs / named_runs[_POC2_OPERATING_CASH_FLOW_RUN]
+    )
+    results = gates_of(years, margins, net_income, conversions)
     # Everything is read before anything is written: a run that cannot be
     # read leaves no folder behind.
     folder = DEFAULT_POC2_DIR / WORKED_FOLDER / arguments.name
     returns_file = write_returns(folder, years)
     margins_file = write_margins(folder, margins)
+    conversions_file = write_conversions(folder, conversions)
     gates_file = write_gates(folder, results)
 
     for option, figure in _POC2_GATE_RUNS:
@@ -656,6 +666,7 @@ def _poc2_gates(arguments: argparse.Namespace) -> int:
         print(f"  {gate}: {counts}")
     print(f"The return of every fiscal year: {returns_file}")
     print(f"The margin of every fiscal year: {margins_file}")
+    print(f"The cash conversion of every fiscal year and of the twelve months: {conversions_file}")
     print(f"The gates of every company: {gates_file}")
     return 0
 
@@ -857,7 +868,7 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
 
     gates = commands.add_parser(
         "gates",
-        help="work out gates 1, 2, 5, 10 and 13 of the screen from eight saved runs",
+        help="work out gates 1, 2, 5, 6, 7, 10 and 13 of the screen from nine saved runs",
         description=(
             "Work out the return on capital of each fiscal year and the three gates that read "
             "it (ADR 0150), from six saved runs: operating profit, pretax income, income tax, "
@@ -875,11 +886,16 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
             "passes where every one of the seven newest fiscal years is at least 5%; a year "
             "whose revenue is zero or below has no margin and fails it. Gate 10 (ADR 0156) "
             "reads an eighth run, of net income, and passes where none of the ten newest fiscal "
-            "years is below zero. A gate is "
+            "years is below zero. Gates 6 and 7 (ADR 0158) read a ninth, of operating cash "
+            "flow: a period's cash conversion is its operating cash flow over its net income. "
+            "Gate 6 passes where that of the newest twelve months is at least 0.90, and fails "
+            "where they hold no profit; gate 7 passes where the middle value of the ten newest "
+            "fiscal years is at least 0.90, a year without a profit left out. A gate is "
             "`not_worked_out` for a company with too few fiscal years, or where a figure its "
             "verdict turns on has no amount. One row a fiscal year is written to "
             f"{DEFAULT_POC2_DIR}/{WORKED_FOLDER}/<name>/returns.csv and to margins.csv beside "
-            "it, and one row a company and gate to gates.csv. No model is asked."
+            "it, one row a fiscal year and one for the twelve months to conversions.csv, and "
+            "one row a company and gate to gates.csv. No model is asked."
         ),
     )
     for option, figure in _POC2_GATE_RUNS:
@@ -895,7 +911,7 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
         "--name",
         required=True,
         metavar="NAME",
-        help="the folder the returns, the margins and the gates are written to",
+        help="the folder the returns, the margins, the conversions and the gates are written to",
     )
     gates.set_defaults(run=_poc2_gates)
 

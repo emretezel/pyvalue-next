@@ -152,13 +152,19 @@ def test_the_words_on_net_income_are_held_to_their_version() -> None:
     assert hashlib.sha256(told.encode()).hexdigest() == _TOOLS_HASH
 
 
-def test_it_is_a_figure_a_run_can_ask_for_on_the_companies_of_revenue() -> None:
-    """Twenty-eight, and none added: they hold every form a net income is printed in."""
+def test_it_is_a_figure_a_run_can_ask_for_on_the_companies_of_operating_cash_flow() -> None:
+    """Thirty: those of revenue, and the two added for operating cash flow (ADR 0158).
+
+    Gates 6 and 7 divide the cash by the net income, so a company one figure
+    is read on and the other is not would have neither gate.
+    """
     picked = picked_for(["net_income"])
 
     assert FIGURES["net_income"] is NET_INCOME and NET_INCOME.of_a_period
-    assert picked == picked_for(["revenue"])
-    assert len(picked) == 23 and len(set(picked + DRAWN)) == 28
+    assert picked == picked_for(["operating_cash_flow"])
+    assert picked[:23] == picked_for(["revenue"])
+    assert [company.name for company in picked[23:]] == ["T-Mobile", "Archer-Daniels-Midland"]
+    assert len(set(picked + DRAWN)) == 30
 
 
 def test_net_income_can_be_below_zero() -> None:

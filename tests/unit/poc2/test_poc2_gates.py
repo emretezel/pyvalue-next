@@ -1,4 +1,4 @@
-"""Tests for ``pyvalue.poc2.gates``: gates 1, 2, 5, 10 and 13 (ADR 0150, 0154, 0156).
+"""Tests for ``pyvalue.poc2.gates``: gates 1, 2, 5, 6, 7, 10 and 13 (ADR 0150 to 0158).
 
 Each gate on made-up years and by properties, the years a gate reads, what a
 gate says where a figure is missing, the file, and the fiscal years of net
@@ -18,11 +18,15 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from pyvalue.csv_file import write_csv
+from pyvalue.poc2.conversion import Conversion
 from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.gates import (
     ABOVE,
     ADDED,
     ADDED_GATE,
+    CASH_GATE,
+    CASH_YEARS_GATE,
+    CONVERSION,
     FLOOR,
     FLOOR_GATE,
     GATES_FILE,
@@ -35,6 +39,8 @@ from pyvalue.poc2.gates import (
     GateResult,
     GateVerdict,
     added_capital,
+    cash_conversion,
+    cash_conversion_ten_years,
     gates_of,
     margin_floor,
     net_income_of_run,
@@ -45,12 +51,20 @@ from pyvalue.poc2.gates import (
     years_above,
 )
 from pyvalue.poc2.margins import YearMargin
-from pyvalue.poc2.output import FISCAL_YEAR, PERIODS_HEADER, QUARTER, FigureRow, days_file
+from pyvalue.poc2.output import (
+    FISCAL_YEAR,
+    PERIODS_HEADER,
+    QUARTER,
+    TWELVE_MONTHS,
+    FigureRow,
+    days_file,
+)
 from pyvalue.poc2.returns import Capital, YearReturn
 
 _ALPHA: str = "0000001001"
 _BETA: str = "0000002002"
 _GAMMA: str = "0000003003"
+_DELTA: str = "0000004004"
 
 # The newest fiscal year of every made-up company.
 _NEWEST: int = 2025
@@ -150,6 +164,47 @@ def _earnings(
     ]
 
 
+def _twelve_months(
+    cash: int | None, net_income: int | None, *, name: str = "Alpha", number: str = _ALPHA
+) -> Conversion:
+    """The twelve months to the end of September after the newest fiscal year."""
+    first, last = date(_NEWEST, 10, 1), date(_NEWEST + 1, 9, 30)
+    return Conversion(name, number, TWELVE_MONTHS, first, last, cash, net_income)
+
+
+def _converted(
+    cash: Sequence[int | None],
+    *,
+    net_income: Sequence[int | None] | None = None,
+    name: str = "Alpha",
+    number: str = _ALPHA,
+) -> list[Conversion]:
+    """Calendar fiscal years that follow one another and end with the newest.
+
+    With a net income of 100 in every year, a year's cash conversion in
+    hundredths is its operating cash flow.
+
+    Args:
+        cash: The operating cash flow of each year, the oldest first.
+        net_income: The net income of each year; 100 in every year where it
+            is not given.
+    """
+    earned = [100] * len(cash) if net_income is None else net_income
+    first = _NEWEST - len(cash) + 1
+    return [
+        Conversion(
+            name,
+            number,
+            FISCAL_YEAR,
+            date(first + place, 1, 1),
+            date(first + place, 12, 31),
+            flow,
+            amount,
+        )
+        for place, (flow, amount) in enumerate(zip(cash, earned, strict=True))
+    ]
+
+
 def test_the_gates_names_and_years_are_the_screens_and_the_limits_the_legacy_screens() -> None:
     """One table names the gates; the limits are those of `docs/qarp-screen.md`."""
     assert (YEARS_GATE.key, YEARS_GATE.fiscal_years) == ("return_on_capital_years", 10)
@@ -157,6 +212,14 @@ def test_the_gates_names_and_years_are_the_screens_and_the_limits_the_legacy_scr
     assert (ADDED_GATE.key, ADDED_GATE.fiscal_years) == ("return_on_added_capital", 6)
     assert (FLOOR_GATE.key, FLOOR_GATE.fiscal_years) == ("operating_margin_floor", 7)
     assert (LOSS_GATE.key, LOSS_GATE.fiscal_years) == ("no_loss_year", 10)
+    # Gate 6 reads the twelve months, and no fiscal year.
+    assert (CASH_GATE.key, CASH_GATE.fiscal_years, CASH_GATE.trailing) == (
+        "cash_conversion",
+        0,
+        True,
+    )
+    assert (CASH_YEARS_GATE.key, CASH_YEARS_GATE.fiscal_years) == ("cash_conversion_ten_years", 10)
+    assert Fraction(9, 10) == CONVERSION
     assert Fraction(5, 100) == FLOOR
     assert Fraction(12, 100) == ABOVE
     assert YEARS_ABOVE == 7
@@ -488,7 +551,7 @@ def test_a_company_with_fewer_than_seven_years_is_too_young_for_gate_5() -> None
     # The fourth of ten years is gone: six follow one another to the newest.
     years = _margins([10] * 10)
     del years[3]
-    results = gates_of([], years, [])
+    results = gates_of([], years, [], [])
     assert [each.reason for each in results] == [
         "young: 6 fiscal years that follow one another, of 7"
     ]
@@ -523,27 +586,38 @@ def test_gate_5_says_only_what_is_certain_where_a_figure_is_missing() -> None:
     )
 
 
-def test_every_company_gets_its_five_gates_in_the_order_of_the_screen(tmp_path: Path) -> None:
-    """Five rows a company in the file, the companies as they first come in."""
+def test_every_company_gets_its_seven_gates_in_the_order_of_the_screen(tmp_path: Path) -> None:
+    """Seven rows a company in the file, the companies as they first come in."""
     beta = _company([30] * 10, name="Beta", number=_BETA)
     alpha = _company([100, 1, 1, 1, 1, 150], capital=[7, 500, 7, 7, 7, 7, 800])
     # The margins and the net income come in the other order: the order is
     # that of the returns.
     kept = [*_margins([100, 1, 1, 1, 1, 150]), *_margins([30] * 10, name="Beta", number=_BETA)]
     closed = [*_earnings([60, 1, 1, 1, 1, 90]), *_earnings([20] * 10, name="Beta", number=_BETA)]
+    # Alpha's twelve months hold a loss; Beta's years are read with no
+    # twelve months beside them.
+    converted = [
+        *_converted([120] * 6),
+        _twelve_months(80, -50),
+        *_converted([120] * 9 + [80], name="Beta", number=_BETA),
+    ]
 
-    results = gates_of([*beta, *alpha], kept, closed)
+    results = gates_of([*beta, *alpha], kept, closed, converted)
     path = write_gates(tmp_path / "worked" / "first", results)
 
     assert [(each.company, each.gate) for each in results] == [
         ("Beta", "return_on_capital_years"),
         ("Beta", "return_on_capital_worst_year"),
         ("Beta", "operating_margin_floor"),
+        ("Beta", "cash_conversion"),
+        ("Beta", "cash_conversion_ten_years"),
         ("Beta", "no_loss_year"),
         ("Beta", "return_on_added_capital"),
         ("Alpha", "return_on_capital_years"),
         ("Alpha", "return_on_capital_worst_year"),
         ("Alpha", "operating_margin_floor"),
+        ("Alpha", "cash_conversion"),
+        ("Alpha", "cash_conversion_ten_years"),
         ("Alpha", "no_loss_year"),
         ("Alpha", "return_on_added_capital"),
     ]
@@ -554,6 +628,8 @@ def test_every_company_gets_its_five_gates_in_the_order_of_the_screen(tmp_path: 
         f"Beta,{_BETA},return_on_capital_years,passes,10 of 10,",
         f"Beta,{_BETA},return_on_capital_worst_year,passes,30.00,lowest in the year to 2016-12-31",
         f"Beta,{_BETA},operating_margin_floor,passes,30.00,lowest in the year to 2019-12-31",
+        f"Beta,{_BETA},cash_conversion,not_worked_out,,missing: the twelve months of net income",
+        f"Beta,{_BETA},cash_conversion_ten_years,passes,1.20,the middle of 10 years",
         f"Beta,{_BETA},no_loss_year,passes,20,lowest in the year to 2016-12-31",
         f"Beta,{_BETA},return_on_added_capital,fails,,"
         "2020-12-31 to 2025-12-31; the after-tax profit did not rise",
@@ -561,6 +637,8 @@ def test_every_company_gets_its_five_gates_in_the_order_of_the_screen(tmp_path: 
         f"Alpha,{_ALPHA},return_on_capital_worst_year,not_worked_out,,{young}",
         f"Alpha,{_ALPHA},operating_margin_floor,not_worked_out,,"
         '"young: 6 fiscal years that follow one another, of 7"',
+        f"Alpha,{_ALPHA},cash_conversion,fails,,no profit in the twelve months to 2026-09-30",
+        f"Alpha,{_ALPHA},cash_conversion_ten_years,not_worked_out,,{young}",
         f"Alpha,{_ALPHA},no_loss_year,not_worked_out,,{young}",
         f"Alpha,{_ALPHA},return_on_added_capital,passes,16.67,2020-12-31 to 2025-12-31",
     ]
@@ -570,12 +648,15 @@ def test_a_company_gets_the_gates_that_can_be_worked_out_of_what_it_is_in() -> N
     """Decision 5 of ADR 0156: a company with net income alone gets gate 10 alone.
 
     The returns and the margins are made from the years of operating profit,
-    so a company in one of the two alone only guards.
+    so a company in one of the two alone only guards. So does a company met
+    only in the twelve months of the conversions: gate 7 reads fiscal years,
+    and it gets gate 6 alone.
     """
     results = gates_of(
         _company([30] * 10, name="Beta", number=_BETA),
         _margins([10] * 7, name="Alpha"),
         [*_earnings([5] * 10, name="Gamma", number=_GAMMA), *_earnings([5] * 10, name="Alpha")],
+        [_twelve_months(110, 100, name="Delta", number=_DELTA)],
     )
 
     assert [(each.company, each.gate) for each in results] == [
@@ -585,6 +666,7 @@ def test_a_company_gets_the_gates_that_can_be_worked_out_of_what_it_is_in() -> N
         ("Alpha", "operating_margin_floor"),
         ("Alpha", "no_loss_year"),
         ("Gamma", "no_loss_year"),
+        ("Delta", "cash_conversion"),
     ]
 
 
@@ -653,7 +735,7 @@ def test_a_company_with_fewer_than_ten_years_has_no_verdict_of_gate_10() -> None
     # newest, and the loss before the gap is not read.
     years = _earnings([-3] + [10] * 11)
     del years[3]
-    results = gates_of([], [], years)
+    results = gates_of([], [], years, [])
     assert [(each.verdict, each.reason) for each in results] == [
         (GateVerdict.NOT_WORKED_OUT, reason)
     ]
@@ -674,6 +756,185 @@ def test_gate_10_says_only_what_is_certain_where_a_year_has_no_amount() -> None:
     nothing = no_loss_year(_earnings([None] * 10))
     assert (nothing.verdict, nothing.value) == (GateVerdict.NOT_WORKED_OUT, "")
     assert nothing.reason == f"{missing}, and in 9 more years"
+
+
+@pytest.mark.parametrize(
+    ("cash", "net_income", "verdict", "value"),
+    [
+        # The three twelve months of the record's example.
+        (110, 100, GateVerdict.PASSES, "1.10"),
+        (70, 100, GateVerdict.FAILS, "0.70"),
+        (80, -50, GateVerdict.FAILS, ""),
+        # Exactly on the limit passes, and a ten-thousandth below it fails,
+        # though it is written the same: the limit is held as a fraction.
+        (90, 100, GateVerdict.PASSES, "0.90"),
+        (8_999, 10_000, GateVerdict.FAILS, "0.90"),
+        # Cash that went out beside a profit.
+        (-20, 100, GateVerdict.FAILS, "-0.20"),
+        # No profit: a net income of zero, and a loss with cash that went out.
+        (80, 0, GateVerdict.FAILS, ""),
+        (-20, -50, GateVerdict.FAILS, ""),
+    ],
+)
+def test_gate_6_passes_where_nine_tenths_of_the_twelve_months_profit_arrived_as_cash(
+    cash: int, net_income: int, verdict: GateVerdict, value: str
+) -> None:
+    """Decisions 1 and 2 of ADR 0158: twelve months without a profit fail, whatever the cash."""
+    found = cash_conversion([*_converted([120] * 10), _twelve_months(cash, net_income)])
+
+    assert (found.gate, found.verdict, found.value) == ("cash_conversion", verdict, value)
+    span = "the twelve months to 2026-09-30"
+    assert found.reason == (span if net_income > 0 else f"no profit in {span}")
+
+
+def test_gate_6_reads_the_twelve_months_alone_whatever_the_fiscal_years() -> None:
+    """Years that converted nothing, or too few of them, do not reach it."""
+    poor = cash_conversion([*_converted([10] * 10), _twelve_months(110, 100)])
+    young = cash_conversion([*_converted([120] * 2), _twelve_months(110, 100)])
+    alone = cash_conversion([_twelve_months(110, 100)])
+
+    for found in (poor, young, alone):
+        assert (found.verdict, found.value) == (GateVerdict.PASSES, "1.10")
+        assert (found.company, found.number) == ("Alpha", _ALPHA)
+
+
+def test_gate_6_is_not_worked_out_where_the_twelve_months_or_an_amount_are_missing() -> None:
+    """Decision 7 of ADR 0158: it names what is missing, and a loss that is read still fails."""
+    none = cash_conversion(_converted([120] * 10))
+    no_cash = cash_conversion([*_converted([120] * 10), _twelve_months(None, 100)])
+    no_income = cash_conversion([*_converted([120] * 10), _twelve_months(110, None)])
+    neither = cash_conversion([*_converted([120] * 10), _twelve_months(None, None)])
+    loss = cash_conversion([*_converted([120] * 10), _twelve_months(None, -50)])
+
+    assert (none.verdict, none.value) == (GateVerdict.NOT_WORKED_OUT, "")
+    assert none.reason == "missing: the twelve months of net income"
+    span = "missing in the twelve months to 2026-09-30"
+    assert (no_cash.verdict, no_cash.reason) == (
+        GateVerdict.NOT_WORKED_OUT,
+        f"{span}: operating cash flow",
+    )
+    assert (no_income.verdict, no_income.reason) == (
+        GateVerdict.NOT_WORKED_OUT,
+        f"{span}: net income",
+    )
+    assert neither.reason == f"{span}: operating cash flow, net income"
+    # The net income is read and is a loss: the cash is not needed.
+    assert (loss.verdict, loss.reason) == (
+        GateVerdict.FAILS,
+        "no profit in the twelve months to 2026-09-30",
+    )
+
+
+@pytest.mark.parametrize(
+    ("cash", "verdict", "value"),
+    [
+        # The record's example: 0.80, 1.00, 1.20 and seven of 1.10.
+        ([80, 100, 120, *[110] * 7], GateVerdict.PASSES, "1.10"),
+        # Of ten years, halfway between the fifth and the sixth: 0.90.
+        ([80] * 5 + [100] * 5, GateVerdict.PASSES, "0.90"),
+        ([80] * 5 + [98] * 5, GateVerdict.FAILS, "0.89"),
+        # Four poor years do not move the middle, and six do.
+        ([10] * 4 + [110] * 6, GateVerdict.PASSES, "1.10"),
+        ([10] * 6 + [110] * 4, GateVerdict.FAILS, "0.10"),
+        # Cash that went out in most years.
+        ([-30] * 6 + [110] * 4, GateVerdict.FAILS, "-0.30"),
+    ],
+)
+def test_gate_7_passes_where_the_middle_year_of_ten_converted_nine_tenths(
+    cash: list[int], verdict: GateVerdict, value: str
+) -> None:
+    """Decision 3 of ADR 0158 on its small example, whatever the order of the years."""
+    for years in (cash, cash[::-1]):
+        found = cash_conversion_ten_years(_converted(years))
+
+        assert (found.gate, found.verdict) == ("cash_conversion_ten_years", verdict)
+        assert (found.value, found.reason) == (value, "the middle of 10 years")
+
+
+def test_a_year_without_a_profit_is_left_out_of_gate_7() -> None:
+    """Decisions 3 and 4 of ADR 0158: however many, and whatever its cash."""
+    one = cash_conversion_ten_years(_converted([110] * 10, net_income=[100] * 9 + [-50]))
+    # A year of exactly zero has no conversion either.
+    zero = cash_conversion_ten_years(_converted([110] * 10, net_income=[0] + [100] * 9))
+    # Four years with a profit are enough: the legacy screen asked for six.
+    six = cash_conversion_ten_years(_converted([110] * 10, net_income=[-50] * 6 + [100] * 4))
+    last = cash_conversion_ten_years(_converted([110] * 10, net_income=[-50] * 9 + [100]))
+    # The years left out do not count as poor ones: the middle is of the rest.
+    poor = cash_conversion_ten_years(
+        _converted([500] * 6 + [80, 80, 80, 110], net_income=[-50] * 6 + [100] * 4)
+    )
+
+    assert (one.verdict, one.value) == (GateVerdict.PASSES, "1.10")
+    assert one.reason == "the middle of 9 years; 1 year without a profit left out"
+    assert (zero.verdict, zero.reason) == (one.verdict, one.reason)
+    assert (six.verdict, six.value) == (GateVerdict.PASSES, "1.10")
+    assert six.reason == "the middle of 4 years; 6 years without a profit left out"
+    assert last.reason == "the middle of 1 year; 9 years without a profit left out"
+    assert (poor.verdict, poor.value) == (GateVerdict.FAILS, "0.80")
+
+
+def test_gate_7_fails_where_no_year_has_a_profit() -> None:
+    """Decision 5 of ADR 0158: nothing is missing, and no profit arrived as cash."""
+    found = cash_conversion_ten_years(_converted([110] * 10, net_income=[-50] * 9 + [0]))
+
+    assert (found.verdict, found.value) == (GateVerdict.FAILS, "")
+    assert found.reason == "no year with a profit"
+
+
+def test_gate_7_reads_the_ten_newest_years_only() -> None:
+    """Three poor years before the ten do not reach it."""
+    found = cash_conversion_ten_years(_converted([10] * 3 + [110] * 10))
+
+    assert (found.verdict, found.value) == (GateVerdict.PASSES, "1.10")
+    assert found.reason == "the middle of 10 years"
+
+
+def test_a_company_with_fewer_than_ten_years_has_no_verdict_of_gate_7() -> None:
+    """Decision 6 of ADR 0158: one rule for a young company in every gate that reads years."""
+    for cash in ([110] * 9, [10] * 9):
+        found = cash_conversion_ten_years(_converted(cash))
+
+        assert (found.verdict, found.value) == (GateVerdict.NOT_WORKED_OUT, "")
+        assert found.reason == "young: 9 fiscal years that follow one another, of 10"
+
+
+def test_gate_7_is_not_worked_out_where_a_year_lacks_an_amount_its_conversion_needs() -> None:
+    """Decision 7 of ADR 0158: one year not known can move the middle to either side."""
+    cash: list[int | None] = [110] * 10
+    cash[7] = None
+    one = cash_conversion_ten_years(_converted(cash))
+    cash[2] = None
+    two = cash_conversion_ten_years(_converted(cash))
+    income: list[int | None] = [100] * 10
+    income[9] = None
+    neither = cash_conversion_ten_years(_converted(cash, net_income=income))
+    # A year of a loss needs no cash: it is left out, and nothing is missing.
+    income = [100] * 10
+    income[7] = income[2] = -50
+    left_out = cash_conversion_ten_years(_converted(cash, net_income=income))
+
+    assert (one.verdict, one.value) == (GateVerdict.NOT_WORKED_OUT, "")
+    assert one.reason == "missing in the year to 2023-12-31: operating cash flow"
+    assert two.reason == (
+        "missing in the year to 2023-12-31: operating cash flow, and in 1 more year"
+    )
+    assert neither.reason == "missing in the year to 2025-12-31: net income, and in 2 more years"
+    assert (left_out.verdict, left_out.value) == (GateVerdict.PASSES, "1.10")
+    assert left_out.reason == "the middle of 8 years; 2 years without a profit left out"
+
+
+def test_a_year_the_conversions_lack_is_not_counted_over_by_gate_7() -> None:
+    """Ten years with a gap are not ten years that follow one another."""
+    years = _converted([110] * 11)
+    del years[4]
+
+    results = gates_of([], [], [], years)
+
+    assert [(each.gate, each.verdict) for each in results] == [
+        ("cash_conversion", GateVerdict.NOT_WORKED_OUT),
+        ("cash_conversion_ten_years", GateVerdict.NOT_WORKED_OUT),
+    ]
+    assert results[1].reason == "young: 6 fiscal years that follow one another, of 10"
 
 
 def _period(company: str, number: str, kind: str, year: int, amount: str) -> list[str]:
@@ -937,3 +1198,107 @@ def test_a_higher_net_income_in_one_year_never_takes_a_pass_of_gate_10_away(
 
     if no_loss_year(years).verdict is GateVerdict.PASSES:
         assert no_loss_year(better).verdict is GateVerdict.PASSES
+
+
+@st.composite
+def _converters(draw: st.DrawFn) -> list[Conversion]:
+    """Ten years and the twelve months of one company, each amount of either sign."""
+    cash = draw(st.lists(_AMOUNTS, min_size=10, max_size=10))
+    earned = draw(st.lists(_AMOUNTS, min_size=10, max_size=10))
+    return [
+        *_converted(cash, net_income=earned),
+        _twelve_months(draw(_AMOUNTS), draw(_AMOUNTS)),
+    ]
+
+
+def _cash_and_income(period: Conversion) -> tuple[int, int]:
+    """The two figures of a made-up period, which has both."""
+    assert period.operating_cash_flow is not None and period.net_income is not None
+    return period.operating_cash_flow, period.net_income
+
+
+def _cash_gates(periods: Sequence[Conversion]) -> list[GateResult]:
+    """Gates 6 and 7 of a made-up company."""
+    years = [period for period in periods if period.period == FISCAL_YEAR]
+    return [cash_conversion(periods), cash_conversion_ten_years(years)]
+
+
+@given(periods=_converters())
+def test_gate_6_passes_only_where_a_profit_came_with_nine_tenths_of_it_in_cash(
+    periods: list[Conversion],
+) -> None:
+    """The rule in whole numbers: ten times the cash is at least nine times the profit."""
+    cash, earned = _cash_and_income(periods[-1])
+    found = cash_conversion(periods)
+
+    assert found.verdict is not GateVerdict.NOT_WORKED_OUT
+    assert (found.verdict is GateVerdict.PASSES) == (earned > 0 and 10 * cash >= 9 * earned)
+
+
+@given(periods=_converters())
+def test_gate_7_lies_between_the_poorest_and_the_best_year_that_has_a_profit(
+    periods: list[Conversion],
+) -> None:
+    """A middle value: all years at the limit or above pass, and all below it fail."""
+    ratios = [
+        Fraction(cash, earned) for cash, earned in map(_cash_and_income, periods[:-1]) if earned > 0
+    ]
+    found = cash_conversion_ten_years(periods[:-1])
+
+    assert found.verdict is not GateVerdict.NOT_WORKED_OUT
+    if not ratios:
+        assert (found.verdict, found.value) == (GateVerdict.FAILS, "")
+    elif min(ratios) >= CONVERSION:
+        assert found.verdict is GateVerdict.PASSES
+    elif max(ratios) < CONVERSION:
+        assert found.verdict is GateVerdict.FAILS
+
+
+@given(periods=_converters(), times=st.integers(min_value=1, max_value=1_000_000))
+def test_the_unit_the_amounts_are_in_does_not_change_gates_6_and_7(
+    periods: list[Conversion], times: int
+) -> None:
+    """Dollars or thousands of them: the same verdict, value and reason."""
+    scaled = [
+        replace(period, operating_cash_flow=cash * times, net_income=earned * times)
+        for period, (cash, earned) in zip(periods, map(_cash_and_income, periods), strict=True)
+    ]
+
+    assert _verdicts(_cash_gates(scaled)) == _verdicts(_cash_gates(periods))
+
+
+@given(periods=_converters(), order=st.permutations(range(10)))
+def test_which_year_a_conversion_fell_in_does_not_change_gate_7(
+    periods: list[Conversion], order: list[int]
+) -> None:
+    """A middle value does not know the order of the years."""
+    years = periods[:-1]
+    moved = [
+        replace(
+            year,
+            operating_cash_flow=years[place].operating_cash_flow,
+            net_income=years[place].net_income,
+        )
+        for year, place in zip(years, order, strict=True)
+    ]
+    found, again = cash_conversion_ten_years(years), cash_conversion_ten_years(moved)
+
+    assert (again.verdict, again.value, again.reason) == (found.verdict, found.value, found.reason)
+
+
+@given(
+    periods=_converters(),
+    place=st.integers(min_value=0, max_value=10),
+    more=st.integers(min_value=0, max_value=10**9),
+)
+def test_more_cash_in_one_period_never_takes_a_pass_of_gates_6_and_7_away(
+    periods: list[Conversion], place: int, more: int
+) -> None:
+    """A period that brought in more cash on the same profit converted no less."""
+    cash, _ = _cash_and_income(periods[place])
+    better = [*periods]
+    better[place] = replace(periods[place], operating_cash_flow=cash + more)
+
+    for before, after in zip(_cash_gates(periods), _cash_gates(better), strict=True):
+        if before.verdict is GateVerdict.PASSES:
+            assert after.verdict is GateVerdict.PASSES

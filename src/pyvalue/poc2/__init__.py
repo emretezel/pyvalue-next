@@ -23,7 +23,10 @@ read the return on capital, 1, 2 and 13, are worked out by code from six
 saved runs (ADR 0150, ``returns`` and ``gates``), and gate 5, the lowest
 operating margin of seven years, from the runs of operating profit and of
 revenue (ADR 0154, ``margins``). Gate 10, no loss in ten years, reads the
-run of net income alone (ADR 0156). It is still a proof of concept, kept
+run of net income alone (ADR 0156). Gates 6 and 7, whether profits arrive as
+cash, divide the operating cash flow by the net income, in the twelve months
+and in the middle year of ten (ADR 0158, ``conversion``). It is still a
+proof of concept, kept
 plain, until the author merges it into the production part of the tree.
 
 Author: Emre Tezel
@@ -31,6 +34,7 @@ Author: Emre Tezel
 
 from pyvalue.poc2.cash import CASH
 from pyvalue.poc2.companies import DRAWN, KNOWN, PICKED, SAMPLE, named, picked_for
+from pyvalue.poc2.conversion import Conversion, conversions_of_runs, write_conversions
 from pyvalue.poc2.equity import EQUITY
 from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.figures import FIGURES, SHORT_TERM_DEBT, TOTAL_DEBT
@@ -94,6 +98,7 @@ __all__ = [
     "WORKED_FOLDER",
     "Agreement",
     "CompanyWorked",
+    "Conversion",
     "FigureSpec",
     "GateResult",
     "GateVerdict",
@@ -105,6 +110,7 @@ __all__ = [
     "YearMargin",
     "YearRate",
     "YearReturn",
+    "conversions_of_runs",
     "gates_of",
     "margins_of_runs",
     "named",
@@ -116,6 +122,7 @@ __all__ = [
     "score_figure",
     "score_kinds",
     "tax_rate",
+    "write_conversions",
     "write_gates",
     "write_margins",
     "write_rates",
