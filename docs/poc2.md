@@ -17,6 +17,7 @@
 - Gate 5, the lowest operating margin of seven fiscal years, was planned, built and measured on 2026-12-31 ([ADR 0154](adr/0154-the-second-trial-works-out-gate-5.md)): code divides the operating profit of a fiscal year by its revenue, from two saved runs, and a year whose revenue is zero or below fails the gate. No request was made. Of the 22 companies that have both figures, 13 pass, and six pass gates 1, 2, 5 and 13: Amazon, which passes the other three, fails on its margin of 2022. See "Gate 5: the lowest operating margin" at the end.
 - A ninth figure, net income, was planned, built and run on 2026-12-31 ([ADR 0155](adr/0155-the-second-trial-reads-net-income-the-groups-as-printed.md)): the last profit of the income statement before a part of it is taken off for an owner, on the 28 companies of revenue. The author chose the group's net income, with the part of the outside owners of subsidiaries in it, as printed, with a business sold or closed in it, and one pass in place of two runs held against each other. It agrees with 135 of 140 blind readings, and the other five are quarters that cannot be compared, at a cent and a half a company. Gate 10 reads it alone. See "The ninth figure: net income" near the end.
 - Gate 10, no loss in ten fiscal years, was planned, built and measured on 2026-12-31 ([ADR 0156](adr/0156-the-second-trial-works-out-gate-10.md)): code reads the fiscal years of one saved run of net income. The author chose that a company with fewer than ten fiscal years has no verdict, also where one of its years is a loss. No request was made. Of the 28 companies, 17 pass, 9 fail and 2 are too young, and the six that pass gates 1, 2, 5 and 13 pass it too. See "Gate 10: no loss in ten years" at the end.
+- A tenth figure, operating cash flow, was planned, built and run on 2026-12-31 ([ADR 0157](adr/0157-the-second-trial-reads-operating-cash-flow-as-printed.md)): the net cash of the operating activities, the first figure on the cash-flow statement, on 30 companies: those of net income, and T-Mobile and Archer-Daniels-Midland. The author chose it as printed, with a business sold or closed in it, and the two companies added, which collect on receivables they sold: that cash counts as operating cash (ADR 0137), and code adds it. It agrees with 137 of 150 blind readings; four differ by a later restatement and nine are quarters that cannot be compared, at two and a half cents a company. Gates 6 and 7, which divide it by net income, are not worked out yet. See "The tenth figure: operating cash flow" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -1502,3 +1503,121 @@ Caterpillar's loss of 2016 is the group's: the shareholders' part was a loss of 
 - **The six companies that have net income and no operating profit have gate 10 alone**: Altria, Berkshire Hathaway, Blackstone, Kimberly-Clark, Revolution Medicines and Yum! Brands.
 - **A company left out by its kind is not taken out of the files**, as for the other gates.
 - **`ni-1` is a replay**: it shows nothing of the agent that the two runs did not.
+
+## The tenth figure: operating cash flow
+
+The net cash provided by, or used in, a company's operating activities ([ADR 0157](adr/0157-the-second-trial-reads-operating-cash-flow-as-printed.md), which holds its rules, its doubt and what changed while it was built). Its description is `pyvalue.poc2.operating_cash_flow`. Two runs on 2026-12-31, Claude Haiku 5.5 at high effort, USD 0.76; the ledger stands at USD 42.36 of 55. Gates 6 and 7 divide it by net income, and neither is worked out yet.
+
+It is the first figure of the trial that stands on the cash-flow statement. A figure's place now says which statement it is on (`spec.Place.statement`), and the code the five figures of the income statement share asks the place. That statement states the year to date and no quarter, so every quarter after the first is one year to date less the one before.
+
+The author's choices of that day, each asked on a made-up statement:
+
+| Choice | On the example |
+|---|---|
+| It is as printed, with a business sold or closed in it | Continuing 90 and sold business 10: 100, not 90 |
+| It is tried on 30 companies: net income's 28, and T-Mobile and Archer-Daniels-Midland, which collect on receivables they sold | |
+| What a company collects on receivables it sold counts as operating cash (ADR 0137, 2026-12-25) | Printed 20 and 80 collected under investing: 100 |
+
+Code adds the lines for sold receivables, not the agent: the load the trial reads through tells them by their printed names, as in the first trial. The agent is shown them and told so, and an answer that names one is refused.
+
+| Measure | `ocf-picked-1` | `ocf-drawn-1` |
+|---|---|---|
+| Version of the words | 1 | 1 |
+| Companies | 25 picked | 5 drawn |
+| Answers kept | 25 | 5 |
+| Readings that agree | 115 of 125 | 22 of 25 |
+| Readings that differ | 4 | 0 |
+| Quarter inside a longer row | 6 | 3 |
+| Conversations that end with the first reply | 16 | 4 |
+| Cost | USD 0.70 | USD 0.06 |
+
+**No word was tuned.** The first run kept every answer, and no reading differs for a reason of the words, so the five drawn companies were run under the words as first written.
+
+**The four readings that differ** are each a period a later report restated. The reader read the period's own report, and the run reads the newest:
+
+| Period | In its own report | The run | What changed |
+|---|---|---|---|
+| S&P Global, 2016 | 1,464 | 1,560 | Restated in its reports for 2017 and 2018 |
+| Archer-Daniels-Midland, 2016 | 1,475 | 1,555 | Restated in its report for 2017. Its report for 2018 prints 6,508 used, 11,886 collected and 3,823 paid in, which is 1,555 too |
+| Blackstone, 2016 | 541 used | 89 used | Restated in its report for 2018 |
+| Insulet, third quarter of 2024 | 98.5 | 108.3 | Its report of June 2025 restated the six months of 2024, 174.4 for 184.1; that of September 2025 left the nine months as they were |
+
+**The nine readings that cannot be compared** are quarters inside a year that a later report restated without its years to date: Ford's fourth of 2016, Airbnb's first of 2020, S&P Global's fourth of 2016, Berkshire Hathaway's fourth of 2017 and third of 2021, Yum! Brands' to 2016-09-03, CoStar Group's third of 2016, and PulteGroup's fourth of 2019 and second of 2020.
+
+**What the answers are:**
+
+| Company | The answer | What it gives |
+|---|---|---|
+| PayPal, ADP, McDonald's, Amazon, HP, Airbnb, Insulet, Coherent, Chevron, Revolution Medicines, Altria, Blackstone, CoStar Group, PulteGroup, Coeur Mining, Intuit | One line, the plain total of operating activities | The statement's one total |
+| T-Mobile, Archer-Daniels-Midland | The same one line | Code adds the lines for sold receivables: T-Mobile's 2018 is 3,899 as printed and 9,305 with the 5,406 collected; Archer-Daniels-Midland's 2018 is 4,784 used as printed and 3,054 with 14,795 collected and 6,957 paid in |
+| Kimberly-Clark | One line with the plain total and the total tagged "of continuing operations" | Whichever tag a report states; no report states both for one period |
+| Deere, Ford, Monster Beverage, Caterpillar, PACCAR, HCA Healthcare, Kroger, Berkshire Hathaway | The total tagged "of continuing operations" in the older years and the plain total after, split on a day; Berkshire Hathaway in four lines | The statement's one total, whatever its tag |
+| Sempra | The plain total, and for 2018 the continuing and the discontinued operations' cash together | The reports that state 2018 again print 3,220 and 296 and their total, 3,516. The words say to name the total; the two parts are the same amount, and code keeps them |
+| S&P Global | The plain total, and from July 2026 the continuing and the discontinued operations' cash together | The nine months of 2026 are 3,661 and 371; the twelve months to September 2026 are 5,780 |
+| Yum! Brands | The plain total, and for 2016 the two parts the statement is stated by | 1,204 of continuing and 829 of discontinued operations: 2,033 |
+
+20 of the 30 conversations end with the first reply. In no conversation did `operating` have to refuse a line: every first answer named the right lines. S&P Global's first answer lacked the reason for `uneven`, where the nine months print the two parts and the six months before them one total, and its second gave it. CoStar Group quoted three years to date of 2016 from pages that the tagged data gives, was refused, and then named the plain line. Ford quoted its three years to date of 2016 from pages, which the words say not to do; they stand inside a year a later report restated, and change no amount.
+
+**What the runs read:** 1,579 periods: 1,254 quarters, 295 fiscal years and 30 newest twelve months. 159 of the quarters are inside a longer row, at 20 companies: PayPal 19, PulteGroup 18, Berkshire Hathaway 16, Airbnb 11. Every fiscal year and every newest twelve months has an amount. 112 amounts are below zero, 11 of them fiscal years, at four companies:
+
+| Company | Fiscal years below zero |
+|---|---|
+| Revolution Medicines | 2019 to 2025 |
+| Blackstone | 2016, 2017 |
+| Airbnb | 2020 |
+| Insulet | 2021 |
+
+**The check on the line the change in cash is added up from.** A report's own sums say which operating lines its change in cash is added up from (`pyvalue.poc2.cash_flow_sums`), and code holds every year to date an answer reads against them. Judged with no request before any run:
+
+| Answer tried at each of the 30 | Code |
+|---|---|
+| The lines the reports' sums name, made by code | Kept at 30. 20 are one tag, nine the plain total and the total "of continuing operations", and S&P Global's and Yum! Brands' are two lines each. All 295 fiscal years agree with the first trial within 0.5% |
+| The same lines with the sign turned | Refused at 30 |
+| 'none' for every period | Refused at 30 |
+| 17 other lines the tables show, each alone | All refused |
+| The plain total with a line code adds for sold receivables, at T-Mobile and Archer-Daniels-Midland | Refused: it would count twice |
+| The continuing business without the sold one, at S&P Global and Yum! Brands | Refused |
+
+The sums name the operating lines in 1,273 of the 1,292 tagged reports of the 30 companies, and say nothing of the other 19: seven of Yum! Brands', four of Coeur Mining's, three of PulteGroup's, and one each of Ford's, ADP's, Monster Beverage's, Berkshire Hathaway's and Altria's.
+
+**What steps 2 to 4 changed**, each found with no request (ADR 0157, "What changed while it was built"):
+
+| Found | Changed |
+|---|---|
+| A quarter of a cash-flow figure is two years to date, and no sum speaks of their difference | The check is asked of every year to date a period is made of. A reading keeps each stretch with its report and its period |
+| S&P Global adds its change in cash up from the cash of its continuing operations and that of its discontinued ones, each a sum of its own | The sums are followed down from the change in cash to every operating line under it |
+| Yum! Brands' 2016 is stated by continuing and discontinued operations only, and the continuing part alone, 1,204 for 2,033, was kept | `operating:continuing` refuses it |
+| T-Mobile's reports of 2016 print the collections inside the operating cash, and code asked the agent about the line it adds for the year alone | The doubts about the lines of a reading are asked of the lines the answer names |
+| Yum! Brands' axis of continuing and discontinued operations is named after operating activities, and every line stated by it was shown | A line is told by its printed name and its tag, never by its part |
+
+The 514 saved answers of every run on operating profit, pretax income, income tax, revenue and net income are judged the same by the code before and by the code after, in 177,850 lines with the openings and lists of their companies.
+
+### Operating cash flow against the first trial
+
+Of the 295 fiscal years both have, the runs agree with the first trial's operating cash flow within 0.5% on all 295. The first trial reads the plain total and, where a report has none, the total of continuing operations, with the same lines for sold receivables added. In the fiscal years of these 30 companies that comes to the same amounts: a statement that prints a sold business's operating cash apart prints the total too, as Sempra's does for 2018, except Yum! Brands' for 2016, which the first trial has as 2,033 too. S&P Global's twelve months to September 2026 are the first amount the author's choice moves: 5,780, the year 2025 plus the nine months of 2026 less those of 2025, each with the sold business in it. With the continuing line alone for the two nine months they would be 5,995, on a year that holds the business.
+
+### What operating cash flow costs
+
+| A company, on average | Net income, `ni-picked-1` | Operating cash flow, `ocf-picked-1` | Operating cash flow, `ocf-drawn-1` |
+|---|---|---|---|
+| Requests | 1.4 | 2.0 | 2.0 |
+| Tokens written by the model | 4,500 | 10,000 | 7,500 |
+| Tokens read from the cache | 40,000 | 94,000 | 73,100 |
+| Cost | USD 0.017 | USD 0.028 | USD 0.011 |
+
+Sempra's two requests cost USD 0.18, a quarter of the first run: its opening is above 100,000 tokens. Deere's six requests cost USD 0.12, Blackstone's four USD 0.07 and Yum! Brands' five USD 0.06. The blind readings took about 865,000 tokens, not on the ledger.
+
+### What is not shown by this
+
+- **Two runs were not held against each other**, as for net income.
+- **`operating` refused nothing in a live conversation.** What it refuses is tested on made-up reports and on the answers tried in step 4.
+- **No gate is worked out** by these runs. Gates 6 and 7 are not planned, and what gate 6 says where the net income of the twelve months is zero or below is not decided.
+- **159 of 1,254 quarters have no amount of their own.** A later report restated the year, and not the years to date inside it: mostly the years 2016 to 2018, when the rules for restricted cash, for excess tax benefits and for sold receivables changed what the operating section holds. The load then keeps the year as one row (ADR 0145). Fiscal years and the newest twelve months, which the two gates read, are all there. Whether the years to date that a later quarterly report restated should make quarters again is a decision of its own, shared with the first trial.
+- **A restatement under half a percent of a year to date passes `operating`**, as for `top` and `bottom`, and can still move a quarter: Kroger's first sixteen weeks of 2016 were restated, 2,079 for 2,052, and its second quarter is 980 as first reported (ADR 0147) and would be 953 of the two newest amounts. An answer of both tags in one line reads 953, because a change of tag between two reports hides from ADR 0147's rule that the amount is the same; the run's answer, split on a day, reads 980.
+- **Insulet's third quarter of 2024 is 108.3, the two newest amounts.** Its six months were restated and its nine months were not. ADR 0147's rule takes a quarter as first reported where no report states the other amount again; here a later report does, unchanged.
+- **The lines for sold receivables are told by code from their printed names**, as in the first trial, at two companies. A line under another name would be missed, with nothing raised: the reports' sums place it under investing. Of the first trial's 406 companies 15 have such a line.
+- **A line code adds is shown to the agent by the newest name its statements print for it.** A line that changed its name over the years could be added in a year and not shown.
+- **A cash-flow statement stated by parts other than continuing and discontinued operations** is tested on no company: the agent is told to name every part, and no check says that one is left out.
+- **Nine readings cannot be compared**, and four differ by a restatement, so 137 of 150 are held against an amount of the same report.
+- **The blind readers were given the author's rules.** They are no test of the rules themselves.
+
