@@ -190,10 +190,10 @@ def test_it_is_a_figure_of_a_period_on_the_cash_flow_statement() -> None:
 
 
 def test_it_is_the_first_figure_of_a_period_that_cannot_be_below_zero() -> None:
-    """A cost charged is never less than none (ADR 0052, ADR 0152)."""
-    cannot = {key for key, spec in FIGURES.items() if spec.of_a_period and spec.never_below_zero}
+    """A cost charged is never less than none (ADR 0052, ADR 0152); interest expense is the next."""
+    cannot = [key for key, spec in FIGURES.items() if spec.of_a_period and spec.never_below_zero]
 
-    assert cannot == {"depreciation_amortization"}
+    assert cannot == ["depreciation_amortization", "interest_expense"]
 
 
 @pytest.mark.parametrize(

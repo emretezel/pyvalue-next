@@ -678,9 +678,10 @@ type Poc2Flows = Mapping[int, Mapping[str, Sequence[int | None]]]
 # company earned in each quarter, and by name what only a note states
 # (``notes``), what a statement prints only by parts (``parts``), what is
 # stated for the whole year alone (``yearly``: year -> tag -> amount), the
-# words printed for a tag (``labels``), the statement's sums (``sums``) and
-# the company's own tags that stand on the cash-flow statement
-# (``on_cash_flow``).
+# words printed for a tag (``labels``), the statement's sums (``sums``), the
+# company's own tags that stand on the cash-flow statement
+# (``on_cash_flow``), and what its balance sheets print on the four quarter
+# ends (``sheets``).
 type Poc2Earner = Callable[..., CompanyFilings]
 
 
@@ -694,7 +695,8 @@ def poc2_earner(poc_report: PocReport) -> Poc2Earner:
     (ADR 0157): no report states a quarter of it but the first.
     Every report prints a revenue of 100 a quarter, unless the year's lines
     name the revenue themselves: with no amounts, the statements of that
-    year print no revenue line at all.
+    year print no revenue line at all. A report has a balance sheet only
+    where ``sheets`` gives its lines.
     """
 
     def stated(
@@ -722,6 +724,7 @@ def poc2_earner(poc_report: PocReport) -> Poc2Earner:
         labels: Mapping[str, str] | None = None,
         sums: Mapping[str, Sequence[str]] | None = None,
         on_cash_flow: Collection[str] = (),
+        sheets: Poc2Sheets | None = None,
     ) -> CompanyFilings:
         reports: list[Report] = []
         for year, lines in earned.items():
@@ -751,6 +754,14 @@ def poc2_earner(poc_report: PocReport) -> Poc2Earner:
                         for tag, of_tag in (parts or {}).get(year, {}).items()
                         if not (alone and _is_cash_flow(tag, on_cash_flow))
                     }
+                # The balance sheet of the report's last day.
+                balance = {
+                    tag: amount
+                    for tag, amounts in (sheets or {}).get(year, {}).items()
+                    if (amount := amounts[index]) is not None
+                }
+                if balance:
+                    columns[(None, last)] = balance
                 reports.append(
                     poc_report(
                         "10-K" if index == 3 else "10-Q",

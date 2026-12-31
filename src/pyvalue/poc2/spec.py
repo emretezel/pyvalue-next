@@ -114,6 +114,12 @@ class FigureSpec:
             that is fewer than a run allows; None for as many as the run
             allows. A long conversation costs far more than its share: over
             100,000 tokens a request costs five times as much.
+        turned_by_its_tag: Whether a tag, as a report writes it, states the
+            figure with the other sign by what the tag means: a tag of
+            interest income less interest expense states an expense below
+            zero (ADR 0161). A line under such a tag that the answer takes
+            away is as it should be, and is not asked about for standing
+            below zero. None where no tag of the figure is so.
     """
 
     figure: Figure
@@ -130,6 +136,7 @@ class FigureSpec:
     tag_example: str
     short: bool = False
     most_requests: int | None = None
+    turned_by_its_tag: Callable[[str], bool] | None = None
 
     @property
     def of_a_period(self) -> bool:

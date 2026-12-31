@@ -12,7 +12,8 @@ A figure of a period is read by quarter and by fiscal year. Its doubts are
 those of any such figure (``flow_doubts``, ADR 0145) and those of the figure
 alone (``operating_profit_doubts``, ``pretax_income_doubts``,
 ``income_tax_doubts``, ``revenue_doubts``, ``net_income_doubts``,
-``operating_cash_flow_doubts``, ``depreciation_doubts``).
+``operating_cash_flow_doubts``, ``depreciation_doubts``,
+``interest_expense_doubts``).
 
 Author: Emre Tezel
 """
@@ -58,6 +59,7 @@ from pyvalue.poc2.flow_doubts import (
 )
 from pyvalue.poc2.flows import Calendar, FlowLine, PeriodsRead, read_periods
 from pyvalue.poc2.income_tax_doubts import income_tax_doubts
+from pyvalue.poc2.interest_expense_doubts import interest_expense_doubts
 from pyvalue.poc2.lines import Line
 from pyvalue.poc2.net_income_doubts import net_income_doubts
 from pyvalue.poc2.operating_cash_flow_doubts import operating_cash_flow_doubts
@@ -90,6 +92,7 @@ _OWN: Mapping[Figure, OwnDoubts] = {
     Figure.NET_INCOME: net_income_doubts,
     Figure.OPERATING_CASH_FLOW: operating_cash_flow_doubts,
     Figure.DEPRECIATION_AMORTIZATION: depreciation_doubts,
+    Figure.INTEREST_EXPENSE: interest_expense_doubts,
 }
 
 

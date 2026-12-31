@@ -21,7 +21,7 @@ Author: Emre Tezel
 from collections.abc import Sequence
 from datetime import date
 
-from pyvalue.poc.filings import CompanyFilings, Report, label_of, statement_labels
+from pyvalue.poc.filings import CompanyFilings, label_of, statement_labels
 from pyvalue.poc.mapping import tag_key
 from pyvalue.poc2.doubts import Doubt, listed, named_whole
 from pyvalue.poc2.flow_doubts import answered_none, is_small
@@ -31,6 +31,7 @@ from pyvalue.poc2.operating_profit import speaks_of_interest
 from pyvalue.poc2.pretax_income import speaks_of_pretax_income
 from pyvalue.poc2.pretax_income_doubts import PretaxOf, pretax_of_a_note, taxed_elsewhere
 from pyvalue.poc2.reading import Answer, DayRead, DayState, Made, Part
+from pyvalue.poc2.sums import signs_under
 from pyvalue.sources.sec import StatementKind
 
 # The standard tag of the operating line, by its name.
@@ -187,23 +188,6 @@ def _mixed(lines: Sequence[FlowLine], answer: Answer) -> list[Doubt]:
     ]
 
 
-def _signs_under(report: Report, total: str) -> dict[str, int]:
-    """Return the sign each line has in a total by a report's own sums, however deep.
-
-    A line taken away from a line that is taken away is added. The first way
-    to a line is the one kept.
-    """
-    found: dict[str, int] = {}
-    waiting = [(part, sign) for part, sign in report.view.signed.get(total, ())]
-    while waiting:
-        tag, sign = waiting.pop()
-        if tag_key(tag) in found:
-            continue
-        found[tag_key(tag)] = sign
-        waiting.extend((part, sign * weight) for part, weight in report.view.signed.get(tag, ()))
-    return found
-
-
 def _by_its_tag(tag: str) -> int | None:
     """Return the sign that takes a standard interest line back out; None for another line."""
     if not tag.startswith("us-gaap:"):
@@ -238,7 +222,7 @@ def _sign(filings: CompanyFilings, lines: Sequence[FlowLine], answer: Answer) ->
                 signs[key]
                 for report in filings.reports
                 for total in report.view.signed
-                if tag_key(total) in pretax and key in (signs := _signs_under(report, total))
+                if tag_key(total) in pretax and key in (signs := signs_under(report, total))
             }
             # Reports that disagree say nothing.
             right = -next(iter(in_sums)) if len(in_sums) == 1 else _by_its_tag(term.tag)

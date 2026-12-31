@@ -29,8 +29,10 @@ and in the middle year of ten (ADR 0158, ``conversion``). Depreciation and
 amortisation, of property and of intangible assets, is the eleventh figure
 (ADR 0159), and gate 8, the leverage, holds the debt less the cash against
 the operating profit of the twelve months with it added (ADR 0160,
-``leverage``). It is still a proof of concept, kept plain, until the author
-merges it into the production part of the tree.
+``leverage``). Interest expense, what a company is charged for the money it
+borrowed, is the twelfth figure (ADR 0161): gate 9 will hold the operating
+profit against it. It is still a proof of concept, kept plain, until the
+author merges it into the production part of the tree.
 
 Author: Emre Tezel
 """
@@ -50,6 +52,7 @@ from pyvalue.poc2.gates import (
     write_gates,
 )
 from pyvalue.poc2.income_tax import INCOME_TAX
+from pyvalue.poc2.interest_expense import INTEREST_EXPENSE
 from pyvalue.poc2.leverage import Leverage, leverages_of_runs, write_leverages
 from pyvalue.poc2.margins import YearMargin, margins_of_runs, write_margins
 from pyvalue.poc2.net_income import NET_INCOME
@@ -89,6 +92,7 @@ __all__ = [
     "EQUITY",
     "FIGURES",
     "INCOME_TAX",
+    "INTEREST_EXPENSE",
     "KNOWN",
     "NET_INCOME",
     "OPERATING_CASH_FLOW",

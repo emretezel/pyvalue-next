@@ -12,6 +12,8 @@ in a module of its own (``tax_sums``, ``revenue_sums``, ``net_income_sums``,
 - a report's amounts by period, and whether the company's own amounts add up
   by a sum, without which the sum is not believed; a subtotal that no line
   states is worked out from the report's own sum of it;
+- the sign a line has in a total, however deep it stands under it: what an
+  interest line does to the income before tax (ADR 0145, ADR 0161);
 - which reports are asked of a period: the newest that states it, since the
   latest report wins, and none older than the one the period is read from.
 
@@ -22,6 +24,7 @@ from collections.abc import Callable, Mapping, Sequence, Set
 from datetime import date
 
 from pyvalue.poc.filings import CompanyFilings, Report
+from pyvalue.poc.mapping import tag_key
 from pyvalue.poc2.reading import DayRead
 from pyvalue.sources.sec import StatementKind
 
@@ -121,6 +124,31 @@ def with_subtotals(
         if amount is not None:
             filled[tag] = amount
     return filled
+
+
+def signs_under(report: Report, total: str) -> dict[str, int]:
+    """Return the sign each line has in a total by a report's own sums, however deep.
+
+    A line taken away from a line that is taken away is added. The first way
+    to a line is the one kept.
+
+    Args:
+        report: The report.
+        total: The total, by its tag as the report's sums write it.
+
+    Returns:
+        For each line under the total, by what its tag is matched by: 1
+        where the report adds it to the total, -1 where it takes it away.
+    """
+    found: dict[str, int] = {}
+    waiting = [(part, sign) for part, sign in report.view.signed.get(total, ())]
+    while waiting:
+        tag, sign = waiting.pop()
+        if tag_key(tag) in found:
+            continue
+        found[tag_key(tag)] = sign
+        waiting.extend((part, sign * weight) for part, weight in report.view.signed.get(tag, ()))
+    return found
 
 
 class SaidBySums[Said]:

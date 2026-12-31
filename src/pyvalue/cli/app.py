@@ -52,6 +52,7 @@ from pyvalue.poc2 import (
     EQUITY,
     FIGURES,
     INCOME_TAX,
+    INTEREST_EXPENSE,
     KNOWN,
     NET_INCOME,
     OPERATING_CASH_FLOW,
@@ -469,6 +470,7 @@ POC2_READINGS: Mapping[str, Path] = {
     NET_INCOME.key: Path("docs/readings/poc2-net-income-140.csv"),
     OPERATING_CASH_FLOW.key: Path("docs/readings/poc2-operating-cash-flow-150.csv"),
     DEPRECIATION.key: Path("docs/readings/poc2-depreciation-amortisation-192.csv"),
+    INTEREST_EXPENSE.key: Path("docs/readings/poc2-interest-expense-138.csv"),
 }
 POC2_KIND_READINGS: Path = Path("docs/readings/poc2-kinds-18.csv")
 

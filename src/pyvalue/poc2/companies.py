@@ -1,4 +1,4 @@
-"""The companies of the second trial: sixteen, and more by figure (ADR 0139 to 0159).
+"""The companies of the second trial: sixteen, and more by figure (ADR 0139 to 0161).
 
 They are written down because they were chosen. Eleven were picked for a
 difficulty known beforehand, and the prompt and the tools are tuned on them.
@@ -153,6 +153,15 @@ ADDED_FOR_DEPRECIATION: tuple[Company, ...] = (
     Company("Netflix", "0001065280"),
 )
 
+# The one the author added for interest expense on 2026-12-31 (ADR 0161),
+# picked and so tuned on. It is among the first trial's 36 companies.
+ADDED_FOR_INTEREST_EXPENSE: tuple[Company, ...] = (
+    # Owes borrowed money and prints no interest expense since its fiscal
+    # year 2024, on its income statement or in a note: the figure has no
+    # amount there, and is never zero.
+    Company("Apple", "0000320193"),
+)
+
 # The two that are left out of the screen as a bank and a broker (ADR 0139),
 # and that operating profit is not tried on.
 _LEFT_OUT: frozenset[str] = frozenset({"Northern Trust", "Charles Schwab"})
@@ -195,6 +204,10 @@ PICKED_FOR: Mapping[str, tuple[Company, ...]] = {
     "depreciation_amortization": (
         _FOR_REVENUE + ADDED_FOR_OPERATING_CASH_FLOW + ADDED_FOR_DEPRECIATION
     ),
+    # Those gate 8 is worked out on, which are operating profit's: gate 9
+    # reads the figure beside it. And the one added for it (ADR 0161, the
+    # author's choice of 2026-12-31).
+    "interest_expense": _FOR_OPERATING_PROFIT + ADDED_FOR_INTEREST_EXPENSE,
 }
 
 
@@ -223,6 +236,7 @@ KNOWN: tuple[Company, ...] = tuple(
         + ADDED_FOR_REVENUE
         + ADDED_FOR_OPERATING_CASH_FLOW
         + ADDED_FOR_DEPRECIATION
+        + ADDED_FOR_INTEREST_EXPENSE
         + COMPANIES
     )
 )

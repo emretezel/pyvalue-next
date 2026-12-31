@@ -197,6 +197,12 @@ def lines_below_zero(read: PeriodsRead, spec: FigureSpec) -> list[Doubt]:
     quarter is the difference of two years to date, and a line that is
     below zero in both may come out above zero in the quarter.
 
+    A line under a tag that states the figure with the other sign by what
+    the tag means is not asked about where the answer takes it away
+    (``FigureSpec.turned_by_its_tag``): an interest expense under a tag of
+    interest income less interest expense stands below zero, and the
+    report's own sum is held against its sign (ADR 0161).
+
     Args:
         read: The figure for every wanted period, with the lines the answer
             names (``named_alone``).
@@ -208,10 +214,14 @@ def lines_below_zero(read: PeriodsRead, spec: FigureSpec) -> list[Doubt]:
     if not spec.never_below_zero:
         return []
     found: dict[str, dict[tuple[date, date], tuple[StretchRead, Part]]] = {}
+    turned = spec.turned_by_its_tag
     for each in (*read.years, *read.quarters):
         for stretch in each.stretches:
             for part in stretch.parts:
-                if part.value is not None and part.value < 0:
+                # A tag that states the figure with the other sign by what
+                # it means, taken away: below zero is what it should be.
+                as_meant = turned is not None and part.weight < 0 and turned(part.tag)
+                if part.value is not None and part.value < 0 and not as_meant:
                     found.setdefault(part.written, {}).setdefault(
                         (stretch.first_day, stretch.last_day), (stretch, part)
                     )
