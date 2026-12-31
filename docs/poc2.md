@@ -19,6 +19,7 @@
 - Gate 10, no loss in ten fiscal years, was planned, built and measured on 2026-12-31 ([ADR 0156](adr/0156-the-second-trial-works-out-gate-10.md)): code reads the fiscal years of one saved run of net income. The author chose that a company with fewer than ten fiscal years has no verdict, also where one of its years is a loss. No request was made. Of the 28 companies, 17 pass, 9 fail and 2 are too young, and the six that pass gates 1, 2, 5 and 13 pass it too. See "Gate 10: no loss in ten years" at the end.
 - A tenth figure, operating cash flow, was planned, built and run on 2026-12-31 ([ADR 0157](adr/0157-the-second-trial-reads-operating-cash-flow-as-printed.md)): the net cash of the operating activities, the first figure on the cash-flow statement, on 30 companies: those of net income, and T-Mobile and Archer-Daniels-Midland. The author chose it as printed, with a business sold or closed in it, and the two companies added, which collect on receivables they sold: that cash counts as operating cash (ADR 0137), and code adds it. It agrees with 137 of 150 blind readings; four differ by a later restatement and nine are quarters that cannot be compared, at two and a half cents a company. Gates 6 and 7, which divide it by net income, are not worked out yet. See "The tenth figure: operating cash flow" at the end.
 - Gates 6 and 7, whether profits arrive as cash, were planned, built and measured on 2026-12-31 ([ADR 0158](adr/0158-the-second-trial-works-out-gates-6-and-7.md)): code divides the operating cash flow of a period by its net income, from two saved runs, for the newest twelve months and for ten fiscal years. The author chose that twelve months without a profit fail gate 6, and that net income is read for T-Mobile and Archer-Daniels-Midland too: two conversations, two cents. Of the 30 companies, 22 pass gate 6 and 25 gate 7, and the six that pass gates 1, 2, 5, 10 and 13 pass both. See "Gates 6 and 7: cash conversion" at the end.
+- An eleventh figure, depreciation and amortisation, was planned, built and run on 2026-12-31 ([ADR 0159](adr/0159-the-second-trial-reads-depreciation-and-amortisation.md)): what the cash-flow statement adds back for the wear of property and for intangible assets, on 32 companies: those of operating cash flow, and CME Group and Netflix. The author chose that the amortisation of contract costs, of debt costs and of the like is not in it. It is the first figure of a period that cannot be below zero. It agrees with 182 of 192 blind readings, 30 of them newest twelve months, which were read blind for the first time; six differ, none by a line misread, and four are quarters that cannot be compared, at five cents a company. One answer of 32 is refused. Gate 8, which reads it, is not worked out yet. See "The eleventh figure: depreciation and amortisation" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -1735,3 +1736,132 @@ Blackstone fails gate 7 too, at 0.57. PulteGroup's 0.84 in gate 7 is the next ne
 - **Eight companies have net income and operating cash flow and no operating profit**, and gates 6, 7 and 10 alone: Altria, Berkshire Hathaway, Blackstone, Kimberly-Clark, Revolution Medicines, Yum! Brands, T-Mobile and Archer-Daniels-Midland.
 - **A company left out by its kind is not taken out of the files**, as for the other gates.
 - **`ni-2` and `ocf-1` are replays** but for two conversations: they show nothing else of the agent that the earlier runs did not.
+
+## The eleventh figure: depreciation and amortisation
+
+What a company's cash-flow statement adds back to its net income for the wear of what it owns: the depreciation of its property, with depletion, and the amortisation of its intangible assets ([ADR 0159](adr/0159-the-second-trial-reads-depreciation-and-amortisation.md), which holds its rules, its doubts and what changed while it was built). Its description is `pyvalue.poc2.depreciation`. Two runs on 2026-12-31, Claude Haiku 5.5 at high effort, USD 1.54; the ledger stands at USD 43.92 of 55. Gate 8 adds it to the operating profit and holds the debt against the two, and is not worked out yet.
+
+It is the first figure of a period that cannot be below zero (ADR 0152). It stands on the cash-flow statement, as operating cash flow does, so every quarter after the first is one year to date less the one before.
+
+The author's choices of that day, each asked on a made-up statement:
+
+| Choice | On the example |
+|---|---|
+| It is the depreciation of property and the amortisation of intangible assets | Depreciation and amortization 100, acquired intangibles 20, deferred contract costs 30, debt issuance costs 5: 120, not 150 and not 155 |
+| It is tried on 32 companies: operating cash flow's 30, and CME Group and Netflix, which print forms none of the 30 has | |
+| The amortisation of intangibles printed beside a line that states the figure is part of it (ADR 0062, 2026-12-09) | Depreciation and amortization 12 and amortization of purchased intangibles 4: 16 |
+
+A line that holds more than the figure is read whole, as printed: HP's "Depreciation, amortization and impairment", Amazon's line with its content and lease assets. A line of another amortisation, printed by itself, is left out however large.
+
+| Measure | `da-picked-1` | `da-drawn-1` |
+|---|---|---|
+| Version of the words | 1 | 1 |
+| Companies | 27 picked | 5 drawn |
+| Answers kept | 26 | 5 |
+| Readings that agree | 154 of 162 | 28 of 30 |
+| Of them newest twelve months | 25 of 27 | 5 of 5 |
+| Readings that differ | 5 | 1 |
+| Quarter inside a longer row | 3 | 1 |
+| Conversations that end with the first reply | 16 | 3 |
+| Cost | USD 1.44 | USD 0.10 |
+
+**No word was tuned.** No reading differs for a reason of the words, so the five drawn companies were run under the words as first written. The first run showed a fault of the reading, which was mended in code before the drawn run: "The quarter read from one line", below. The measures above are of the saved answers judged by the mended code, with no further request.
+
+**The six readings that differ**, none by a line misread:
+
+| Period | The reading | The run | Why |
+|---|---|---|---|
+| Airbnb, 2025 | Not stated: since its report for 2025 the cash-flow statement prints no line of the figure, only "Other, net" | 91 | Quoted from a page: the table that leads from net income to adjusted EBITDA, which the reader gave as the second reading. A note has 78, depreciation and software alone |
+| Airbnb, third quarter of 2026 | Not stated | 14 | The same table: nine months of 53 less six of 39 |
+| Airbnb, twelve months to September 2026 | Not stated | 76 | 91 plus 53 less 68, the reader's second reading |
+| S&P Global, third quarter of 2026 | 69: nine months of 684 less six of 615 | 228 | The nine months are printed without the business it is selling, and the six months as first printed held it. The run reads the three months the report states by themselves, 29 and 199, which the reader gave as the second reading |
+| S&P Global, twelve months to September 2026 | 1,219: 1,179 plus 684 less 644 | 981 | The 644 are last year's nine months as the newest report restates them, without the business. The run takes them as first reported, 882, because the year 2025 was never restated (ADR 0147). Neither is a figure on one basis |
+| Coeur Mining, 2016 | 123.2 | 116.5 | Restated in its report for 2018, which the run reads; the reader read the report for 2016 |
+
+**The four readings that cannot be compared** are quarters inside a year that a later report restated without its years to date: Monster Beverage's first of 2019, Yum! Brands' to 2016-09-03 and CoStar Group's third of 2016; and Ford's fourth of 2016, where the reader found no nine months either, its third-quarter report printing a condensed statement.
+
+**What the answers are:**
+
+| Company | The answer | What it gives |
+|---|---|---|
+| Deere, PayPal, ADP, McDonald's, Monster Beverage, Caterpillar, Sempra, Insulet, HCA Healthcare, Chevron, Berkshire Hathaway, Kimberly-Clark, Yum! Brands, Altria, T-Mobile, Archer-Daniels-Midland, Netflix, CoStar Group, Kroger, PulteGroup, Coeur Mining | One line, the statement's depreciation and amortisation, under one tag | ADP's 2026 is 586 million, without its 1,200 of contract costs. Netflix's 2025 is 333, without 16,422 of content. Berkshire Hathaway's is without 11,964 of discount on Treasury bills, Kroger's without 588 of lease assets, CoStar Group's 263 without 141 of commissions |
+| HP | The one line, "Depreciation, amortization and impairment" | Read whole, with the reason that the statement prints the one line |
+| Amazon | One tag for 2016 and another from 2017 | Read whole, with the same reason: the line holds content and lease assets |
+| Blackstone | The amortisation of intangibles alone | 36 million for 2025: the one such line its statement adds back |
+| S&P Global, Intuit | Depreciation and the amortisation of intangibles, in one line of the answer | 1,179 and 846 for the newest year |
+| CME Group | "Depreciation and amortization", under one tag in its yearly reports and another in its quarterly ones, and "Amortization of purchased intangibles" | 330.9 for 2025, where the first trial's plain reading had 107.5 |
+| Coherent | Depreciation and its amortisation line, which has had three tags, split on two days | 521.9 for the year to June 2026 |
+| PACCAR | Its depreciation of property and its line for equipment on operating leases and other assets, which has had three tags | 827.4 for 2025, with the reason that it is depreciation of what the company leases out |
+| Ford | "Depreciation and tooling amortization", under two tags, in three lines | 7,834 for 2025. "Other amortization", which its statement takes off, is left out with a reason: discounts and premiums |
+| Airbnb | One tag to 2024, and seven numbers quoted from pages from 2025 on | As above |
+| Revolution Medicines | Its depreciation line under three tags and the amortisation of its intangibles, in seven lines; and the first quarter of 2025 quoted from a page | Refused: the tags give that quarter. Without the quote code keeps the lines, judged with no request |
+
+19 of the 32 conversations end with the first reply. `beside` asked Ford about "Other amortization" under two tags, and the agent said why it is no part. `other` asked five times, of the one line that holds more at Amazon and HP and of PACCAR's line for leased equipment. `negative_quarter` asked once, at Yum! Brands, and the agent's reason is that the 36 weeks to September 2016 are 489 with its business in China, and its year 309 without it. No answer gave the figure below zero.
+
+**What the runs read:** 1,687 periods: 1,340 quarters, 315 fiscal years and 32 newest twelve months. 77 of the quarters are inside a longer row, at 11 companies: Monster Beverage 13, Ford 12. Every fiscal year and every newest twelve months has an amount; Revolution Medicines' are of the answer that was refused. No amount is below zero.
+
+### The quarter read from one line
+
+Revolution Medicines' third quarter of 2026 was read blind as 2,959 thousand, and the first run had 300. Its cash-flow statement adds back depreciation and the amortisation of its intangible assets for the nine months. A note states that amortisation for the three months too, and nothing states the depreciation for them. An answer adds whichever of its lines a report states for a period (ADR 0140), so the three months were the one line.
+
+A cash-flow statement states the year to date and no quarter. So for a figure that stands on it, a period for which the reports state fewer of an answer's lines than for the year to date that ends on the same day is no longer read as stated: it is worked out of the years to date (`pyvalue.poc.load`, in the part that only the second trial reaches). Judged again with no request:
+
+| What | Before | After |
+|---|---|---|
+| The 604 saved answers on the six earlier figures of a period | | The same 32,924 lines, byte for byte |
+| Quarters of the first run inside a longer row | 78 | 70 |
+| Revolution Medicines' third quarter of 2026 | 0.3 million | 3.0 |
+| Readings the first run agrees with | 152 | 154 |
+
+The rule is limited to the cash-flow statement. Without the limit, quarters of PulteGroup's operating profit would have changed, and whether a figure of the income statement is held against its year to date so is not decided.
+
+### Judged with no request before any run
+
+| Answer tried at each of the 32 | Code |
+|---|---|
+| The lines the first trial read, made into an answer by code | Kept as it stands at 24. Asked for a reason at six: Amazon, HP and PACCAR for a line that holds more, Yum! Brands for a quarter two years to date make negative, Revolution Medicines for a line beside the ones read, Coherent for a note's line. Refused at two: Ford, whose lines the first trial read otherwise from year to year, and Airbnb, whose 2025 is in no tag |
+| 'none' for every period | Refused at 32 |
+| The same lines with the sign turned | Refused at 32: the figure would be below zero |
+| Each of 26 lines left out by its name, added to the figure | Asked about, each of them |
+| One line of the figure taken out, 20 times at seven companies | Not kept in any: the line is asked about as one that stands beside those read, or a period is left without an amount |
+
+Of the 315 fiscal years, 308 agreed with the first trial within 0.5% by those answers, and 30 of the 32 newest twelve months.
+
+What steps 3 and 4 changed, each found with no request, is in ADR 0159: a line named first as a charge of another kind, or one that speaks of depreciation in brackets only, is no line of the figure (Ford's write-down "including depreciation of $8,140"); and what a line holds besides the figure is told by its printed name, never by its tag.
+
+### Depreciation and amortisation against the first trial
+
+Of the 315 fiscal years both have, the runs agree with the first trial's figure within 0.5% on 312, and on 30 of the 31 newest twelve months that end on the same day. The four are Ford's:
+
+| Period | The run | The first trial | Why |
+|---|---|---|---|
+| 2016 | 9,023 | 4,693 | The first trial read another tag; the blind reading is 9,023 |
+| 2019 | 9,689 | 10,493 | The first trial read a note's total. The statement's line is 9,689 in each of the three reports that state the year |
+| 2025 | 7,834 | 15,974 | The first trial read a tag that holds 8,140 of depreciation which the statement prints inside its write-down of electric-vehicle assets. As printed, that line is a write-down; the blind reading is 7,834, with 15,974 named as the second |
+| Twelve months to September 2026 | 7,849 | 15,989 | The same |
+
+CME Group's years agree: the first trial has both lines since ADR 0109.
+
+### What depreciation and amortisation costs
+
+| A company, on average | Operating cash flow, `ocf-picked-1` | `da-picked-1` | `da-drawn-1` |
+|---|---|---|---|
+| Requests | 2.0 | 2.4 | 2.4 |
+| Tokens written by the model | 10,000 | 16,300 | 6,600 |
+| Tokens read from the cache | 94,000 | 156,100 | 112,500 |
+| Cost | USD 0.028 | USD 0.053 | USD 0.021 |
+
+Three conversations are three quarters of the first run: Revolution Medicines' nine requests cost USD 0.59, Ford's ten USD 0.25 and Coherent's six USD 0.23. Each of the three prints the figure under tags that change from report to report. Sempra's one request cost USD 0.10: its opening is above 100,000 tokens. The blind readings took about 908,000 tokens, not on the ledger.
+
+### What is not shown by this
+
+- **Four readings were not blind.** The questions put to the author held the newest fiscal year of CME Group, Netflix, ADP and CoStar Group, and a reader started in the session is shown them (`docs/readings/README.md`). Every number of a reading stands on the page line named all the same.
+- **Revolution Medicines' answer is refused, and was not asked again**: the first conversation cost more than the runs had left under their limit of USD 2.00. Its lines agree with all six of its readings.
+- **`below_zero` and `below:<line>` refused and asked nothing in a live conversation.** Ford's agent left "Other amortization" out before code could ask about its sign. What they do is tested on made-up reports and on the answers tried before the runs.
+- **Two runs were not held against each other**, as for operating cash flow.
+- **No gate is worked out** by these runs. Gate 8 is not planned: what it says where the earnings are zero or below, or where cash is above debt, is not decided, and ten of the 32 companies have no debt, cash or operating profit read: the eight of gates 6 and 7, CME Group and Netflix.
+- **The figure can stand on another basis than the operating profit it is added to.** A cash-flow statement may add back the depreciation of a business the company sold, and may stop doing so in the middle of a year: S&P Global's twelve months, and Yum! Brands' 2016.
+- **Airbnb's figure from 2025 on is no line of its cash-flow statement.** It is quoted from a table of the report's discussion, 91 million where a note's parts make 78.
+- **Ford's figure is half of the first trial's from 2025**: 8,140 million of depreciation stands inside a write-down line, which is left out as printed.
+- **An amortisation left out here may be paid for among the changes in working capital**, as ADP's contract costs are. Owner earnings, for gates 12 and 14, have to hold the two together.
+- **77 of 1,340 quarters have no amount of their own**, for the reason given for operating cash flow.
