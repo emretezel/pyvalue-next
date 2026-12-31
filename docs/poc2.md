@@ -21,6 +21,7 @@
 - Gates 6 and 7, whether profits arrive as cash, were planned, built and measured on 2026-12-31 ([ADR 0158](adr/0158-the-second-trial-works-out-gates-6-and-7.md)): code divides the operating cash flow of a period by its net income, from two saved runs, for the newest twelve months and for ten fiscal years. The author chose that twelve months without a profit fail gate 6, and that net income is read for T-Mobile and Archer-Daniels-Midland too: two conversations, two cents. Of the 30 companies, 22 pass gate 6 and 25 gate 7, and the six that pass gates 1, 2, 5, 10 and 13 pass both. See "Gates 6 and 7: cash conversion" at the end.
 - An eleventh figure, depreciation and amortisation, was planned, built and run on 2026-12-31 ([ADR 0159](adr/0159-the-second-trial-reads-depreciation-and-amortisation.md)): what the cash-flow statement adds back for the wear of property and for intangible assets, on 32 companies: those of operating cash flow, and CME Group and Netflix. The author chose that the amortisation of contract costs, of debt costs and of the like is not in it. It is the first figure of a period that cannot be below zero. It agrees with 182 of 192 blind readings, 30 of them newest twelve months, which were read blind for the first time; six differ, none by a line misread, and four are quarters that cannot be compared, at five cents a company. One answer of 32 is refused. Gate 8, which reads it, is not worked out yet. See "The eleventh figure: depreciation and amortisation" at the end.
 - Gate 8, the leverage, was planned, built and measured on 2026-12-31 ([ADR 0160](adr/0160-the-second-trial-works-out-gate-8.md)): code holds the total debt less the cash on the last day of the newest twelve months against their operating profit plus their depreciation and amortisation, from four saved runs. The author chose that a company whose cash is at or above its debt passes whatever it earns, and that the gate is worked out on the 22 companies that have all four figures, with no conversation. Of the 22, 17 pass and 5 fail. Of the six that pass gates 1, 2, 5, 6, 7, 10 and 13, four pass it: McDonald's fails at 2.52 against a limit of 2.5, and HCA Healthcare at 3.11. See "Gate 8: leverage" at the end.
+- A twelfth figure, interest expense, was planned, built and run on 2026-12-31 ([ADR 0161](adr/0161-the-second-trial-reads-interest-expense.md)): the interest a company's income statement prints on what it borrowed, on 23 companies: the 22 gate 8 is worked out on, and Apple. The author chose the 23. Interest income is not taken off, a net line the statement calls an expense is read whole, a lending arm's interest is the company's, and a company that owes money and prints no interest has no amount, never zero. It agrees with 126 of 138 blind readings, 20 of them newest twelve months, and with all 30 of the five companies drawn; six differ, four of them at Monster Beverage, whose interest only sentences of the management discussion state, at four cents a company without the three costliest. Two answers of 23 are refused. Gate 9, which reads it, is not worked out yet. See "The twelfth figure: interest expense" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -1960,3 +1961,116 @@ McDonald's would pass with a net debt 335 million lower, or with earnings 134 mi
 - **A depreciation on another basis than the operating profit moves the value**: S&P Global's twelve months are made of a year with the business it is selling and of nine months without it, 981 million in the run and 1,219 in the reading, and its leverage is 1.28 or 1.25.
 - **A company left out by its kind is not taken out of the files**, as for the other gates.
 - **`da-1` is a replay**: it shows nothing of the agent that `da-picked-1` and `da-drawn-1` did not.
+
+## The twelfth figure: interest expense
+
+What a company is charged for the money it borrowed: the interest expense its income statement prints ([ADR 0161](adr/0161-the-second-trial-reads-interest-expense.md), which holds its rules, its doubts and what changed while it was built). Its description is `pyvalue.poc2.interest_expense`. Two runs on 2026-12-31, Claude Haiku 5.5 at high effort, USD 1.98; the ledger stands at USD 45.90 of 55. Gate 9 divides the operating profit of the newest twelve months by it, and is not worked out yet.
+
+It stands on the income statement, as operating profit does, and it cannot be below zero, as depreciation and amortisation cannot (ADR 0152).
+
+The author's choice of that day, and the earlier words it rests on:
+
+| Choice | On a made-up statement |
+|---|---|
+| It is tried on 23 companies: the 22 gate 8 is worked out on, and Apple, which owes money and prints no interest line since its fiscal year 2024 | |
+| A lending arm's interest is the company's, as its borrowings are its debt (ADR 0141, ADR 0145) | "Interest expense of the lending arm" 8 among the costs and "Interest expense excluding the lending arm" 7 further down: 15 |
+| A net line serves where the statement prints only that (the first trial); a note's net figure is never read beside a statement that prints the interest gross (ADR 0107) | One line, "Interest expense, net" 10: 10 |
+| The non-operating line is a figure of its own (ADR 0076) | "Interest and other, net" −12, and a note states an interest expense of 15: 15, from the note |
+
+Claude's, approved with the plan: interest income is never taken off ("Interest expense" 15 beside "Interest income" 5 is 15); a line called an income is not the figure; a company without borrowings has none, which is zero; a company that owes money and prints no interest has no amount, never zero, because a zero passes gate 9.
+
+### With no request, before the readings
+
+An answer was made by code at each of the 23 companies from every line the first trial read for interest expense, or for net interest expense where it read no other, added up, and judged.
+
+| What code made of it | Companies |
+|---|---|
+| Kept as it stands | 12: Deere, ADP, McDonald's, Amazon, Sempra, PACCAR, Coherent, S&P Global, HCA Healthcare, Chevron, Coeur Mining, Intuit |
+| Asked for a reason | 6: PayPal, HP and PulteGroup, whose line stands in a note (`outside`); Caterpillar, whose two lines are added (`two`); Ford, where a second line of the statement is not read (`beside`); Insulet, where a note's line is added to the statement's (`two`) |
+| Refused | 5: Monster Beverage, whose one line is joined and below zero; Airbnb, Kroger and Apple, whose newest years those lines do not reach; CoStar Group, where one amount stands under two tags |
+
+Of the 205 fiscal years that answer and the first trial both have, 195 agree within 0.5%. The ten that differ are the answer's own: it adds every tag the first trial ever read, and at CoStar Group in eight years and at Insulet in two a note's interest on debt stands beside the statement's line. No sum of a report holds a note's line and the two amounts are not equal, so nothing raised it: that is why `two` asks about two lines of the whole company that one report states.
+
+1,092 wrong answers were tried and none is kept: 'none' and every sign turned at each of the 23, each of 30 lines left out, and each of 254 lines of an income statement that are never the figure (an income, the line of other income and expenses), named alone and beside the lines with either sign. Two answers with a line left out are kept and are not wrong: at ADP and at Coeur Mining the line is a second spelling, and every period comes to the same amount.
+
+### The runs
+
+| Measure | `ie-picked-1` | `ie-drawn-1` |
+|---|---|---|
+| Version of the words | 1 | 1 |
+| Companies | 18 picked | 5 drawn |
+| Answers kept | 17 | 5 |
+| Readings that agree | 96 of 108 | 30 of 30 |
+| Of them newest twelve months | 15 of 18 | 5 of 5 |
+| Readings that differ | 6 | 0 |
+| Quarter inside a longer row | 3 | 0 |
+| Twelve months without an amount in the run | 3 | 0 |
+| Conversations that end with the first reply | 5 | 1 |
+| Cost | USD 1.66 | USD 0.32 |
+
+**No word was tuned.** No reading differs for a reason of the words, so the five drawn companies were run under the words as first written. The first run showed one check to be too narrow, which was mended in code before the drawn run: "A loan taken and paid back inside a year", below.
+
+**The six readings that differ:**
+
+| Period | The reading | The run | Why |
+|---|---|---|---|
+| Monster Beverage, 2025 | 6.6, from a sentence of the management discussion | None: 0 | It took a loan in 2024 and paid it back in April 2025. No statement and no note states the interest. The mended check now refuses this 'none' |
+| Monster Beverage, second quarter of 2024 | 4.9, from the same kind of sentence | Not stated | The run looked for a line and found the loan's rate only |
+| Monster Beverage, third quarter of 2026 | 0.5, from such a sentence | None: 0 | No borrowed money on the balance sheet, and no line of interest: the discussion states the half million all the same |
+| Monster Beverage, first quarter of 2019 | Not stated: a note says a credit line was drawn, inside accounts payable | None: 0 | The balance sheet prints no line of borrowed money |
+| Ford, fourth quarter of 2024 | 295: the company's line alone, the year less the nine months | 2,255 | The run adds Ford Credit's interest, which the report for 2025 states by segment for that quarter. The reader read the reports of 2024, whose third quarter states none for the nine months |
+| PayPal, 2016 | None: the report for 2016 prints no interest expense and no borrowed money | 3 | The report for 2018 states the interest expense of 2016 in its note, and the run reads the newest report that states a year |
+
+**What cannot be compared.** Three quarters are inside a longer row: Ford's fourth of 2016, for which no report states Ford Credit's nine months; HP's to April 2022; and Airbnb's first of 2020, where the line is a credit of 1.5 million, which the reader wrote down below zero and the run does not read. Three newest twelve months have no amount in the run: Airbnb's and Apple's, which the readers call `not_stated` too, and Monster Beverage's, read as 2.1 from the discussion.
+
+**What the answers are:**
+
+| Company | The answer | What it gives |
+|---|---|---|
+| Deere, ADP, McDonald's, HCA Healthcare, Chevron, Intuit | One line of the income statement under one tag | Deere's 2,849 million for the twelve months to November 2026 is with its financial services, on one line |
+| Amazon, Sempra, Coherent | The one line, under one tag to 2023 or 2024 and another since | |
+| Caterpillar | "Interest expense excluding Financial Products" and "Interest expense of Financial Products", under the company's own tags to 2019 and by part since | 1,967 for the twelve months to September 2026, with the reason that they are the two parts of its interest |
+| PACCAR | "Interest and other borrowing expenses" of its financial services, by part to 2023 and for the company since | 735 |
+| Kroger, Coeur Mining | The line under an expense tag to 2023, and since under a tag of interest income less interest expense, with a minus | Kroger's "Net interest expense" is 679, read whole |
+| S&P Global | "Interest expense, net", with a plus under the expense tags and a minus under the net tag its quarterly reports of 2018 to 2021 use, in ten lines | 321 |
+| Insulet | The line each year's own statement prints: "Interest expense" to 2018, "Interest expense, net" in 2019, 2020 and 2022, in six lines | 59 |
+| Airbnb | The statement's line under the net tag, with a minus, to 2023 and in the quarterly reports of 2025 and 2026 | No amount for 2024 and 2025, and no twelve months: the yearly reports print "Other (income) expense, net" alone |
+| HP, PayPal, PulteGroup | A note's interest expense, with the reason that the income statement prints none of its own | HP's 388 is the note's "Interest expense on borrowings". PulteGroup's 0.6 leaves the interest in its cost of sales where it is |
+| CoStar Group | "Interest and other expense" to March 2020, with the reason that it is the one line; since, the debt note's interest expense, in five lines | 29, where the statement prints a net line that is an income |
+| Apple | The note's interest expense to fiscal 2023 | No amount from the quarter to December 2023 on: twelve days are `not_stated`, and none is zero |
+| Monster Beverage | 'none' to March 2024 and from April 2025, and four quarters `not_stated` between | Refused since the check was mended |
+| Ford | The company's lines and Ford Credit's interest from the notes, by fiscal year to 2023 and by quarter since; the quarters of 2016 to 2023 `not_stated` | 8,375 for the twelve months, where the first trial's company line alone gave 1,440. Refused: one doubt was left without a reason |
+
+Six of the 23 conversations end with the first reply. `beside` asked seven times, at Ford and Insulet; `outside` eight times, of a note's line at PayPal, HP, Apple, CoStar Group and PulteGroup; `two` once, at Caterpillar; `other` once, at CoStar Group; `zero` once, at Monster Beverage; `negative_quarter` once, at Airbnb. No answer gave the figure below zero.
+
+### A loan taken and paid back inside a year
+
+`interest:owes` refused a 'none' where a balance sheet shows borrowed money on the period's last day. Monster Beverage borrowed 750 million in May 2024 and had paid it back by the end of April 2025: its balance sheet at the end of 2025 shows no debt, and the answer said 'none' for the year. The blind reader found 6.6 million of interest in the management discussion. The check now looks at every balance sheet of the period, and at the one it opens on (`interest_expense_doubts.none_unproven`). The 18 saved answers were judged again with no request: Monster Beverage's is refused for the periods to 2025-06-30 and 2025-12-31, and the other 17 are judged as before. It was not asked again: the runs had USD 0.02 left under their cap.
+
+### Against the first trial
+
+`ie-1` holds the 23: the saved answers of the two runs were copied into it and replayed, as `da-1` was made, with no row added to the ledger. 21 answers are kept and two refused, and it has 1,206 rows: 227 fiscal years, 959 quarters and 20 newest twelve months.
+
+| Measure, within 0.5% | Agree | The others |
+|---|---|---|
+| Fiscal years both have | 204 of 212 | Ford's 2016 and 2023 to 2025, where the run adds Ford Credit's interest and the first trial read the company's line; in 2017 to 2022 both read the total. Insulet's 2017, 2019, 2020 and 2022, where the run reads the line the year's own statement prints and the first trial the other of the two |
+| Newest twelve months both have | 18 of 19 | Ford's, 8,375 against 1,440 |
+| Only the run has | 10 | Nine years of Monster Beverage's, zero by 'none', and S&P Global's twelve months to September 2026, which the first trial ends in June |
+
+### What it cost
+
+| | `ie-picked-1` | `ie-drawn-1` |
+|---|---|---|
+| A company, on average | 9.2 cents | 6.4 cents |
+| The costliest | Ford 50 cents, Sempra 31, Insulet 30 | CoStar Group 16 |
+
+USD 1.61 of the 1.98 went to requests of more than 100,000 tokens, which cost five times as much. Sempra prints the figure on one line, and its opening alone is 141,000 tokens: every request of its conversation is above the limit. Without the three costliest a company cost four cents.
+
+### What is left
+
+- **Gate 9 is not worked out.** It needs a decision for a company with debt and no interest amount, which Apple and Airbnb are, and for a company without net debt (ADR 0161, "Not decided here").
+- **Two answers are refused**: Ford's and Monster Beverage's. Neither was asked again.
+- **Interest that only a sentence of the management discussion states is not read.** Four of the six readings that differ are of it, all at Monster Beverage, and none is above seven million.
+- **Ford's figure is on the basis of its lending arm from 2017 on in both trials, and now in every year.** Its fourth quarters of 2016 to 2023 have no amount: no report states Ford Credit's interest for nine months.
+- **Caterpillar's printed operating profit is already after the interest of its financial products**, which the figure holds too. Whether gate 9 counts it twice is not decided.
+- **The blind readers were given the author's rules.** They are no test of the rules themselves: 64 readings have a second reading.
