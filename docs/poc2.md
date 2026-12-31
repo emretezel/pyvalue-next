@@ -15,7 +15,8 @@
 - On 2026-12-30 the author decided that each figure is of one of two kinds, one that cannot be below zero and one that can, and that a figure of the first kind is never kept below zero ([ADR 0152](adr/0152-a-figure-that-cannot-be-below-zero-is-never-kept-below-zero.md)). Debt and cash are of the first kind; equity, operating profit, pretax income and income tax of the second. Code refuses an answer that gives debt or cash below zero and doubts a line a report states below zero, and the agent settles the sign. Measured with no request: no day of 14,013 is below zero, and one line is stated below zero on two days, McDonald's cash of businesses held for sale, where the agent turned the sign itself. Its code was built the same day and every saved answer judged again with it, with no request: "A figure that cannot be below zero" below. No answer is refused, and McDonald's on cash has the new doubt in each of its six runs. McDonald's was asked again on cash the same day, and its answer is kept with a reason under the doubt.
 - An eighth figure, revenue, was planned, built and run on 2026-12-31 ([ADR 0153](adr/0153-the-second-trial-reads-revenue-the-total-the-costs-are-taken-off.md)): the total the income statement takes its costs off, as printed, on 28 companies. The author chose that a lending arm's income and other income inside that total stay in it, and that an excise tax printed among the costs is not taken off. It agrees with 133 of 140 blind readings in two runs, and none of the other seven is an error of reading, at three cents a company. See "The eighth figure: revenue" at the end.
 - Gate 5, the lowest operating margin of seven fiscal years, was planned, built and measured on 2026-12-31 ([ADR 0154](adr/0154-the-second-trial-works-out-gate-5.md)): code divides the operating profit of a fiscal year by its revenue, from two saved runs, and a year whose revenue is zero or below fails the gate. No request was made. Of the 22 companies that have both figures, 13 pass, and six pass gates 1, 2, 5 and 13: Amazon, which passes the other three, fails on its margin of 2022. See "Gate 5: the lowest operating margin" at the end.
-- A ninth figure, net income, was planned, built and run on 2026-12-31 ([ADR 0155](adr/0155-the-second-trial-reads-net-income-the-groups-as-printed.md)): the last profit of the income statement before a part of it is taken off for an owner, on the 28 companies of revenue. The author chose the group's net income, with the part of the outside owners of subsidiaries in it, as printed, with a business sold or closed in it, and one pass in place of two runs held against each other. It agrees with 135 of 140 blind readings, and the other five are quarters that cannot be compared, at a cent and a half a company. Gate 10 reads it alone, and is not built. See "The ninth figure: net income" at the end.
+- A ninth figure, net income, was planned, built and run on 2026-12-31 ([ADR 0155](adr/0155-the-second-trial-reads-net-income-the-groups-as-printed.md)): the last profit of the income statement before a part of it is taken off for an owner, on the 28 companies of revenue. The author chose the group's net income, with the part of the outside owners of subsidiaries in it, as printed, with a business sold or closed in it, and one pass in place of two runs held against each other. It agrees with 135 of 140 blind readings, and the other five are quarters that cannot be compared, at a cent and a half a company. Gate 10 reads it alone. See "The ninth figure: net income" near the end.
+- Gate 10, no loss in ten fiscal years, was planned, built and measured on 2026-12-31 ([ADR 0156](adr/0156-the-second-trial-works-out-gate-10.md)): code reads the fiscal years of one saved run of net income. The author chose that a company with fewer than ten fiscal years has no verdict, also where one of its years is a loss. No request was made. Of the 28 companies, 17 pass, 9 fail and 2 are too young, and the six that pass gates 1, 2, 5 and 13 pass it too. See "Gate 10: no loss in ten years" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -1359,7 +1360,7 @@ So two runs of the same companies are not held against each other, as they were 
 | Altria | 2019 |
 | Caterpillar | 2016 |
 
-The other 17 have none among their ten years. Gate 10 is not built: what it says of a company with fewer than ten fiscal years is not decided.
+The other 17 have none among their ten years. Gate 10 was not built when this was written, and what it says of a company with fewer than ten fiscal years was not decided: see "Gate 10: no loss in ten years" below.
 
 **The check on the line the sums end in.** A report's own sums say which line is the last profit before it is divided among its owners (`pyvalue.poc2.net_income_sums`): the line an owner's part is taken off, or the end of the way from the sum that takes the tax off where nothing is divided. Judged with no request before any run:
 
@@ -1409,5 +1410,95 @@ Sempra's one request costs USD 0.10, a quarter of the first run: its opening is 
 - **No answer needed two tags in a line or a part of the company.**
 - **Five readings cannot be compared**: the quarter is inside a year a later report restated without its quarters.
 - **A restatement under half a percent passes `bottom`**, as for `top` (ADR 0153).
-- **No gate is worked out.**
+- **No gate is worked out** by these runs. Gate 10 was built afterwards, below.
 - **The blind readers were given the author's rules.** They are no test of the rules themselves.
+
+## Gate 10: no loss in ten years
+
+Gate 10, `no_loss_year`, is worked out by code from one saved run of net income, with no conversation and no request ([ADR 0156](adr/0156-the-second-trial-works-out-gate-10.md), which holds the rules and their small example): `pyvalue poc2 gates --operating-run op-5 --pretax-run pt-4 --tax-run tax-3 --debt-run debt-3 --cash-run cash-4 --equity-run equity-5 --revenue-run rev-2 --net-income-run ni-1 --name gates-28`, on 2026-12-31. The gate is in `pyvalue.poc2.gates`, beside gates 1, 2, 5 and 13, and one file holds the five gates of a company. No file of years is written: the amounts are those of the run's `net_income.csv`. The ledger stays at USD 41.60 of 55.
+
+The author's choice of that day, asked on a made-up company with eight fiscal years: a company with fewer than ten has no verdict, also where one of the years it has is a loss.
+
+| Rule | In the fiscal years the gate reads at the 28 companies |
+|---|---|
+| The gate passes where none of the ten newest fiscal years has a net income below zero | 260 years at 26 companies; 20 of them are below zero, at nine companies |
+| A company with fewer than ten fiscal years that follow one another has no verdict | Airbnb, seven years, and Revolution Medicines, eight |
+| A year of exactly zero is no loss | None |
+| Where a year has no amount, the gate fails on one sure loss year, and is otherwise not worked out | None |
+
+### The run `ni-1`
+
+Net income was read in two runs, `ni-picked-1` of 23 companies and `ni-drawn-1` of five, and the command takes one run a figure. `ni-1` holds the 28: the saved answers of the two runs were copied into it and replayed, as `stays-2`, `cash-3` and `equity-4` were made. All 28 answers are kept, no row was added to the ledger, and the 1,471 rows of its `net_income.csv` are those of the two runs. It agrees with 135 of the 140 blind readings and differs from none, as the two runs do.
+
+A run starts no company once the ledger is at its limit, so the replay was given a limit five cents above the ledger, USD 41.65, and one company at a time: a saved answer that was not found would have cost one conversation at most. None was asked.
+
+### The 28 companies
+
+Net income in millions of dollars. The other gates are those of `gates-22-margin`: the six companies without operating profit have none.
+
+| Company | Gate 10 | Lowest net income | In the year to | Years below zero | Gates 1, 2, 5 and 13 | All five |
+|---|---|---|---|---|---|---|
+| McDonald's | passes | 4,686 | 2016-12-31 | 0 | pass | pass |
+| HCA Healthcare | passes | 2,743 | 2017-12-31 | 0 | pass | pass |
+| HP | passes | 2,425 | 2026-10-31 | 0 | 13 fails | |
+| Blackstone | passes | 2,249 | 2016-12-31 | 0 | no operating profit | |
+| Deere | passes | 2,159 | 2017-10-29 | 0 | 1, 2 and 13 fail | |
+| ADP | passes | 1,788 | 2017-06-30 | 0 | pass | pass |
+| S&P Global | passes | 1,638 | 2017-12-31 | 0 | 2 and 13 fail | |
+| Kimberly-Clark | passes | 1,445 | 2018-12-31 | 0 | no operating profit | |
+| PayPal | passes | 1,401 | 2016-12-31 | 0 | pass | pass |
+| Kroger | passes | 1,024 | 2026-01-31 | 0 | 1, 5 and 13 fail | |
+| Intuit | passes | 985 | 2017-07-31 | 0 | pass | pass |
+| Yum! Brands | passes | 904 | 2020-12-31 | 0 | no operating profit | |
+| Monster Beverage | passes | 713 | 2016-12-31 | 0 | pass | pass |
+| PACCAR | passes | 522 | 2016-12-31 | 0 | 1 and 2 fail | |
+| PulteGroup | passes | 447 | 2017-12-31 | 0 | 2 fails | |
+| Sempra | passes | 351 | 2017-12-31 | 0 | 1, 2 and 13 fail | |
+| CoStar Group | passes | 7 | 2025-12-31 | 0 | all four fail | |
+| Insulet | fails | -29 | 2016-12-31 | 2 | 1, 2 and 5 fail | |
+| Caterpillar | fails | -59 | 2016-12-31 | 1 | 2 fails | |
+| Coherent | fails | -259 | 2023-06-30 | 3 | all four fail | |
+| Coeur Mining | fails | -341 | 2019-12-31 | 6 | 1, 2 and 5 fail | |
+| Altria | fails | -1,298 | 2019-12-31 | 1 | no operating profit | |
+| Amazon | fails | -2,722 | 2022-12-31 | 1 | 5 fails | |
+| Chevron | fails | -5,561 | 2020-12-31 | 2 | 1, 2 and 5 fail | |
+| Ford | fails | -8,162 | 2025-12-31 | 3 | all four fail | |
+| Berkshire Hathaway | fails | -21,998 | 2022-12-31 | 1 | no operating profit | |
+| Airbnb | not worked out: seven years | | | | 1 and 2 not worked out, 5 fails | |
+| Revolution Medicines | not worked out: eight years | | | | no operating profit | |
+
+17 pass, 9 fail and 2 are not worked out. **Gate 10 takes no company off the list of those that pass gates 1, 2, 5 and 13**: the six that pass them pass it too, McDonald's, Monster Beverage, ADP, Intuit, PayPal and HCA Healthcare. Amazon, which fails gate 5 on 2022, fails gate 10 on the same year. Caterpillar fails gates 2 and 10 alone, both on 2016.
+
+### The gate against what was counted before
+
+| Measure | Found |
+|---|---|
+| The verdicts of the 28 against the count made by hand before the code (ADR 0156) | The same at all 28 |
+| The rows of gates 1, 2, 5 and 13 in `gates-28/gates.csv`, and `returns.csv` and `margins.csv` beside it, against `gates-22-margin`, made from the same seven runs | The same bytes |
+| The same code on the first trial's group net income of the same 28 (`data/poc/all-us-adr-0137/years.csv`) | The same verdict at all 28. The first trial has every year the gate reads |
+| The command run twice | The same bytes |
+
+### The blind readings in place of the run's amounts
+
+Of the 140 blind readings of net income, 56 are fiscal years, two a company, and every one is a year the gate reads. All 56 agree with the run. With each in place of the run's amount no verdict changes. The value changes at three companies, whose lowest year was read from the report that first stated it and is restated in the run: ADP's year to June 2017 (1,788 million in the run, 1,733 as first reported), Intuit's to July 2017 (985 and 971) and Blackstone's 2016 (2,249.2 and 2,249.6).
+
+### Verdicts that rest on a small amount
+
+| Company | The year | Net income | The first trial | A blind reading |
+|---|---|---|---|---|
+| Caterpillar | 2016 | -59 million | The same | The same |
+| Insulet | 2016 | -28.9 million | The same | The same |
+| Insulet | 2017 | -26.8 million | The same | None |
+| CoStar Group | 2025 | 7 million | The same | The same |
+
+Caterpillar's loss of 2016 is the group's: the shareholders' part was a loss of 67 million, so the choice of ADR 0155 does not turn its verdict. Insulet fails on either of its two years.
+
+### What is not shown by this
+
+- **No company of the 28 has a year without an amount, and none a year of exactly zero.** Decisions 3 and 4 of ADR 0156 are tested on made-up years only.
+- **The two companies with too few years both have losses**: Airbnb in three of its seven years and Revolution Medicines in all eight. A company with fewer than ten years and no loss is tested on made-up years only. Of the first trial's 406 companies 42 have fewer than ten years: 29 with a loss among them and 13 without, and no verdict of the whole screen turns on the choice, because gates 1 and 2 read ten years too.
+- **A business that is old and counts as young has no verdict**: a spin-off, or a company under a new SEC number. Carrier, Otis, Kenvue, GE HealthCare and Veralto are among the 13 (`docs/poc-agent.md`, open item 20).
+- **A loss made by a business the company sold or closed fails the gate**, as ADR 0155 has it: Altria's 2019 and Caterpillar's 2016 are losses as printed.
+- **The six companies that have net income and no operating profit have gate 10 alone**: Altria, Berkshire Hathaway, Blackstone, Kimberly-Clark, Revolution Medicines and Yum! Brands.
+- **A company left out by its kind is not taken out of the files**, as for the other gates.
+- **`ni-1` is a replay**: it shows nothing of the agent that the two runs did not.
