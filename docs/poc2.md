@@ -14,6 +14,7 @@
 - On 2026-12-30 the author decided that a conversation opens with every unique tag of the company's reports, the same list for every figure, above which today's table of amounts by day stays ([ADR 0151](adr/0151-a-conversation-opens-with-every-unique-tag-of-the-companys-reports.md)). Its code was built the same day, with no request: every opening ends with the list, and each figure's words are a version higher. It was checked with no request the same day: every tag an agent ever named is in its company's list, every saved answer is judged as before, the largest request fits the model's window, and one pass of the six figures is priced at USD 10.62 against 4.18. The pass was run the same day for USD 9.62: the six figures are read as well as before, on equity, pretax income and income tax to the day, and no gate verdict changed. McDonald's total debt was first lost to a fault of the conversation's code, a kept answer replaced by an empty second answer of the same reply, which was mended the same day. See "Every tag in the opening" at the end.
 - On 2026-12-30 the author decided that each figure is of one of two kinds, one that cannot be below zero and one that can, and that a figure of the first kind is never kept below zero ([ADR 0152](adr/0152-a-figure-that-cannot-be-below-zero-is-never-kept-below-zero.md)). Debt and cash are of the first kind; equity, operating profit, pretax income and income tax of the second. Code refuses an answer that gives debt or cash below zero and doubts a line a report states below zero, and the agent settles the sign. Measured with no request: no day of 14,013 is below zero, and one line is stated below zero on two days, McDonald's cash of businesses held for sale, where the agent turned the sign itself. Its code was built the same day and every saved answer judged again with it, with no request: "A figure that cannot be below zero" below. No answer is refused, and McDonald's on cash has the new doubt in each of its six runs. McDonald's was asked again on cash the same day, and its answer is kept with a reason under the doubt.
 - An eighth figure, revenue, was planned, built and run on 2026-12-31 ([ADR 0153](adr/0153-the-second-trial-reads-revenue-the-total-the-costs-are-taken-off.md)): the total the income statement takes its costs off, as printed, on 28 companies. The author chose that a lending arm's income and other income inside that total stay in it, and that an excise tax printed among the costs is not taken off. It agrees with 133 of 140 blind readings in two runs, and none of the other seven is an error of reading, at three cents a company. See "The eighth figure: revenue" at the end.
+- Gate 5, the lowest operating margin of seven fiscal years, was planned, built and measured on 2026-12-31 ([ADR 0154](adr/0154-the-second-trial-works-out-gate-5.md)): code divides the operating profit of a fiscal year by its revenue, from two saved runs, and a year whose revenue is zero or below fails the gate. No request was made. Of the 22 companies that have both figures, 13 pass, and six pass gates 1, 2, 5 and 13: Amazon, which passes the other three, fails on its margin of 2022. See "Gate 5: the lowest operating margin" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -1235,3 +1236,70 @@ Income tax was run before every opening ended with the list of every tag (ADR 01
 - **Six readings cannot be compared**: the quarter is inside a year a later report restated without its quarters.
 - **No gate is worked out.** What a margin means on a revenue of zero or below is decided with gate 5.
 - **The blind readers were given the author's rules.** They are no test of the rules themselves: 17 readings have a second reading that the rules do not call for.
+
+## Gate 5: the lowest operating margin
+
+Gate 5, `operating_margin_floor`, is worked out by code from two saved runs, operating profit and revenue, with no conversation and no request ([ADR 0154](adr/0154-the-second-trial-works-out-gate-5.md), which holds the rules and their small example): `pyvalue poc2 gates --operating-run op-5 --pretax-run pt-4 --tax-run tax-3 --debt-run debt-3 --cash-run cash-4 --equity-run equity-5 --revenue-run rev-2 --name gates-22-margin`, on 2026-12-31. The margin of a year is `pyvalue.poc2.margins`; the gate is in `pyvalue.poc2.gates`, beside gates 1, 2 and 13, and one file holds the four gates of a company. The ledger stays at USD 41.17 of 55.
+
+| Rule | In the 154 fiscal years the gate reads at the 22 companies |
+|---|---|
+| The margin of a fiscal year is its operating profit over its revenue. The gate passes where the lowest margin of the seven newest fiscal years is at least 5% | All 154 have a margin |
+| A year whose revenue is zero or below has no margin, and fails the gate | None |
+| A company with fewer than seven fiscal years that follow one another has no verdict | None: Airbnb has exactly seven |
+| Where a figure of a year has no amount, the gate fails on one sure year below 5%, and is otherwise not worked out | None |
+
+### The 22 companies
+
+| Company | Gate 5: the lowest margin | In the year to | Gates 1, 2 and 13 | All four |
+|---|---|---|---|---|
+| McDonald's | passes, 38.13% | 2020-12-31 | pass | pass |
+| S&P Global | passes, 32.17% | 2023-12-31 | 1 passes, 2 fails, 13 fails | |
+| Monster Beverage | passes, 25.11% | 2022-12-31 | pass | pass |
+| ADP | passes, 21.97% | 2020-06-30 | pass | pass |
+| Intuit | passes, 20.20% | 2022-07-31 | pass | pass |
+| Deere | passes, 14.43% | 2020-11-01 | 1 fails, 2 fails, 13 fails | |
+| PayPal | passes, 13.94% | 2022-12-31 | pass | pass |
+| HCA Healthcare | passes, 13.61% | 2020-12-31 | pass | pass |
+| PulteGroup | passes, 13.12% | 2019-12-31 | 1 passes, 2 fails, 13 passes | |
+| Caterpillar | passes, 10.91% | 2020-12-31 | 1 passes, 2 fails, 13 passes | |
+| Sempra | passes, 10.48% | 2021-12-31 | 1 fails, 2 fails, 13 fails | |
+| PACCAR | passes, 9.71% | 2020-12-31 | 1 fails, 2 fails, 13 passes | |
+| HP | passes, 5.13% | 2026-10-31 | 1 passes, 2 passes, 13 fails | |
+| Insulet | fails, 2.88% | 2022-12-31 | 1 fails, 2 fails, 13 passes | |
+| Amazon | fails, 2.38% | 2022-12-31 | pass | |
+| Kroger | fails, 1.28% | 2026-01-31 | 1 fails, 2 passes, 13 fails | |
+| Coherent | fails, -1.33% | 2023-06-30 | 1 fails, 2 fails, 13 fails | |
+| CoStar Group | fails, -2.22% | 2025-12-31 | 1 fails, 2 fails, 13 fails | |
+| Ford | fails, -4.90% | 2025-12-31 | 1 fails, 2 fails, 13 fails | |
+| Chevron | fails, -7.13% | 2020-12-31 | 1 fails, 2 fails, 13 passes | |
+| Coeur Mining | fails, -46.87% | 2019-12-31 | 1 fails, 2 fails, 13 passes | |
+| Airbnb | fails, -106.27% | 2020-12-31 | 1 and 2 not worked out, 13 passes | |
+
+13 pass and 9 fail. Six pass all four gates: McDonald's, Monster Beverage, ADP, Intuit, PayPal and HCA Healthcare. **Amazon is the one company gate 5 takes off the list of those that pass gates 1, 2 and 13**: its operating profit of 2022 is 2.38% of its revenue.
+
+### The gate against what was counted before
+
+| Measure | Found |
+|---|---|
+| The verdicts, the values and the lowest years of the 22 | Those counted by hand before the code (ADR 0154), 22 of 22 |
+| The rows of gates 1, 2 and 13, and `returns.csv` | The same bytes as in `data/poc2/worked/gates-22-list/`, made from the same six runs |
+| The same rule on the first trial's figures for the same 22 | The same verdict, 22 of 22 |
+| The same rule on the first trial's 406 companies | 223 pass, 165 fail, 18 have fewer than seven years |
+| The command run twice | The same bytes in `returns.csv`, `margins.csv` and `gates.csv` |
+
+### The blind readings in place of the run's amounts
+
+46 blind readings fall on a fiscal year the gate reads, 23 of operating profit and 23 of revenue, at least one at every company. 45 are the run's amount to the unit. The other is PulteGroup's operating profit of 2025, read 1.5% lower. With each reading put in place of the run's amount, no verdict and no value changes: PulteGroup's lowest year is 2019.
+
+### Verdicts near a limit
+
+One value is within 5% of the limit: HP's 5.13% in the year to 2026-10-31. Both figures of that year were read blind, and both readings are the run's amount. HP fails gate 13, so the list of those that pass every gate does not turn on it.
+
+### What is not shown by this
+
+- **No year of the 22 is without revenue.** Decision 2 of ADR 0154 is tested on made-up years only. On the first trial's 406 companies five such years are among the seven read, at AST SpaceMobile, Revolution Medicines and Rivian, and no verdict turns on them: each is a year of an operating loss, and each company fails on another year too.
+- **No company of the 22 is too young, and none lacks a figure in the years read.** Both are tested on made-up years only.
+- **The six companies that have revenue and no operating profit are not in the files**: Altria, Berkshire Hathaway, Blackstone, Kimberly-Clark, Revolution Medicines and Yum! Brands. On the first trial's figures Altria, Blackstone, Kimberly-Clark and Yum! Brands pass the gate, and Berkshire Hathaway and Revolution Medicines fail it.
+- **The gate reads fiscal years.** What a margin of the trailing twelve months means on a revenue of zero or below, which gate 3 reads, is not decided.
+- **A company that sells at a thin margin by its trade fails as the gate stands**: Kroger's highest margin of the seven years is 2.78%.
+- **A company left out by its kind is not taken out of the files**, as for gates 1, 2 and 13.
