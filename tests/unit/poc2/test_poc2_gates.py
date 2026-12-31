@@ -31,6 +31,8 @@ from pyvalue.poc2.gates import (
     FLOOR_GATE,
     GATES_FILE,
     GATES_HEADER,
+    LEVERAGE,
+    LEVERAGE_GATE,
     LOSS_GATE,
     WORST,
     WORST_GATE,
@@ -42,6 +44,7 @@ from pyvalue.poc2.gates import (
     cash_conversion,
     cash_conversion_ten_years,
     gates_of,
+    leverage,
     margin_floor,
     net_income_of_run,
     no_loss_year,
@@ -50,6 +53,7 @@ from pyvalue.poc2.gates import (
     write_gates,
     years_above,
 )
+from pyvalue.poc2.leverage import Leverage
 from pyvalue.poc2.margins import YearMargin
 from pyvalue.poc2.output import (
     FISCAL_YEAR,
@@ -65,6 +69,7 @@ _ALPHA: str = "0000001001"
 _BETA: str = "0000002002"
 _GAMMA: str = "0000003003"
 _DELTA: str = "0000004004"
+_EPSILON: str = "0000005005"
 
 # The newest fiscal year of every made-up company.
 _NEWEST: int = 2025
@@ -205,6 +210,21 @@ def _converted(
     ]
 
 
+def _levered(
+    debt: int | None,
+    cash: int | None,
+    operating_profit: int | None,
+    depreciation: int | None,
+    *,
+    name: str = "Alpha",
+    number: str = _ALPHA,
+    year: int = _NEWEST,
+) -> Leverage:
+    """The twelve months to the end of September after a fiscal year, with their balances."""
+    first, last = date(year, 10, 1), date(year + 1, 9, 30)
+    return Leverage(name, number, first, last, debt, cash, operating_profit, depreciation)
+
+
 def test_the_gates_names_and_years_are_the_screens_and_the_limits_the_legacy_screens() -> None:
     """One table names the gates; the limits are those of `docs/qarp-screen.md`."""
     assert (YEARS_GATE.key, YEARS_GATE.fiscal_years) == ("return_on_capital_years", 10)
@@ -219,6 +239,13 @@ def test_the_gates_names_and_years_are_the_screens_and_the_limits_the_legacy_scr
         True,
     )
     assert (CASH_YEARS_GATE.key, CASH_YEARS_GATE.fiscal_years) == ("cash_conversion_ten_years", 10)
+    # Gate 8 reads the twelve months and the balances of their last day.
+    assert (LEVERAGE_GATE.key, LEVERAGE_GATE.fiscal_years, LEVERAGE_GATE.trailing) == (
+        "leverage",
+        0,
+        True,
+    )
+    assert Fraction(5, 2) == LEVERAGE
     assert Fraction(9, 10) == CONVERSION
     assert Fraction(5, 100) == FLOOR
     assert Fraction(12, 100) == ABOVE
@@ -551,7 +578,7 @@ def test_a_company_with_fewer_than_seven_years_is_too_young_for_gate_5() -> None
     # The fourth of ten years is gone: six follow one another to the newest.
     years = _margins([10] * 10)
     del years[3]
-    results = gates_of([], years, [], [])
+    results = gates_of([], years, [], [], [])
     assert [each.reason for each in results] == [
         "young: 6 fiscal years that follow one another, of 7"
     ]
@@ -586,8 +613,8 @@ def test_gate_5_says_only_what_is_certain_where_a_figure_is_missing() -> None:
     )
 
 
-def test_every_company_gets_its_seven_gates_in_the_order_of_the_screen(tmp_path: Path) -> None:
-    """Seven rows a company in the file, the companies as they first come in."""
+def test_every_company_gets_its_eight_gates_in_the_order_of_the_screen(tmp_path: Path) -> None:
+    """Eight rows a company in the file, the companies as they first come in."""
     beta = _company([30] * 10, name="Beta", number=_BETA)
     alpha = _company([100, 1, 1, 1, 1, 150], capital=[7, 500, 7, 7, 7, 7, 800])
     # The margins and the net income come in the other order: the order is
@@ -602,7 +629,11 @@ def test_every_company_gets_its_seven_gates_in_the_order_of_the_screen(tmp_path:
         *_converted([120] * 9 + [80], name="Beta", number=_BETA),
     ]
 
-    results = gates_of([*beta, *alpha], kept, closed, converted)
+    # Beta owes twice what it earns in its twelve months; Alpha's operating
+    # profit has no twelve months.
+    levered = [_levered(300, 100, 80, 20, name="Beta", number=_BETA)]
+
+    results = gates_of([*beta, *alpha], kept, closed, converted, levered)
     path = write_gates(tmp_path / "worked" / "first", results)
 
     assert [(each.company, each.gate) for each in results] == [
@@ -611,6 +642,7 @@ def test_every_company_gets_its_seven_gates_in_the_order_of_the_screen(tmp_path:
         ("Beta", "operating_margin_floor"),
         ("Beta", "cash_conversion"),
         ("Beta", "cash_conversion_ten_years"),
+        ("Beta", "leverage"),
         ("Beta", "no_loss_year"),
         ("Beta", "return_on_added_capital"),
         ("Alpha", "return_on_capital_years"),
@@ -618,6 +650,7 @@ def test_every_company_gets_its_seven_gates_in_the_order_of_the_screen(tmp_path:
         ("Alpha", "operating_margin_floor"),
         ("Alpha", "cash_conversion"),
         ("Alpha", "cash_conversion_ten_years"),
+        ("Alpha", "leverage"),
         ("Alpha", "no_loss_year"),
         ("Alpha", "return_on_added_capital"),
     ]
@@ -630,6 +663,7 @@ def test_every_company_gets_its_seven_gates_in_the_order_of_the_screen(tmp_path:
         f"Beta,{_BETA},operating_margin_floor,passes,30.00,lowest in the year to 2019-12-31",
         f"Beta,{_BETA},cash_conversion,not_worked_out,,missing: the twelve months of net income",
         f"Beta,{_BETA},cash_conversion_ten_years,passes,1.20,the middle of 10 years",
+        f"Beta,{_BETA},leverage,passes,2.00,the twelve months to 2026-09-30",
         f"Beta,{_BETA},no_loss_year,passes,20,lowest in the year to 2016-12-31",
         f"Beta,{_BETA},return_on_added_capital,fails,,"
         "2020-12-31 to 2025-12-31; the after-tax profit did not rise",
@@ -639,6 +673,7 @@ def test_every_company_gets_its_seven_gates_in_the_order_of_the_screen(tmp_path:
         '"young: 6 fiscal years that follow one another, of 7"',
         f"Alpha,{_ALPHA},cash_conversion,fails,,no profit in the twelve months to 2026-09-30",
         f"Alpha,{_ALPHA},cash_conversion_ten_years,not_worked_out,,{young}",
+        f"Alpha,{_ALPHA},leverage,not_worked_out,,missing: the twelve months of operating profit",
         f"Alpha,{_ALPHA},no_loss_year,not_worked_out,,{young}",
         f"Alpha,{_ALPHA},return_on_added_capital,passes,16.67,2020-12-31 to 2025-12-31",
     ]
@@ -650,24 +685,35 @@ def test_a_company_gets_the_gates_that_can_be_worked_out_of_what_it_is_in() -> N
     The returns and the margins are made from the years of operating profit,
     so a company in one of the two alone only guards. So does a company met
     only in the twelve months of the conversions: gate 7 reads fiscal years,
-    and it gets gate 6 alone.
+    and it gets gate 6 alone. A company met only in the leverages gets gate 8
+    alone, and one whose operating profit has fiscal years and no twelve
+    months has a gate 8 that says so (ADR 0160, decision 6).
     """
     results = gates_of(
         _company([30] * 10, name="Beta", number=_BETA),
         _margins([10] * 7, name="Alpha"),
         [*_earnings([5] * 10, name="Gamma", number=_GAMMA), *_earnings([5] * 10, name="Alpha")],
         [_twelve_months(110, 100, name="Delta", number=_DELTA)],
+        [_levered(300, 100, 80, 20, name="Epsilon", number=_EPSILON)],
     )
 
     assert [(each.company, each.gate) for each in results] == [
         ("Beta", "return_on_capital_years"),
         ("Beta", "return_on_capital_worst_year"),
+        ("Beta", "leverage"),
         ("Beta", "return_on_added_capital"),
         ("Alpha", "operating_margin_floor"),
         ("Alpha", "no_loss_year"),
         ("Gamma", "no_loss_year"),
         ("Delta", "cash_conversion"),
+        ("Epsilon", "leverage"),
     ]
+    without = next(each for each in results if (each.company, each.gate) == ("Beta", "leverage"))
+    assert (without.verdict, without.value, without.reason) == (
+        GateVerdict.NOT_WORKED_OUT,
+        "",
+        "missing: the twelve months of operating profit",
+    )
 
 
 @pytest.mark.parametrize(
@@ -735,7 +781,7 @@ def test_a_company_with_fewer_than_ten_years_has_no_verdict_of_gate_10() -> None
     # newest, and the loss before the gap is not read.
     years = _earnings([-3] + [10] * 11)
     del years[3]
-    results = gates_of([], [], years, [])
+    results = gates_of([], [], years, [], [])
     assert [(each.verdict, each.reason) for each in results] == [
         (GateVerdict.NOT_WORKED_OUT, reason)
     ]
@@ -928,13 +974,105 @@ def test_a_year_the_conversions_lack_is_not_counted_over_by_gate_7() -> None:
     years = _converted([110] * 11)
     del years[4]
 
-    results = gates_of([], [], [], years)
+    results = gates_of([], [], [], years, [])
 
     assert [(each.gate, each.verdict) for each in results] == [
         ("cash_conversion", GateVerdict.NOT_WORKED_OUT),
         ("cash_conversion_ten_years", GateVerdict.NOT_WORKED_OUT),
     ]
     assert results[1].reason == "young: 6 fiscal years that follow one another, of 10"
+
+
+@pytest.mark.parametrize(
+    ("debt", "cash", "earnings", "verdict", "value", "reason"),
+    [
+        # The record's five companies, A to E.
+        (300, 100, 100, GateVerdict.PASSES, "2.00", "the twelve months to 2026-09-30"),
+        (400, 100, 100, GateVerdict.FAILS, "3.00", "the twelve months to 2026-09-30"),
+        (100, 150, 100, GateVerdict.PASSES, "", "no net debt on 2026-09-30"),
+        (300, 100, -20, GateVerdict.FAILS, "", "no earnings in the twelve months to 2026-09-30"),
+        (100, 150, -20, GateVerdict.PASSES, "", "no net debt on 2026-09-30"),
+        # A company on the limit passes, and one a hundredth above it fails.
+        (350, 100, 100, GateVerdict.PASSES, "2.50", "the twelve months to 2026-09-30"),
+        (351, 100, 100, GateVerdict.FAILS, "2.51", "the twelve months to 2026-09-30"),
+        # Cash that is exactly the debt is no net debt, also with no debt at all.
+        (100, 100, -20, GateVerdict.PASSES, "", "no net debt on 2026-09-30"),
+        (0, 0, 100, GateVerdict.PASSES, "", "no net debt on 2026-09-30"),
+        # Nothing is divided by earnings of zero.
+        (300, 100, 0, GateVerdict.FAILS, "", "no earnings in the twelve months to 2026-09-30"),
+    ],
+)
+def test_gate_8_passes_where_the_net_debt_is_at_most_two_and_a_half_times_the_earnings(
+    debt: int, cash: int, earnings: int, verdict: GateVerdict, value: str, reason: str
+) -> None:
+    """Decisions 1 to 3 of ADR 0160 on its small example: cash at or above debt passes."""
+    # A fifth of the earnings is depreciation: the gate reads the two added.
+    depreciation = 20
+    found = leverage([_levered(debt, cash, earnings - depreciation, depreciation)])
+
+    assert (found.company, found.number, found.gate) == ("Alpha", _ALPHA, "leverage")
+    assert (found.verdict, found.value, found.reason) == (verdict, value, reason)
+
+
+def test_gate_8_adds_the_depreciation_to_an_operating_loss() -> None:
+    """A loss smaller than the depreciation leaves earnings to hold the debt against."""
+    found = leverage([_levered(300, 100, -50, 150)])
+
+    assert (found.verdict, found.value) == (GateVerdict.PASSES, "2.00")
+
+
+def test_gate_8_reads_the_newest_twelve_months() -> None:
+    """A run's file holds one a company; of two, the newest is the company's."""
+    older = _levered(900, 100, 80, 20, year=_NEWEST - 1)
+    newest = _levered(300, 100, 80, 20)
+
+    found = leverage([older, newest])
+
+    assert (found.verdict, found.value, found.reason) == (
+        GateVerdict.PASSES,
+        "2.00",
+        "the twelve months to 2026-09-30",
+    )
+
+
+def test_gate_8_is_not_worked_out_where_an_amount_its_verdict_turns_on_is_missing() -> None:
+    """Decision 6 of ADR 0160: it names what is missing, and no net debt still passes."""
+    no_debt = leverage([_levered(None, 100, 80, 20)])
+    no_cash = leverage([_levered(300, None, 80, 20)])
+    no_profit = leverage([_levered(300, 100, None, 20)])
+    no_depreciation = leverage([_levered(300, 100, 80, None)])
+    nothing = leverage([_levered(None, None, None, None)])
+    # The two balances are read and the cash covers the debt: the earnings
+    # are not needed.
+    covered = leverage([_levered(100, 150, None, None)])
+    # A loss before depreciation that is read fails only with the
+    # depreciation read too: with it the earnings may be above zero.
+    loss = leverage([_levered(300, 100, -50, None)])
+
+    span = "missing in the twelve months to 2026-09-30"
+    assert (no_debt.verdict, no_debt.value) == (GateVerdict.NOT_WORKED_OUT, "")
+    assert no_debt.reason == f"{span}: total debt on 2026-09-30"
+    assert (no_cash.verdict, no_cash.reason) == (
+        GateVerdict.NOT_WORKED_OUT,
+        f"{span}: cash on 2026-09-30",
+    )
+    assert (no_profit.verdict, no_profit.reason) == (
+        GateVerdict.NOT_WORKED_OUT,
+        f"{span}: operating profit",
+    )
+    assert (no_depreciation.verdict, no_depreciation.reason) == (
+        GateVerdict.NOT_WORKED_OUT,
+        f"{span}: depreciation and amortisation",
+    )
+    assert nothing.reason == (
+        f"{span}: total debt on 2026-09-30, cash on 2026-09-30, operating profit, "
+        "depreciation and amortisation"
+    )
+    assert (covered.verdict, covered.reason) == (GateVerdict.PASSES, "no net debt on 2026-09-30")
+    assert (loss.verdict, loss.reason) == (
+        GateVerdict.NOT_WORKED_OUT,
+        f"{span}: depreciation and amortisation",
+    )
 
 
 def _period(company: str, number: str, kind: str, year: int, amount: str) -> list[str]:
@@ -1302,3 +1440,73 @@ def test_more_cash_in_one_period_never_takes_a_pass_of_gates_6_and_7_away(
     for before, after in zip(_cash_gates(periods), _cash_gates(better), strict=True):
         if before.verdict is GateVerdict.PASSES:
             assert after.verdict is GateVerdict.PASSES
+
+
+@st.composite
+def _borrowers(draw: st.DrawFn) -> Leverage:
+    """The twelve months of one company: balances at zero or above, flows of either sign."""
+    owed = st.integers(min_value=0, max_value=10**9)
+    return _levered(
+        draw(owed), draw(owed), draw(_AMOUNTS), draw(st.integers(min_value=0, max_value=10**9))
+    )
+
+
+def _four(period: Leverage) -> tuple[int, int, int, int]:
+    """The four figures of made-up twelve months, which have all of them."""
+    assert period.debt is not None and period.cash is not None
+    assert period.operating_profit is not None and period.depreciation is not None
+    return period.debt, period.cash, period.operating_profit, period.depreciation
+
+
+@given(period=_borrowers())
+def test_gate_8_passes_only_without_net_debt_or_with_two_fifths_of_it_earned(
+    period: Leverage,
+) -> None:
+    """The rule in whole numbers: twice the net debt is at most five times the earnings."""
+    debt, cash, profit, depreciation = _four(period)
+    owed, earned = debt - cash, profit + depreciation
+    found = leverage([period])
+
+    assert found.verdict is not GateVerdict.NOT_WORKED_OUT
+    assert (found.verdict is GateVerdict.PASSES) == (
+        owed <= 0 or (earned > 0 and 2 * owed <= 5 * earned)
+    )
+    # A value is written only where something was divided.
+    assert (found.value != "") == (owed > 0 and earned > 0)
+
+
+@given(period=_borrowers(), times=st.integers(min_value=1, max_value=1_000_000))
+def test_the_unit_the_amounts_are_in_does_not_change_gate_8(period: Leverage, times: int) -> None:
+    """Dollars or thousands of them: the same verdict, value and reason."""
+    debt, cash, profit, depreciation = _four(period)
+    scaled = replace(
+        period,
+        debt=debt * times,
+        cash=cash * times,
+        operating_profit=profit * times,
+        depreciation=depreciation * times,
+    )
+
+    assert _verdicts([leverage([scaled])]) == _verdicts([leverage([period])])
+
+
+@given(
+    period=_borrowers(),
+    more_cash=st.integers(min_value=0, max_value=10**9),
+    less_debt=st.integers(min_value=0, max_value=10**9),
+    more_profit=st.integers(min_value=0, max_value=10**9),
+)
+def test_more_cash_less_debt_or_more_profit_never_takes_a_pass_of_gate_8_away(
+    period: Leverage, more_cash: int, less_debt: int, more_profit: int
+) -> None:
+    """A company that owes less, holds more or earns more is no more levered."""
+    debt, cash, profit, _ = _four(period)
+    better = replace(
+        period,
+        debt=max(debt - less_debt, 0),
+        cash=cash + more_cash,
+        operating_profit=profit + more_profit,
+    )
+
+    if leverage([period]).verdict is GateVerdict.PASSES:
+        assert leverage([better]).verdict is GateVerdict.PASSES

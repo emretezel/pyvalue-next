@@ -36,7 +36,7 @@ from pathlib import Path
 
 from pyvalue.csv_file import write_csv
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.output import DAY, FISCAL_YEAR, FigureRow, read_figure_with
+from pyvalue.poc2.output import DAY, FISCAL_YEAR, FigureRow, days_of, read_figure_with
 from pyvalue.poc2.tax_rate import MOST, NoRate, fiscal_years, percent, tax_rate
 from pyvalue.statements.figures import Figure
 
@@ -219,20 +219,6 @@ class YearReturn:
         return self.lacking_profit + opening + self.closing.lacking
 
 
-def _days(rows: Sequence[FigureRow], what: str) -> dict[tuple[str, date], int | None]:
-    """Return the amounts of a balance, by company and day."""
-    days: dict[tuple[str, date], int | None] = {}
-    for row in rows:
-        if row.period != DAY:
-            continue
-        key = (row.number, row.last_day)
-        if key in days:
-            # Two amounts for one day: which is the day's cannot be told.
-            raise Poc2Error(f"the {what} of {row.company} has {row.last_day.isoformat()} twice")
-        days[key] = row.amount
-    return days
-
-
 def year_returns(
     operating: Sequence[FigureRow],
     pretax: Sequence[FigureRow],
@@ -267,9 +253,9 @@ def year_returns(
     years = fiscal_years(operating, "operating profit")
     before_tax = fiscal_years(pretax, "pretax income")
     taken = fiscal_years(tax, "income tax")
-    owed = _days(debt, "total debt")
-    held = _days(cash, "cash")
-    owned = _days(equity, "equity")
+    owed = days_of(debt, "total debt")
+    held = days_of(cash, "cash")
+    owned = days_of(equity, "equity")
 
     def capital(number: str, day: date) -> Capital:
         key = (number, day)

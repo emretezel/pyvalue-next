@@ -68,6 +68,7 @@ from pyvalue.poc2 import (
     SixRuns,
     conversions_of_runs,
     gates_of,
+    leverages_of_runs,
     margins_of_runs,
     named,
     net_income_of_run,
@@ -79,6 +80,7 @@ from pyvalue.poc2 import (
     score_kinds,
     write_conversions,
     write_gates,
+    write_leverages,
     write_margins,
     write_rates,
     write_returns,
@@ -615,6 +617,10 @@ _POC2_NET_INCOME_RUN: str = "net_income"
 # The run operating cash flow is taken from: the cash conversion of gates 6
 # and 7 holds it against the net income of the run named above (ADR 0158).
 _POC2_OPERATING_CASH_FLOW_RUN: str = "operating_cash_flow"
+# The run depreciation and amortisation is taken from: the leverage of gate
+# 8 adds it to the operating profit, and holds the debt less the cash of
+# the runs named above against the two (ADR 0160).
+_POC2_DEPRECIATION_RUN: str = "depreciation"
 # Every run the gates' figures are taken from, in the order they are printed
 # in: the name the command's arguments hold each under, less its `_run`, and
 # the figure in plain words.
@@ -623,14 +629,15 @@ _POC2_GATE_RUNS: tuple[tuple[str, str], ...] = (
     (_POC2_REVENUE_RUN, "revenue"),
     (_POC2_NET_INCOME_RUN, "net income"),
     (_POC2_OPERATING_CASH_FLOW_RUN, "operating cash flow"),
+    (_POC2_DEPRECIATION_RUN, "depreciation and amortisation"),
 )
 
 
 def _poc2_gates(arguments: argparse.Namespace) -> int:
-    """Work out gates 1, 2, 5, 6, 7, 10 and 13 from nine saved runs of the second trial."""
+    """Work out gates 1, 2, 5, 6, 7, 8, 10 and 13 from ten saved runs of the second trial."""
     runs = DEFAULT_POC2_DIR / RUNS_FOLDER
     # Each figure is asked in a conversation of its own, and often in a run
-    # of its own, so the nine runs are named apart.
+    # of its own, so the ten runs are named apart.
     named_runs: dict[str, str] = {
         option: getattr(arguments, f"{option}_run") for option, _ in _POC2_GATE_RUNS
     }
@@ -642,13 +649,20 @@ def _poc2_gates(arguments: argparse.Namespace) -> int:
     conversions = conversions_of_runs(
         runs / named_runs[_POC2_NET_INCOME_RUN], runs / named_runs[_POC2_OPERATING_CASH_FLOW_RUN]
     )
-    results = gates_of(years, margins, net_income, conversions)
+    leverages = leverages_of_runs(
+        runs / named_runs["operating"],
+        runs / named_runs[_POC2_DEPRECIATION_RUN],
+        runs / named_runs["debt"],
+        runs / named_runs["cash"],
+    )
+    results = gates_of(years, margins, net_income, conversions, leverages)
     # Everything is read before anything is written: a run that cannot be
     # read leaves no folder behind.
     folder = DEFAULT_POC2_DIR / WORKED_FOLDER / arguments.name
     returns_file = write_returns(folder, years)
     margins_file = write_margins(folder, margins)
     conversions_file = write_conversions(folder, conversions)
+    leverage_file = write_leverages(folder, leverages)
     gates_file = write_gates(folder, results)
 
     for option, figure in _POC2_GATE_RUNS:
@@ -669,6 +683,7 @@ def _poc2_gates(arguments: argparse.Namespace) -> int:
     print(f"The return of every fiscal year: {returns_file}")
     print(f"The margin of every fiscal year: {margins_file}")
     print(f"The cash conversion of every fiscal year and of the twelve months: {conversions_file}")
+    print(f"The leverage of the twelve months: {leverage_file}")
     print(f"The gates of every company: {gates_file}")
     return 0
 
@@ -870,7 +885,7 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
 
     gates = commands.add_parser(
         "gates",
-        help="work out gates 1, 2, 5, 6, 7, 10 and 13 of the screen from nine saved runs",
+        help="work out gates 1, 2, 5, 6, 7, 8, 10 and 13 of the screen from ten saved runs",
         description=(
             "Work out the return on capital of each fiscal year and the three gates that read "
             "it (ADR 0150), from six saved runs: operating profit, pretax income, income tax, "
@@ -892,12 +907,19 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
             "flow: a period's cash conversion is its operating cash flow over its net income. "
             "Gate 6 passes where that of the newest twelve months is at least 0.90, and fails "
             "where they hold no profit; gate 7 passes where the middle value of the ten newest "
-            "fiscal years is at least 0.90, a year without a profit left out. A gate is "
+            "fiscal years is at least 0.90, a year without a profit left out. Gate 8 (ADR "
+            "0160) reads a tenth, of depreciation and amortisation: a company's leverage is "
+            "its total debt less its cash on the last day of the newest twelve months, over "
+            "their operating profit plus their depreciation and amortisation. It passes where "
+            "that is at most 2.5, and where the cash is at or above the debt, whatever the "
+            "earnings; it fails where there is net debt and the earnings are zero or below. "
+            "A gate is "
             "`not_worked_out` for a company with too few fiscal years, or where a figure its "
             "verdict turns on has no amount. One row a fiscal year is written to "
             f"{DEFAULT_POC2_DIR}/{WORKED_FOLDER}/<name>/returns.csv and to margins.csv beside "
-            "it, one row a fiscal year and one for the twelve months to conversions.csv, and "
-            "one row a company and gate to gates.csv. No model is asked."
+            "it, one row a fiscal year and one for the twelve months to conversions.csv, one "
+            "row a company's twelve months to leverage.csv, and one row a company and gate "
+            "to gates.csv. No model is asked."
         ),
     )
     for option, figure in _POC2_GATE_RUNS:
@@ -913,7 +935,10 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
         "--name",
         required=True,
         metavar="NAME",
-        help="the folder the returns, the margins, the conversions and the gates are written to",
+        help=(
+            "the folder the returns, the margins, the conversions, the leverage and the gates "
+            "are written to"
+        ),
     )
     gates.set_defaults(run=_poc2_gates)
 

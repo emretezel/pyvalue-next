@@ -2,8 +2,9 @@
 
 And for ``read_figure_with``, which what code works out of saved runs reads
 a figure by: a run without a row of the kind it works with is refused. For
-``periods_of``, which gives such code a figure's periods of one kind, and
-for ``two_decimals``, which writes what it works out.
+``periods_of`` and ``days_of``, which give such code a figure's periods of
+one kind or the days of a balance, and for ``two_decimals``, which writes
+what it works out.
 
 What a run writes is tested with the runs and the figures; this is the way
 back, which the score and the tax rate read (ADR 0149).
@@ -30,6 +31,7 @@ from pyvalue.poc2.output import (
     TWELVE_MONTHS,
     FigureRow,
     days_file,
+    days_of,
     periods_of,
     read_figure,
     read_figure_with,
@@ -168,7 +170,7 @@ def test_an_amount_is_whole_units_and_an_empty_cell_is_none() -> None:
     assert whole_amount("  ", "a row") is None
 
 
-def _row(kind: str, last_day: str, amount: int, *, number: str = _NUMBER) -> FigureRow:
+def _row(kind: str, last_day: str, amount: int | None, *, number: str = _NUMBER) -> FigureRow:
     """One period of a figure, read back."""
     return FigureRow("Alpha", number, kind, None, date.fromisoformat(last_day), "read", amount, "")
 
@@ -207,6 +209,36 @@ def test_a_period_a_figure_has_twice_is_refused_in_the_words_of_its_kind() -> No
         periods_of([twelve, year, twelve], TWELVE_MONTHS, "cash")
     # Twice among the rows of another kind is not asked about.
     assert list(periods_of([twelve, year, twelve], FISCAL_YEAR, "cash").values()) == [year]
+
+
+def test_the_days_of_a_balance_are_given_by_company_and_day() -> None:
+    """The amount of each day, a day without one too; a period is passed over (ADR 0160)."""
+    rows = [
+        _row(DAY, "2025-12-31", 9),
+        _row(FISCAL_YEAR, "2025-12-31", 99),
+        _row(DAY, "2026-03-31", None),
+        _row(DAY, "2025-12-31", 7, number="0000002002"),
+    ]
+
+    days = days_of(rows, "cash")
+
+    # In the order of the file.
+    assert [(number, day.isoformat(), amount) for (number, day), amount in days.items()] == [
+        (_NUMBER, "2025-12-31", 9),
+        (_NUMBER, "2026-03-31", None),
+        ("0000002002", "2025-12-31", 7),
+    ]
+
+
+def test_a_day_a_balance_has_twice_is_refused() -> None:
+    """Which of two amounts is the day's cannot be told."""
+    day = _row(DAY, "2025-12-31", 9)
+
+    with pytest.raises(Poc2Error, match="the cash of Alpha has 2025-12-31 twice"):
+        days_of([day, _row(DAY, "2026-03-31", 1), day], "cash")
+    # Twice among the rows of a period is not asked about.
+    year = _row(FISCAL_YEAR, "2025-12-31", 9)
+    assert days_of([year, day, year], "cash") == {(_NUMBER, date(2025, 12, 31)): 9}
 
 
 def test_a_fraction_is_written_with_two_decimals_and_its_sign_apart() -> None:

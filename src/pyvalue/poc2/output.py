@@ -364,6 +364,36 @@ def periods_of(
     return periods
 
 
+def days_of(rows: Sequence[FigureRow], what: str) -> dict[tuple[str, date], int | None]:
+    """Return the amounts of a balance, by company and day, in the order of the file.
+
+    What code works out of a balance reads it on one day: the invested
+    capital at the two ends of a fiscal year (ADR 0150), and the net debt on
+    the last day of the twelve months (ADR 0160).
+
+    Args:
+        rows: The rows of the figure, as a run's file gives them. Rows that
+            are of a period are passed over.
+        what: The figure in plain words, for the error.
+
+    Returns:
+        The amount of each day; None where the day has none.
+
+    Raises:
+        Poc2Error: If the figure has one day of a company twice.
+    """
+    days: dict[tuple[str, date], int | None] = {}
+    for row in rows:
+        if row.period != DAY:
+            continue
+        key = (row.number, row.last_day)
+        if key in days:
+            # Two amounts for one day: which is the day's cannot be told.
+            raise Poc2Error(f"the {what} of {row.company} has {row.last_day.isoformat()} twice")
+        days[key] = row.amount
+    return days
+
+
 def two_decimals(value: Fraction) -> str:
     """Write a fraction with two decimals: a quarter is `0.25`.
 
