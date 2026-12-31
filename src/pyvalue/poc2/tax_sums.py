@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pyvalue.poc.filings import Report, label_of, statement_labels
 from pyvalue.poc2.lines import name_of
 from pyvalue.poc2.pretax_income import speaks_of_pretax_income
-from pyvalue.poc2.sums import Period, adds_up, amounts_by_period, income_sums
+from pyvalue.poc2.sums import Parts, Period, adds_up, amounts_by_period, income_sums
 from pyvalue.sources.sec import StatementKind
 
 # How a tag of the company's income tax is told in a sum of its statement.
@@ -58,14 +58,30 @@ class TaxSum:
 type TaxSums = Mapping[Period, TaxSum]
 
 
-def tax_sums(report: Report) -> TaxSums:
-    """Say which line a report takes its income tax from, and which it takes off, by period.
+@dataclass(frozen=True, slots=True)
+class TaxedSum:
+    """One sum of a report that takes an income tax off a profit before it.
 
-    The report's own sums say it: a profit after tax is one line plus, and
-    the income tax minus. Which lines those are cannot be told by a list.
+    Attributes:
+        total: The line the sum adds up to: a profit after tax.
+        parts: The lines it adds and takes away.
+        before: The lines among them the tax is taken from.
+        taken: The lines among them taken off as income tax.
+    """
 
-    A sum is believed only where the company's own amounts add up by it
-    (``sums.adds_up``).
+    total: str
+    parts: Parts
+    before: tuple[str, ...]
+    taken: tuple[str, ...]
+
+
+def taxed_sums(report: Report) -> list[TaxedSum]:
+    """Return the sums of a report's income statement that take an income tax off a pretax income.
+
+    Which lines those are cannot be told by a list: a profit before tax is
+    told by its printed name and its tag, and the tax by its tag and by
+    being taken off. The net income is read from the same sums
+    (``net_income_sums``): the way to it starts at their totals.
     """
     labels = statement_labels(report, StatementKind.INCOME)
 
@@ -75,20 +91,30 @@ def tax_sums(report: Report) -> TaxSums:
     def is_tax(tag: str, weight: int) -> bool:
         return weight < 0 and _TAX in name_of(tag).lower() and not is_pretax(tag)
 
-    # Each sum that takes the tax from such a line: its total, its parts, the
-    # lines the tax is taken from, and the lines taken off.
-    sums = [
-        (total, parts, before, taken)
+    return [
+        TaxedSum(total, parts, before, taken)
         for total, parts in income_sums(report)
-        if (before := [tag for tag, weight in parts if weight > 0 and is_pretax(tag)])
-        and (taken := [tag for tag, weight in parts if is_tax(tag, weight)])
+        if (before := tuple(tag for tag, weight in parts if weight > 0 and is_pretax(tag)))
+        and (taken := tuple(tag for tag, weight in parts if is_tax(tag, weight)))
     ]
+
+
+def tax_sums(report: Report) -> TaxSums:
+    """Say which line a report takes its income tax from, and which it takes off, by period.
+
+    The report's own sums say it: a profit after tax is one line plus, and
+    the income tax minus (``taxed_sums``).
+
+    A sum is believed only where the company's own amounts add up by it
+    (``sums.adds_up``).
+    """
+    sums = taxed_sums(report)
     found: dict[Period, tuple[dict[str, int], dict[str, int]]] = {}
     for period, amounts in amounts_by_period(report).items():
-        for total, parts, before, taken in sums:
-            stated = [tag for tag in before if tag in amounts]
-            if stated and adds_up(total, parts, amounts, beside=amounts[stated[0]]):
+        for each in sums:
+            stated = [tag for tag in each.before if tag in amounts]
+            if stated and adds_up(each.total, each.parts, amounts, beside=amounts[stated[0]]):
                 pretax, tax = found.setdefault(period, ({}, {}))
                 pretax.update({tag: amounts[tag] for tag in stated})
-                tax.update({tag: amounts[tag] for tag in taken if tag in amounts})
+                tax.update({tag: amounts[tag] for tag in each.taken if tag in amounts})
     return {period: TaxSum(pretax, tax) for period, (pretax, tax) in found.items()}

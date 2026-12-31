@@ -11,7 +11,7 @@ zero, and a line of it that a report states below zero is asked about (ADR
 A figure of a period is read by quarter and by fiscal year. Its doubts are
 those of any such figure (``flow_doubts``, ADR 0145) and those of the figure
 alone (``operating_profit_doubts``, ``pretax_income_doubts``,
-``income_tax_doubts``, ``revenue_doubts``).
+``income_tax_doubts``, ``revenue_doubts``, ``net_income_doubts``).
 
 Author: Emre Tezel
 """
@@ -53,6 +53,7 @@ from pyvalue.poc2.flow_doubts import (
 from pyvalue.poc2.flows import Calendar, FlowLine, PeriodsRead, read_periods
 from pyvalue.poc2.income_tax_doubts import income_tax_doubts
 from pyvalue.poc2.lines import Line
+from pyvalue.poc2.net_income_doubts import net_income_doubts
 from pyvalue.poc2.operating_profit_doubts import operating_profit_doubts
 from pyvalue.poc2.place_doubts import (
     above_the_total,
@@ -79,6 +80,7 @@ _OWN: Mapping[Figure, OwnDoubts] = {
     Figure.PRETAX_INCOME: pretax_income_doubts,
     Figure.INCOME_TAX: income_tax_doubts,
     Figure.REVENUE: revenue_doubts,
+    Figure.NET_INCOME: net_income_doubts,
 }
 
 

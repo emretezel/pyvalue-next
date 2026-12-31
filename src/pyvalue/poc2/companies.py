@@ -1,4 +1,4 @@
-"""The companies of the second trial: sixteen, and more by figure (ADR 0139 to 0153).
+"""The companies of the second trial: sixteen, and more by figure (ADR 0139 to 0155).
 
 They are written down because they were chosen. Eleven were picked for a
 difficulty known beforehand, and the prompt and the tools are tuned on them.
@@ -141,6 +141,11 @@ _FOR_OPERATING_PROFIT: tuple[Company, ...] = tuple(
     if company.name not in _LEFT_OUT
 )
 
+# The companies revenue is tried on, of those picked.
+_FOR_REVENUE: tuple[Company, ...] = (
+    _FOR_OPERATING_PROFIT + ADDED_FOR_PRETAX_INCOME + ADDED_FOR_INCOME_TAX + ADDED_FOR_REVENUE
+)
+
 # The companies a figure is tried on, as the picked and the drawn, by what
 # names the figure.
 PICKED_FOR: Mapping[str, tuple[Company, ...]] = {
@@ -151,10 +156,10 @@ PICKED_FOR: Mapping[str, tuple[Company, ...]] = {
     "operating_income": _FOR_OPERATING_PROFIT,
     "pretax_income": _FOR_OPERATING_PROFIT + ADDED_FOR_PRETAX_INCOME,
     "income_tax": _FOR_OPERATING_PROFIT + ADDED_FOR_PRETAX_INCOME + ADDED_FOR_INCOME_TAX,
-    "revenue": _FOR_OPERATING_PROFIT
-    + ADDED_FOR_PRETAX_INCOME
-    + ADDED_FOR_INCOME_TAX
-    + ADDED_FOR_REVENUE,
+    "revenue": _FOR_REVENUE,
+    # Those of revenue, and none added (ADR 0155): they hold every form a
+    # net income is printed in.
+    "net_income": _FOR_REVENUE,
 }
 
 
