@@ -36,7 +36,7 @@ from pathlib import Path
 
 from pyvalue.csv_file import write_csv
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.output import DAY, FISCAL_YEAR, FigureRow, read_figure
+from pyvalue.poc2.output import DAY, FISCAL_YEAR, FigureRow, read_figure_with
 from pyvalue.poc2.tax_rate import MOST, NoRate, fiscal_years, percent, tax_rate
 from pyvalue.statements.figures import Figure
 
@@ -362,11 +362,7 @@ def returns_of_runs(runs: SixRuns) -> tuple[YearReturn, ...]:
     read: list[tuple[FigureRow, ...]] = []
     for kind, wanted in ((FISCAL_YEAR, periods), (DAY, balances)):
         for folder, figure, name in wanted:
-            rows = read_figure(folder, figure.value)
-            if not any(row.period == kind for row in rows):
-                what = "fiscal year" if kind == FISCAL_YEAR else "day"
-                raise Poc2Error(f"the run in {folder} has no {what} of {name}")
-            read.append(rows)
+            read.append(read_figure_with(folder, figure.value, kind, name))
     operating, pretax, tax, debt, cash, equity = read
     return year_returns(operating, pretax, tax, debt, cash, equity)
 

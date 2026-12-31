@@ -295,6 +295,42 @@ def read_figure(run_dir: Path, figure: str) -> tuple[FigureRow, ...]:
     return tuple(found)
 
 
+# What a row of each kind is called in a refusal.
+_KIND_WORDS: dict[str, str] = {
+    DAY: "day",
+    QUARTER: "quarter",
+    FISCAL_YEAR: "fiscal year",
+    TWELVE_MONTHS: "twelve months",
+}
+
+
+def read_figure_with(run_dir: Path, figure: str, kind: str, name: str) -> tuple[FigureRow, ...]:
+    """Read one figure of a run that code works something out of, and refuse a run without it.
+
+    What code works out of saved runs (the tax rate, the returns, the
+    margins, the gates) reads rows of one kind: the fiscal years of a flow,
+    or the days of a balance. A run that did not ask for the figure, or
+    whose file is of the other form, has none, and is refused here in one
+    place and in one wording.
+
+    Args:
+        run_dir: The run's folder.
+        figure: What names the figure: `net_income`.
+        kind: The kind of row the caller reads: `fiscal_year` or `day`.
+        name: The figure in plain words, for the error.
+
+    Returns:
+        Every row of the file, in its order: those of other kinds too.
+
+    Raises:
+        Poc2Error: If the file cannot be read, or holds no row of the kind.
+    """
+    rows = read_figure(run_dir, figure)
+    if not any(row.period == kind for row in rows):
+        raise Poc2Error(f"the run in {run_dir} has no {_KIND_WORDS[kind]} of {name}")
+    return rows
+
+
 def _day(value: object) -> str:
     """Write a day, or nothing where there is none."""
     return "" if value is None else str(value)

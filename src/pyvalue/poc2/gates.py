@@ -1,4 +1,4 @@
-"""Gates 1, 2, 5 and 13 of the screen, worked out by code (ADR 0150, ADR 0154).
+"""Gates 1, 2, 5, 10 and 13 of the screen, worked out by code (ADR 0150, 0154, 0156).
 
 The three gates that read the return on capital (``docs/qarp-screen.md``):
 
@@ -17,6 +17,14 @@ And the one that reads the operating margin:
   revenue has no margin and counts as below the limit (ADR 0154): a
   business that sold nothing in a year did not stay profitable in it.
 
+And the one that reads net income:
+
+- **Gate 10**, ``no_loss_year``: none of the ten newest fiscal years has a
+  net income below zero (ADR 0156). A year of exactly zero is no loss. Net
+  income is not worked out of other figures, so the gate reads the fiscal
+  years of the run's own file (``net_income_of_run``), and no file of years
+  stands between.
+
 What a year's return is, and which tax rate it is taken at, is
 ``pyvalue.poc2.returns``; what its margin is, ``pyvalue.poc2.margins``.
 Three rules are the gates' own:
@@ -34,7 +42,8 @@ Three rules are the gates' own:
   still passes on seven sure years and gate 2 still fails on one sure year
   below its limit; otherwise the gate is not worked out, and says what is
   missing. A company with fewer fiscal years than a gate reads is too young
-  for it, as in the first trial.
+  for it, as in the first trial: also for gate 10 where one of the years it
+  has is a loss (the author's choice of 2026-12-31).
 
 A gate's name and the fiscal years it reads are the first trial's table
 (``pyvalue.poc.screen``), so that they stay in one place. The limits are
@@ -55,8 +64,10 @@ from pyvalue.csv_file import write_csv
 from pyvalue.poc.screen import GATES, Gate
 from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.margins import NoMargin, YearMargin
+from pyvalue.poc2.output import FISCAL_YEAR, FigureRow, read_figure_with
 from pyvalue.poc2.returns import NoReturn, YearReturn
-from pyvalue.poc2.tax_rate import percent
+from pyvalue.poc2.tax_rate import fiscal_years, percent
+from pyvalue.statements.figures import Figure
 
 # Gate 1: a year counts where its return is above this, and the gate passes
 # with this many such years of the ten. The limits of the legacy screen,
@@ -74,6 +85,7 @@ _SCREEN: dict[str, Gate] = {gate.key: gate for gate in GATES}
 YEARS_GATE: Gate = _SCREEN["return_on_capital_years"]
 WORST_GATE: Gate = _SCREEN["return_on_capital_worst_year"]
 FLOOR_GATE: Gate = _SCREEN["operating_margin_floor"]
+LOSS_GATE: Gate = _SCREEN["no_loss_year"]
 ADDED_GATE: Gate = _SCREEN["return_on_added_capital"]
 
 # Where each gate stands in the screen: a company's gates are written in the
@@ -106,8 +118,9 @@ class GateResult:
         gate: The gate's name, as the screen's table has it.
         verdict: What the gate comes to.
         value: What the gate measured, as a file writes it: `9 of 10` for
-            gate 1, a percentage with two decimals for gates 2, 5 and 13;
-            empty where nothing was measured.
+            gate 1, a percentage with two decimals for gates 2, 5 and 13,
+            an amount in whole units for gate 10; empty where nothing was
+            measured.
         reason: What a reader needs beside the value: the year the value is
             of, what is missing, why nothing was divided.
     """
@@ -123,8 +136,9 @@ class GateResult:
 class _Year(Protocol):
     """What every gate needs of a fiscal year, whatever it is worked out of.
 
-    A year of returns and a year of margins both are one: whose it is, and
-    its two days. The members are read only, so a frozen row meets it.
+    A year of returns, a year of margins and a row of a figure's file all
+    are one: whose it is, and its two days. The members are read only, so a
+    frozen row meets it.
     """
 
     @property
@@ -395,6 +409,79 @@ def margin_floor(years: Sequence[YearMargin]) -> GateResult:
     return _result(gate, read, verdict, value, "; ".join(notes))
 
 
+def no_loss_year(years: Sequence[FigureRow]) -> GateResult:
+    """Work out gate 10: none of the ten newest years with a net income below zero.
+
+    Args:
+        years: One company's fiscal years of net income that follow one
+            another, the oldest first.
+
+    Returns:
+        The gate's result. Its value is the lowest net income of the years
+        that have an amount, in whole units, and the reason names that
+        year, counts the years below zero and names a year without an
+        amount.
+    """
+    gate = LOSS_GATE
+    young = _young(gate, years)
+    if young is not None:
+        # ADR 0156, decision 2: also where one of its years is a loss. A
+        # young company has one rule in every gate.
+        return young
+    read = years[-gate.fiscal_years :]
+    earned = [(year.amount, year) for year in read if year.amount is not None]
+    # Below zero only: a year that closed on exactly nothing lost nothing.
+    losses = [year for amount, year in earned if amount < 0]
+    missing = [year for year in read if year.amount is None]
+    if losses:
+        # One loss year is enough, whatever the others hold.
+        verdict = GateVerdict.FAILS
+    elif missing:
+        verdict = GateVerdict.NOT_WORKED_OUT
+    else:
+        verdict = GateVerdict.PASSES
+
+    value = ""
+    notes: list[str] = []
+    if earned:
+        # The oldest of two years with the same net income: the first met.
+        lowest, of = min(earned, key=lambda each: each[0])
+        value = str(lowest)
+        notes.append(f"lowest in {_the_year(of)}")
+    if losses:
+        notes.append(f"{len(losses)} year{'' if len(losses) == 1 else 's'} below zero")
+    if missing:
+        notes.append(f"missing in {_the_year(missing[-1])}: net income{_more(len(missing))}")
+    return _result(gate, read, verdict, value, "; ".join(notes))
+
+
+def net_income_of_run(run: Path) -> tuple[FigureRow, ...]:
+    """Read the fiscal years of net income from the file of a saved run.
+
+    Gate 10 reads the figure as the run gives it: nothing is joined or
+    divided, so the years are the rows of the file.
+
+    Args:
+        run: The folder of the run net income is taken from.
+
+    Returns:
+        One row a fiscal year: the companies in the order they first come
+        in, and a company's years the oldest first.
+
+    Raises:
+        Poc2Error: If the file cannot be read, holds no fiscal year (a run
+            that did not ask for the figure), or has one fiscal year of a
+            company twice.
+    """
+    rows = read_figure_with(run, Figure.NET_INCOME.value, FISCAL_YEAR, "net income")
+    of_company = _by_company(tuple(fiscal_years(rows, "net income").values()))
+    return tuple(
+        year
+        for years in of_company.values()
+        for year in sorted(years, key=lambda each: each.last_day)
+    )
+
+
 def return_gates(years: Sequence[YearReturn]) -> tuple[GateResult, ...]:
     """Work out the three gates of one company that read the return on capital.
 
@@ -419,7 +506,9 @@ def _by_company[Y: _Year](years: Sequence[Y]) -> dict[str, list[Y]]:
 
 
 def gates_of(
-    returns: Sequence[YearReturn], margins: Sequence[YearMargin]
+    returns: Sequence[YearReturn],
+    margins: Sequence[YearMargin],
+    net_income: Sequence[FigureRow],
 ) -> tuple[GateResult, ...]:
     """Work out the gates of every company.
 
@@ -429,22 +518,27 @@ def gates_of(
             (``returns.year_returns``).
         margins: The same with their operating margin
             (``margins.year_margins``).
+        net_income: The same with their net income, as the run's file gives
+            them (``net_income_of_run``).
 
     Returns:
-        A company's gates in the order of the screen: 1, 2, 5 and 13. The
-        companies are in the order they first come in, those of the returns
-        first. Both are made from the years of operating profit, so a
-        company is in both; one that is in one alone gets the gates that
-        can be worked out of it.
+        A company's gates in the order of the screen: 1, 2, 5, 10 and 13.
+        The companies are in the order they first come in: those of the
+        returns, then of the margins, then of net income. The first two are
+        made from the years of operating profit, so a company is in both;
+        net income is a run of its own and may hold other companies. A
+        company gets the gates that can be worked out of what it is in.
     """
-    earned, kept = _by_company(returns), _by_company(margins)
+    earned, kept, closed = _by_company(returns), _by_company(margins), _by_company(net_income)
     found: list[GateResult] = []
-    for number in dict.fromkeys([*earned, *kept]):
+    for number in dict.fromkeys([*earned, *kept, *closed]):
         of_company: list[GateResult] = []
         if number in earned:
             of_company.extend(return_gates(earned[number]))
         if number in kept:
             of_company.append(margin_floor(_following(kept[number])))
+        if number in closed:
+            of_company.append(no_loss_year(_following(closed[number])))
         found.extend(sorted(of_company, key=lambda each: _PLACE[each.gate]))
     return tuple(found)
 

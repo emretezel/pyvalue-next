@@ -33,7 +33,7 @@ from pathlib import Path
 
 from pyvalue.csv_file import write_csv
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.output import FISCAL_YEAR, FigureRow, read_figure
+from pyvalue.poc2.output import FISCAL_YEAR, FigureRow, read_figure_with
 from pyvalue.statements.figures import Figure
 
 # The highest rate a year's own tax rate is taken at: the author's choice of
@@ -225,11 +225,8 @@ def rates_of_runs(pretax_run: Path, tax_run: Path) -> tuple[YearRate, ...]:
         Poc2Error: If a file cannot be read, or holds no fiscal year: a run
             that did not ask for the figure, or a file of another form.
     """
-    pretax = read_figure(pretax_run, Figure.PRETAX_INCOME.value)
-    tax = read_figure(tax_run, Figure.INCOME_TAX.value)
-    for rows, name, folder in ((pretax, "pretax income", pretax_run), (tax, "income tax", tax_run)):
-        if not any(row.period == FISCAL_YEAR for row in rows):
-            raise Poc2Error(f"the run in {folder} has no fiscal year of {name}")
+    pretax = read_figure_with(pretax_run, Figure.PRETAX_INCOME.value, FISCAL_YEAR, "pretax income")
+    tax = read_figure_with(tax_run, Figure.INCOME_TAX.value, FISCAL_YEAR, "income tax")
     return year_rates(pretax, tax)
 
 

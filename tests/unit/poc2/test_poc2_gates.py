@@ -1,7 +1,8 @@
-"""Tests for ``pyvalue.poc2.gates``: gates 1, 2, 5 and 13 of the screen (ADR 0150, ADR 0154).
+"""Tests for ``pyvalue.poc2.gates``: gates 1, 2, 5, 10 and 13 (ADR 0150, 0154, 0156).
 
 Each gate on made-up years and by properties, the years a gate reads, what a
-gate says where a figure is missing, and the file. No test makes a request.
+gate says where a figure is missing, the file, and the fiscal years of net
+income read from a run. No test makes a request.
 
 Author: Emre Tezel
 """
@@ -16,6 +17,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from pyvalue.csv_file import write_csv
+from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.gates import (
     ABOVE,
     ADDED,
@@ -24,6 +27,7 @@ from pyvalue.poc2.gates import (
     FLOOR_GATE,
     GATES_FILE,
     GATES_HEADER,
+    LOSS_GATE,
     WORST,
     WORST_GATE,
     YEARS_ABOVE,
@@ -33,16 +37,20 @@ from pyvalue.poc2.gates import (
     added_capital,
     gates_of,
     margin_floor,
+    net_income_of_run,
+    no_loss_year,
     return_gates,
     worst_year,
     write_gates,
     years_above,
 )
 from pyvalue.poc2.margins import YearMargin
+from pyvalue.poc2.output import FISCAL_YEAR, PERIODS_HEADER, QUARTER, FigureRow, days_file
 from pyvalue.poc2.returns import Capital, YearReturn
 
 _ALPHA: str = "0000001001"
 _BETA: str = "0000002002"
+_GAMMA: str = "0000003003"
 
 # The newest fiscal year of every made-up company.
 _NEWEST: int = 2025
@@ -117,12 +125,38 @@ def _margins(
     ]
 
 
+def _earnings(
+    amounts: Sequence[int | None], *, name: str = "Alpha", number: str = _ALPHA
+) -> list[FigureRow]:
+    """Calendar fiscal years of net income that follow one another and end with the newest.
+
+    Args:
+        amounts: The net income of each year, the oldest first; None for a
+            year the run has no amount for.
+    """
+    first = _NEWEST - len(amounts) + 1
+    return [
+        FigureRow(
+            name,
+            number,
+            FISCAL_YEAR,
+            date(first + place, 1, 1),
+            date(first + place, 12, 31),
+            "not_stated" if amount is None else "read",
+            amount,
+            "",
+        )
+        for place, amount in enumerate(amounts)
+    ]
+
+
 def test_the_gates_names_and_years_are_the_screens_and_the_limits_the_legacy_screens() -> None:
     """One table names the gates; the limits are those of `docs/qarp-screen.md`."""
     assert (YEARS_GATE.key, YEARS_GATE.fiscal_years) == ("return_on_capital_years", 10)
     assert (WORST_GATE.key, WORST_GATE.fiscal_years) == ("return_on_capital_worst_year", 10)
     assert (ADDED_GATE.key, ADDED_GATE.fiscal_years) == ("return_on_added_capital", 6)
     assert (FLOOR_GATE.key, FLOOR_GATE.fiscal_years) == ("operating_margin_floor", 7)
+    assert (LOSS_GATE.key, LOSS_GATE.fiscal_years) == ("no_loss_year", 10)
     assert Fraction(5, 100) == FLOOR
     assert Fraction(12, 100) == ABOVE
     assert YEARS_ABOVE == 7
@@ -454,7 +488,7 @@ def test_a_company_with_fewer_than_seven_years_is_too_young_for_gate_5() -> None
     # The fourth of ten years is gone: six follow one another to the newest.
     years = _margins([10] * 10)
     del years[3]
-    results = gates_of([], years)
+    results = gates_of([], years, [])
     assert [each.reason for each in results] == [
         "young: 6 fiscal years that follow one another, of 7"
     ]
@@ -489,24 +523,28 @@ def test_gate_5_says_only_what_is_certain_where_a_figure_is_missing() -> None:
     )
 
 
-def test_every_company_gets_its_four_gates_in_the_order_of_the_screen(tmp_path: Path) -> None:
-    """Four rows a company in the file, the companies as they first come in."""
+def test_every_company_gets_its_five_gates_in_the_order_of_the_screen(tmp_path: Path) -> None:
+    """Five rows a company in the file, the companies as they first come in."""
     beta = _company([30] * 10, name="Beta", number=_BETA)
     alpha = _company([100, 1, 1, 1, 1, 150], capital=[7, 500, 7, 7, 7, 7, 800])
-    # The margins come in the other order: the order is that of the returns.
+    # The margins and the net income come in the other order: the order is
+    # that of the returns.
     kept = [*_margins([100, 1, 1, 1, 1, 150]), *_margins([30] * 10, name="Beta", number=_BETA)]
+    closed = [*_earnings([60, 1, 1, 1, 1, 90]), *_earnings([20] * 10, name="Beta", number=_BETA)]
 
-    results = gates_of([*beta, *alpha], kept)
+    results = gates_of([*beta, *alpha], kept, closed)
     path = write_gates(tmp_path / "worked" / "first", results)
 
     assert [(each.company, each.gate) for each in results] == [
         ("Beta", "return_on_capital_years"),
         ("Beta", "return_on_capital_worst_year"),
         ("Beta", "operating_margin_floor"),
+        ("Beta", "no_loss_year"),
         ("Beta", "return_on_added_capital"),
         ("Alpha", "return_on_capital_years"),
         ("Alpha", "return_on_capital_worst_year"),
         ("Alpha", "operating_margin_floor"),
+        ("Alpha", "no_loss_year"),
         ("Alpha", "return_on_added_capital"),
     ]
     assert path == tmp_path / "worked" / "first" / GATES_FILE
@@ -516,20 +554,28 @@ def test_every_company_gets_its_four_gates_in_the_order_of_the_screen(tmp_path: 
         f"Beta,{_BETA},return_on_capital_years,passes,10 of 10,",
         f"Beta,{_BETA},return_on_capital_worst_year,passes,30.00,lowest in the year to 2016-12-31",
         f"Beta,{_BETA},operating_margin_floor,passes,30.00,lowest in the year to 2019-12-31",
+        f"Beta,{_BETA},no_loss_year,passes,20,lowest in the year to 2016-12-31",
         f"Beta,{_BETA},return_on_added_capital,fails,,"
         "2020-12-31 to 2025-12-31; the after-tax profit did not rise",
         f"Alpha,{_ALPHA},return_on_capital_years,not_worked_out,,{young}",
         f"Alpha,{_ALPHA},return_on_capital_worst_year,not_worked_out,,{young}",
         f"Alpha,{_ALPHA},operating_margin_floor,not_worked_out,,"
         '"young: 6 fiscal years that follow one another, of 7"',
+        f"Alpha,{_ALPHA},no_loss_year,not_worked_out,,{young}",
         f"Alpha,{_ALPHA},return_on_added_capital,passes,16.67,2020-12-31 to 2025-12-31",
     ]
 
 
-def test_a_company_in_one_of_the_two_alone_gets_the_gates_worked_out_of_it() -> None:
-    """Both are made from the years of operating profit, so this only guards."""
+def test_a_company_gets_the_gates_that_can_be_worked_out_of_what_it_is_in() -> None:
+    """Decision 5 of ADR 0156: a company with net income alone gets gate 10 alone.
+
+    The returns and the margins are made from the years of operating profit,
+    so a company in one of the two alone only guards.
+    """
     results = gates_of(
-        _company([30] * 10, name="Beta", number=_BETA), _margins([10] * 7, name="Alpha")
+        _company([30] * 10, name="Beta", number=_BETA),
+        _margins([10] * 7, name="Alpha"),
+        [*_earnings([5] * 10, name="Gamma", number=_GAMMA), *_earnings([5] * 10, name="Alpha")],
     )
 
     assert [(each.company, each.gate) for each in results] == [
@@ -537,7 +583,156 @@ def test_a_company_in_one_of_the_two_alone_gets_the_gates_worked_out_of_it() -> 
         ("Beta", "return_on_capital_worst_year"),
         ("Beta", "return_on_added_capital"),
         ("Alpha", "operating_margin_floor"),
+        ("Alpha", "no_loss_year"),
+        ("Gamma", "no_loss_year"),
     ]
+
+
+@pytest.mark.parametrize(
+    ("amounts", "verdict", "value", "reason"),
+    [
+        ([10] * 10, GateVerdict.PASSES, "10", "lowest in the year to 2016-12-31"),
+        # The record's company A: the lowest year is named, and is above zero.
+        ([10, 12, 9] + [10] * 7, GateVerdict.PASSES, "9", "lowest in the year to 2018-12-31"),
+        # B: one year below zero is enough.
+        (
+            [10, 12, -3] + [10] * 7,
+            GateVerdict.FAILS,
+            "-3",
+            "lowest in the year to 2018-12-31; 1 year below zero",
+        ),
+        # C: a year of exactly zero is no loss.
+        ([10, 0, 12] + [10] * 7, GateVerdict.PASSES, "0", "lowest in the year to 2017-12-31"),
+        (
+            [-5, -7, -5] + [10] * 7,
+            GateVerdict.FAILS,
+            "-7",
+            "lowest in the year to 2017-12-31; 3 years below zero",
+        ),
+    ],
+)
+def test_gate_10_passes_where_no_year_has_a_net_income_below_zero(
+    amounts: list[int], verdict: GateVerdict, value: str, reason: str
+) -> None:
+    """Decisions 1 and 3 of ADR 0156: ten fiscal years, none below zero."""
+    found = no_loss_year(_earnings(amounts))
+
+    assert (found.company, found.number) == ("Alpha", _ALPHA)
+    assert (found.gate, found.verdict, found.value, found.reason) == (
+        "no_loss_year",
+        verdict,
+        value,
+        reason,
+    )
+
+
+def test_gate_10_reads_the_ten_newest_years_only() -> None:
+    """Three years of a loss before the ten do not count."""
+    found = no_loss_year(_earnings([-30] * 3 + [10] * 10))
+
+    assert (found.verdict, found.value) == (GateVerdict.PASSES, "10")
+    assert found.reason == "lowest in the year to 2016-12-31"
+
+
+def test_a_company_with_fewer_than_ten_years_has_no_verdict_of_gate_10() -> None:
+    """Decision 2 of ADR 0156, the author's: also where one of its years is a loss."""
+    reason = "young: 8 fiscal years that follow one another, of 10"
+
+    # The record's company D, and the same years without the loss.
+    for amounts in ([10] * 7 + [-3], [10] * 8):
+        young = no_loss_year(_earnings(amounts))
+        assert (young.verdict, young.value, young.reason) == (
+            GateVerdict.NOT_WORKED_OUT,
+            "",
+            reason,
+        )
+    # Ten are just enough.
+    assert no_loss_year(_earnings([10] * 10)).verdict is GateVerdict.PASSES
+
+    # The fourth of twelve years is gone: eight follow one another to the
+    # newest, and the loss before the gap is not read.
+    years = _earnings([-3] + [10] * 11)
+    del years[3]
+    results = gates_of([], [], years)
+    assert [(each.verdict, each.reason) for each in results] == [
+        (GateVerdict.NOT_WORKED_OUT, reason)
+    ]
+
+
+def test_gate_10_says_only_what_is_certain_where_a_year_has_no_amount() -> None:
+    """Decision 4 of ADR 0156: one sure loss fails; otherwise the gate stays open."""
+    missing = "missing in the year to 2025-12-31: net income"
+
+    lost = no_loss_year(_earnings([10] * 4 + [-2] + [10] * 4 + [None]))
+    assert (lost.verdict, lost.value) == (GateVerdict.FAILS, "-2")
+    assert lost.reason == f"lowest in the year to 2020-12-31; 1 year below zero; {missing}"
+
+    open_ = no_loss_year(_earnings([10] * 8 + [None, None]))
+    assert (open_.verdict, open_.value) == (GateVerdict.NOT_WORKED_OUT, "10")
+    assert open_.reason == f"lowest in the year to 2016-12-31; {missing}, and in 1 more year"
+
+    nothing = no_loss_year(_earnings([None] * 10))
+    assert (nothing.verdict, nothing.value) == (GateVerdict.NOT_WORKED_OUT, "")
+    assert nothing.reason == f"{missing}, and in 9 more years"
+
+
+def _period(company: str, number: str, kind: str, year: int, amount: str) -> list[str]:
+    """One row of a file of periods: a calendar year of a company, or its last quarter."""
+    first = f"{year}-01-01" if kind == FISCAL_YEAR else f"{year}-10-01"
+    state = "read" if amount else "not_stated"
+    return [company, number, kind, first, f"{year}-12-31", state, "", amount, "", "", ""]
+
+
+def _net_income_file(run: Path, rows: Sequence[Sequence[str]]) -> None:
+    """Write a run's file of net income."""
+    write_csv(days_file(run, "net_income"), PERIODS_HEADER, rows, Poc2Error)
+
+
+def test_the_fiscal_years_of_net_income_are_read_from_a_runs_file(tmp_path: Path) -> None:
+    """The companies as they first come in, a company's years the oldest first, no quarter."""
+    _net_income_file(
+        tmp_path,
+        [
+            _period("Beta", _BETA, FISCAL_YEAR, 2025, "7"),
+            _period("Alpha", _ALPHA, QUARTER, 2025, "2"),
+            _period("Alpha", _ALPHA, FISCAL_YEAR, 2025, "-4"),
+            _period("Beta", _BETA, FISCAL_YEAR, 2024, ""),
+            _period("Alpha", _ALPHA, FISCAL_YEAR, 2024, "3"),
+        ],
+    )
+
+    years = net_income_of_run(tmp_path)
+
+    assert [(each.company, each.last_day, each.amount) for each in years] == [
+        ("Beta", date(2024, 12, 31), None),
+        ("Beta", date(2025, 12, 31), 7),
+        ("Alpha", date(2024, 12, 31), 3),
+        ("Alpha", date(2025, 12, 31), -4),
+    ]
+    assert all(each.period == FISCAL_YEAR for each in years)
+    assert years[0].first_day == date(2024, 1, 1)
+
+
+def test_a_run_gate_10_cannot_read_is_refused(tmp_path: Path) -> None:
+    """No file, no fiscal year in it, or one fiscal year of a company twice."""
+    with pytest.raises(Poc2Error):
+        net_income_of_run(tmp_path / "nowhere")
+
+    quarters = tmp_path / "quarters"
+    _net_income_file(quarters, [_period("Alpha", _ALPHA, QUARTER, 2025, "2")])
+    with pytest.raises(Poc2Error, match="has no fiscal year of net income"):
+        net_income_of_run(quarters)
+
+    twice = tmp_path / "twice"
+    _net_income_file(
+        twice,
+        [
+            _period("Alpha", _ALPHA, FISCAL_YEAR, 2025, "2"),
+            _period("Alpha", _ALPHA, FISCAL_YEAR, 2025, "3"),
+        ],
+    )
+    with pytest.raises(Poc2Error, match="the net income of Alpha has the fiscal year"):
+        net_income_of_run(twice)
 
 
 # Amounts of either sign, small enough to read in a failing example.
@@ -691,3 +886,54 @@ def test_a_higher_profit_in_one_year_never_takes_a_pass_of_gate_5_away(
 
     if margin_floor(years).verdict is GateVerdict.PASSES:
         assert margin_floor(better).verdict is GateVerdict.PASSES
+
+
+@st.composite
+def _earners(draw: st.DrawFn) -> list[FigureRow]:
+    """Ten years of one company, each with a net income of either sign."""
+    return _earnings(draw(st.lists(_AMOUNTS, min_size=10, max_size=10)))
+
+
+def _net_income(year: FigureRow) -> int:
+    """The net income of a made-up year, which has one."""
+    assert year.amount is not None
+    return year.amount
+
+
+@given(years=_earners())
+def test_gate_10_passes_only_where_every_year_is_at_zero_or_above(years: list[FigureRow]) -> None:
+    """The rule in whole numbers, and the value is the lowest of the ten."""
+    found = no_loss_year(years)
+    amounts = [_net_income(year) for year in years]
+
+    assert found.verdict is not GateVerdict.NOT_WORKED_OUT
+    assert (found.verdict is GateVerdict.PASSES) == all(amount >= 0 for amount in amounts)
+    assert found.value == str(min(amounts))
+
+
+@given(years=_earners(), times=st.integers(min_value=1, max_value=1_000_000))
+def test_the_unit_the_amounts_are_in_does_not_change_gate_10(
+    years: list[FigureRow], times: int
+) -> None:
+    """Dollars or thousands of them: the same verdict and reason, the value in the unit."""
+    found = no_loss_year(years)
+    scaled = no_loss_year([replace(year, amount=_net_income(year) * times) for year in years])
+
+    assert (scaled.verdict, scaled.reason) == (found.verdict, found.reason)
+    assert int(scaled.value) == int(found.value) * times
+
+
+@given(
+    years=_earners(),
+    place=st.integers(min_value=0, max_value=9),
+    more=st.integers(min_value=0, max_value=10**9),
+)
+def test_a_higher_net_income_in_one_year_never_takes_a_pass_of_gate_10_away(
+    years: list[FigureRow], place: int, more: int
+) -> None:
+    """A year that earned more is no nearer a loss."""
+    better = [*years]
+    better[place] = replace(years[place], amount=_net_income(years[place]) + more)
+
+    if no_loss_year(years).verdict is GateVerdict.PASSES:
+        assert no_loss_year(better).verdict is GateVerdict.PASSES

@@ -67,6 +67,7 @@ from pyvalue.poc2 import (
     gates_of,
     margins_of_runs,
     named,
+    net_income_of_run,
     picked_for,
     rates_of_runs,
     returns_of_runs,
@@ -603,18 +604,23 @@ _POC2_RETURN_RUNS: tuple[tuple[str, str], ...] = (
 # The run revenue is taken from: the operating margin of gate 5 holds it
 # against the operating profit of the run named above.
 _POC2_REVENUE_RUN: str = "revenue"
-# Every run the gates' figures are taken from, in the order they are printed in.
+# The run net income is taken from: gate 10 reads it alone (ADR 0156).
+_POC2_NET_INCOME_RUN: str = "net_income"
+# Every run the gates' figures are taken from, in the order they are printed
+# in: the name the command's arguments hold each under, less its `_run`, and
+# the figure in plain words.
 _POC2_GATE_RUNS: tuple[tuple[str, str], ...] = (
     *_POC2_RETURN_RUNS,
     (_POC2_REVENUE_RUN, "revenue"),
+    (_POC2_NET_INCOME_RUN, "net income"),
 )
 
 
 def _poc2_gates(arguments: argparse.Namespace) -> int:
-    """Work out gates 1, 2, 5 and 13 from seven saved runs of the second trial."""
+    """Work out gates 1, 2, 5, 10 and 13 from eight saved runs of the second trial."""
     runs = DEFAULT_POC2_DIR / RUNS_FOLDER
     # Each figure is asked in a conversation of its own, and often in a run
-    # of its own, so the seven runs are named apart.
+    # of its own, so the eight runs are named apart.
     named_runs: dict[str, str] = {
         option: getattr(arguments, f"{option}_run") for option, _ in _POC2_GATE_RUNS
     }
@@ -622,7 +628,8 @@ def _poc2_gates(arguments: argparse.Namespace) -> int:
         SixRuns(**{option: runs / named_runs[option] for option, _ in _POC2_RETURN_RUNS})
     )
     margins = margins_of_runs(runs / named_runs["operating"], runs / named_runs[_POC2_REVENUE_RUN])
-    results = gates_of(years, margins)
+    net_income = net_income_of_run(runs / named_runs[_POC2_NET_INCOME_RUN])
+    results = gates_of(years, margins, net_income)
     # Everything is read before anything is written: a run that cannot be
     # read leaves no folder behind.
     folder = DEFAULT_POC2_DIR / WORKED_FOLDER / arguments.name
@@ -632,8 +639,11 @@ def _poc2_gates(arguments: argparse.Namespace) -> int:
 
     for option, figure in _POC2_GATE_RUNS:
         print(f"{figure.capitalize()}: the run {named_runs[option]}")
-    print(f"Companies: {len({each.number for each in years}):,}")
-    print(f"Fiscal years: {len(years):,}")
+    # Net income is a run of its own, and may hold companies the run of
+    # operating profit does not: the two counts of years are said apart.
+    print(f"Companies: {len({each.number for each in results}):,}")
+    print(f"Fiscal years of operating profit: {len(years):,}")
+    print(f"Fiscal years of net income: {len(net_income):,}")
     # The gates in the order they are worked out in, each once.
     for gate in dict.fromkeys(each.gate for each in results):
         counts = ", ".join(
@@ -845,7 +855,7 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
 
     gates = commands.add_parser(
         "gates",
-        help="work out gates 1, 2, 5 and 13 of the screen from seven saved runs",
+        help="work out gates 1, 2, 5, 10 and 13 of the screen from eight saved runs",
         description=(
             "Work out the return on capital of each fiscal year and the three gates that read "
             "it (ADR 0150), from six saved runs: operating profit, pretax income, income tax, "
@@ -861,7 +871,9 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
             "limits of gates 1 and 2, and capital that did not rise passes gate 13 where the "
             "profit rose. A year's margin is its operating profit over its revenue, and gate 5 "
             "passes where every one of the seven newest fiscal years is at least 5%; a year "
-            "whose revenue is zero or below has no margin and fails it. A gate is "
+            "whose revenue is zero or below has no margin and fails it. Gate 10 (ADR 0156) "
+            "reads an eighth run, of net income, and passes where none of the ten newest fiscal "
+            "years is below zero. A gate is "
             "`not_worked_out` for a company with too few fiscal years, or where a figure its "
             "verdict turns on has no amount. One row a fiscal year is written to "
             f"{DEFAULT_POC2_DIR}/{WORKED_FOLDER}/<name>/returns.csv and to margins.csv beside "
@@ -870,7 +882,9 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
     )
     for option, figure in _POC2_GATE_RUNS:
         gates.add_argument(
-            f"--{option}-run",
+            # A flag is written with hyphens; the arguments hold it under
+            # the same name with underscores.
+            f"--{option.replace('_', '-')}-run",
             required=True,
             metavar="NAME",
             help=f"the run {figure} is taken from",

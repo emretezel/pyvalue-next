@@ -32,7 +32,7 @@ from pathlib import Path
 
 from pyvalue.csv_file import write_csv
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.output import FISCAL_YEAR, FigureRow, read_figure
+from pyvalue.poc2.output import FISCAL_YEAR, FigureRow, read_figure_with
 from pyvalue.poc2.tax_rate import fiscal_years, percent
 from pyvalue.statements.figures import Figure
 
@@ -168,16 +168,10 @@ def margins_of_runs(operating_run: Path, revenue_run: Path) -> tuple[YearMargin,
     """
     # Each file is read whole and judged before the next, in this order, so
     # that the same fault gives the same message every time.
-    read: list[tuple[FigureRow, ...]] = []
-    for folder, figure, name in (
-        (operating_run, Figure.OPERATING_INCOME, "operating profit"),
-        (revenue_run, Figure.REVENUE, "revenue"),
-    ):
-        rows = read_figure(folder, figure.value)
-        if not any(row.period == FISCAL_YEAR for row in rows):
-            raise Poc2Error(f"the run in {folder} has no fiscal year of {name}")
-        read.append(rows)
-    operating, revenue = read
+    operating = read_figure_with(
+        operating_run, Figure.OPERATING_INCOME.value, FISCAL_YEAR, "operating profit"
+    )
+    revenue = read_figure_with(revenue_run, Figure.REVENUE.value, FISCAL_YEAR, "revenue")
     return year_margins(operating, revenue)
 
 

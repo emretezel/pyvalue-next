@@ -1,5 +1,8 @@
 """Tests for ``pyvalue.poc2.output.read_figure``: a figure of a run read back from its file.
 
+And for ``read_figure_with``, which what code works out of saved runs reads
+a figure by: a run without a row of the kind it works with is refused.
+
 What a run writes is tested with the runs and the figures; this is the way
 back, which the score and the tax rate read (ADR 0149).
 
@@ -22,6 +25,7 @@ from pyvalue.poc2.output import (
     FigureRow,
     days_file,
     read_figure,
+    read_figure_with,
     whole_amount,
 )
 
@@ -103,6 +107,49 @@ def test_a_cell_that_is_not_what_its_column_holds_is_refused(tmp_path: Path) -> 
         read_figure(tmp_path, "total_equity")
     with pytest.raises(Poc2Error, match="cannot read the run's figures"):
         read_figure(tmp_path, "total_debt")
+
+
+def test_a_run_without_a_row_of_the_kind_a_caller_works_with_is_refused(tmp_path: Path) -> None:
+    """A file of days where fiscal years are meant, and the other way round."""
+    write_csv(
+        days_file(tmp_path, "cash"),
+        DAYS_HEADER,
+        [["Alpha", _NUMBER, "2025-12-31", "read", "5", "", "", ""]],
+        Poc2Error,
+    )
+    write_csv(
+        days_file(tmp_path, "net_income"),
+        PERIODS_HEADER,
+        [
+            ["Alpha", _NUMBER, QUARTER, "2025-10-01", "2025-12-31", "read", "", "2", "", "", ""],
+            [
+                "Alpha",
+                _NUMBER,
+                FISCAL_YEAR,
+                "2025-01-01",
+                "2025-12-31",
+                "read",
+                "",
+                "9",
+                "",
+                "",
+                "",
+            ],
+        ],
+        Poc2Error,
+    )
+
+    # Every row of the file is given, those of other kinds too.
+    assert [row.period for row in read_figure_with(tmp_path, "cash", DAY, "cash")] == [DAY]
+    periods = read_figure_with(tmp_path, "net_income", FISCAL_YEAR, "net income")
+    assert [row.period for row in periods] == [QUARTER, FISCAL_YEAR]
+
+    with pytest.raises(Poc2Error, match=r"the run in .* has no fiscal year of cash"):
+        read_figure_with(tmp_path, "cash", FISCAL_YEAR, "cash")
+    with pytest.raises(Poc2Error, match=r"the run in .* has no day of net income"):
+        read_figure_with(tmp_path, "net_income", DAY, "net income")
+    with pytest.raises(Poc2Error, match="cannot read the run's figures"):
+        read_figure_with(tmp_path, "revenue", FISCAL_YEAR, "revenue")
 
 
 def test_an_amount_is_whole_units_and_an_empty_cell_is_none() -> None:
