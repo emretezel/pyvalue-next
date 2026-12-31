@@ -18,6 +18,7 @@ from collections.abc import Sequence
 from pyvalue.poc2.lines import Line, Side, name_of
 from pyvalue.poc2.pretax_income import speaks_of_pretax_income
 from pyvalue.poc2.spec import FigureSpec, Naming, Place
+from pyvalue.sources.sec import StatementKind
 from pyvalue.statements.figures import Figure
 
 # What an income tax is called.
@@ -88,6 +89,7 @@ INCOME_TAX_LINE: Place = Place(
     # No sum of the income statement bounds a tax.
     is_total=lambda line: False,
     side=Side.EARNED,
+    statement=StatementKind.INCOME,
 )
 
 _MEANING: str = (

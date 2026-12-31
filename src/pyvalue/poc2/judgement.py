@@ -11,7 +11,8 @@ zero, and a line of it that a report states below zero is asked about (ADR
 A figure of a period is read by quarter and by fiscal year. Its doubts are
 those of any such figure (``flow_doubts``, ADR 0145) and those of the figure
 alone (``operating_profit_doubts``, ``pretax_income_doubts``,
-``income_tax_doubts``, ``revenue_doubts``, ``net_income_doubts``).
+``income_tax_doubts``, ``revenue_doubts``, ``net_income_doubts``,
+``operating_cash_flow_doubts``).
 
 Author: Emre Tezel
 """
@@ -44,6 +45,7 @@ from pyvalue.poc2.doubts import (
 )
 from pyvalue.poc2.flow_doubts import (
     lines_not_stated,
+    named_alone,
     outside_the_statement,
     periods_empty,
     total_beside_its_part,
@@ -54,6 +56,7 @@ from pyvalue.poc2.flows import Calendar, FlowLine, PeriodsRead, read_periods
 from pyvalue.poc2.income_tax_doubts import income_tax_doubts
 from pyvalue.poc2.lines import Line
 from pyvalue.poc2.net_income_doubts import net_income_doubts
+from pyvalue.poc2.operating_cash_flow_doubts import operating_cash_flow_doubts
 from pyvalue.poc2.operating_profit_doubts import operating_profit_doubts
 from pyvalue.poc2.place_doubts import (
     above_the_total,
@@ -81,6 +84,7 @@ _OWN: Mapping[Figure, OwnDoubts] = {
     Figure.INCOME_TAX: income_tax_doubts,
     Figure.REVENUE: revenue_doubts,
     Figure.NET_INCOME: net_income_doubts,
+    Figure.OPERATING_CASH_FLOW: operating_cash_flow_doubts,
 }
 
 
@@ -181,19 +185,22 @@ def period_doubts_of(
         The doubts that refuse the answer first, then those the agent may
         answer with a reason.
     """
+    # What the answer's own lines give, without what code adds by itself:
+    # the doubts about lines are the agent's to mend (ADR 0157).
+    own = named_alone(read, answer)
     found = [
         *periods_empty(read),
         *said_and_read(read.quarters, answer),
         *quoted_and_none(answer),
         *lines_not_stated(filings, lines, calendar, answer),
         *written_twice(answer),
-        *total_beside_its_part(held_by_sums(filings), read),
-        *part_counted_twice(read.quarters),
+        *total_beside_its_part(held_by_sums(filings), own, answer.spec.place.words),
+        *part_counted_twice(own.quarters),
         *_OWN[answer.spec.figure](filings, lines, calendar, read, answer),
         *outside_the_statement(lines, answer),
-        *under_two_tags(read),
-        *uneven(read),
-        *sum_beside_its_parts(read.quarters, answer.spec.name),
+        *under_two_tags(own),
+        *uneven(own),
+        *sum_beside_its_parts(own.quarters, answer.spec.name),
     ]
     return tuple(sorted(found, key=lambda doubt: not doubt.refused))
 

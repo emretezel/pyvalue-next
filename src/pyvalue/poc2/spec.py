@@ -14,6 +14,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from pyvalue.poc2.lines import Line, Side
+from pyvalue.sources.sec import StatementKind
 from pyvalue.statements.figures import NEVER_NEGATIVE, Figure
 
 
@@ -37,7 +38,7 @@ class Naming:
 
 @dataclass(frozen=True, slots=True)
 class Place:
-    """Where the lines of a figure stand on a balance sheet, or on the income statement.
+    """Where the lines of a figure stand: on a balance sheet, or on a statement of a period.
 
     Attributes:
         words: What the place is called, in the words of a doubt: `current
@@ -52,10 +53,14 @@ class Place:
         holds: Whether a line stands there.
         is_total: Whether a line is the sum of the place, which the figure
             cannot be more than.
-        side: The side of the balance sheet the place is on, or the income
-            statement (``Side.EARNED``): the figure is then of a period. The lines a
+        side: The side of the balance sheet the place is on, or none of them
+            (``Side.EARNED``): the figure is then of a period. The lines a
             balance sheet prints by parts only are listed for the figure's
             own side.
+        statement: The statement the place is on. For a figure of a period
+            it is the income statement or the cash-flow statement (ADR
+            0157): the figure's lines are gathered for it, and a line that
+            stands on no such statement is asked about.
     """
 
     words: str
@@ -65,6 +70,7 @@ class Place:
     holds: Callable[[Line], bool]
     is_total: Callable[[Line], bool]
     side: Side = Side.OWED
+    statement: StatementKind = StatementKind.BALANCE_SHEET
 
 
 @dataclass(frozen=True, slots=True)

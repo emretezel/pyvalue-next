@@ -164,7 +164,7 @@ def period_opening(
 ) -> str:
     """Write the opening words of the conversation on a figure of a period (ADR 0145).
 
-    The reports, the lines of the income statements that can be the figure
+    The reports, the lines of the figure's statement that can be the figure
     or a part of it, by fiscal year and by quarter, then the lines that
     stand elsewhere and can be, and every tag there is (ADR 0151). No line
     is shown twice in the tables.

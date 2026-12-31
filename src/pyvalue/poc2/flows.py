@@ -12,6 +12,9 @@ This module is what the second trial adds around it:
 - **A line** is one tag with its amount for every quarter and fiscal year
   that can be made of it (``FlowLine``): 97 for the year less 70 for nine
   months is a fourth quarter of 27.
+- **The lines are gathered for the statement a figure stands on**, the
+  income statement or the cash-flow statement (ADR 0157): which lines that
+  statement shows, and what it calls them.
 - **A quarter inside a longer row has no amount and says so.** Where a later
   report restates a year without its quarters, the year is one row.
 - **Each period says whether it is printed or worked out**, and what each
@@ -43,7 +46,9 @@ from pyvalue.poc2.reading import (
     DayState,
     Made,
     Part,
+    StretchRead,
     Where,
+    added_by_the_load,
     weight_of,
 )
 from pyvalue.poc2.spec import FigureSpec
@@ -73,6 +78,19 @@ _AS_RESTATED: tuple[str, ...] = (
 # From how many stretches of a year an amount's lines are told apart: each
 # may be added, taken away or passed over, and every choice is tried.
 _MOST_STRETCHES: int = 7
+
+# What the two statements of a period are called, in the words of a list.
+STATEMENT_WORDS: Mapping[StatementKind, str] = {
+    StatementKind.INCOME: "income statement",
+    StatementKind.CASH_FLOW: "cash-flow statement",
+}
+
+
+def _other(statement: StatementKind) -> StatementKind:
+    """Return the other of the two statements of a period."""
+    if statement is StatementKind.INCOME:
+        return StatementKind.CASH_FLOW
+    return StatementKind.INCOME
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,24 +123,29 @@ class Calendar:
 class FlowLine(Line):
     """One line of a company with its amounts by period: ``by_day`` holds its quarters.
 
-    ``on_sheet`` says whether an income statement of the company shows it.
+    The lines are gathered for a figure, which stands on the income
+    statement or on the cash-flow statement (ADR 0157). ``on_sheet`` says
+    whether a statement of that kind shows the line.
 
     Attributes:
-        on_cash_flow: Whether a cash-flow statement shows it.
+        statement: The statement the line is gathered for.
+        on_other: Whether the other statement of a period shows it, in a
+            report whose statement of the figure's kind does not.
         by_year: Its amount for each closed fiscal year, by the year's last
             day.
     """
 
-    on_cash_flow: bool = False
+    statement: StatementKind = StatementKind.INCOME
+    on_other: bool = False
     by_year: Mapping[date, LineStated] = field(default_factory=dict)
 
     @property
     def stands(self) -> str:
         """Where the line stands, in words, and whether it is one part of the company's."""
         if self.on_sheet:
-            where = "income statement"
+            where = STATEMENT_WORDS[self.statement]
         else:
-            where = "cash-flow statement" if self.on_cash_flow else "note only"
+            where = STATEMENT_WORDS[_other(self.statement)] if self.on_other else "note only"
         return where if self.part is None else f"{where}, by part"
 
 
@@ -228,6 +251,7 @@ def _makes_the_year(rows: Sequence[Row], year: Year) -> bool:
 def _lines(
     filings: CompanyFilings,
     calendar: Calendar,
+    statement: StatementKind,
     facts_of: Callable[[Report], Mapping[tuple[str, str | None, date, date], Fact]],
 ) -> tuple[FlowLine, ...]:
     """Gather amounts for periods, as lines.
@@ -235,12 +259,14 @@ def _lines(
     Args:
         filings: The company and its reports, the oldest first.
         calendar: The wanted periods.
+        statement: The statement the lines are gathered for: a line is
+            called what that statement prints for it.
         facts_of: What of a report is gathered: by what the tag is matched
             by, what the part is matched by, and the period.
     """
     newest: dict[tuple[str, str | None], tuple[str, str, str | None]] = {}
-    on_income: set[tuple[str, str | None]] = set()
-    on_cash_flow: set[tuple[str, str | None]] = set()
+    on_own: set[tuple[str, str | None]] = set()
+    on_other: set[tuple[str, str | None]] = set()
     stated: dict[tuple[str, str | None], list[Stated]] = {}
     whole_years = _whole_years(calendar.years)
     # The oldest report first, so that a newer one has the last word on a
@@ -248,9 +274,9 @@ def _lines(
     for rank, report in enumerate(filings.reports):
         if report.view.currency is None:
             continue
-        income = report.view.lines.get(StatementKind.INCOME, frozenset())
-        cash_flow = report.view.lines.get(StatementKind.CASH_FLOW, frozenset())
-        printed = statement_labels(report, StatementKind.INCOME)
+        own = report.view.lines.get(statement, frozenset())
+        other = report.view.lines.get(_other(statement), frozenset())
+        printed = statement_labels(report, statement)
         # As the reading does: a quarter's column tagged as a year is no
         # year (ADR 0096).
         repeated = quarters_tagged_as_years(report, whole_years)
@@ -260,10 +286,10 @@ def _lines(
             line = (key, part)
             label = printed.get(fact.tag) or label_of(report, fact.tag)
             newest[line] = (fact.tag, label, fact.breakdown)
-            if fact.tag in income:
-                on_income.add(line)
-            elif fact.tag in cash_flow:
-                on_cash_flow.add(line)
+            if fact.tag in own:
+                on_own.add(line)
+            elif fact.tag in other:
+                on_other.add(line)
             stated.setdefault(line, []).append(stated_by_a_report(rank, fact, report.view.currency))
     found: list[FlowLine] = []
     for line, statements in stated.items():
@@ -286,12 +312,13 @@ def _lines(
                 line[0],
                 tag,
                 label,
-                line in on_income,
+                line in on_own,
                 False,
                 by_quarter,
                 part,
                 line[1],
-                on_cash_flow=line in on_cash_flow,
+                statement=statement,
+                on_other=line in on_other,
                 by_year=by_year,
             )
         )
@@ -300,7 +327,7 @@ def _lines(
             found,
             key=lambda each: (
                 not each.on_sheet,
-                each.on_cash_flow,
+                each.on_other,
                 each.label.lower(),
                 each.key,
                 each.part_key or "",
@@ -314,19 +341,23 @@ def _filing(filings: CompanyFilings, ranks: Sequence[int]) -> str:
     return filings.reports[max(ranks)].printed.report.filing
 
 
-def flow_census(filings: CompanyFilings, calendar: Calendar) -> tuple[FlowLine, ...]:
+def flow_census(
+    filings: CompanyFilings, calendar: Calendar, statement: StatementKind
+) -> tuple[FlowLine, ...]:
     """List every line the company's reports state for a period, for the company as a whole.
 
-    Those of the income statement first, then the notes', then those of the
-    cash-flow statement; each group by its printed name.
+    Those of the figure's statement first, then the notes', then those of
+    the other statement of a period; each group by its printed name.
 
     Args:
         filings: The company and its reports, the oldest first.
         calendar: The wanted periods.
+        statement: The statement the figure stands on.
     """
     return _lines(
         filings,
         calendar,
+        statement,
         lambda report: {
             (key, None, first, last): fact
             for (key, first, last), fact in report.facts.items()
@@ -335,8 +366,10 @@ def flow_census(filings: CompanyFilings, calendar: Calendar) -> tuple[FlowLine, 
     )
 
 
-def flows_printed_by_parts(filings: CompanyFilings, calendar: Calendar) -> tuple[FlowLine, ...]:
-    """List the parts of every line an income statement prints by parts of the company only.
+def flows_printed_by_parts(
+    filings: CompanyFilings, calendar: Calendar, statement: StatementKind
+) -> tuple[FlowLine, ...]:
+    """List the parts of every line a statement prints by parts of the company only.
 
     PACCAR prints its interest expense in the block of its financial
     services, and no amount of it for the company.
@@ -344,10 +377,11 @@ def flows_printed_by_parts(filings: CompanyFilings, calendar: Calendar) -> tuple
     Args:
         filings: The company and its reports, the oldest first.
         calendar: The wanted periods.
+        statement: The statement the figure stands on.
     """
 
     def facts_of(report: Report) -> dict[tuple[str, str | None, date, date], Fact]:
-        shown = {tag_key(tag) for tag in report.view.lines.get(StatementKind.INCOME, frozenset())}
+        shown = {tag_key(tag) for tag in report.view.lines.get(statement, frozenset())}
         return {
             (key, part, first, last): fact
             for (key, part, first, last), fact in report.parts.items()
@@ -357,22 +391,24 @@ def flows_printed_by_parts(filings: CompanyFilings, calendar: Calendar) -> tuple
             and not any(word in part.lower() for word in (_A_SUBSIDIARY, *_AS_RESTATED))
         }
 
-    return _lines(filings, calendar, facts_of)
+    return _lines(filings, calendar, statement, facts_of)
 
 
 def flow_parts_of(
-    filings: CompanyFilings, calendar: Calendar, keys: frozenset[str]
+    filings: CompanyFilings, calendar: Calendar, statement: StatementKind, keys: frozenset[str]
 ) -> tuple[FlowLine, ...]:
     """List every part some tags are stated for over a period, on a statement or in a note.
 
     Args:
         filings: The company and its reports.
         calendar: The wanted periods.
+        statement: The statement the figure stands on.
         keys: The tags, each by what it is matched by (``mapping.tag_key``).
     """
     return _lines(
         filings,
         calendar,
+        statement,
         lambda report: {
             (key, part, first, last): fact
             for (key, part, first, last), fact in report.parts.items()
@@ -382,7 +418,7 @@ def flow_parts_of(
 
 
 def in_place(spec: FigureSpec, lines: Sequence[FlowLine]) -> tuple[FlowLine, ...]:
-    """Pick the lines of the income statements that can be a figure, in the order of its place."""
+    """Pick the lines of a figure's statement that can be the figure, in the order of its place."""
     by_name = {line.written: line for line in lines}
     return tuple(by_name[line.written] for line in spec.place.lines(lines))
 
@@ -443,12 +479,14 @@ def _is_the_printed_line(filings: CompanyFilings, answer: Answer, stretch: Stret
         # One number quoted from a page is a line the page prints.
         return True
     report = filings.reports[stretch.report]
-    label = statement_labels(report, StatementKind.INCOME).get(fact.tag)
+    label = statement_labels(report, answer.spec.place.statement).get(fact.tag)
     text = f"{label or label_of(report, fact.tag)} {fact.tag}".lower()
     return line.weight > 0 and answer.spec.naming.speaks(text)
 
 
-def _stretches(loaded: Loaded, answer: Answer, row: Row) -> tuple[Stretch, ...]:
+def _stretches(
+    filings: CompanyFilings, loaded: Loaded, answer: Answer, row: Row
+) -> tuple[Stretch, ...]:
     """Return the stretches a row is made of, each of one report.
 
     The row itself, or the two years to date it is the difference of. A
@@ -462,8 +500,10 @@ def _stretches(loaded: Loaded, answer: Answer, row: Row) -> tuple[Stretch, ...]:
         at = (row.first_day, row.last_day)
         weight = 1
         if fact is not None:
-            # A period is read by the row that holds on its last day.
-            weight = weight_of(answer.row_for(fact.end), fact)
+            # A period is read by the row that holds on its last day. A line
+            # the load adds by itself has the load's sign (ADR 0157).
+            added = added_by_the_load(filings.reports[source.report], answer.spec.figure)
+            weight = weight_of(answer.row_for(fact.end), fact, added)
             if fact.start is not None:
                 at = (fact.start, fact.end)
         found.setdefault((source.report, *at), []).append(Read(source, weight))
@@ -493,13 +533,13 @@ def _period(
     """
     written: dict[tuple[str, Where], Part] = {}
     unknown: set[tuple[str, Where]] = set()
-    made_of: list[tuple[Part, ...]] = []
+    made_of: list[StretchRead] = []
     printed = True
     first_reported = False
     filing = ""
     value = 0
     for row in rows:
-        stretches = _stretches(loaded, answer, row)
+        stretches = _stretches(filings, loaded, answer, row)
         weights = _weights([(each.first_day, each.last_day) for each in stretches], *_ends(row))
         value += row.value
         if one_basis is not None and weights is not None:
@@ -513,10 +553,11 @@ def _period(
                 stretches = mended
                 first_reported = True
         for index, stretch in enumerate(stretches):
-            filing = filing or filings.reports[stretch.report].printed.report.filing
+            read_from = filings.reports[stretch.report].printed.report.filing
+            filing = filing or read_from
             printed = printed and _is_the_printed_line(filings, answer, stretch)
             stated = tuple(_stated_part(filings, stretch.report, line) for line in stretch.lines)
-            made_of.append(stated)
+            made_of.append(StretchRead(read_from, stretch.first_day, stretch.last_day, stated))
             for part in stated:
                 line = (part.written, part.where)
                 if part.value is None:

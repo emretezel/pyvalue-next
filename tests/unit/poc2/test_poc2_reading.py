@@ -11,7 +11,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from pyvalue.poc.filings import CompanyFilings, Report
-from pyvalue.poc.mapping import Term
+from pyvalue.poc.mapping import Term, tag_key
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.figures import SHORT_TERM_DEBT
@@ -21,11 +21,14 @@ from pyvalue.poc2.reading import (
     NotStated,
     Part,
     Where,
+    added_by_the_load,
     read_days,
     wanted_days,
+    weight_of,
     written_lines,
     years_of,
 )
+from pyvalue.sources.xbrl import Fact
 from pyvalue.statements.figures import Figure
 
 REVENUE: str = "us-gaap:Revenues"
@@ -34,6 +37,10 @@ CURRENT_PART: str = "us-gaap:LongTermDebtCurrent"
 PAYABLES: str = "us-gaap:AccountsPayableCurrent"
 CURRENT_TOTAL: str = "us-gaap:LiabilitiesCurrent"
 SUMS: Mapping[str, Sequence[str]] = {CURRENT_TOTAL: (COMMERCIAL_PAPER, CURRENT_PART, PAYABLES)}
+OPERATING: str = "us-gaap:NetCashProvidedByUsedInOperatingActivities"
+# What a company collects on receivables it sold, and what it pays into them.
+COLLECTED: str = "us-gaap:ProceedsFromCollectionOfRetainedInterestInSecuritizedReceivables"
+PAID_IN: str = "us-gaap:PaymentsToAcquireRetainedInterestInSecuritizedReceivables"
 
 type MakeCompany = Callable[..., CompanyFilings]
 
@@ -320,3 +327,55 @@ def test_lines_that_share_days_are_told_which_days() -> None:
                 _sum(COMMERCIAL_PAPER, since=date(2021, 7, 31)),
             ),
         )
+
+
+def _sells_receivables(poc_report: PocReport) -> Report:
+    """A yearly report whose cash-flow statement prints two lines for sold receivables."""
+    year = (date(2025, 1, 1), date(2025, 12, 31))
+    return poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {year: {REVENUE: 400, OPERATING: 80, COLLECTED: 320, PAID_IN: 40}},
+        labels={
+            COLLECTED: "Proceeds related to beneficial interests in securitization transactions",
+            PAID_IN: "Investments in retained interests in securitized receivables",
+        },
+        on_cash_flow=(COLLECTED, PAID_IN),
+    )
+
+
+def test_the_load_adds_lines_by_itself_for_operating_cash_flow_alone(
+    poc_report: PocReport,
+) -> None:
+    """Collections on sold receivables are added and payments into them taken away (ADR 0137)."""
+    report = _sells_receivables(poc_report)
+
+    added = added_by_the_load(report, Figure.OPERATING_CASH_FLOW)
+
+    assert added == {tag_key(COLLECTED): 1, tag_key(PAID_IN): -1}
+    assert added_by_the_load(report, Figure.NET_INCOME) == {}
+
+
+def test_a_line_the_load_adds_has_the_loads_sign_and_a_named_line_the_answers(
+    poc_report: PocReport,
+) -> None:
+    """A row that does not name a line says nothing of its sign; the load does (ADR 0157)."""
+    report = _sells_receivables(poc_report)
+    added = added_by_the_load(report, Figure.OPERATING_CASH_FLOW)
+    year = (date(2025, 1, 1), date(2025, 12, 31))
+
+    def fact(tag: str, part: str | None = None) -> Fact:
+        return Fact(tag, *year, "USD", 1_000_000, 1_000_000, part)
+
+    row = AgentRow(
+        Figure.OPERATING_CASH_FLOW, RowKind.READ_ANY, (Term(OPERATING, 1), Term(COLLECTED, -1))
+    )
+
+    assert weight_of(row, fact(OPERATING), added) == 1
+    assert weight_of(row, fact(PAID_IN), added) == -1
+    # What the row names keeps the row's sign, whatever the load would give it.
+    assert weight_of(row, fact(COLLECTED), added) == -1
+    # A line of one part of the company is never one the load adds.
+    assert weight_of(row, fact(PAID_IN, "srt:ProductOrServiceAxis=alph:FinanceMember"), added) == 1
+    # And with no word of the load a line read by no row is added.
+    assert weight_of(row, fact(PAID_IN)) == 1

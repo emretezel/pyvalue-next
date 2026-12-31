@@ -73,7 +73,7 @@ BOTH_SIDES_TOTALS: frozenset[str] = frozenset(
 
 
 class Side(StrEnum):
-    """A side of the balance sheet, as a figure stands on one; or the income statement."""
+    """A side of the balance sheet, as a figure stands on one; or none, for a figure of a period."""
 
     # What the company owes.
     OWED = "owed"
@@ -81,8 +81,10 @@ class Side(StrEnum):
     OWNED = "owned"
     # What belongs to its owners.
     OWNERS = "owners"
-    # No side of it: what it earned over a period, on the income statement
-    # (ADR 0145). Its lines are in ``flows``.
+    # No side of it: an amount of a period, on the income statement (ADR
+    # 0145) or on the cash-flow statement (ADR 0157). Which of the two a
+    # figure's place says (``spec.Place.statement``). Its lines are in
+    # ``flows``.
     EARNED = "earned"
 
 

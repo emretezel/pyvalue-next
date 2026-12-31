@@ -10,7 +10,7 @@ from collections.abc import Mapping, Sequence
 from datetime import date
 
 from pyvalue.poc.agent.views import millions
-from pyvalue.poc2.flows import Calendar, FlowLine, PeriodsRead
+from pyvalue.poc2.flows import STATEMENT_WORDS, Calendar, FlowLine, PeriodsRead
 from pyvalue.poc2.lines import Stated
 from pyvalue.poc2.reading import DayRead, DayState, Where
 
@@ -22,14 +22,16 @@ def flow_census_text(lines: Sequence[FlowLine], calendar: Calendar) -> str:
         lines: The lines (``flows.flow_census``).
         calendar: The wanted periods.
     """
-    by_part = sum(1 for line in lines if line.part is not None)
+    by_parts = [line for line in lines if line.part is not None]
+    by_part = len(by_parts)
     out = [
         f"{len(lines) - by_part} lines are stated for a wanted period for the company as a "
         "whole, over all its reports. Amounts in millions."
         + (
-            f" {by_part} more rows, marked 'by part', are the parts of lines an income statement "
+            f" {by_part} more rows, marked 'by part', are the parts of lines "
+            f"{_a(STATEMENT_WORDS[by_parts[0].statement])} "
             "prints by parts of the company only: the tag, and the part in square brackets."
-            if by_part
+            if by_parts
             else ""
         ),
         "printed name | tag | stands | quarters stated | fiscal years stated | newest quarter | "
@@ -43,6 +45,11 @@ def flow_census_text(lines: Sequence[FlowLine], calendar: Calendar) -> str:
             f"{_newest(line.by_day)} | {_newest(line.by_year)}"
         )
     return "\n".join(out)
+
+
+def _a(words: str) -> str:
+    """Put the article before some words: `an income statement`, `a cash-flow statement`."""
+    return f"{'an' if words[0] in 'aeiou' else 'a'} {words}"
 
 
 def _newest(amounts: Mapping[date, Stated]) -> str:

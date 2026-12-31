@@ -111,7 +111,8 @@ def test_debt_and_cash_cannot_be_below_zero_and_equity_profits_and_revenue_can()
 
     Revenue is the total a statement takes its costs off, and an investment
     firm's is below zero in a quarter of losses (ADR 0153). A net income
-    below zero is a loss (ADR 0155).
+    below zero is a loss (ADR 0155), and an operating cash flow below zero is
+    cash the company used (ADR 0157).
     """
     cannot = {key for key, spec in FIGURES.items() if spec.never_below_zero}
 
@@ -123,6 +124,7 @@ def test_debt_and_cash_cannot_be_below_zero_and_equity_profits_and_revenue_can()
         "income_tax",
         "revenue",
         "net_income",
+        "operating_cash_flow",
     }
 
 

@@ -18,6 +18,7 @@ from collections.abc import Sequence
 
 from pyvalue.poc2.lines import Line, Side, name_of
 from pyvalue.poc2.spec import FigureSpec, Naming, Place
+from pyvalue.sources.sec import StatementKind
 from pyvalue.statements.figures import Figure
 
 # What a revenue is called.
@@ -132,6 +133,7 @@ REVENUE_LINE: Place = Place(
     # A total of revenues is the figure itself, and no bound on it.
     is_total=lambda line: False,
     side=Side.EARNED,
+    statement=StatementKind.INCOME,
 )
 
 _MEANING: str = (

@@ -464,16 +464,21 @@ def _facts(columns: Columns) -> list[Fact]:
     ]
 
 
-def _kind(fact: Fact, on_cash_flow: Collection[str]) -> StatementKind:
-    """Say which statement a made-up line stands on.
+def _is_cash_flow(tag: str, on_cash_flow: Collection[str]) -> bool:
+    """Say whether a made-up line of a period stands on the cash-flow statement.
 
     A change in an operating asset or liability, whatever its vocabulary,
-    stands on the cash-flow statement, as in every report (ADR 0086).
+    stands there, as in every report (ADR 0086).
     """
+    change = tag.rpartition(":")[2].startswith("IncreaseDecrease")
+    return tag in _ON_CASH_FLOW or tag in on_cash_flow or change
+
+
+def _kind(fact: Fact, on_cash_flow: Collection[str]) -> StatementKind:
+    """Say which statement a made-up line stands on."""
     if fact.start is None:
         return StatementKind.BALANCE_SHEET
-    change = fact.tag.rpartition(":")[2].startswith("IncreaseDecrease")
-    cash_flow = fact.tag in _ON_CASH_FLOW or fact.tag in on_cash_flow or change
+    cash_flow = _is_cash_flow(fact.tag, on_cash_flow)
     return StatementKind.CASH_FLOW if cash_flow else StatementKind.INCOME
 
 
@@ -673,7 +678,9 @@ type Poc2Flows = Mapping[int, Mapping[str, Sequence[int | None]]]
 # company earned in each quarter, and by name what only a note states
 # (``notes``), what a statement prints only by parts (``parts``), what is
 # stated for the whole year alone (``yearly``: year -> tag -> amount), the
-# words printed for a tag (``labels``) and the statement's sums (``sums``).
+# words printed for a tag (``labels``), the statement's sums (``sums``) and
+# the company's own tags that stand on the cash-flow statement
+# (``on_cash_flow``).
 type Poc2Earner = Callable[..., CompanyFilings]
 
 
@@ -683,17 +690,23 @@ def poc2_earner(poc_report: PocReport) -> Poc2Earner:
 
     A quarterly report states its quarter and the year to date, a yearly
     one the year alone, as companies do: no report states a fourth quarter.
+    A line of the cash-flow statement is stated for the year to date alone
+    (ADR 0157): no report states a quarter of it but the first.
     Every report prints a revenue of 100 a quarter, unless the year's lines
     name the revenue themselves: with no amounts, the statements of that
     year print no revenue line at all.
     """
 
     def stated(
-        amounts: Mapping[str, Sequence[int | None]], quarters: Sequence[int]
+        amounts: Mapping[str, Sequence[int | None]],
+        quarters: Sequence[int],
+        left_out: Collection[str] = (),
     ) -> dict[str, int]:
         """Add up some quarters of each line that every one of them has."""
         found: dict[str, int] = {}
         for tag, by_quarter in amounts.items():
+            if tag in left_out:
+                continue
             wanted = [by_quarter[place] for place in quarters]
             known = [amount for amount in wanted if amount is not None]
             if len(known) == len(wanted):
@@ -708,10 +721,12 @@ def poc2_earner(poc_report: PocReport) -> Poc2Earner:
         yearly: Mapping[int, Mapping[str, int]] | None = None,
         labels: Mapping[str, str] | None = None,
         sums: Mapping[str, Sequence[str]] | None = None,
+        on_cash_flow: Collection[str] = (),
     ) -> CompanyFilings:
         reports: list[Report] = []
         for year, lines in earned.items():
             starts = [date(year, month, 1) for month in (1, 4, 7, 10)]
+            to_date_only = {tag for tag in lines if _is_cash_flow(tag, on_cash_flow)}
             for index, (first, last) in enumerate(_quarters(year)):
                 periods = {(first, last): range(index + 1)}
                 if index in (1, 2):
@@ -723,7 +738,10 @@ def poc2_earner(poc_report: PocReport) -> Poc2Earner:
                 for period, quarters in periods.items():
                     own = _POC_REVENUE in lines
                     revenue = {} if own else {_POC_REVENUE: 100 * len(quarters)}
-                    columns[period] = {**revenue, **stated(lines, quarters)}
+                    # A quarter by itself is a column of the income
+                    # statement alone.
+                    alone = () if period[0] == starts[0] else to_date_only
+                    columns[period] = {**revenue, **stated(lines, quarters, alone)}
                     in_notes[period] = {
                         **stated((notes or {}).get(year, {}), quarters),
                         **whole,
@@ -731,6 +749,7 @@ def poc2_earner(poc_report: PocReport) -> Poc2Earner:
                     by_part[period] = {
                         tag: stated(of_tag, quarters)
                         for tag, of_tag in (parts or {}).get(year, {}).items()
+                        if not (alone and _is_cash_flow(tag, on_cash_flow))
                     }
                 reports.append(
                     poc_report(
@@ -741,6 +760,7 @@ def poc2_earner(poc_report: PocReport) -> Poc2Earner:
                         parts=by_part,
                         labels=labels,
                         sums=sums,
+                        on_cash_flow=on_cash_flow,
                     )
                 )
         ordered = sorted(reports, key=lambda each: each.printed.report.filed_on)

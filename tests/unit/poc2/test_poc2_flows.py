@@ -32,6 +32,7 @@ from pyvalue.poc2.reading import Answer, DayState, Made, Where, years_of
 from pyvalue.poc2.run import CompanyWorked
 from pyvalue.poc2.tools import desk_of
 from pyvalue.poc2.work import FigureOutcome
+from pyvalue.sources.sec import StatementKind
 
 LINE: str = "us-gaap:OperatingIncomeLoss"
 PRETAX: str = (
@@ -39,6 +40,7 @@ PRETAX: str = (
     "ExtraordinaryItemsNoncontrollingInterest"
 )
 EXPENSE: str = "us-gaap:InterestExpense"
+CASH_FLOW: str = "us-gaap:NetCashProvidedByUsedInOperatingActivities"
 INCOME: str = "us-gaap:InvestmentIncomeInterest"
 FINANCE: str = "srt:ProductOrServiceAxis=alph:FinanceMember"
 UTILITY: str = "dei:LegalEntityAxis=alph:UtilityMember"
@@ -100,7 +102,7 @@ def test_a_fourth_quarter_is_the_year_less_nine_months(poc2_earner: MakeEarner) 
     assert read.twelve_months is not None and read.twelve_months.value == 97_000_000
     fourth = read.quarters[-1]
     assert fourth.made is Made.PRINTED
-    assert [[part.value for part in stretch] for stretch in fourth.stretches] in (
+    assert [[part.value for part in stretch.parts] for stretch in fourth.stretches] in (
         [[97_000_000], [70_000_000]],
         [[70_000_000], [97_000_000]],
     )
@@ -190,7 +192,7 @@ def test_the_lines_say_where_they_stand_and_hold_quarters_and_years(
         labels={PRETAX: "Income before income taxes"},
     )
 
-    lines = _by_tag(flow_census(filings, _calendar(filings)))
+    lines = _by_tag(flow_census(filings, _calendar(filings), StatementKind.INCOME))
 
     assert lines[PRETAX].stands == "income statement"
     assert lines[PRETAX].label == "Income before income taxes"
@@ -208,6 +210,47 @@ def test_the_lines_say_where_they_stand_and_hold_quarters_and_years(
     }
 
 
+def test_the_lines_are_gathered_for_the_statement_a_figure_stands_on(
+    poc2_earner: MakeEarner,
+) -> None:
+    """A line of the cash-flow statement stands on it for a figure of that statement (ADR 0157).
+
+    The statement states the year to date alone, so every quarter after the
+    first is worked out: 50 for the half year less 25 is 25.
+    """
+    filings = poc2_earner(
+        {2025: {PRETAX: (90,) * 4, CASH_FLOW: (25, 30, 35, 40)}},
+        labels={PRETAX: "Income before income taxes", CASH_FLOW: "Net cash from operations"},
+    )
+    calendar = _calendar(filings)
+
+    for_cash = _by_tag(flow_census(filings, calendar, StatementKind.CASH_FLOW))
+    for_income = _by_tag(flow_census(filings, calendar, StatementKind.INCOME))
+
+    assert (for_cash[CASH_FLOW].on_sheet, for_cash[CASH_FLOW].stands) == (
+        True,
+        "cash-flow statement",
+    )
+    assert for_cash[CASH_FLOW].label == "Net cash from operations"
+    assert (for_cash[PRETAX].on_sheet, for_cash[PRETAX].stands) == (False, "income statement")
+    # For a figure of the income statement the same two lines stand the
+    # other way round.
+    assert (for_income[CASH_FLOW].on_sheet, for_income[CASH_FLOW].stands) == (
+        False,
+        "cash-flow statement",
+    )
+    assert for_income[PRETAX].on_sheet
+    assert [each.value for each in for_cash[CASH_FLOW].by_day.values()] == [
+        25_000_000,
+        30_000_000,
+        35_000_000,
+        40_000_000,
+    ]
+    assert [each.value for each in for_cash[CASH_FLOW].by_year.values()] == [130_000_000]
+    # The first lines of the list are those of the figure's statement.
+    assert flow_census(filings, calendar, StatementKind.CASH_FLOW)[0].tag == CASH_FLOW
+
+
 def test_a_subsidiarys_line_is_no_part_of_the_companys(poc2_earner: MakeEarner) -> None:
     """Sempra prints an operating income for each of its utilities, PACCAR interest by block."""
     filings = poc2_earner(
@@ -215,7 +258,7 @@ def test_a_subsidiarys_line_is_no_part_of_the_companys(poc2_earner: MakeEarner) 
         parts={2025: {LINE: {UTILITY: (30,) * 4}, EXPENSE: {FINANCE: (15,) * 4}}},
     )
 
-    (line,) = flows_printed_by_parts(filings, _calendar(filings))
+    (line,) = flows_printed_by_parts(filings, _calendar(filings), StatementKind.INCOME)
 
     assert (line.tag, line.part, line.stands) == (EXPENSE, FINANCE, "income statement, by part")
 
@@ -340,7 +383,7 @@ def test_nine_months_restated_before_their_year_leave_the_last_quarter_as_first_
     third, fourth = by_day[date(2025, 9, 30)], by_day[date(2025, 12, 31)]
     assert (third.value, third.first_reported) == (80_000_000, False)
     assert (fourth.value, fourth.first_reported) == (100_000_000, True)
-    assert [[part.value for part in stretch] for stretch in fourth.stretches] == [
+    assert [[part.value for part in stretch.parts] for stretch in fourth.stretches] == [
         [400_000_000],
         [300_000_000],
     ]
@@ -400,7 +443,7 @@ def test_a_year_restated_under_a_new_tag_leaves_the_last_quarter_as_first_report
     by_day = {each.day: each for each in read.quarters}
     fourth = by_day[date(2024, 12, 31)]
     assert (fourth.value, fourth.first_reported) == (-1_000_000, True)
-    assert [part.tag for stretch in fourth.stretches for part in stretch] == [LINE, LINE]
+    assert [part.tag for stretch in fourth.stretches for part in stretch.parts] == [LINE, LINE]
     # The year stays as restated.
     assert read.years[0].value == 139_000_000 and not read.years[0].first_reported
     assert not by_day[date(2024, 9, 30)].first_reported

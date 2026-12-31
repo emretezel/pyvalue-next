@@ -7,9 +7,9 @@ fits a period, whichever figure it is of:
   (``empty``), or the answer says the company has none (``none``);
 - a named line no report states for a period it is named for (``unknown``,
   ``unused``);
-- a named line stands on no income statement (``outside``);
+- a named line stands on no statement of the figure's kind (``outside``);
 - one amount is read under two tags of one report (``same``);
-- a period reads a sum of the income statement and a line a report adds
+- a period reads a sum of the figure's statement and a line a report adds
   into it (``twice``);
 - a year and the year to date taken from it are read from different lines,
   so that the last quarter is wrong (``uneven``).
@@ -18,10 +18,15 @@ What is a figure's own is in a module of its own
 (``operating_profit_doubts``, ``pretax_income_doubts``). A profit falls and
 rises, so a hole or a low is not asked about.
 
+The doubts about the lines of a reading are asked of the lines the answer
+names (``named_alone``). A line code adds by itself, for receivables a
+company sold (ADR 0157), is not the agent's to mend.
+
 Author: Emre Tezel
 """
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import date
 from itertools import combinations
 
@@ -32,7 +37,7 @@ from pyvalue.poc2.doubts import Doubt, listed, named_whole
 from pyvalue.poc2.flows import Calendar, FlowLine, PeriodsRead, stated_for
 from pyvalue.poc2.lines import name_of
 from pyvalue.poc2.pretax_income import speaks_of_pretax_income
-from pyvalue.poc2.reading import Answer, DayRead, DayState, Part
+from pyvalue.poc2.reading import Answer, DayRead, DayState, Part, StretchRead
 
 # Interest under this share of the profit is not asked about where it is
 # missing: PulteGroup's is half a million of 2,500.
@@ -43,6 +48,40 @@ def is_small(parts: Sequence[Part], beside: int | None) -> bool:
     """Say whether some lines are together too small, beside a profit, to be asked about."""
     amounts = [abs(part.value) for part in parts if part.value is not None]
     return beside is not None and sum(amounts) < _TOO_SMALL * abs(beside)
+
+
+def named_alone(read: PeriodsRead, answer: Answer) -> PeriodsRead:
+    """Return a reading with the lines the answer names, and none that code adds by itself.
+
+    T-Mobile's reports of 2016 print what it collected on sold receivables
+    inside the operating cash, and its later ones on a line under investing,
+    which code adds (ADR 0137, ADR 0157). That line is read for the year and
+    not for its first nine months, and it may come to the amount of another
+    line: neither is a fault of the answer. The amounts of the periods are
+    as they were, with what code adds in them.
+
+    Args:
+        read: The figure for every wanted period, as the answer gives it.
+        answer: The answer.
+    """
+    named = {tag_key(term.tag) for row in answer.rows for term in row.terms}
+
+    def own(parts: Sequence[Part]) -> tuple[Part, ...]:
+        # A number quoted from a page has no tag, and is the answer's too.
+        return tuple(part for part in parts if not part.tag or tag_key(part.tag) in named)
+
+    def of(each: DayRead) -> DayRead:
+        stretches = tuple(
+            StretchRead(stretch.filing, stretch.first_day, stretch.last_day, own(stretch.parts))
+            for stretch in each.stretches
+        )
+        return replace(each, parts=own(each.parts), stretches=stretches)
+
+    return PeriodsRead(
+        tuple(of(each) for each in read.quarters),
+        tuple(of(each) for each in read.years),
+        None if read.twelve_months is None else of(read.twelve_months),
+    )
 
 
 def periods_empty(read: PeriodsRead) -> list[Doubt]:
@@ -125,15 +164,15 @@ def lines_not_stated(
 
 
 def outside_the_statement(lines: Sequence[FlowLine], answer: Answer) -> list[Doubt]:
-    """Ask about a named line that no income statement shows."""
+    """Ask about a named line that no statement of the figure's kind shows."""
     by_key = {line.key: line for line in lines if line.part is None}
     named = [by_key[key] for key in sorted(named_whole(answer.rows)) if key in by_key]
     return [
         Doubt(
             f"outside:{line.tag}",
-            f"The answer names {line.label} ({line.tag}), which stands on no income "
-            f"statement ({line.stands}). Say what it is, that it is of the whole company, "
-            "and that no other line of the answer holds it.",
+            f"The answer names {line.label} ({line.tag}), which stands on no "
+            f"{answer.spec.place.words} ({line.stands}). Say what it is, that it is of the "
+            "whole company, and that no other line of the answer holds it.",
         )
         for line in named
         if not line.on_sheet
@@ -154,8 +193,10 @@ def one_amount_twice(each: DayRead) -> tuple[str, ...] | None:
     two tags that are both income before tax. The domestic and the foreign
     part of an income are two amounts.
     """
-    for stated in each.stretches:
-        whole = [part for part in stated if part.tag and part.breakdown is None and part.value]
+    for stretch in each.stretches:
+        whole = [
+            part for part in stretch.parts if part.tag and part.breakdown is None and part.value
+        ]
         for one, other in combinations(whole, 2):
             if _two_parts(one, other):
                 continue
@@ -193,8 +234,10 @@ def under_two_tags(read: PeriodsRead) -> list[Doubt]:
     ]
 
 
-def total_beside_its_part(holds: Mapping[str, set[str]], read: PeriodsRead) -> list[Doubt]:
-    """Refuse a period that reads a sum of the income statement and a line added into it.
+def total_beside_its_part(
+    holds: Mapping[str, set[str]], read: PeriodsRead, statement: str
+) -> list[Doubt]:
+    """Refuse a period that reads a sum of the figure's statement and a line added into it.
 
     Only where a report states both for the period, so that the amount is
     there twice. That an answer names both is no fault by itself: a company
@@ -208,13 +251,14 @@ def total_beside_its_part(holds: Mapping[str, set[str]], read: PeriodsRead) -> l
         holds: For every sum of a report, the lines added into it, however
             deep (``doubts.held_by_sums``).
         read: The figure for every wanted period, as the answer gives it.
+        statement: What the figure's statement is called: `income statement`.
     """
     found: dict[tuple[str, str], list[date]] = {}
     for each in (*read.years, *read.quarters):
-        for stated in each.stretches:
+        for stretch in each.stretches:
             whole = {
                 tag_key(part.tag): part.tag
-                for part in stated
+                for part in stretch.parts
                 if part.tag and part.breakdown is None and part.weight > 0 and part.value
             }
             for total, tag in whole.items():
@@ -224,7 +268,7 @@ def total_beside_its_part(holds: Mapping[str, set[str]], read: PeriodsRead) -> l
         Doubt(
             f"twice:{tag}+{inside}",
             f"For the periods that end on {listed(sorted(set(days)))} one report states both "
-            f"{tag} and {inside}, which the income statement adds into {tag}: the amount counts "
+            f"{tag} and {inside}, which the {statement} adds into {tag}: the amount counts "
             f"twice. Name {tag} alone for them, and split the line with 'since' and 'until' "
             "where other years need the other.",
             refused=True,
@@ -240,7 +284,7 @@ def _lacking(each: DayRead) -> tuple[str, ...]:
     the stretches then have as many lines each. Where one has more, those
     the shortest lacks are named.
     """
-    named = [{part.written for part in stated} for stated in each.stretches]
+    named = [{part.written for part in stretch.parts} for stretch in each.stretches]
     if len({len(lines) for lines in named}) < 2:
         return ()
     return tuple(sorted(set().union(*named) - min(named, key=len)))

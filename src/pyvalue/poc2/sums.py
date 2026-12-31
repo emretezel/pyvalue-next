@@ -4,8 +4,10 @@ An income statement adds its lines up, and says so in sums of its own: a
 profit after tax is one line plus and the income tax minus, a profit is the
 revenue plus and the costs minus. Such a sum tells what no list of tags can:
 which line the tax is taken from, which line is taken off, and which line
-the costs are taken off. What each figure reads from a sum is in a module of
-its own (``tax_sums``, ``revenue_sums``). What they share is here:
+the costs are taken off. A cash-flow statement adds the change in its cash
+up from its three sections (ADR 0157). What each figure reads from a sum is
+in a module of its own (``tax_sums``, ``revenue_sums``, ``net_income_sums``,
+``cash_flow_sums``). What they share is here:
 
 - a report's amounts by period, and whether the company's own amounts add up
   by a sum, without which the sum is not believed; a subtotal that no line
@@ -49,10 +51,15 @@ def amounts_by_period(report: Report) -> dict[Period, dict[str, int]]:
     return by_period
 
 
+def statement_sums(report: Report, statement: StatementKind) -> list[tuple[str, Parts]]:
+    """Return the sums of a report whose total one of its statements shows, each with its parts."""
+    shown = report.view.lines.get(statement, frozenset())
+    return [(total, parts) for total, parts in report.view.signed.items() if total in shown]
+
+
 def income_sums(report: Report) -> list[tuple[str, Parts]]:
     """Return the sums of a report whose total its income statement shows, each with its parts."""
-    shown = report.view.lines.get(StatementKind.INCOME, frozenset())
-    return [(total, parts) for total, parts in report.view.signed.items() if total in shown]
+    return statement_sums(report, StatementKind.INCOME)
 
 
 def adds_up(total: str, parts: Parts, amounts: Mapping[str, int], *, beside: int) -> bool:
@@ -131,6 +138,18 @@ class SaidBySums[Said]:
             filing: index for index, (filing, _) in enumerate(self._reports)
         }
 
+    def of_period(self, filing: str, period: Period) -> list[Said]:
+        """Return what the reports say of a period, from the one it is read from on.
+
+        Args:
+            filing: The report the period is read from. An older one says
+                nothing; one that is not among the company's lets every
+                report speak.
+            period: The period.
+        """
+        since = self._reports[self._place.get(filing, 0) :]
+        return [said[period] for _, said in since if period in said]
+
     def of(self, each: DayRead) -> list[Said]:
         """Return what the reports that may speak say of a period, the oldest first.
 
@@ -147,9 +166,7 @@ class SaidBySums[Said]:
         """
         if each.first_day is None:
             return []
-        period = (each.first_day, each.day)
-        since = self._reports[self._place.get(each.filing, 0) :]
-        return [said[period] for _, said in since if period in said]
+        return self.of_period(each.filing, (each.first_day, each.day))
 
 
 def said_by_sums[Said](

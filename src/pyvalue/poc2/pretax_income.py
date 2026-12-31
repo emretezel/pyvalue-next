@@ -17,6 +17,7 @@ from collections.abc import Sequence
 
 from pyvalue.poc2.lines import Line, Side
 from pyvalue.poc2.spec import FigureSpec, Naming, Place
+from pyvalue.sources.sec import StatementKind
 from pyvalue.statements.figures import Figure
 
 # What a profit before tax is called.
@@ -84,6 +85,7 @@ INCOME_BEFORE_TAX: Place = Place(
     # No sum of the income statement bounds a profit.
     is_total=lambda line: False,
     side=Side.EARNED,
+    statement=StatementKind.INCOME,
 )
 
 _MEANING: str = (

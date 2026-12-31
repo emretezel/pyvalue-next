@@ -1,4 +1,4 @@
-"""The companies of the second trial: sixteen, and more by figure (ADR 0139 to 0155).
+"""The companies of the second trial: sixteen, and more by figure (ADR 0139 to 0157).
 
 They are written down because they were chosen. Eleven were picked for a
 difficulty known beforehand, and the prompt and the tools are tuned on them.
@@ -126,6 +126,19 @@ ADDED_FOR_REVENUE: tuple[Company, ...] = (
     Company("Blackstone", "0001393818"),
 )
 
+# The two the author added for operating cash flow on 2026-12-31 (ADR 0157),
+# picked and so tuned on. Both collect on receivables they sold, which counts
+# as operating cash (ADR 0137), and none of the others does. Neither is among
+# the first trial's 36 companies; both are among its 406.
+ADDED_FOR_OPERATING_CASH_FLOW: tuple[Company, ...] = (
+    # The largest such amounts: 5,406 million in 2018, under investing as
+    # proceeds on beneficial interests in securitization transactions.
+    Company("T-Mobile", "0001283699"),
+    # The verdict of gate 7 turns on the rule: its cash conversion of ten
+    # years is below zero as printed.
+    Company("Archer-Daniels-Midland", "0000007084"),
+)
+
 # The two that are left out of the screen as a bank and a broker (ADR 0139),
 # and that operating profit is not tried on.
 _LEFT_OUT: frozenset[str] = frozenset({"Northern Trust", "Charles Schwab"})
@@ -160,6 +173,7 @@ PICKED_FOR: Mapping[str, tuple[Company, ...]] = {
     # Those of revenue, and none added (ADR 0155): they hold every form a
     # net income is printed in.
     "net_income": _FOR_REVENUE,
+    "operating_cash_flow": _FOR_REVENUE + ADDED_FOR_OPERATING_CASH_FLOW,
 }
 
 
@@ -186,6 +200,7 @@ KNOWN: tuple[Company, ...] = tuple(
         + ADDED_FOR_PRETAX_INCOME
         + ADDED_FOR_INCOME_TAX
         + ADDED_FOR_REVENUE
+        + ADDED_FOR_OPERATING_CASH_FLOW
         + COMPANIES
     )
 )

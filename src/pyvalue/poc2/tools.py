@@ -101,7 +101,7 @@ class Flows:
     Attributes:
         calendar: The wanted quarters and fiscal years.
         lines: Every line the company states for a period as a whole, and
-            the parts of those an income statement prints by parts only
+            the parts of those the figure's statement prints by parts only
             whose name speaks of the figure or of a part of it.
     """
 
@@ -175,8 +175,11 @@ class Desk:
 def _flows(filings: CompanyFilings, loaded: Loaded, spec: FigureSpec) -> Flows:
     """Lay out the periods and lines of a figure of a period."""
     calendar = calendar_of(filings, loaded)
-    by_parts = (line for line in flows_printed_by_parts(filings, calendar) if spec.listed(line))
-    return Flows(calendar, (*flow_census(filings, calendar), *by_parts))
+    statement = spec.place.statement
+    by_parts = (
+        line for line in flows_printed_by_parts(filings, calendar, statement) if spec.listed(line)
+    )
+    return Flows(calendar, (*flow_census(filings, calendar, statement), *by_parts))
 
 
 def desk_of(filings: CompanyFilings, figures: Sequence[FigureSpec] = ()) -> Desk:
@@ -478,7 +481,7 @@ def _chosen_flows(
     if ":" in asked:
         keys = _keys_of(asked)
         whole = tuple(line for line in flows.lines if line.key in keys and line.part is None)
-        parts = flow_parts_of(filings, flows.calendar, keys)
+        parts = flow_parts_of(filings, flows.calendar, spec.place.statement, keys)
         largest = sorted(parts, key=_size_of_a_flow, reverse=True)[:MOST_PARTS_OVER_TIME]
         return (*whole, *largest), _head_of(
             len(largest), len(parts), keys - {line.key for line in (*whole, *parts)}, "an amount"

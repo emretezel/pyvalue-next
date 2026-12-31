@@ -25,13 +25,13 @@ on each.
 Author: Emre Tezel
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from enum import StrEnum
 
-from pyvalue.poc.filings import CompanyFilings
-from pyvalue.poc.load import Loaded, Source, load
+from pyvalue.poc.filings import CompanyFilings, Report
+from pyvalue.poc.load import Loaded, Source, load, sold_receivables_lines
 from pyvalue.poc.mapping import PlainMapping, breakdown_key, tag_key
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.page_amounts import PageAmount
@@ -39,6 +39,7 @@ from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.spec import FigureSpec
 from pyvalue.sources.sec import StatementKind
 from pyvalue.sources.xbrl import Fact
+from pyvalue.statements.figures import Figure
 
 # No plain mapping: every amount is read by a row of the agent (ADR 0138).
 NO_MAPPING: PlainMapping = {}
@@ -194,6 +195,27 @@ class Part:
 
 
 @dataclass(frozen=True, slots=True)
+class StretchRead:
+    """One stretch a period is made of: a period one report states, with its lines.
+
+    A fourth quarter has two, the year and its first nine months. A figure
+    of the cash-flow statement, which states the year to date only, has two
+    for every quarter but the first (ADR 0157).
+
+    Attributes:
+        filing: The report the stretch is read from.
+        first_day: The first day of the period the report states.
+        last_day: Its last day.
+        parts: The lines read for it, with the amounts the report states.
+    """
+
+    filing: str
+    first_day: date
+    last_day: date
+    parts: tuple[Part, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class DayRead:
     """A figure on one wanted day, or for one wanted period, which its last day names.
 
@@ -207,9 +229,9 @@ class DayRead:
         first_day: For a period with an amount, its first day; None else.
         made: For a period with an amount, whether it is printed or worked
             out; None else.
-        stretches: For a period with an amount, the lines of each stretch it
-            is made of, with the amounts a report states for that stretch: a
-            fourth quarter has two, the year and its first nine months.
+        stretches: For a period with an amount, each stretch it is made of,
+            with the amounts a report states for that stretch: a fourth
+            quarter has two, the year and its first nine months.
         first_reported: For a quarter and for the twelve months, whether a
             stretch is taken as its first report states it, and not as a
             later report restated it: the other stretch it is worked out
@@ -223,7 +245,7 @@ class DayRead:
     filing: str = ""
     first_day: date | None = None
     made: Made | None = None
-    stretches: tuple[tuple[Part, ...], ...] = ()
+    stretches: tuple[StretchRead, ...] = ()
     first_reported: bool = False
 
 
@@ -277,23 +299,49 @@ def _one_day_each(filings: CompanyFilings, days: Sequence[date]) -> tuple[date, 
     return tuple(kept)
 
 
-def weight_of(row: AgentRow | None, fact: Fact) -> int:
-    """Return whether a row of the answer adds a line or takes it away: 1 or -1.
+def added_by_the_load(report: Report, figure: Figure) -> Mapping[str, int]:
+    """Return the lines the load adds to a figure by itself, in one report, each with its sign.
+
+    Only operating cash flow has any: what a company collects on receivables
+    it sold, added, and what it pays into them, taken away (the author's
+    rule, ADR 0137; carried out by code in the second trial too, ADR 0157).
+    The load tells them by the names the report's cash-flow statement
+    prints, whatever lines an answer names.
+
+    Args:
+        report: The report.
+        figure: The figure that is read.
+
+    Returns:
+        For each such line, by what its tag is matched by: 1 or -1.
+    """
+    if figure is not Figure.OPERATING_CASH_FLOW:
+        return {}
+    return {tag_key(tag): weight for tag, weight in sold_receivables_lines(report).items()}
+
+
+def weight_of(row: AgentRow | None, fact: Fact, added: Mapping[str, int] | None = None) -> int:
+    """Return whether a line is added to a figure or taken away: 1 or -1.
 
     Args:
         row: The row that holds for the day, or for the day the period ends
             on; None where none holds.
         fact: The line's amount, as a report states it.
+        added: The lines the load adds by itself in the fact's report, each
+            with its sign (``added_by_the_load``); None where it adds none.
 
     Returns:
-        The sign the row names the line with; 1 where the row does not name
-        it, as for a line read by no row.
+        The sign the row names the line with. Where the row does not name
+        it: the sign the load adds it with by itself, and 1 for any other
+        line read by no row.
     """
     part = None if fact.breakdown is None else breakdown_key(fact.breakdown)
     for term in () if row is None else row.terms:
         named = None if term.breakdown is None else breakdown_key(term.breakdown)
         if tag_key(term.tag) == tag_key(fact.tag) and named == part:
             return term.weight
+    if added is not None and part is None:
+        return added.get(tag_key(fact.tag), 1)
     return 1
 
 
