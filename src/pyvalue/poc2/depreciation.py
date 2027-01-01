@@ -367,7 +367,6 @@ DEPRECIATION: FigureSpec = FigureSpec(
         "statements that are called an amortisation of something else, an accretion or a fall "
         "in the price of an investment, which are not the figure and which you never name"
     ),
-    within_a_year=False,
     printed_apart=(
         "depreciation on one line of a cash-flow statement and the amortisation of intangible "
         "assets on another"

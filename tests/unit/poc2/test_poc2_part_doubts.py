@@ -11,7 +11,7 @@ from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.pages import Pages
-from pyvalue.poc2.figures import SHORT_TERM_DEBT
+from pyvalue.poc2.figures import TOTAL_DEBT
 from pyvalue.poc2.judgement import Judgement, judge
 from pyvalue.poc2.lines import census, in_order, printed_by_parts
 from pyvalue.poc2.reading import Answer, wanted_days, years_of
@@ -41,7 +41,7 @@ type MakeCompany = Callable[..., CompanyFilings]
 def _parts(*parts: str, since: date | None = None, until: date | None = None) -> AgentRow:
     """A line of an answer: the debt by some parts of the company, added up."""
     return AgentRow(
-        SHORT_TERM_DEBT.figure,
+        TOTAL_DEBT.figure,
         RowKind.READ_ANY,
         tuple(Term(DEBT, 1, part) for part in parts),
         since,
@@ -51,7 +51,7 @@ def _parts(*parts: str, since: date | None = None, until: date | None = None) ->
 
 def _sum(*tags: str, since: date | None = None, until: date | None = None) -> AgentRow:
     return AgentRow(
-        SHORT_TERM_DEBT.figure, RowKind.READ_ANY, tuple(Term(tag, 1) for tag in tags), since, until
+        TOTAL_DEBT.figure, RowKind.READ_ANY, tuple(Term(tag, 1) for tag in tags), since, until
     )
 
 
@@ -72,9 +72,7 @@ def test_every_part_in_every_spelling_in_one_line_is_kept(poc2_by_parts: Company
     """Nothing refuses it and nothing is doubted: what Ford's answer should look like."""
     judgement = _judge(
         poc2_by_parts,
-        Answer(
-            SHORT_TERM_DEBT, (_parts(MAKER_2024, BANK_2024, MAKER_2025, BANK_2025, OTHER_2025),)
-        ),
+        Answer(TOTAL_DEBT, (_parts(MAKER_2024, BANK_2024, MAKER_2025, BANK_2025, OTHER_2025),)),
     )
 
     assert judgement.kept
@@ -86,7 +84,7 @@ def test_a_part_the_report_states_beside_one_the_answer_reads_is_asked_about(
     poc2_by_parts: CompanyFilings,
 ) -> None:
     """The bank is spelled otherwise from 2025 on, and the answer names its old spelling only."""
-    answer = Answer(SHORT_TERM_DEBT, (_parts(MAKER_2024, BANK_2024, MAKER_2025, OTHER_2025),))
+    answer = Answer(TOTAL_DEBT, (_parts(MAKER_2024, BANK_2024, MAKER_2025, OTHER_2025),))
 
     judgement = _judge(poc2_by_parts, answer)
     answered = _judge(
@@ -125,8 +123,8 @@ def test_a_day_that_reads_a_part_and_a_part_of_that_part_refuses_the_answer(
     filings = replace(poc2_by_parts, reports=(*poc2_by_parts.reports[:-1], newest))
     spellings = (MAKER_2024, BANK_2024, MAKER_2025, BANK_2025, OTHER_2025)
 
-    twice = _judge(filings, Answer(SHORT_TERM_DEBT, (_parts(*spellings, OTHER_UNSECURED),)))
-    once = _judge(filings, Answer(SHORT_TERM_DEBT, (_parts(*spellings),)))
+    twice = _judge(filings, Answer(TOTAL_DEBT, (_parts(*spellings, OTHER_UNSECURED),)))
+    once = _judge(filings, Answer(TOTAL_DEBT, (_parts(*spellings),)))
 
     assert not twice.kept
     assert any(
@@ -161,12 +159,12 @@ def test_a_part_that_states_far_more_than_the_line_as_a_whole_is_asked_about(
     valued = poc2_company(
         sheets, parts={2025: {BORROWINGS: {FAIR_VALUE: (80, 80, 80, 80)}}}, sums=sums
     )
-    answer = Answer(SHORT_TERM_DEBT, (_sum(BORROWINGS),))
+    answer = Answer(TOTAL_DEBT, (_sum(BORROWINGS),))
     both = Answer(
-        SHORT_TERM_DEBT,
+        TOTAL_DEBT,
         (
             AgentRow(
-                SHORT_TERM_DEBT.figure,
+                TOTAL_DEBT.figure,
                 RowKind.READ_ANY,
                 (Term(BORROWINGS, 1), Term(BORROWINGS, 1, TERM_LOAN)),
             ),
@@ -194,14 +192,14 @@ def test_a_line_named_for_other_days_that_states_more_than_is_read_is_asked_abou
 ) -> None:
     """Commercial paper of 30 is named for the first half of 2024 and left out of the second."""
     answer = Answer(
-        SHORT_TERM_DEBT,
+        TOTAL_DEBT,
         (
             _sum(COMMERCIAL_PAPER, CURRENT_PART, until=date(2024, 6, 30)),
             _sum(CURRENT_PART, since=date(2024, 7, 1)),
         ),
     )
     turned = Answer(
-        SHORT_TERM_DEBT,
+        TOTAL_DEBT,
         (
             _sum(COMMERCIAL_PAPER, CURRENT_PART, until=date(2024, 6, 30)),
             _sum(COMMERCIAL_PAPER, since=date(2024, 7, 1), until=date(2024, 12, 31)),
@@ -226,12 +224,12 @@ def test_a_borrowing_printed_by_parts_only_of_which_no_part_is_named_is_asked_ab
     poc2_by_parts: CompanyFilings,
 ) -> None:
     """An answer of 'none' for a company like Ford would be kept without a word."""
-    none = Answer(SHORT_TERM_DEBT, (AgentRow(SHORT_TERM_DEBT.figure, RowKind.NOT_PRINTED),))
+    none = Answer(TOTAL_DEBT, (AgentRow(TOTAL_DEBT.figure, RowKind.NOT_PRINTED),))
 
     judgement = _judge(poc2_by_parts, none)
     named = _judge(
         poc2_by_parts,
-        Answer(SHORT_TERM_DEBT, (_parts(MAKER_2024, BANK_2024, MAKER_2025, BANK_2025),)),
+        Answer(TOTAL_DEBT, (_parts(MAKER_2024, BANK_2024, MAKER_2025, BANK_2025),)),
     )
 
     assert _keys(judgement) == [f"unnamed:{DEBT}"]
@@ -253,14 +251,14 @@ def test_a_stretch_far_below_the_days_beside_it_is_asked_about(poc2_company: Mak
     swing = poc2_company(
         {2025: {CURRENT_PART: (500, 60, 500, 500), PAYABLES: (1, 1, 1, 1)}},
     )
-    answer = Answer(SHORT_TERM_DEBT, (_sum(CURRENT_PART),))
+    answer = Answer(TOTAL_DEBT, (_sum(CURRENT_PART),))
 
     judgement = _judge(low, answer)
 
     assert [key for key in _keys(judgement) if key.startswith("low:")] == ["low:2025-03-31"]
     words = next(doubt.words for doubt in judgement.doubts if doubt.key == "low:2025-03-31")
     assert words.startswith(
-        "Short-term debt is 500 million on 2024-12-31, 20 million on 2025-03-31 and under a "
+        "Total debt is 500 million on 2024-12-31, 20 million on 2025-03-31 and under a "
         "tenth of the days beside them from 2025-03-31 to 2025-06-30, and 450 million on "
         "2025-09-30."
     )

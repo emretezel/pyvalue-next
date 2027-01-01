@@ -891,7 +891,7 @@ def poc2_alpha(poc2_company: Poc2Company) -> CompanyFilings:
     )
 
 
-# A maker with a bank arm (ADR 0140): the parts its short-term debt is printed
+# A maker with a bank arm (ADR 0140): the parts its debt due within a year is printed
 # by, as its reports of 2024 spell them and as those of 2025 do.
 _POC2_MAKER_2024: str = "us-gaap:StatementBusinessSegmentsAxis=alph:MakerMember"
 _POC2_BANK_2024: str = "us-gaap:StatementBusinessSegmentsAxis=alph:BankMember"
@@ -905,7 +905,7 @@ _POC2_OTHER_2025: str = (
 
 @pytest.fixture
 def poc2_by_parts(poc2_company: Poc2Company) -> CompanyFilings:
-    """A maker with a bank arm, whose balance sheet prints its short-term debt by parts only.
+    """A maker with a bank arm, whose balance sheet prints its debt due within a year by parts only.
 
     The maker owes 100 and the bank 900 in 2024, then 110 and 950. The
     reports of 2025 spell the two parts otherwise, and print a third part of
@@ -945,12 +945,12 @@ def poc2_by_parts(poc2_company: Poc2Company) -> CompanyFilings:
 
 @pytest.fixture
 def poc2_second_figure() -> FigureSpec:
-    """A second figure, made up from the first, to put through the code a figure is handed to.
+    """A figure made up for the tests, to put through the code a figure is handed to.
 
-    Long-term debt, whose lines stand anywhere on a balance sheet and are
-    not only what falls due within a year. The trial asks for no such
-    figure (ADR 0141); it is here so that the seam is tested by a figure
-    that differs from short-term debt in every way a figure can.
+    Long-term debt, whose lines stand anywhere on a balance sheet. The
+    trial asks for no such figure (ADR 0141); it is here so that the seam
+    is tested by a figure whose words, place and listed lines are none of
+    a figure the trial has.
     """
     sheet = Place(
         words="liabilities",
@@ -971,7 +971,6 @@ def poc2_second_figure() -> FigureSpec:
         # Only what a balance sheet prints: no line of a note.
         listed=lambda line: line.on_sheet,
         listed_words="every line a balance sheet prints",
-        within_a_year=False,
         printed_apart="notes and bonds",
         tag_example="us-gaap:LongTermDebtNoncurrent",
     )

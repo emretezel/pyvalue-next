@@ -41,13 +41,13 @@ class Place:
     """Where the lines of a figure stand: on a balance sheet, or on a statement of a period.
 
     Attributes:
-        words: What the place is called, in the words of a doubt: `current
-            liabilities`.
+        words: What the place is called, in the words of a doubt:
+            `liabilities`.
         opening_head: What the opening words say above the lines shown on
             every wanted day.
         shown: Which lines those are, as the tool that shows lines over time
-            calls them when it is asked for nothing: `the lines under
-            current liabilities`.
+            calls them when it is asked for nothing: `the lines of the
+            balance sheets whose name speaks of borrowing`.
         lines: Picks the lines shown on every wanted day from the list of
             every line, the place's sum the last.
         holds: Whether a line stands there.
@@ -81,7 +81,7 @@ class FigureSpec:
         figure: The figure, as the statements name it: the rows of an answer
             are rows of this figure.
         name: What it is called in the words to the model and to a person:
-            `short-term debt`.
+            `total debt`.
         version: The version of its words. A saved answer is named by it: a
             change of the words makes every company be asked again.
         meaning: What the figure is, as the model is told and as a blind
@@ -97,10 +97,6 @@ class FigureSpec:
             named: every tag of the company's reports stands below them,
             whatever its name (ADR 0151).
         listed_words: Which lines those are, in the words of the opening.
-        within_a_year: Whether the figure is only what falls due within a
-            year. Then a line named long-term is not asked about, a note's
-            line that says it is due within a year is, and a line named from
-            outside the place may be money the screen counts elsewhere.
         printed_apart: Lines a company prints apart that are each whole by
             themselves, as an example for the answer's form.
         tag_example: A tag of the figure, as an example for the answer's
@@ -131,7 +127,6 @@ class FigureSpec:
     place: Place
     listed: Callable[[Line], bool]
     listed_words: str
-    within_a_year: bool
     printed_apart: str
     tag_example: str
     short: bool = False
@@ -155,5 +150,5 @@ class FigureSpec:
 
     @property
     def key(self) -> str:
-        """What names the figure in a file and on the command line: `short_term_debt`."""
+        """What names the figure in a file and on the command line: `total_debt`."""
         return self.figure.value

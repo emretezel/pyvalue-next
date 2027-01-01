@@ -12,7 +12,7 @@ Author: Emre Tezel
 
 import pytest
 
-from pyvalue.poc2.figures import SHORT_TERM_DEBT
+from pyvalue.poc2.figures import TOTAL_DEBT
 from pyvalue.poc2.form import answer_properties
 from pyvalue.poc2.tools import KIND_SPECS, SUBMIT, SUBMIT_KIND, TRY_LINES, figure_specs
 
@@ -20,7 +20,7 @@ from pyvalue.poc2.tools import KIND_SPECS, SUBMIT, SUBMIT_KIND, TRY_LINES, figur
 @pytest.mark.regression
 def test_only_the_answer_itself_is_held_to_its_form_by_the_api() -> None:
     """One strict tool a conversation: the one that gives the answer."""
-    specs = figure_specs(SHORT_TERM_DEBT)
+    specs = figure_specs(TOTAL_DEBT)
     assert [spec.name for spec in specs if spec.strict] == [SUBMIT]
     assert [spec.name for spec in KIND_SPECS if spec.strict] == [SUBMIT_KIND]
 
@@ -28,8 +28,8 @@ def test_only_the_answer_itself_is_held_to_its_form_by_the_api() -> None:
 @pytest.mark.regression
 def test_what_is_tried_has_the_form_of_what_is_given() -> None:
     """Trying is not strict, and still asks for the same four parts: code reads both alike."""
-    by_name = {spec.name: spec for spec in figure_specs(SHORT_TERM_DEBT)}
-    properties = answer_properties(SHORT_TERM_DEBT)
+    by_name = {spec.name: spec for spec in figure_specs(TOTAL_DEBT)}
+    properties = answer_properties(TOTAL_DEBT)
     tried = by_name[TRY_LINES].schema["properties"]
     given = by_name[SUBMIT].schema["properties"]
 

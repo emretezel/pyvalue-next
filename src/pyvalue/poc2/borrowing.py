@@ -55,39 +55,6 @@ _NOT_OWED: tuple[str, ...] = (
     "heldforsale",
 )
 
-# What says a borrowing is due within a year.
-_WITHIN_A_YEAR: tuple[str, ...] = (
-    "current",
-    "short-term",
-    "short term",
-    "shortterm",
-    "within one year",
-    "withinoneyear",
-    "next twelve months",
-    "nexttwelvemonths",
-    "commercial paper",
-    "commercialpaper",
-)
-
-# What says a borrowing is due later than a year. A balance sheet without a
-# current part prints its long-term borrowings among all its liabilities, and
-# they are not asked about.
-# Notes sold to lenders run for years: the part of them that falls due within
-# a year is printed as their current portion, which says so.
-_LATER: tuple[str, ...] = (
-    "long-term",
-    "long term",
-    "longterm",
-    "noncurrent",
-    "non-current",
-    "senior notes",
-    "seniornotes",
-    "convertible notes",
-    "convertiblenotes",
-    "subordinated notes",
-    "subordinatednotes",
-)
-
 # What a note's line about debt is called when it is not the debt itself: its
 # long-term part, its fair value, what is left to draw, its interest.
 _NOT_THE_DEBT: tuple[str, ...] = (
@@ -149,21 +116,6 @@ _TO_BE_PAID: str = "payment"
 def speaks_of_borrowing(text: str) -> bool:
     """Say whether a line's name, in small letters, is that of money owed to a lender."""
     return any(word in text for word in _BORROWING) and not any(word in text for word in _NOT_OWED)
-
-
-def due_within_a_year(text: str) -> bool:
-    """Say whether a line's name, in small letters, says it is due within a year.
-
-    `noncurrent` holds the word `current` and means the opposite, so it is
-    taken out before the words are looked for.
-    """
-    cleared = text.replace("noncurrent", "").replace("non-current", "")
-    return any(word in cleared for word in _WITHIN_A_YEAR)
-
-
-def due_later(text: str) -> bool:
-    """Say whether a line's name says it is due after a year, and nothing of it within one."""
-    return any(word in text for word in _LATER) and not due_within_a_year(text)
 
 
 def about_the_debt(text: str) -> bool:

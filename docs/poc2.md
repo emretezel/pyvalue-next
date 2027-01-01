@@ -24,9 +24,12 @@
 - A twelfth figure, interest expense, was planned, built and run on 2026-12-31 ([ADR 0161](adr/0161-the-second-trial-reads-interest-expense.md)): the interest a company's income statement prints on what it borrowed, on 23 companies: the 22 gate 8 is worked out on, and Apple. The author chose the 23. Interest income is not taken off, a net line the statement calls an expense is read whole, a lending arm's interest is the company's, and a company that owes money and prints no interest has no amount, never zero. It agrees with 126 of 138 blind readings, 20 of them newest twelve months, and with all 30 of the five companies drawn; six differ, four of them at Monster Beverage, whose interest only sentences of the management discussion state, at four cents a company without the three costliest. Two answers of 23 are refused. Gate 9, which reads it, is not worked out yet. See "The twelfth figure: interest expense" at the end.
 - Since 2027-01-01 nothing code works out reads a figure whose answer was not kept ([ADR 0162](adr/0162-a-gate-reads-no-figure-of-an-answer-that-was-not-kept.md), the author's word: "no gate should use any refused figure"). Three answers in the runs the gates read are refused, and none of the eight gates built before rested on one: their rows are the same. See "No gate reads a refused figure" at the end.
 - Gate 9, the debt service, was planned, built and measured on 2027-01-01 ([ADR 0163](adr/0163-the-second-trial-works-out-gate-9.md)): code holds the operating profit of the newest twelve months against their interest expense, at least 6, and a company whose leverage is at most 1.5, or that has no net debt, passes without its interest being read. No request was made. Of the 22 companies gate 8 is worked out on, 18 pass, three fail and Ford is not worked out, its interest refused; the four that pass the eight gates built before pass gate 9 too. See "Gate 9: debt service" at the end.
+- On 2027-01-01 the author had short-term debt, the figure the trial began with, taken out ([ADR 0164](adr/0164-short-term-debt-is-taken-out-of-the-second-trial.md)): no gate reads it. Its description is deleted with what the code held for it alone, and eleven figures remain. No request was made, and the words of the other figures are the same bytes. The sections from "What it does" to "What is not built" describe that figure, its tables and its runs as they were. See "Short-term debt taken out" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
+
+Short-term debt was taken out on 2027-01-01 (ADR 0164). This section and those up to "What is not built" are the record of the trial's first phase, which read that figure: its conversation, its doubts and its runs as they were.
 
 For one company the code holds two conversations with a model.
 
@@ -2172,3 +2175,32 @@ None is within 5% of a limit. Of the covers the gate reads, Kroger's 6.80 is the
 - **Ford's gate 9 waits for an answer on its interest that is kept.** It fails seven other gates.
 - **No blind reading is of the twelve months of operating profit**, as for gates 6 and 8.
 - **The newest fiscal year in the twelve months' place (ADR 0092) is not built**: no company of the 22 needs it.
+
+## Short-term debt taken out
+
+Decided and done on 2027-01-01 (ADR 0164), with no request and no database opened. No gate reads short-term debt: gates 1, 2, 8, 9 and 13 read total debt, and `pyvalue poc2 gates` takes no run of it. ADR 0141 had kept it in the code as a check at no cost.
+
+| What | Now |
+|---|---|
+| The figure | Deleted from `pyvalue.poc2.figures`. `pyvalue poc2 run` and `pyvalue poc2 score` refuse `short_term_debt` as they refuse any figure the trial does not have. Eleven figures remain |
+| The place "current liabilities" | Deleted, with `lines.current_lines` and `Line.is_current_total`. Which lines a balance sheet adds into its current liabilities is still told (`Line.under_current`): cash and equity read it |
+| The rule "only what falls due within a year" | `FigureSpec.within_a_year` is deleted with what it switched in `pyvalue.poc2.place_doubts`: a line named long-term passed over, the doubt `note:<tag>` about a note's line that says it is due within a year, and the sentence that the screen adds short-term and long-term debt |
+| The words that tell when a line is due | `borrowing.due_within_a_year` and `borrowing.due_later`, deleted |
+| Total debt's words | Written out in `pyvalue.poc2.figures`, in place of a form the two figures of debt shared. The same bytes, still version 3 |
+| The statements' figure of the same name, and the first trial | Not touched: the first trial adds short-term and long-term debt |
+| The record | The sections above on its runs, its 80 blind readings (`docs/readings/poc2-short-term-debt-80.csv`) and the twelve saved runs that hold it stay. No command reads them: such a run can be neither scored nor judged again |
+
+How it was checked:
+
+| Check | Result |
+|---|---|
+| A hash of the words and the version of each of the eleven figures, before and after | The same |
+| The 72 saved answers of the runs `debt-3`, `cash-4` and `equity-5`, 24 on each of total debt, cash and equity, judged by the code before and after | The same bytes: every verdict, each of 3,066 days with the lines it is read from, and each of 93 doubts in its words. All 72 are kept |
+| The suite | 3,321 tests before and 3,309 after. Twelve tests of what only short-term debt had are deleted. The tests that used it as their example of what every figure shares run on total debt: an answer on the made-up company names its long-term debt too, so a day reads 450 where it read 50 |
+| Each of the eight regression tests that were moved, with the line of its fix switched off | Fails, all eight |
+| `pyvalue poc2 run --help` | Eleven figures |
+
+### What is not shown by this
+
+- **No conversation was held after the change.** What an agent is sent on total debt is made by the same code from the same words; the hash and the saved answers say so, and no run does.
+- **The saved answers of the figures of a period were not judged again.** The code that was deleted is reached by a figure of a balance sheet only, and the three that remain were judged.

@@ -251,7 +251,6 @@ REVENUE: FigureSpec = FigureSpec(
         "the lines that stand on no income statement and are the whole revenue of a period by "
         "their tag"
     ),
-    within_a_year=False,
     printed_apart="the revenues an income statement prints one by one, with no total of them",
     tag_example="us-gaap:Revenues",
     short=True,

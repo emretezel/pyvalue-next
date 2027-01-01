@@ -142,11 +142,6 @@ class Line:
     beside_equity: bool = False
 
     @property
-    def is_current_total(self) -> bool:
-        """Whether the line is the sum of the current liabilities itself."""
-        return name_of(self.tag) in CURRENT_TOTALS
-
-    @property
     def is_liabilities_total(self) -> bool:
         """Whether the line is the sum of all the liabilities."""
         return name_of(self.tag) in LIABILITIES_TOTALS
@@ -435,9 +430,9 @@ def printed_by_parts(filings: CompanyFilings, side: Side = Side.OWED) -> tuple[L
     One line for each part, on the days a balance sheet shows the line and
     states no amount for the company as a whole. Only a line some balance
     sheet adds into its current liabilities is listed, or into all its
-    liabilities where it has no current part: short-term debt is such a
-    line, and Ford prints 27 lines by parts, its common stock by class
-    among them, which would add 97 rows where 19 are of use.
+    liabilities where it has no current part: a borrowing is such a line,
+    and Ford prints 27 lines by parts, its common stock by class among
+    them, which would add 97 rows where 19 are of use.
 
     A balance stated by a part in a note, beside the line's amount for the
     whole company, is not here either: a company states hundreds of those
@@ -514,18 +509,6 @@ def parts_of(filings: CompanyFilings, keys: Collection[str]) -> tuple[Line, ...]
         keys: The tags, each by what it is matched by (``mapping.tag_key``).
     """
     return _lines_by_part(filings, lambda report: lambda key, day: key in keys)
-
-
-def current_lines(lines: Sequence[Line]) -> tuple[Line, ...]:
-    """Return the lines a balance sheet adds into its current liabilities, the sum last.
-
-    Where no balance sheet states such a sum, every line a balance sheet
-    shows: the agent is told which case it is by what it sees.
-    """
-    under = [line for line in lines if line.under_current or line.is_current_total]
-    if not under:
-        return tuple(line for line in lines if line.on_sheet)
-    return tuple(sorted(under, key=lambda line: line.is_current_total))
 
 
 def alternatives(words: str) -> tuple[tuple[str, ...], ...]:

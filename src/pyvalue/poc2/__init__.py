@@ -5,12 +5,13 @@ is the yardstick. Here no plain mapping makes a first reading: the agent is
 shown every saved report of a company and names the lines a figure is read
 from, and code reads the amounts, raises its doubts and keeps the answer.
 
-The first phase is one figure, short-term debt, and a second conversation
+The first phase was one figure, short-term debt, and a second conversation
 that decides what kind of company it is: one whose invested capital says
 nothing is left out whole (ADR 0139). A figure is a description the code is
 handed (``figures``), so that a second figure is no second copy of the code.
 The second is total debt, which the gates of the screen read, asked directly
-(ADR 0141). Cash, equity and operating profit follow, the last the first figure
+(ADR 0141); short-term debt, which no gate reads, was then taken out (ADR
+0164). Cash, equity and operating profit follow, the last the first figure
 of a period (ADR 0143, 0144, 0145), pretax income (ADR 0146) and income tax
 (ADR 0148), the last of the six figures the first gate reads. Revenue, the
 total the costs are taken off, is the eighth figure (ADR 0153), and net
@@ -46,7 +47,7 @@ from pyvalue.poc2.conversion import Conversion, conversions_of_runs, write_conve
 from pyvalue.poc2.depreciation import DEPRECIATION
 from pyvalue.poc2.equity import EQUITY
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.figures import FIGURES, SHORT_TERM_DEBT, TOTAL_DEBT
+from pyvalue.poc2.figures import FIGURES, TOTAL_DEBT
 from pyvalue.poc2.gates import (
     GateResult,
     GateVerdict,
@@ -118,7 +119,6 @@ __all__ = [
     "REVENUE",
     "RUNS_FOLDER",
     "SAMPLE",
-    "SHORT_TERM_DEBT",
     "TOTAL_DEBT",
     "WORKED_FOLDER",
     "Agreement",

@@ -21,7 +21,6 @@ from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.pages import Pages
 from pyvalue.poc2.borrowing import (
-    due_later,
     liabilities_held_for_sale,
     of_a_business_held_for_sale,
     speaks_of_borrowing,
@@ -35,7 +34,7 @@ from pyvalue.poc2.companies import (
     named,
     picked_for,
 )
-from pyvalue.poc2.figures import FIGURES, LIABILITIES, SHORT_TERM_DEBT, TOTAL_DEBT
+from pyvalue.poc2.figures import FIGURES, LIABILITIES, TOTAL_DEBT
 from pyvalue.poc2.judgement import Judgement, judge
 from pyvalue.poc2.lines import census
 from pyvalue.poc2.prompt import figure_opening
@@ -86,10 +85,9 @@ def _doubts(judgement: Judgement) -> Mapping[str, str]:
 
 
 def test_total_debt_is_the_figure_a_run_asks_for_first() -> None:
-    """The gates of the screen read total debt, and none reads short-term debt alone."""
+    """The gates of the screen read total debt; short-term debt is no figure (ADR 0164)."""
     assert list(FIGURES) == [
         "total_debt",
-        "short_term_debt",
         "cash",
         "total_equity",
         "operating_income",
@@ -103,7 +101,6 @@ def test_total_debt_is_the_figure_a_run_asks_for_first() -> None:
     ]
     assert FIGURES["total_debt"] is TOTAL_DEBT
     assert (TOTAL_DEBT.figure, TOTAL_DEBT.name) == (Figure.TOTAL_DEBT, "total debt")
-    assert not TOTAL_DEBT.within_a_year
     assert TOTAL_DEBT.place is LIABILITIES
 
 
@@ -137,10 +134,7 @@ def test_the_model_is_told_what_total_debt_is_and_its_own_rules() -> None:
         "Name every tag the line has had in one line read as 'sum'",
         "- Say 'cannot_tell' where the reports do not let you decide",
     ):
-        assert shared in words and shared in SHORT_TERM_DEBT.system
-    # And those of short-term debt alone are not here.
-    assert "Follow the balance sheet's own split" not in words
-    assert "short-term debt is" not in words
+        assert shared in words
 
 
 def test_the_place_of_total_debt_is_all_the_liabilities(poc2_company: MakeCompany) -> None:
@@ -212,7 +206,7 @@ def test_an_answer_that_names_every_borrowing_of_the_balance_sheet_is_kept(
 def test_a_borrowing_among_the_liabilities_that_is_not_named_is_asked_about(
     poc2_alpha: CompanyFilings,
 ) -> None:
-    """Also one named long-term, which short-term debt passes over."""
+    """Also one named long-term: total debt is every borrowing, whenever it falls due."""
     judgement = _judge(poc2_alpha, _sum(TOTAL_DEBT, COMMERCIAL_PAPER, CURRENT_PART))
 
     doubts = _doubts(judgement)
@@ -328,11 +322,6 @@ def test_liabilities_held_for_sale_of_a_fifth_of_the_debt_are_asked_about(
     with_note = _judge(filings, _sum(TOTAL_DEBT, LONG_TERM, DEBT_HELD_FOR_SALE))
     assert "held:2025-09-30" not in _doubts(with_note)
     assert [each.value for each in with_note.days][-2:] == [340_000_000, 370_000_000]
-    # Short-term debt is not all a company owes, and is not asked.
-    assert not any(
-        key.startswith("held:")
-        for key in _doubts(_judge(filings, _sum(SHORT_TERM_DEBT, LONG_TERM)))
-    )
 
 
 def test_a_company_said_to_have_no_debt_beside_liabilities_held_for_sale_is_asked_about(
@@ -349,9 +338,6 @@ def test_the_words_of_a_debt_tell_notes_sold_to_lenders_and_a_business_held_for_
     """PulteGroup's and Northern Trust's "Senior Notes" are no borrowing by the older words."""
     assert speaks_of_borrowing("senior notes us-gaap:seniornotes")
     assert speaks_of_borrowing("convertible notes, net")
-    # They run for years: only their current portion says it is due within one.
-    assert due_later("senior notes us-gaap:seniornotes")
-    assert not due_later("current portion of senior notes")
     assert liabilities_held_for_sale(HELD_FOR_SALE)
     assert liabilities_held_for_sale("own:LiabilitiesHeldForSaleCurrent")
     assert not liabilities_held_for_sale(
@@ -367,10 +353,8 @@ def test_total_debt_is_tried_on_the_sixteen_and_two_more() -> None:
     assert [company.name for company in ADDED_FOR_TOTAL_DEBT] == ["Caterpillar", "Sempra"]
     assert picked_for(["total_debt"]) == PICKED + ADDED_FOR_TOTAL_DEBT
     assert len(picked_for(["total_debt"]) + DRAWN) == 18
-    # The sample of short-term debt stays the sixteen it was.
-    assert picked_for(["short_term_debt"]) == PICKED
-    assert picked_for(["short_term_debt"]) + DRAWN == SAMPLE
-    assert picked_for(["short_term_debt", "total_debt"]) == PICKED + ADDED_FOR_TOTAL_DEBT
+    # The sixteen the trial began with are the picked and the drawn.
+    assert PICKED + DRAWN == SAMPLE and len(SAMPLE) == 16
     # Each company is known once, by its name: Caterpillar is of the first trial too.
     assert len({company.name for company in KNOWN}) == len(KNOWN)
     assert named(["Sempra", "Caterpillar"]) == ADDED_FOR_TOTAL_DEBT
@@ -424,7 +408,7 @@ def test_a_financing_obligation_is_total_debt_and_a_lease_is_not(
     """ADR 0142: Amazon states its financing obligations in a note alone.
 
     The opening on total debt lists them, and not the payments to come,
-    which hold interest too. The opening on short-term debt is as it was.
+    which hold interest too.
     """
     obligation, payments, lease = (
         "alph:FinancingObligationsNoncurrent",
@@ -448,6 +432,5 @@ def test_a_financing_obligation_is_total_debt_and_a_lease_is_not(
     assert "a lease is no borrowing" in TOTAL_DEBT.meaning
     listed = {line.tag for line in lines if TOTAL_DEBT.listed(line)}
     assert obligation in listed and not listed & {payments, lease}
-    assert obligation not in {line.tag for line in lines if SHORT_TERM_DEBT.listed(line)}
     newest = _judge(filings, _sum(TOTAL_DEBT, LONG_TERM, obligation)).days[-1]
     assert newest.value == 112_000_000

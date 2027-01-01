@@ -187,7 +187,7 @@ def score_file(run_dir: Path, figure: str) -> Path:
 
     Args:
         run_dir: The run's folder.
-        figure: What names the figure: `short_term_debt`.
+        figure: What names the figure: `total_debt`.
     """
     return run_dir / f"score_{figure}.csv"
 
@@ -196,7 +196,7 @@ def score_figure(figure: str, readings: Path, run_dir: Path) -> tuple[ScoredDay,
     """Hold one figure of a run against the blind readings of it.
 
     Args:
-        figure: What names the figure: `short_term_debt`.
+        figure: What names the figure: `total_debt`.
         readings: The file of the readings. Its readings of other figures
             are passed over.
         run_dir: The run's folder.

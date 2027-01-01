@@ -243,7 +243,6 @@ EQUITY: FigureSpec = FigureSpec(
         "the lines that only a note states and whose name speaks of noncontrolling interests or "
         "preferred stock"
     ),
-    within_a_year=False,
     printed_apart="total equity and redeemable noncontrolling interests",
     tag_example="us-gaap:StockholdersEquity",
     short=True,

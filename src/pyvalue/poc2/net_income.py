@@ -241,7 +241,6 @@ NET_INCOME: FigureSpec = FigureSpec(
         "the lines that stand on no income statement and are the whole net income of a period "
         "by their tag"
     ),
-    within_a_year=False,
     printed_apart="the profits a statement prints by business, with no line for the whole company",
     tag_example="us-gaap:ProfitLoss",
     short=True,

@@ -16,9 +16,9 @@ from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.pages import Pages
-from pyvalue.poc2.figures import SHORT_TERM_DEBT
+from pyvalue.poc2.figures import TOTAL_DEBT
 from pyvalue.poc2.judgement import judge
-from pyvalue.poc2.lines import census, current_lines, in_order, printed_by_parts
+from pyvalue.poc2.lines import census, in_order, printed_by_parts
 from pyvalue.poc2.reading import (
     Answer,
     DayRead,
@@ -46,6 +46,7 @@ from pyvalue.sources.sec.package import Member, build_package
 
 COMMERCIAL_PAPER: str = "us-gaap:CommercialPaper"
 CURRENT_PART: str = "us-gaap:LongTermDebtCurrent"
+LONG_TERM: str = "us-gaap:LongTermDebtNoncurrent"
 PAYABLES: str = "us-gaap:AccountsPayableCurrent"
 CURRENT_TOTAL: str = "us-gaap:LiabilitiesCurrent"
 ASSETS: str = "us-gaap:Assets"
@@ -53,7 +54,7 @@ CASH: str = "us-gaap:CashAndCashEquivalentsAtCarryingValue"
 BORROWINGS: str = "us-gaap:ShortTermBorrowings"
 BY_KIND_OF_DEBT: str = "us-gaap:ShortTermDebtTypeAxis=us-gaap:CommercialPaperMember"
 
-# The parts the made-up maker's short-term debt is printed by, as its reports
+# The parts the made-up maker's debt due within a year is printed by, as its reports
 # of 2024 spell them and as those of 2025 do (``conftest.poc2_by_parts``).
 DEBT: str = "us-gaap:DebtCurrent"
 _BY_SEGMENT: str = "us-gaap:StatementBusinessSegmentsAxis"
@@ -107,17 +108,20 @@ def test_lines_are_shown_on_every_wanted_day_with_a_dash_where_none_is_stated(
     """One column a day, quarter ends included: where a tag starts and stops shows at once."""
     days = _days(poc2_alpha)
 
-    text = over_time_text(current_lines(census(poc2_alpha)), days, "Under current liabilities.")
+    text = over_time_text(census(poc2_alpha), days, "The lines of the balance sheets.")
 
     rows = text.splitlines()
-    assert rows[0].startswith("Under current liabilities. Amounts in millions;")
+    assert rows[0].startswith("The lines of the balance sheets. Amounts in millions;")
     assert rows[1] == "printed name | tag | stands | " + " | ".join(day.isoformat() for day in days)
     assert (
         f"CommercialPaper | {COMMERCIAL_PAPER} | current liabilities | 30 | 30 | 30 | 30 | - | - "
         "| - | -"
     ) in rows
-    # The sum of the current liabilities is the last row.
-    assert rows[-1].startswith(f"LiabilitiesCurrent | {CURRENT_TOTAL} | balance sheet | 100 |")
+    # A sum is a line like any other, and says where it stands.
+    assert any(
+        row.startswith(f"LiabilitiesCurrent | {CURRENT_TOTAL} | balance sheet | 100 |")
+        for row in rows
+    )
     assert over_time_text((), days, "Asked for.") == "Asked for.\nNo such line."
 
 
@@ -130,31 +134,31 @@ def test_the_figure_is_shown_day_by_day_with_the_lines_that_gave_it(
     """
     rows = (
         AgentRow(
-            SHORT_TERM_DEBT.figure,
+            TOTAL_DEBT.figure,
             RowKind.READ_ANY,
             (Term(COMMERCIAL_PAPER, 1), Term(CURRENT_PART, 1)),
             None,
             date(2025, 8, 31),
         ),
-        AgentRow(SHORT_TERM_DEBT.figure, RowKind.NOT_PRINTED, (), date(2025, 9, 1), None),
+        AgentRow(TOTAL_DEBT.figure, RowKind.NOT_PRINTED, (), date(2025, 9, 1), None),
     )
     judgement = judge(
         poc2_alpha,
         census(poc2_alpha),
         _days(poc2_alpha),
-        Answer(SHORT_TERM_DEBT, rows),
+        Answer(TOTAL_DEBT, rows),
         {},
         Pages(),
     )
 
-    text = days_text(SHORT_TERM_DEBT.name, judgement.days).splitlines()
+    text = days_text(TOTAL_DEBT.name, judgement.days).splitlines()
 
     filing = poc2_alpha.reports[0].printed.report.filing
     assert text[:5] == [
         "The lines read, each under the short name the days call it by:",
         f"L1 = {COMMERCIAL_PAPER} (balance sheet)",
         f"L2 = {CURRENT_PART} (balance sheet)",
-        "day | short-term debt, in millions | read from | report",
+        "day | total debt, in millions | read from | report",
         f"2024-03-31 | 50 | L1 30 + L2 20 | {filing}",
     ]
     # Commercial paper is gone in 2025: the day reads the one line a report states.
@@ -174,8 +178,8 @@ def test_a_number_quoted_from_a_page_is_written_where_the_day_reads_it() -> None
         ),
     )
 
-    assert days_text(SHORT_TERM_DEBT.name, days).splitlines() == [
-        "day | short-term debt, in millions | read from | report",
+    assert days_text(TOTAL_DEBT.name, days).splitlines() == [
+        "day | total debt, in millions | read from | report",
         "2024-12-31 | 190 | annual-report.htm line 7 | 0001001001-25-000001",
     ]
 
@@ -215,12 +219,12 @@ def test_the_short_names_leave_nothing_out_of_what_the_days_were_read_from(
     """
     lines = in_order((*census(poc2_by_parts), *printed_by_parts(poc2_by_parts)))
     terms = tuple(Term(line.tag, 1, line.part) for line in lines if line.part is not None)
-    answer = Answer(SHORT_TERM_DEBT, (AgentRow(SHORT_TERM_DEBT.figure, RowKind.READ_ANY, terms),))
+    answer = Answer(TOTAL_DEBT, (AgentRow(TOTAL_DEBT.figure, RowKind.READ_ANY, terms),))
     judgement = judge(poc2_by_parts, lines, _days(poc2_by_parts), answer, {}, Pages())
 
-    text = days_text(SHORT_TERM_DEBT.name, judgement.days).splitlines()
+    text = days_text(TOTAL_DEBT.name, judgement.days).splitlines()
 
-    head = text.index("day | short-term debt, in millions | read from | report")
+    head = text.index("day | total debt, in millions | read from | report")
     called = dict(row.split(" = ", 1) for row in text[1:head])
     assert len(called) == 5
     for each, row in zip(judgement.days, text[head + 1 :], strict=True):
@@ -241,43 +245,41 @@ def test_what_code_makes_of_an_answer_is_told_with_its_refusals_and_its_doubts(
 ) -> None:
     """What refuses the answer is set apart from what asks for a reason."""
     lines, days = census(poc2_alpha), _days(poc2_alpha)
-    row = AgentRow(
-        SHORT_TERM_DEBT.figure, RowKind.READ_ANY, (Term(CURRENT_PART, 1),), date(2024, 6, 1)
-    )
+    row = AgentRow(TOTAL_DEBT.figure, RowKind.READ_ANY, (Term(CURRENT_PART, 1),), date(2024, 6, 1))
     not_stated = (NotStated(date(2024, 3, 31), "looked"),)
     key = f"unnamed:{COMMERCIAL_PAPER}"
     # The line named from June is stated in March too, on the day said not to be stated.
     left = f"left:{CURRENT_PART}"
 
     asked = judge(
-        poc2_alpha, lines, days, Answer(SHORT_TERM_DEBT, (row,), not_stated=not_stated), {}, Pages()
+        poc2_alpha, lines, days, Answer(TOTAL_DEBT, (row,), not_stated=not_stated), {}, Pages()
     )
-    empty = judge(poc2_alpha, lines, days, Answer(SHORT_TERM_DEBT), {}, Pages())
-    reasons = {key: "it is inside the current part", left: "a facility repaid in April"}
+    empty = judge(poc2_alpha, lines, days, Answer(TOTAL_DEBT), {}, Pages())
+    reasons = {
+        key: "it is inside the current part",
+        left: "a facility repaid in April",
+        f"unnamed:{LONG_TERM}": "it is counted elsewhere",
+    }
     answered = judge(
         poc2_alpha,
         lines,
         days,
-        Answer(SHORT_TERM_DEBT, (row,), not_stated=not_stated),
+        Answer(TOTAL_DEBT, (row,), not_stated=not_stated),
         reasons,
         Pages(),
     )
 
-    assert judgement_text(SHORT_TERM_DEBT.name, asked, {}).startswith(
-        "Code would not keep this answer."
-    )
-    assert "2024-03-31 | - (no report states it) | |" in judgement_text(
-        SHORT_TERM_DEBT.name, asked, {}
-    )
+    assert judgement_text(TOTAL_DEBT.name, asked, {}).startswith("Code would not keep this answer.")
+    assert "2024-03-31 | - (no report states it) | |" in judgement_text(TOTAL_DEBT.name, asked, {})
     assert f"- {key}: The balance sheet prints CommercialPaper" in judgement_text(
-        SHORT_TERM_DEBT.name, asked, {}
+        TOTAL_DEBT.name, asked, {}
     )
     assert f"- {left}: The answer names {CURRENT_PART} for other days." in judgement_text(
-        SHORT_TERM_DEBT.name, asked, {}
+        TOTAL_DEBT.name, asked, {}
     )
-    assert "Refused, and no reason mends these:" in judgement_text(SHORT_TERM_DEBT.name, empty, {})
-    assert "(NO AMOUNT, AND NOTHING SAID)" in judgement_text(SHORT_TERM_DEBT.name, empty, {})
-    told = judgement_text(SHORT_TERM_DEBT.name, answered, reasons)
+    assert "Refused, and no reason mends these:" in judgement_text(TOTAL_DEBT.name, empty, {})
+    assert "(NO AMOUNT, AND NOTHING SAID)" in judgement_text(TOTAL_DEBT.name, empty, {})
+    told = judgement_text(TOTAL_DEBT.name, answered, reasons)
     assert told.startswith("Code would keep this answer.")
     assert f"- {key} (reason given):" in told
 
@@ -482,7 +484,7 @@ def test_the_list_of_lines_shows_a_line_printed_by_parts_once_for_each_part(
     listed = in_order((*census(poc2_by_parts), *printed_by_parts(poc2_by_parts)))
 
     text = census_text(listed, days)
-    over_time = over_time_text(current_lines(listed), days, "Under current liabilities.")
+    over_time = over_time_text(listed, days, "The lines of the balance sheets.")
 
     assert text.startswith(
         "2 lines state a balance for the company as a whole, over all its reports. Amounts in "
@@ -603,9 +605,9 @@ def test_the_list_of_every_tag_says_nothing_of_parts_where_no_tag_is_stated_by_p
     poc2_alpha: CompanyFilings,
 ) -> None:
     """Alpha states every line for the company; the same reports give the same bytes."""
-    text = tags_text(every_tag(poc2_alpha), "short-term debt")
+    text = tags_text(every_tag(poc2_alpha), "total debt")
 
     assert text.startswith(f"{TAGS_HEAD}, each once, whatever its name: 6 tags. Any of them")
     assert "STATED FOR PARTS OF THE COMPANY ONLY" not in text
     assert "ON A BALANCE SHEET (5)" in text and "ON AN INCOME STATEMENT (1)" in text
-    assert text == tags_text(every_tag(poc2_alpha), "short-term debt")
+    assert text == tags_text(every_tag(poc2_alpha), "total debt")

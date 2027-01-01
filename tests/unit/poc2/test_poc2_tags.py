@@ -163,7 +163,7 @@ def test_a_periods_newest_amount_is_that_of_the_longest_period_ending_last(
 def test_a_tag_stated_for_parts_only_has_no_amount_and_counts_its_parts(
     poc2_by_parts: CompanyFilings,
 ) -> None:
-    """A maker with a bank arm prints its short-term debt by parts only (ADR 0140)."""
+    """A maker with a bank arm prints its debt due within a year by parts only (ADR 0140)."""
     tags = every_tag(poc2_by_parts)
     debt = _by_tag(tags)[DEBT]
 

@@ -302,7 +302,6 @@ OPERATING_PROFIT: FigureSpec = FigureSpec(
         "the lines that stand on no income statement and whose name speaks of an operating "
         "profit, of income before tax or of interest"
     ),
-    within_a_year=False,
     printed_apart="income before income taxes and interest expense",
     tag_example="us-gaap:OperatingIncomeLoss",
     short=True,

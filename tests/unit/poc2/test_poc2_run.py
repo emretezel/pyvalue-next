@@ -24,7 +24,7 @@ from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
 from pyvalue.poc2.answers import answer_file, load_answer
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.figures import SHORT_TERM_DEBT
+from pyvalue.poc2.figures import TOTAL_DEBT
 from pyvalue.poc2.judgement import Judgement
 from pyvalue.poc2.output import write_run
 from pyvalue.poc2.prompt import KIND_VERSION
@@ -53,7 +53,7 @@ type Scripted = Callable[..., _Scripted]
 
 
 def _play(opening: str, turn: int, sent: str | Sequence[ToolResult]) -> Reply:
-    """Answer both conversations at once: an ordinary company, and its two lines of debt."""
+    """Answer both conversations at once: an ordinary company, and its three lines of debt."""
     if "Say what kind of business it is" in opening:
         kind: dict[str, object] = {
             "kind": "ordinary",
@@ -74,6 +74,7 @@ def _play(opening: str, turn: int, sent: str | Sequence[ToolResult]) -> Reply:
                 "tags": [
                     {"tag": COMMERCIAL_PAPER, "sign": "+", "part": ""},
                     {"tag": CURRENT_PART, "sign": "+", "part": ""},
+                    {"tag": LONG_TERM, "sign": "+", "part": ""},
                 ],
                 "since": "",
                 "until": "",
@@ -82,13 +83,13 @@ def _play(opening: str, turn: int, sent: str | Sequence[ToolResult]) -> Reply:
         "page_amounts": [],
         "not_stated": [],
         "reasons": [],
-        "reason": "the two borrowings under current liabilities",
+        "reason": "the three borrowings of the balance sheet",
     }
     return Reply("", (ToolCall("call", "submit", debt),), "tool_use", _USAGE)
 
 
 # The figures every run of these tests asks for.
-_FIGURES: tuple[FigureSpec, ...] = (SHORT_TERM_DEBT,)
+_FIGURES: tuple[FigureSpec, ...] = (TOTAL_DEBT,)
 
 
 def _never(opening: str, turn: int, sent: str | Sequence[ToolResult]) -> Reply:
@@ -141,7 +142,7 @@ def _run(
 def test_each_company_is_asked_twice_and_the_runs_files_are_written(
     tmp_path: Path, on_disk: CompanyFilings, scripted: Scripted
 ) -> None:
-    """The kind first, then the lines of short-term debt; six files, in the companies' order."""
+    """The kind first, then the lines of total debt; six files, in the companies' order."""
     progress: list[tuple[int, int]] = []
 
     outcome, ledger = _run(
@@ -170,25 +171,28 @@ def test_each_company_is_asked_twice_and_the_runs_files_are_written(
     )
     assert rows(files.lines) == [
         "company,number,figure,read,tags,since,until",
-        f"Beta,0000002002,short_term_debt,sum,+{COMMERCIAL_PAPER} +{CURRENT_PART},,",
-        f"Alpha,0000001001,short_term_debt,sum,+{COMMERCIAL_PAPER} +{CURRENT_PART},,",
+        f"Beta,0000002002,total_debt,sum,+{COMMERCIAL_PAPER} +{CURRENT_PART} +{LONG_TERM},,",
+        f"Alpha,0000001001,total_debt,sum,+{COMMERCIAL_PAPER} +{CURRENT_PART} +{LONG_TERM},,",
     ]
     # One file a figure, named by the figure.
-    assert files.days == {"short_term_debt": outcome.run_dir / "short_term_debt.csv"}
-    debt = rows(files.days["short_term_debt"])
+    assert files.days == {"total_debt": outcome.run_dir / "total_debt.csv"}
+    debt = rows(files.days["total_debt"])
     assert debt[0] == "company,number,day,state,amount,lines,filing,reason"
     # Eight wanted days a company, each with the lines that gave it.
     assert len(debt) == 17
     assert debt[1].startswith(
-        f"Beta,0000002002,2024-03-31,read,50000000,{COMMERCIAL_PAPER} + {CURRENT_PART},"
+        f"Beta,0000002002,2024-03-31,read,450000000,{COMMERCIAL_PAPER} + {CURRENT_PART} + "
+        f"{LONG_TERM},"
     )
-    assert debt[-1].startswith(f"Alpha,0000001001,2025-12-31,read,25000000,{CURRENT_PART},")
+    assert debt[-1].startswith(
+        f"Alpha,0000001001,2025-12-31,read,405000000,{CURRENT_PART} + {LONG_TERM},"
+    )
     assert rows(files.amounts) == ["company,number,figure,filing,day,scale,numbers,amount"]
     assert rows(files.doubts) == ["company,number,figure,doubt,words,reason"]
     outcomes = rows(files.outcomes)
     assert outcomes[1].startswith("Beta,0000002002,kind,kept,,,1,1000,100,0,0,")
     assert outcomes[2].startswith(
-        "Beta,0000002002,short_term_debt,kept,the two borrowings under current liabilities,,1,"
+        "Beta,0000002002,total_debt,kept,the three borrowings of the balance sheet,,1,"
     )
     assert outcomes[1].endswith(",no")
 
@@ -200,7 +204,7 @@ def test_a_run_holds_a_conversation_for_each_figure_and_writes_a_file_for_each(
     poc2_second_figure: FigureSpec,
 ) -> None:
     """ADR 0141: the kind, then every figure asked for, each with its own words and its own file."""
-    figures = (SHORT_TERM_DEBT, poc2_second_figure)
+    figures = (TOTAL_DEBT, poc2_second_figure)
 
     def play(opening: str, turn: int, sent: str | Sequence[ToolResult]) -> Reply:
         if "its long-term debt is read from" not in opening:
@@ -217,7 +221,7 @@ def test_a_run_holds_a_conversation_for_each_figure_and_writes_a_file_for_each(
             ],
             "page_amounts": [],
             "not_stated": [],
-            # The two borrowings under the current liabilities are not long-term debt.
+            # The two borrowings due within a year are not long-term debt.
             "reasons": [
                 {"doubt": f"unnamed:{tag}", "reason": "due within a year"}
                 for tag in (COMMERCIAL_PAPER, CURRENT_PART)
@@ -245,35 +249,35 @@ def test_a_run_holds_a_conversation_for_each_figure_and_writes_a_file_for_each(
     assert [each.verdict for each in worked.figures] == [Verdict.KEPT, Verdict.KEPT]
     # Three conversations, each opened under its own words.
     assert [system for system, _ in model.opened][1:] == [
-        SHORT_TERM_DEBT.system,
+        TOTAL_DEBT.system,
         poc2_second_figure.system,
     ]
 
     def rows(path: Path) -> list[str]:
         return path.read_text(encoding="utf-8").splitlines()
 
-    assert set(files.days) == {"short_term_debt", "long_term_debt"}
+    assert set(files.days) == {"total_debt", "long_term_debt"}
     assert files.days["long_term_debt"] == outcome.run_dir / "long_term_debt.csv"
-    assert rows(files.days["short_term_debt"])[1].startswith("Alpha,0000001001,2024-03-31,read,50")
+    assert rows(files.days["total_debt"])[1].startswith("Alpha,0000001001,2024-03-31,read,450")
     assert rows(files.days["long_term_debt"])[1].startswith(
         f"Alpha,0000001001,2024-03-31,read,400000000,{LONG_TERM},"
     )
     # The lines and the doubts say which figure they are of.
     assert rows(files.lines)[1:] == [
-        f"Alpha,0000001001,short_term_debt,sum,+{COMMERCIAL_PAPER} +{CURRENT_PART},,",
+        f"Alpha,0000001001,total_debt,sum,+{COMMERCIAL_PAPER} +{CURRENT_PART} +{LONG_TERM},,",
         f"Alpha,0000001001,long_term_debt,sum,+{LONG_TERM},,",
     ]
     assert {row.split(",")[2] for row in rows(files.doubts)[1:]} == {"long_term_debt"}
     assert [row.split(",")[2] for row in rows(files.outcomes)[1:]] == [
         "kind",
-        "short_term_debt",
+        "total_debt",
         "long_term_debt",
     ]
     # Each conversation has its own saved answer, and its own case in the ledger.
     saved = sorted(path.name.split("-")[1] for path in (outcome.run_dir / "answers").iterdir())
-    assert saved == ["kind", "long_term_debt", "short_term_debt"]
+    assert saved == ["kind", "long_term_debt", "total_debt"]
     cases = [row.split(",")[2] for row in rows(tmp_path / "ledger.csv")[1:]]
-    assert cases == ["0000001001-kind", "0000001001-short_term_debt", "0000001001-long_term_debt"]
+    assert cases == ["0000001001-kind", "0000001001-total_debt", "0000001001-long_term_debt"]
 
     # A second run of the same name asks nothing for either figure.
     again = run_companies(
@@ -292,7 +296,7 @@ def test_a_run_holds_a_conversation_for_each_figure_and_writes_a_file_for_each(
 def test_a_number_quoted_from_a_page_is_written_with_its_figure(tmp_path: Path) -> None:
     """The file of the quoted numbers says which figure each is of (ADR 0141)."""
     quote = PageAmount(
-        SHORT_TERM_DEBT.figure,
+        TOTAL_DEBT.figure,
         "0001001001-25-000001",
         None,
         date(2024, 12, 31),
@@ -300,9 +304,9 @@ def test_a_number_quoted_from_a_page_is_written_with_its_figure(tmp_path: Path) 
         Scale.MILLIONS,
     )
     debt = FigureOutcome(
-        SHORT_TERM_DEBT,
+        TOTAL_DEBT,
         Verdict.KEPT,
-        Answer(SHORT_TERM_DEBT, amounts=(quote,)),
+        Answer(TOTAL_DEBT, amounts=(quote,)),
         judgement=Judgement((), (), (), ()),
     )
     worked = CompanyWorked(_ALPHA, (), KindOutcome(Verdict.NOT_SETTLED), (debt,))
@@ -311,7 +315,7 @@ def test_a_number_quoted_from_a_page_is_written_with_its_figure(tmp_path: Path) 
 
     assert files.amounts.read_text(encoding="utf-8").splitlines() == [
         "company,number,figure,filing,day,scale,numbers,amount",
-        "Alpha,0000001001,short_term_debt,0001001001-25-000001,2024-12-31,millions,"
+        "Alpha,0000001001,total_debt,0001001001-25-000001,2024-12-31,millions,"
         "+annual-report.htm#7=190,190000000",
     ]
 
@@ -369,8 +373,8 @@ def test_a_saved_answer_holds_the_conversation_for_a_person_to_read(
     path = answer_file(
         run_dir,
         on_disk,
-        "short_term_debt",
-        SHORT_TERM_DEBT.version,
+        "total_debt",
+        TOTAL_DEBT.version,
         "claude-opus-5-5",
         "effort=high",
     )

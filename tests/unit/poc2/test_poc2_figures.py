@@ -1,9 +1,8 @@
 """Tests for ``pyvalue.poc2.figures``: a figure is a description the code is handed (ADR 0141).
 
-The words of short-term debt are held to their version, and a second figure,
-made up from the first
-(``poc2_second_figure``), is put through the form, the reading, the doubts,
-the tools and the opening: the seam is tested before a figure is built on it.
+A figure made up for the tests (``poc2_second_figure``) is put through the
+form, the reading, the doubts, the tools and the opening beside total debt:
+the seam is tested by two figures that stand in different places.
 
 Author: Emre Tezel
 """
@@ -11,7 +10,6 @@ Author: Emre Tezel
 import hashlib
 import json
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -25,10 +23,10 @@ from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.pages import Pages
 from pyvalue.poc2.answers import answer_file
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.figures import CURRENT_LIABILITIES, FIGURES, SHORT_TERM_DEBT
+from pyvalue.poc2.figures import FIGURES, TOTAL_DEBT
 from pyvalue.poc2.form import answer_properties, parse_answer
 from pyvalue.poc2.judgement import Judgement, judge
-from pyvalue.poc2.lines import census, current_lines
+from pyvalue.poc2.lines import census
 from pyvalue.poc2.prompt import KIND_VERSION, SYSTEM_KIND, figure_opening
 from pyvalue.poc2.reading import Answer, wanted_days, years_of
 from pyvalue.poc2.spec import FigureSpec
@@ -93,19 +91,6 @@ _LONG_TERM_LINE: Mapping[str, object] = {
 }
 
 
-def test_short_term_debt_is_a_figure_and_says_where_its_lines_stand() -> None:
-    """What the code of the first phase held in constants is the first description."""
-    assert FIGURES["short_term_debt"] is SHORT_TERM_DEBT
-    assert (SHORT_TERM_DEBT.figure, SHORT_TERM_DEBT.key) == (
-        Figure.SHORT_TERM_DEBT,
-        "short_term_debt",
-    )
-    assert SHORT_TERM_DEBT.within_a_year
-    assert SHORT_TERM_DEBT.place is CURRENT_LIABILITIES
-    assert CURRENT_LIABILITIES.words == "current liabilities"
-    assert CURRENT_LIABILITIES.lines is current_lines
-
-
 def test_debt_and_cash_cannot_be_below_zero_and_equity_profits_and_revenue_can() -> None:
     """The kind is read from the list of ADR 0052, which no figure repeats (ADR 0152).
 
@@ -120,7 +105,6 @@ def test_debt_and_cash_cannot_be_below_zero_and_equity_profits_and_revenue_can()
 
     assert cannot == {
         "total_debt",
-        "short_term_debt",
         "cash",
         "depreciation_amortization",
         "interest_expense",
@@ -136,41 +120,16 @@ def test_debt_and_cash_cannot_be_below_zero_and_equity_profits_and_revenue_can()
     }
 
 
-def test_the_place_of_short_term_debt_is_the_current_liabilities(
-    poc2_alpha: CompanyFilings,
-) -> None:
-    """The lines a balance sheet adds into its current liabilities, and their sum."""
-    lines = {line.tag: line for line in census(poc2_alpha)}
-    place = SHORT_TERM_DEBT.place
-
-    assert place.holds(lines[COMMERCIAL_PAPER]) and place.holds(lines[CURRENT_PART])
-    assert not place.holds(lines[LONG_TERM])
-    assert place.is_total(lines[CURRENT_TOTAL]) and not place.is_total(lines[CURRENT_PART])
-    assert [line.tag for line in place.lines(tuple(lines.values()))][-1] == CURRENT_TOTAL
-
-
-def test_the_words_to_the_model_are_held_to_their_version() -> None:
+def test_the_words_on_the_kind_of_company_are_held_to_their_version() -> None:
     """A change of the words is a change of their version (ADR 0141).
 
     A saved answer is named by the version, and a run is measured against
     the runs before it: words that moved under a version would make both
     mean nothing. Whoever changes the words, or the form of a tool, changes
-    the version and these digests with it.
-
-    Version 4 of short-term debt had the digests 4e97dba1... of its words
-    and dfe81b02... of its tools' forms, before and after the code took a
-    figure's description (step 2). Version 5 lists the lines that can be the
-    figure in place of every line (step 3). Version 6 ends the opening with
-    every tag of the company's reports (ADR 0151).
+    the version and these digests with it. The words of each figure are held
+    so by the tests of that figure; the conversation on the kind has words
+    and a version of its own.
     """
-    assert (SHORT_TERM_DEBT.version, _digest(SHORT_TERM_DEBT.system)) == (
-        "6",
-        "39b04a2243ef84c666f00b37a65199a6784793f8689023e8aa8bf94eca2b9516",
-    )
-    assert _digest(_forms(figure_specs(SHORT_TERM_DEBT))) == (
-        "d61170102516815bde33385c2c113a325ed322555c226600ba0db6aa87abf018"
-    )
-    # The conversation on the kind has words and a version of its own.
     assert (KIND_VERSION, _digest(SYSTEM_KIND)) == (
         "5",
         "d317ea15375dea6992037c483ad28400e9823324321e6a14628cd49d78f36cfc",
@@ -180,16 +139,17 @@ def test_the_words_to_the_model_are_held_to_their_version() -> None:
     )
 
 
-def test_a_saved_answer_is_named_as_the_first_runs_named_theirs(
+def test_a_saved_answer_is_named_by_the_version_of_its_words(
     poc2_alpha: CompanyFilings, tmp_path: Path
 ) -> None:
-    """A file is named as it was when one version named every conversation.
+    """A file is named by the version, the model, its effort, the figure and the reports.
 
-    So an answer saved under the words of then is found by a run that asks
-    with those words, and not by one that asks with newer ones.
+    In that order, which is the one the first runs named theirs by. So an
+    answer saved under the words of then is found by a run that asks with
+    those words, and not by one that asks with newer ones.
     """
     named_by = hashlib.sha256()
-    for part in ("4", "claude-haiku-5-5", "effort=high", "short_term_debt"):
+    for part in ("2", "claude-haiku-5-5", "effort=high", "total_debt"):
         named_by.update(part.encode())
         named_by.update(b"\0")
     for report in poc2_alpha.reports:
@@ -198,11 +158,11 @@ def test_a_saved_answer_is_named_as_the_first_runs_named_theirs(
 
     def named(version: str) -> str:
         return answer_file(
-            tmp_path, poc2_alpha, SHORT_TERM_DEBT.key, version, "claude-haiku-5-5", "effort=high"
+            tmp_path, poc2_alpha, TOTAL_DEBT.key, version, "claude-haiku-5-5", "effort=high"
         ).name
 
-    assert named("4") == f"0000001001-short_term_debt-{named_by.hexdigest()[:16]}.json"
-    assert named(SHORT_TERM_DEBT.version) != named("4")
+    assert named("2") == f"0000001001-total_debt-{named_by.hexdigest()[:16]}.json"
+    assert named(TOTAL_DEBT.version) != named("2")
 
 
 def test_the_opening_lists_the_lines_that_can_be_a_debt_and_every_tag_below_them(
@@ -242,8 +202,8 @@ def test_the_opening_lists_the_lines_that_can_be_a_debt_and_every_tag_below_them
     lines = census(filings)
     days = wanted_days(filings, years_of(filings))
 
-    listed = {line.tag for line in lines if SHORT_TERM_DEBT.listed(line)}
-    opening = figure_opening(SHORT_TERM_DEBT, filings, lines, days, every_tag(filings), 32)
+    listed = {line.tag for line in lines if TOTAL_DEBT.listed(line)}
+    opening = figure_opening(TOTAL_DEBT, filings, lines, days, every_tag(filings), 32)
     tables, _, tags = opening.partition(TAGS_HEAD)
 
     assert {line.tag for line in lines if line.asset_or_equity} == {
@@ -260,10 +220,11 @@ def test_the_opening_lists_the_lines_that_can_be_a_debt_and_every_tag_below_them
         "alph:SecuritiesSoldUnderRepurchaseAgreements",
     }
     assert (
-        "THE LINES THAT CAN BE SHORT-TERM DEBT: every line a balance sheet prints outside its "
-        "assets and its equity, and every line of the notes whose name speaks of borrowing.\n"
+        "THE LINES THAT CAN BE TOTAL DEBT: every line a balance sheet prints outside its "
+        "assets and its equity, and every line of the notes whose name speaks of borrowing or "
+        "of a financing obligation.\n"
     ) in tables
-    listing = tables.partition("THE LINES THAT CAN BE SHORT-TERM DEBT")[2]
+    listing = tables.partition("THE LINES THAT CAN BE TOTAL DEBT")[2]
     assert "| us-gaap:LineOfCredit | note only |" in listing
     # The five lines that can be no debt are in no table, and are not counted
     # any more: the list of every tag holds them (ADR 0151).
@@ -271,7 +232,7 @@ def test_the_opening_lists_the_lines_that_can_be_a_debt_and_every_tag_below_them
     assert "more lines, which are not listed here" not in opening
     assert "| us-gaap:Goodwill | day |" in tags and "| us-gaap:Cash | day |" in tags
     # The tool that lists lines still shows every one of them.
-    every = figure_tools(SHORT_TERM_DEBT, desk_of(filings), Pages())[LIST_LINES]({"words": ""}).text
+    every = figure_tools(TOTAL_DEBT, desk_of(filings), Pages())[LIST_LINES]({"words": ""}).text
     assert "us-gaap:Goodwill" in every and "us-gaap:Cash" in every
 
 
@@ -282,18 +243,18 @@ def test_an_opening_that_lists_every_line_does_not_speak_of_others(
     desk = desk_of(poc2_alpha)
 
     opening = figure_opening(
-        SHORT_TERM_DEBT, desk.filings, desk.listed(SHORT_TERM_DEBT), desk.days, desk.tags, 32
+        TOTAL_DEBT, desk.filings, desk.listed(TOTAL_DEBT), desk.days, desk.tags, 32
     )
 
-    assert "whose name speaks of borrowing.\n5 lines state a balance" in opening
+    assert "or of a financing obligation.\n5 lines state a balance" in opening
     assert "more lines, which are not listed here" not in opening
 
 
 def test_an_answer_is_an_answer_to_one_figure(poc2_second_figure: FigureSpec) -> None:
     """Its rows are rows of that figure, and the refusal names it."""
-    row = _sum(SHORT_TERM_DEBT, CURRENT_PART)
+    row = _sum(TOTAL_DEBT, CURRENT_PART)
 
-    assert Answer(SHORT_TERM_DEBT, (row,)).spec is SHORT_TERM_DEBT
+    assert Answer(TOTAL_DEBT, (row,)).spec is TOTAL_DEBT
     with pytest.raises(Poc2Error, match="is no answer for long_term_debt"):
         Answer(poc2_second_figure, (row,))
 
@@ -311,10 +272,10 @@ def test_the_form_and_the_tools_say_the_name_of_the_figure_they_are_made_for(
     assert "such as notes and bonds, and for every spelling" in words
     assert "us-gaap:LongTermDebtNoncurrent" in words
     assert "no report states long-term debt" in words
-    assert "short-term debt" not in words
+    assert "total debt" not in words
     assert "long-term debt on every wanted day" in by_name[TRY_LINES].description
-    # And the form of the first figure is not touched by the second.
-    assert "short-term debt" in json.dumps(answer_properties(SHORT_TERM_DEBT))
+    # And the form of a figure of the trial is not touched by the made-up one.
+    assert "total debt" in json.dumps(answer_properties(TOTAL_DEBT))
 
 
 def test_what_the_model_writes_is_read_as_rows_of_the_figure(
@@ -349,42 +310,10 @@ def test_a_figure_that_stands_elsewhere_is_read_and_doubted_by_its_own_place(
     )
 
 
-def test_a_line_named_long_term_is_passed_over_only_for_what_falls_due_within_a_year(
-    poc2_alpha: CompanyFilings, poc2_second_figure: FigureSpec
-) -> None:
-    """A balance sheet's long-term borrowing is no short-term debt, and is long-term debt."""
-    within = replace(poc2_second_figure, within_a_year=True)
-
-    def unnamed(spec: FigureSpec) -> set[str]:
-        answer = Answer(spec, (_sum(spec, COMMERCIAL_PAPER, CURRENT_PART),))
-        return {key for key in _doubts(_judge(poc2_alpha, answer)) if key.startswith("unnamed:")}
-
-    assert unnamed(poc2_second_figure) == {f"unnamed:{LONG_TERM}"}
-    assert unnamed(within) == set()
-
-
-def test_a_notes_line_is_asked_about_only_for_what_falls_due_within_a_year(
-    poc2_company: MakeCompany, poc2_second_figure: FigureSpec
-) -> None:
-    """A debt note states many lines about the debt that are not the debt (ADR 0141)."""
-    filings = poc2_company(
-        {2025: {LONG_TERM: (90, 90, 90, 90)}},
-        notes={2025: {CURRENT_PART: (7, 7, 7, 9)}},
-    )
-    within = replace(poc2_second_figure, within_a_year=True)
-
-    def notes(spec: FigureSpec) -> set[str]:
-        answer = Answer(spec, (_sum(spec, LONG_TERM),))
-        return {key for key in _doubts(_judge(filings, answer)) if key.startswith("note:")}
-
-    assert notes(within) == {f"note:{CURRENT_PART}"}
-    assert notes(poc2_second_figure) == set()
-
-
 def test_a_line_named_from_outside_the_place_is_asked_about_in_the_places_words(
     poc2_company: MakeCompany, poc2_second_figure: FigureSpec
 ) -> None:
-    """Only short-term debt is told that the screen adds the long-term debt elsewhere."""
+    """A line of a note stands in no place of a balance sheet: which line holds its money?"""
     filings = poc2_company(
         {2025: {LONG_TERM: (90, 90, 90, 90), CURRENT_TOTAL: (60, 60, 60, 60)}},
         notes={2025: {CURRENT_PART: (7, 7, 7, 9)}},
@@ -394,11 +323,9 @@ def test_a_line_named_from_outside_the_place_is_asked_about_in_the_places_words(
         answer = Answer(spec, (_sum(spec, CURRENT_PART),))
         return _doubts(_judge(filings, answer))[f"outside:{CURRENT_PART}"]
 
-    first, second = outside(SHORT_TERM_DEBT), outside(poc2_second_figure)
-    assert "stands in a note, not under the current liabilities." in first
-    assert first.endswith("the screen adds short-term and long-term debt.")
-    assert "stands in a note, not under the liabilities." in second
-    assert second.endswith("and that the answer does not count it twice.")
+    for spec in (TOTAL_DEBT, poc2_second_figure):
+        assert "stands in a note, not under the liabilities." in outside(spec)
+        assert outside(spec).endswith("and that the answer does not count it twice.")
 
 
 def test_more_of_a_figure_than_the_sum_of_its_place_refuses_the_answer(

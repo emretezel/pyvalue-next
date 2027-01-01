@@ -308,7 +308,6 @@ CASH: FigureSpec = FigureSpec(
     place=ASSETS,
     listed=can_be_cash,
     listed_words="the lines that only a note states and whose name speaks of cash or securities",
-    within_a_year=False,
     printed_apart="cash, short-term investments and long-term marketable securities",
     tag_example="us-gaap:CashAndCashEquivalentsAtCarryingValue",
     short=True,

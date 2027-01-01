@@ -5,8 +5,6 @@ Author: Emre Tezel
 
 from pyvalue.poc2.borrowing import (
     about_the_debt,
-    due_later,
-    due_within_a_year,
     speaks_of_a_financing_obligation,
     speaks_of_a_repurchase_agreement,
     speaks_of_borrowing,
@@ -14,7 +12,7 @@ from pyvalue.poc2.borrowing import (
 )
 
 
-def test_the_words_that_tell_a_borrowing_and_when_it_is_due() -> None:
+def test_the_words_that_tell_a_borrowing() -> None:
     """Printed names and the names of tags, in small letters."""
     assert speaks_of_borrowing("short-term borrowings us-gaap:shorttermborrowings")
     assert speaks_of_borrowing("notes payable own:notespayable")
@@ -23,18 +21,6 @@ def test_the_words_that_tell_a_borrowing_and_when_it_is_due() -> None:
     assert not speaks_of_borrowing("loans receivable us-gaap:loansreceivable")
     assert not speaks_of_borrowing("available-for-sale debt securities")
     assert not speaks_of_borrowing("accounts payable us-gaap:accountspayablecurrent")
-    assert due_within_a_year("current portion of long-term debt")
-    # 'Noncurrent' holds the word 'current' and means the opposite.
-    assert not due_within_a_year("long-term debt us-gaap:longtermdebtnoncurrent")
-
-
-def test_a_line_is_due_later_only_where_nothing_of_it_is_due_within_a_year() -> None:
-    """A balance sheet without a current part prints its long-term borrowings among the rest."""
-    assert due_later("long-term debt us-gaap:longtermdebtnoncurrent")
-    assert due_later("senior notes, non-current")
-    # The current part of a long-term debt is due within the year.
-    assert not due_later("current portion of long-term debt")
-    assert not due_later("short-term borrowings")
 
 
 def test_what_is_about_a_debt_is_not_the_debt() -> None:

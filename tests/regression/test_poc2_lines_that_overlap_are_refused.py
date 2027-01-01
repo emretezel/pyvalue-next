@@ -13,12 +13,12 @@ Author: Emre Tezel
 import pytest
 
 from pyvalue.poc.agent.loop import ToolError
-from pyvalue.poc2.figures import SHORT_TERM_DEBT
+from pyvalue.poc2.figures import TOTAL_DEBT
 from pyvalue.poc2.form import parse_answer
 
 DEBT: str = "us-gaap:DebtCurrent"
 
-# The parts the made-up maker's short-term debt is printed by, as its reports
+# The parts the made-up maker's debt due within a year is printed by, as its reports
 # of 2024 spell them and as those of 2025 do (``conftest.poc2_by_parts``).
 _BY_SEGMENT: str = "us-gaap:StatementBusinessSegmentsAxis"
 _SEGMENTS: str = "srt:ConsolidationItemsAxis=us-gaap:OperatingSegmentsMember"
@@ -30,7 +30,7 @@ OTHER_2025: str = f"{_SEGMENTS}|{_BY_SEGMENT}=us-gaap:AllOtherSegmentsMember"
 
 
 def _line(since: str, until: str, *parts: str) -> dict[str, object]:
-    """A line of the form: short-term debt by some parts, added up, for some days."""
+    """A line of the form: debt due within a year by some parts, added up, for some days."""
     return {
         "read": "sum",
         "tags": [{"tag": DEBT, "sign": "+", "part": part} for part in parts],
@@ -50,11 +50,11 @@ def test_a_line_meant_to_be_added_to_another_is_refused_and_told_why() -> None:
     other = _line("2025-09-30", "2025-12-31", OTHER_2025)
 
     with pytest.raises(ToolError) as refused:
-        parse_answer(SHORT_TERM_DEBT, _answer(both, other))
+        parse_answer(TOTAL_DEBT, _answer(both, other))
 
     words = str(refused.value)
     assert "Lines 1 and 2 both hold for 2025-09-30 to 2025-12-31" in words
-    assert "put every tag that makes short-term debt on those days into one line" in words
+    assert "put every tag that makes total debt on those days into one line" in words
     assert "neither adds to another nor replaces it" in words
 
 
@@ -63,7 +63,7 @@ def test_the_same_parts_in_one_line_are_an_answer() -> None:
     """What the agent meant, written as the form asks."""
     whole = _line("2025-01-01", "2025-12-31", MAKER_2025, BANK_2025, OTHER_2025)
 
-    answer, _ = parse_answer(SHORT_TERM_DEBT, _answer(whole))
+    answer, _ = parse_answer(TOTAL_DEBT, _answer(whole))
 
     assert len(answer.rows) == 1
     assert len(answer.rows[0].terms) == 3

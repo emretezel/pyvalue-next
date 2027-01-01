@@ -467,7 +467,6 @@ INTEREST_EXPENSE: FigureSpec = FigureSpec(
         "interest income, and their lines of other income and expenses, which are not the "
         "figure and which you never name"
     ),
-    within_a_year=False,
     printed_apart=(
         "the interest expense of a lending arm on one line of an income statement and that of "
         "the rest of the company on another"

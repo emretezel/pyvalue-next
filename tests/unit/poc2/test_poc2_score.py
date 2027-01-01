@@ -22,11 +22,11 @@ from pyvalue.poc2.score import (
 
 
 def _reading(day: str, expected: str, amount: str, number: str = "0000001001") -> list[str]:
-    """One blind reading of short-term debt."""
+    """One blind reading of total debt."""
     return [
         "Alpha",
         number,
-        "short_term_debt",
+        "total_debt",
         "day",
         "",
         day,
@@ -40,7 +40,7 @@ def _reading(day: str, expected: str, amount: str, number: str = "0000001001") -
 
 
 # The figure these tests score.
-_FIGURE: str = "short_term_debt"
+_FIGURE: str = "total_debt"
 
 
 def _day(day: str, state: str, amount: str) -> list[str]:
@@ -179,16 +179,16 @@ def test_each_figure_is_scored_from_its_own_file(tmp_path: Path) -> None:
         Poc2Error,
     )
 
-    short = score_figure(_FIGURE, readings, run_dir)
+    total = score_figure(_FIGURE, readings, run_dir)
     long = score_figure("long_term_debt", readings, run_dir)
 
-    assert [(each.read, each.run, each.verdict) for each in short] == [(100, 100, Agreement.AGREES)]
+    assert [(each.read, each.run, each.verdict) for each in total] == [(100, 100, Agreement.AGREES)]
     assert [(each.read, each.run, each.verdict) for each in long] == [(400, 380, Agreement.AGREES)]
     assert days_file(run_dir, "long_term_debt").name == "long_term_debt.csv"
 
 
 def test_the_score_is_written_into_the_runs_folder(tmp_path: Path) -> None:
-    """One file for short-term debt and one for the kinds."""
+    """One file for total debt and one for the kinds."""
     readings, run_dir = _files(
         tmp_path, [_reading("2025-12-31", "amount", "100")], [_day("2025-12-31", "read", "100")]
     )
@@ -201,7 +201,7 @@ def test_the_score_is_written_into_the_runs_folder(tmp_path: Path) -> None:
     )
 
     # Named by the figure, so that two figures of one run do not share a file.
-    assert debt_file == run_dir / "score_short_term_debt.csv"
+    assert debt_file == run_dir / "score_total_debt.csv"
     assert debt_file.read_text(encoding="utf-8").splitlines() == [
         "company,number,period,day,expected,read,run_state,run,verdict,label,filing",
         "Alpha,0000001001,day,2025-12-31,amount,100,read,100,agrees,"

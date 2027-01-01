@@ -12,7 +12,7 @@ from pyvalue.poc.agent.loop import ToolError
 from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.page_amounts import Scale
-from pyvalue.poc2.figures import SHORT_TERM_DEBT
+from pyvalue.poc2.figures import TOTAL_DEBT
 from pyvalue.poc2.form import answer_properties, parse_answer, parse_kind
 from pyvalue.poc2.kinds import Kind, KindAnswer, PageQuote
 from pyvalue.poc2.reading import NotStated
@@ -41,17 +41,15 @@ def test_an_answer_is_read_into_rows_quotes_days_and_reasons() -> None:
         "reasons": [{"doubt": " hole:2020-03-31 ", "reason": " repaid in between "}],
     }
 
-    answer, reasons = parse_answer(SHORT_TERM_DEBT, arguments)
+    answer, reasons = parse_answer(TOTAL_DEBT, arguments)
 
     assert answer.rows == (
-        AgentRow(
-            SHORT_TERM_DEBT.figure, RowKind.READ_ANY, (Term(CURRENT_PART, 1),), date(2020, 1, 1)
-        ),
-        AgentRow(SHORT_TERM_DEBT.figure, RowKind.NOT_PRINTED, (), None, date(2019, 12, 31)),
+        AgentRow(TOTAL_DEBT.figure, RowKind.READ_ANY, (Term(CURRENT_PART, 1),), date(2020, 1, 1)),
+        AgentRow(TOTAL_DEBT.figure, RowKind.NOT_PRINTED, (), None, date(2019, 12, 31)),
     )
     (quote,) = answer.amounts
     assert (quote.figure, quote.first_day, quote.last_day) == (
-        SHORT_TERM_DEBT.figure,
+        TOTAL_DEBT.figure,
         None,
         date(2019, 12, 31),
     )
@@ -62,7 +60,7 @@ def test_an_answer_is_read_into_rows_quotes_days_and_reasons() -> None:
 
 def test_the_parts_of_an_answer_that_are_left_out_are_empty() -> None:
     """A saved answer of an older form is still an answer."""
-    answer, reasons = parse_answer(SHORT_TERM_DEBT, {"lines": [_line()]})
+    answer, reasons = parse_answer(TOTAL_DEBT, {"lines": [_line()]})
 
     assert len(answer.rows) == 1
     assert (answer.amounts, answer.not_stated, reasons) == ((), (), {})
@@ -83,7 +81,7 @@ def test_every_part_of_the_form_is_required_and_nothing_else_allowed() -> None:
         if isinstance(items, dict):
             check(items)
 
-    for each in answer_properties(SHORT_TERM_DEBT).values():
+    for each in answer_properties(TOTAL_DEBT).values():
         assert isinstance(each, dict)
         check(each)
 
@@ -125,7 +123,7 @@ def test_an_answer_that_is_not_what_the_form_asks_for_is_told_back(
 ) -> None:
     """Never guessed at: the model writes it again."""
     with pytest.raises(ToolError, match=message):
-        parse_answer(SHORT_TERM_DEBT, arguments)
+        parse_answer(TOTAL_DEBT, arguments)
 
 
 def test_an_answer_on_the_kind_is_read_with_its_evidence() -> None:

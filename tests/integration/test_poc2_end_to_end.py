@@ -1,7 +1,7 @@
 """The second trial end to end on the checked-in sample report, with no request (ADR 0139).
 
 The sample report is saved as the download saves a filing, read from disk,
-and worked by a scripted model: the kind of company, the lines of short-term
+and worked by a scripted model: the kind of company, the lines of total
 debt, the run's files, the score against a reading, and a second run that
 asks nothing and writes the same bytes.
 
@@ -21,7 +21,7 @@ from pyvalue.poc.agent.fixer import Verdict
 from pyvalue.poc.agent.ledger import Ledger
 from pyvalue.poc.companies import Company
 from pyvalue.poc2 import (
-    SHORT_TERM_DEBT,
+    TOTAL_DEBT,
     Agreement,
     Poc2Error,
     run_companies,
@@ -39,7 +39,7 @@ _USAGE: Usage = Usage(1_000, 100, 0, 0)
 
 
 def _play(opening: str, turn: int, sent: str | Sequence[ToolResult]) -> Reply:
-    """Say Alpha is ordinary, and has no short-term debt: its balance sheet prints none."""
+    """Say Alpha is ordinary, and has no debt: its balance sheet prints none."""
     if "Say what kind of business it is" in opening:
         kind: dict[str, object] = {
             "kind": "ordinary",
@@ -85,7 +85,7 @@ def test_a_saved_report_is_worked_scored_and_replayed_to_the_same_bytes(
     ledger = Ledger(tmp_path / "poc2" / "ledger.csv", Decimal(55))
 
     def run(model: Model) -> dict[str, bytes]:
-        figures = (SHORT_TERM_DEBT,)
+        figures = (TOTAL_DEBT,)
         outcome = run_companies(
             sources,
             tmp_path / "poc2",
@@ -117,9 +117,9 @@ def test_a_saved_report_is_worked_scored_and_replayed_to_the_same_bytes(
     spent = ledger.spent
 
     # The sample report's balance sheet is of 31 December 2025.
-    debt = first["short_term_debt.csv"].decode().splitlines()
+    debt = first["total_debt.csv"].decode().splitlines()
     assert debt[-1] == "Alpha,0000001001,2025-12-31,none,0,,,"
-    assert first["lines.csv"].decode().splitlines()[1] == "Alpha,0000001001,short_term_debt,none,,,"
+    assert first["lines.csv"].decode().splitlines()[1] == "Alpha,0000001001,total_debt,none,,,"
     assert (
         first["kinds.csv"].decode().splitlines()[1].startswith("Alpha,0000001001,kept,ordinary,no,")
     )
@@ -132,7 +132,7 @@ def test_a_saved_report_is_worked_scored_and_replayed_to_the_same_bytes(
         readings,
         READINGS_HEADER,
         [
-            ["Alpha", _ALPHA.number, "short_term_debt", "day", "", "2025-12-31", "none", "",
+            ["Alpha", _ALPHA.number, "total_debt", "day", "", "2025-12-31", "none", "",
              "", "0001001001-26-000001", "2026-12-25", "no borrowing on the balance sheet"],
         ],
         Poc2Error,
@@ -143,7 +143,7 @@ def test_a_saved_report_is_worked_scored_and_replayed_to_the_same_bytes(
         [["Alpha", _ALPHA.number, "ordinary", "no", "sells equipment", "2026-12-25"]],
         Poc2Error,
     )
-    scored = score_figure(SHORT_TERM_DEBT.key, readings, run_dir)
+    scored = score_figure(TOTAL_DEBT.key, readings, run_dir)
     assert [each.verdict for each in scored] == [Agreement.AGREES]
     assert [each.verdict for each in score_kinds(kinds, run_dir)] == [Agreement.AGREES]
 

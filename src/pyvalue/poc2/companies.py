@@ -4,8 +4,8 @@ They are written down because they were chosen. Eleven were picked for a
 difficulty known beforehand, and the prompt and the tools are tuned on them.
 Five were drawn, and are run once with the prompt frozen: a measure nothing
 was tuned to. Total debt is tried on these sixteen and on two more, picked
-for what is hard about total debt; short-term debt's sample stays the
-sixteen it was. Cash is tried on those eighteen and on two more.
+for what is hard about total debt. Cash is tried on those eighteen and on
+two more.
 
 Author: Emre Tezel
 """
@@ -185,7 +185,6 @@ _FOR_REVENUE: tuple[Company, ...] = (
 # The companies a figure is tried on, as the picked and the drawn, by what
 # names the figure.
 PICKED_FOR: Mapping[str, tuple[Company, ...]] = {
-    "short_term_debt": PICKED,
     "total_debt": PICKED + ADDED_FOR_TOTAL_DEBT,
     "cash": PICKED + ADDED_FOR_TOTAL_DEBT + ADDED_FOR_CASH,
     "total_equity": PICKED + ADDED_FOR_TOTAL_DEBT + ADDED_FOR_CASH + ADDED_FOR_EQUITY,

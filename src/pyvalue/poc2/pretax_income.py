@@ -185,7 +185,6 @@ PRETAX_INCOME: FigureSpec = FigureSpec(
     listed_words=(
         "the lines that stand on no income statement and whose name speaks of income before tax"
     ),
-    within_a_year=False,
     printed_apart="domestic and foreign income before income taxes",
     tag_example=(
         "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxes"

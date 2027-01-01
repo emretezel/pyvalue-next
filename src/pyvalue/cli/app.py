@@ -60,7 +60,6 @@ from pyvalue.poc2 import (
     PRETAX_INCOME,
     REVENUE,
     RUNS_FOLDER,
-    SHORT_TERM_DEBT,
     TOTAL_DEBT,
     WORKED_FOLDER,
     Agreement,
@@ -466,7 +465,6 @@ def _poc_fix(arguments: argparse.Namespace) -> int:
 # those of each figure, by what names the figure, and those of the kinds.
 POC2_READINGS: Mapping[str, Path] = {
     TOTAL_DEBT.key: Path("docs/readings/poc2-total-debt-90.csv"),
-    SHORT_TERM_DEBT.key: Path("docs/readings/poc2-short-term-debt-80.csv"),
     CASH.key: Path("docs/readings/poc2-cash-100.csv"),
     EQUITY.key: Path("docs/readings/poc2-equity-110.csv"),
     OPERATING_PROFIT.key: Path("docs/readings/poc2-operating-profit-110.csv"),
@@ -498,8 +496,8 @@ def _poc2_run(arguments: argparse.Namespace) -> int:
     if arguments.company:
         companies: Sequence[Company] = named(arguments.company)
     else:
-        # The picked are those of the figures asked for: total debt is tried
-        # on two companies more than short-term debt (ADR 0141).
+        # The picked are those of the figures asked for: each figure is tried
+        # on the companies picked for it (`companies.PICKED_FOR`).
         picked = picked_for([spec.key for spec in figures])
         companies = {"picked": picked, "drawn": DRAWN}.get(arguments.which, picked + DRAWN)
     ledger = Ledger(DEFAULT_POC2_DIR / POC2_LEDGER_FILE, arguments.limit_usd)

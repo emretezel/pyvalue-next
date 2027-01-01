@@ -13,7 +13,6 @@ from pyvalue.poc2.lines import (
     alternatives,
     assets_and_equity,
     census,
-    current_lines,
     found,
     in_order,
     matches,
@@ -34,7 +33,7 @@ DEPOSITS: str = "us-gaap:Deposits"
 NOTE_LINE: str = "us-gaap:ShortTermBorrowings"
 BY_KIND_OF_DEBT: str = "us-gaap:ShortTermDebtTypeAxis=us-gaap:CommercialPaperMember"
 
-# The parts the made-up maker's short-term debt is printed by, as its reports
+# The parts the made-up maker's debt due within a year is printed by, as its reports
 # of 2024 spell them and as those of 2025 do (``conftest.poc2_by_parts``).
 DEBT: str = "us-gaap:DebtCurrent"
 _BY_SEGMENT: str = "us-gaap:StatementBusinessSegmentsAxis"
@@ -116,9 +115,6 @@ def test_the_current_liabilities_are_what_the_sheet_adds_up_however_deep(
         COMMERCIAL_PAPER,
         CURRENT_PART,
     }
-    # The sum of the current liabilities is shown with its lines, and last.
-    assert [line.tag for line in current_lines(census(filings))][-1] == CURRENT_TOTAL
-    assert LONG_TERM not in {line.tag for line in current_lines(census(filings))}
 
 
 def test_a_sheet_without_a_current_part_gives_all_its_liabilities(
@@ -131,15 +127,6 @@ def test_a_sheet_without_a_current_part_gives_all_its_liabilities(
     )
 
     assert under_current(filings.reports[0]) == {DEPOSITS, LONG_TERM}
-
-
-def test_a_company_whose_sheets_state_no_sum_shows_every_line_of_the_sheet(
-    poc2_company: MakeCompany,
-) -> None:
-    """Nothing says what is current: the agent is shown the whole sheet."""
-    filings = poc2_company({2025: {PAYABLES: (1, 1, 1, 1), LONG_TERM: (4, 4, 4, 4)}})
-
-    assert {line.tag for line in current_lines(census(filings))} == {PAYABLES, LONG_TERM}
 
 
 def test_a_search_takes_words_and_alternatives_and_no_wildcard() -> None:
@@ -210,7 +197,6 @@ def test_a_part_is_found_by_its_name_and_listed_beside_the_lines_of_the_whole_co
     assert {line.part for line in found(parts, "bankmember")} == {BANK_2024, BANK_2025}
     assert [line.tag for line in listed[:6]] == [PAYABLES, DEBT, DEBT, DEBT, DEBT, DEBT]
     assert listed[-1].tag == CURRENT_TOTAL
-    assert len(current_lines(listed)) == 7
 
 
 def test_a_part_stated_beside_the_whole_line_is_no_line_of_the_list(

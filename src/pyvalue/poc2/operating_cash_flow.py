@@ -266,7 +266,6 @@ OPERATING_CASH_FLOW: FigureSpec = FigureSpec(
         "activities by their tag, and the lines for receivables the company sold, which code "
         "adds by itself and you never name"
     ),
-    within_a_year=False,
     printed_apart=(
         "the cash of operating activities a statement prints by business, with no line for the "
         "whole company"

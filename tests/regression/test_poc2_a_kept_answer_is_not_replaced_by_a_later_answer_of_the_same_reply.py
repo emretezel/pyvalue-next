@@ -23,12 +23,13 @@ from pyvalue.poc.agent.conversation import Model, Reply, ToolCall, Usage
 from pyvalue.poc.agent.fixer import Verdict
 from pyvalue.poc.agent.ledger import Ledger
 from pyvalue.poc.filings import CompanyFilings
-from pyvalue.poc2.figures import SHORT_TERM_DEBT
+from pyvalue.poc2.figures import TOTAL_DEBT
 from pyvalue.poc2.tools import SUBMIT, desk_of
 from pyvalue.poc2.work import work_figure
 
 COMMERCIAL_PAPER: str = "us-gaap:CommercialPaper"
 CURRENT_PART: str = "us-gaap:LongTermDebtCurrent"
+LONG_TERM: str = "us-gaap:LongTermDebtNoncurrent"
 
 
 def _answer(*tags: str, reason: str) -> dict[str, object]:
@@ -54,7 +55,7 @@ def test_a_kept_answer_is_not_replaced_by_an_empty_answer_of_the_same_reply(
     tmp_path: Path, poc2_alpha: CompanyFilings, scripted: Callable[..., Model]
 ) -> None:
     """One reply, two answers: the one code keeps, and a placeholder after it."""
-    kept = _answer(COMMERCIAL_PAPER, CURRENT_PART, reason="the balance sheet")
+    kept = _answer(COMMERCIAL_PAPER, CURRENT_PART, LONG_TERM, reason="the balance sheet")
     placeholder = _answer(reason="placeholder")
     reply = Reply(
         "",
@@ -65,7 +66,7 @@ def test_a_kept_answer_is_not_replaced_by_an_empty_answer_of_the_same_reply(
     model = scripted(lambda *_: reply)
     ledger = Ledger(tmp_path / "ledger.csv", Decimal(55))
 
-    outcome = work_figure(SHORT_TERM_DEBT, desk_of(poc2_alpha), model, ledger, "trial")
+    outcome = work_figure(TOTAL_DEBT, desk_of(poc2_alpha), model, ledger, "trial")
 
     assert outcome.verdict is Verdict.KEPT
     assert outcome.arguments == kept

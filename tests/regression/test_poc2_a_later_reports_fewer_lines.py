@@ -20,7 +20,7 @@ import pytest
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import AgentRow, RowKind
-from pyvalue.poc2.figures import SHORT_TERM_DEBT
+from pyvalue.poc2.figures import TOTAL_DEBT
 from pyvalue.poc2.reading import Answer, read_days, wanted_days, years_of
 
 COMMERCIAL_PAPER: str = "us-gaap:CommercialPaper"
@@ -47,12 +47,12 @@ def test_a_day_is_read_from_the_report_that_states_the_most_of_the_lines(
     filings = replace(poc2_alpha, reports=(*poc2_alpha.reports[:-1], newest))
     days = wanted_days(filings, years_of(filings))
     both = AgentRow(
-        SHORT_TERM_DEBT.figure, RowKind.READ_ANY, (Term(COMMERCIAL_PAPER, 1), Term(CURRENT_PART, 1))
+        TOTAL_DEBT.figure, RowKind.READ_ANY, (Term(COMMERCIAL_PAPER, 1), Term(CURRENT_PART, 1))
     )
-    one = AgentRow(SHORT_TERM_DEBT.figure, RowKind.READ_ANY, (Term(CURRENT_PART, 1),))
+    one = AgentRow(TOTAL_DEBT.figure, RowKind.READ_ANY, (Term(CURRENT_PART, 1),))
 
-    read = {each.day: each for each in read_days(filings, days, Answer(SHORT_TERM_DEBT, (both,)))}
-    alone = {each.day: each for each in read_days(filings, days, Answer(SHORT_TERM_DEBT, (one,)))}
+    read = {each.day: each for each in read_days(filings, days, Answer(TOTAL_DEBT, (both,)))}
+    alone = {each.day: each for each in read_days(filings, days, Answer(TOTAL_DEBT, (one,)))}
 
     # Both lines, from the report of the day itself: 30 and 20.
     assert read[date(2024, 12, 31)].value == 50 * MILLION

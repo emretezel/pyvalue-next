@@ -1,9 +1,9 @@
 """The doubts that depend on where a figure's lines stand on a balance sheet (ADR 0139, 0141).
 
-A reader of the balance sheet knows where to look for a figure: short-term
-debt among the current liabilities. Four doubts follow from that place, and
-each reads it from the figure's description (``figures.Place``), so that a
-figure that stands elsewhere is looked at the same way:
+A reader of the balance sheet knows where to look for a figure: debt among
+the liabilities. Four doubts follow from that place, and each reads it from
+the figure's description (``spec.Place``), so that a figure that stands
+elsewhere is looked at the same way:
 
 - more of the figure than the place's own sum, which refuses the answer;
 - a line that stands there, speaks of the figure and is not named;
@@ -30,13 +30,7 @@ from pyvalue.poc.agent.views import millions
 from pyvalue.poc.checks import HELD_FOR_SALE_ONE_IN
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.mapping import tag_key
-from pyvalue.poc2.borrowing import (
-    about_the_debt,
-    due_later,
-    due_within_a_year,
-    liabilities_held_for_sale,
-    of_a_business_held_for_sale,
-)
+from pyvalue.poc2.borrowing import liabilities_held_for_sale, of_a_business_held_for_sale
 from pyvalue.poc2.doubts import Doubt, listed, named_whole
 from pyvalue.poc2.lines import (
     ASSETS_TOTALS,
@@ -48,9 +42,6 @@ from pyvalue.poc2.lines import (
 )
 from pyvalue.poc2.reading import Answer, DayRead, DayState
 
-# How many lines of the notes are asked about at the most: the largest first.
-MOST_NOTE_DOUBTS: int = 8
-
 # How far equity may be from total assets less total liabilities: each of the
 # amounts is printed rounded, mostly to a million.
 _ROUNDED_BY: int = 2_000_000
@@ -59,8 +50,8 @@ _ROUNDED_BY: int = 2_000_000
 def above_the_total(lines: Sequence[Line], days: Sequence[DayRead], answer: Answer) -> list[Doubt]:
     """Refuse more of a figure than the sum of the place its lines stand in.
 
-    More short-term debt than the balance sheet has current liabilities: a
-    line named is no part of them, or is counted twice.
+    More debt than the balance sheet has liabilities: a line named is no
+    part of them, or is counted twice.
 
     Args:
         lines: The lines the company states for itself as a whole.
@@ -99,18 +90,11 @@ def _on_a_wanted_day(line: Line, wanted: set[date]) -> int:
 def unnamed(
     lines: Sequence[Line], holds: Mapping[str, set[str]], days: Sequence[DayRead], answer: Answer
 ) -> list[Doubt]:
-    """Ask about a line that speaks of borrowing, stands where the figure does, and is not named.
+    """Ask about a line that speaks of the figure, stands where the figure does, and is not named.
 
-    A line in the figure's place needs only to speak of borrowing: for
-    short-term debt it is due within a year by standing under the current
-    liabilities. A line named long-term is passed over where the figure is
-    only what falls due within a year: a balance sheet without a current
-    part prints its long-term borrowings among all its liabilities.
-
-    For such a figure a line of the notes is asked about too. It has to say
-    itself that it is due within a year, and must not be something about the
-    debt, such as its fair value. A line that a named sum already holds, or
-    that is the sum of named lines, is counted, and is not asked about.
+    A line in the figure's place needs only to speak of the figure: a line
+    of the notes is not asked about. A line that a named sum already holds,
+    or that is the sum of named lines, is counted, and is not asked about.
 
     Args:
         lines: The lines the company states for itself as a whole.
@@ -126,42 +110,23 @@ def unnamed(
         counted |= holds.get(total, set())
     counted |= {total for total, parts in holds.items() if parts & named}
     under: list[Doubt] = []
-    notes: list[tuple[int, Doubt]] = []
     for line in lines:
-        if line.key in counted or spec.place.is_total(line) or not spec.naming.speaks(line.text):
+        if line.key in counted or spec.place.is_total(line) or not spec.place.holds(line):
             continue
-        newest = _on_a_wanted_day(line, wanted)
+        if not spec.naming.speaks(line.text):
+            continue
         if not any(each.value for day, each in line.by_day.items() if day in wanted):
             continue
+        newest = _on_a_wanted_day(line, wanted)
         told = f"{line.label} ({line.tag}), newest amount {millions(newest)} million"
-        if spec.place.holds(line):
-            if spec.within_a_year and due_later(line.text):
-                continue
-            under.append(
-                Doubt(
-                    f"unnamed:{line.tag}",
-                    f"The balance sheet prints {told} under its {spec.place.words}, its name "
-                    f"speaks of {spec.naming.subject}, and the answer does not name it.",
-                )
+        under.append(
+            Doubt(
+                f"unnamed:{line.tag}",
+                f"The balance sheet prints {told} under its {spec.place.words}, its name "
+                f"speaks of {spec.naming.subject}, and the answer does not name it.",
             )
-        elif (
-            spec.within_a_year
-            and not line.on_sheet
-            and due_within_a_year(line.text)
-            and not about_the_debt(line.text)
-        ):
-            notes.append(
-                (
-                    newest,
-                    Doubt(
-                        f"note:{line.tag}",
-                        f"A note states {told}; its name speaks of borrowing due within a "
-                        "year, and the answer neither names it nor names a line that holds it.",
-                    ),
-                )
-            )
-    largest = sorted(notes, key=lambda each: (-abs(each[0]), each[1].key))
-    return under + [doubt for _, doubt in largest[:MOST_NOTE_DOUBTS]]
+        )
+    return under
 
 
 def unnamed_by_parts(
@@ -194,8 +159,6 @@ def unnamed_by_parts(
         text = f"{first.label} {first.tag}".lower()
         if key in counted or not spec.naming.speaks(text):
             continue
-        if spec.within_a_year and due_later(text):
-            continue
         if not any(spec.place.holds(line) for line in of_tag):
             continue
         largest = max(_on_a_wanted_day(line, wanted) for line in of_tag)
@@ -211,14 +174,6 @@ def unnamed_by_parts(
             )
         )
     return doubts
-
-
-# What is said of a line named from outside the place of a figure that is
-# only what falls due within a year: the money may be the long-term debt's.
-_COUNTED_ELSEWHERE: str = (
-    " Where that line is the long-term debt, take the line out of the answer: the screen adds "
-    "short-term and long-term debt."
-)
 
 
 def named_oddly(lines: Sequence[Line], answer: Answer) -> list[Doubt]:
@@ -242,8 +197,7 @@ def named_oddly(lines: Sequence[Line], answer: Answer) -> list[Doubt]:
                     f"outside:{line.tag}",
                     f"The answer names {line.label} ({line.tag}), which stands {where} the "
                     f"{spec.place.words}. Say which line of the balance sheet holds this money, "
-                    "and that the answer does not count it twice."
-                    + (_COUNTED_ELSEWHERE if spec.within_a_year else ""),
+                    "and that the answer does not count it twice.",
                 )
             )
         if spec.naming.speaks_of_more(line.label.lower()):
@@ -280,7 +234,7 @@ def held_for_sale(lines: Sequence[Line], days: Sequence[DayRead], answer: Answer
         answer: The answer.
     """
     spec = answer.spec
-    if spec.within_a_year or spec.place.side is not Side.OWED:
+    if spec.place.side is not Side.OWED:
         return []
     held = [
         line for line in lines if liabilities_held_for_sale(line.tag) and spec.place.holds(line)

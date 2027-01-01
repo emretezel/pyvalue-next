@@ -20,15 +20,14 @@ from pyvalue.poc2 import (
     DEFAULT_POC2_DIR,
     DRAWN,
     PICKED,
-    SAMPLE,
-    SHORT_TERM_DEBT,
     TOTAL_DEBT,
     Agreement,
     CompanyWorked,
     RunFiles,
     RunOutcome,
 )
-from pyvalue.poc2.companies import ADDED_FOR_TOTAL_DEBT, picked_for
+from pyvalue.poc2.cash import CASH
+from pyvalue.poc2.companies import ADDED_FOR_CASH, ADDED_FOR_TOTAL_DEBT, picked_for
 from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.kinds import Kind, KindAnswer
 from pyvalue.poc2.output import DAYS_HEADER, PERIODS_HEADER, days_file
@@ -144,17 +143,15 @@ def test_the_run_command_asks_for_each_figure_named_once(
 ) -> None:
     """ADR 0141: `--figure` may be given more than once, and a figure named twice is asked once."""
     monkeypatch.chdir(tmp_path)
-    seen = _stub(monkeypatch, companies=(_worked(spec=SHORT_TERM_DEBT),))
+    seen = _stub(monkeypatch, companies=(_worked(spec=CASH),))
 
-    status = main(
-        ["poc2", "run", "--sample", "--figure", "short_term_debt", "--figure", "short_term_debt"]
-    )
+    status = main(["poc2", "run", "--sample", "--figure", "cash", "--figure", "cash"])
 
     assert status == 0
-    assert seen["figures"] == (SHORT_TERM_DEBT,)
-    # The sample of short-term debt is the sixteen it was.
-    assert seen["companies"] == SAMPLE
-    assert "Answers kept: 1 on the kind, 1 on short-term debt" in capsys.readouterr().out
+    assert seen["figures"] == (CASH,)
+    # The sample of a figure is the companies picked for it and the five drawn.
+    assert seen["companies"] == picked_for(["cash"]) + DRAWN
+    assert "Answers kept: 1 on the kind, 1 on cash" in capsys.readouterr().out
 
 
 def test_a_run_of_two_figures_works_the_companies_of_both(
@@ -164,27 +161,33 @@ def test_a_run_of_two_figures_works_the_companies_of_both(
     monkeypatch.chdir(tmp_path)
     seen = _stub(monkeypatch)
 
-    status = main(
-        ["poc2", "run", "--picked", "--figure", "short_term_debt", "--figure", "total_debt"]
-    )
+    status = main(["poc2", "run", "--picked", "--figure", "cash", "--figure", "total_debt"])
 
     assert status == 0
-    assert seen["figures"] == (SHORT_TERM_DEBT, TOTAL_DEBT)
-    assert seen["companies"] == PICKED + ADDED_FOR_TOTAL_DEBT
+    assert seen["figures"] == (CASH, TOTAL_DEBT)
+    # Cash is tried on the companies of total debt and on two more (ADR 0143).
+    assert seen["companies"] == PICKED + ADDED_FOR_TOTAL_DEBT + ADDED_FOR_CASH
     out = capsys.readouterr().out
-    assert "Answers kept: 0 on the kind, 0 on short-term debt, 0 on total debt" in out
+    assert "Answers kept: 0 on the kind, 0 on cash, 0 on total debt" in out
 
 
 def test_the_commands_refuse_a_figure_the_trial_does_not_have(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Which figures there are is said in the error."""
+    """Which figures there are is said in the error.
+
+    Short-term debt, which the trial began with, is such a figure since it
+    was taken out (ADR 0164).
+    """
     monkeypatch.chdir(tmp_path)
 
     for command in (["run", "--sample"], ["score", "--run", "first"]):
-        with pytest.raises(SystemExit):
-            main(["poc2", *command, "--figure", "gross_profit"])
-        assert "short_term_debt" in capsys.readouterr().err
+        for figure in ("gross_profit", "short_term_debt"):
+            with pytest.raises(SystemExit):
+                main(["poc2", *command, "--figure", figure])
+            refused = capsys.readouterr().err
+            assert f"invalid choice: '{figure}'" in refused
+            assert "(choose from 'total_debt', 'cash'," in refused
 
 
 def test_the_run_command_takes_which_companies_a_model_a_name_and_a_limit(
@@ -197,8 +200,6 @@ def test_the_run_command_takes_which_companies_a_model_a_name_and_a_limit(
     # Total debt is tuned on the eleven and on the two added for it.
     assert main(["poc2", "run", "--picked"]) == 0
     assert seen["companies"] == PICKED + ADDED_FOR_TOTAL_DEBT
-    assert main(["poc2", "run", "--picked", "--figure", "short_term_debt"]) == 0
-    assert seen["companies"] == PICKED
     # Revenue is tuned on 23: income tax's 21, with Altria and Blackstone (ADR 0153).
     assert main(["poc2", "run", "--picked", "--figure", "revenue"]) == 0
     assert seen["companies"] == picked_for(["revenue"])
@@ -344,12 +345,12 @@ def test_the_score_command_holds_a_run_against_the_blind_readings(
     ]
 
     # Another figure is scored against its own readings.
-    assert main(["poc2", "score", "--run", "first", "--figure", "short_term_debt"]) == 0
+    assert main(["poc2", "score", "--run", "first", "--figure", "cash"]) == 0
     assert (seen["figure"], seen["readings"]) == (
-        "short_term_debt",
-        Path("docs/readings/poc2-short-term-debt-80.csv"),
+        "cash",
+        Path("docs/readings/poc2-cash-100.csv"),
     )
-    assert "Readings of short-term debt: 2" in capsys.readouterr().out
+    assert "Readings of cash: 2" in capsys.readouterr().out
 
 
 def test_a_run_that_is_not_there_is_one_line_and_status_one(

@@ -18,7 +18,7 @@ from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
 from pyvalue.poc.pages import Pages
-from pyvalue.poc2.figures import SHORT_TERM_DEBT
+from pyvalue.poc2.figures import TOTAL_DEBT
 from pyvalue.poc2.judgement import judge
 from pyvalue.poc2.lines import census
 from pyvalue.poc2.reading import Answer, wanted_days, years_of
@@ -35,7 +35,7 @@ def test_a_quote_for_a_day_a_line_of_none_holds_for_refuses_the_answer(
     days = wanted_days(poc2_alpha, years_of(poc2_alpha))
     filing = poc2_alpha.reports[0].printed.report.filing
     quote = PageAmount(
-        SHORT_TERM_DEBT.figure,
+        TOTAL_DEBT.figure,
         filing,
         None,
         date(2024, 3, 31),
@@ -43,9 +43,9 @@ def test_a_quote_for_a_day_a_line_of_none_holds_for_refuses_the_answer(
         Scale.MILLIONS,
     )
     rows = (
-        AgentRow(SHORT_TERM_DEBT.figure, RowKind.NOT_PRINTED, (), None, date(2024, 3, 31)),
+        AgentRow(TOTAL_DEBT.figure, RowKind.NOT_PRINTED, (), None, date(2024, 3, 31)),
         AgentRow(
-            SHORT_TERM_DEBT.figure,
+            TOTAL_DEBT.figure,
             RowKind.READ_ANY,
             (Term(COMMERCIAL_PAPER, 1), Term(CURRENT_PART, 1)),
             date(2024, 4, 1),
@@ -53,7 +53,7 @@ def test_a_quote_for_a_day_a_line_of_none_holds_for_refuses_the_answer(
     )
 
     judgement = judge(
-        poc2_alpha, census(poc2_alpha), days, Answer(SHORT_TERM_DEBT, rows, (quote,)), {}, Pages()
+        poc2_alpha, census(poc2_alpha), days, Answer(TOTAL_DEBT, rows, (quote,)), {}, Pages()
     )
 
     assert judgement.days[0].value == 0

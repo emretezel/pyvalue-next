@@ -1,10 +1,12 @@
-"""What a figure of the second trial is: its words, and where its lines stand (ADR 0141).
+"""The figures of the second trial, and the first of them: total debt (ADR 0141).
 
 The trial began with one figure, and its code named that figure everywhere.
 A figure is now a description that the conversation, the answer's form, the
 reading and the doubts are handed: what it is called, what the model is told
 it means, and where on a balance sheet its lines stand. A second figure is a
-second description, and no second copy of the code.
+second description, and no second copy of the code. Total debt is described
+here, and every other figure in a module of its own. The figure the trial
+began with, short-term debt, is read by no gate and was taken out (ADR 0164).
 
 The words hold no list of tags: which lines a company prints is for the
 agent to see (ADR 0138). Each figure's words have a version of their own, so
@@ -27,7 +29,7 @@ from pyvalue.poc2.depreciation import DEPRECIATION
 from pyvalue.poc2.equity import EQUITY
 from pyvalue.poc2.income_tax import INCOME_TAX
 from pyvalue.poc2.interest_expense import INTEREST_EXPENSE
-from pyvalue.poc2.lines import Line, current_lines
+from pyvalue.poc2.lines import Line
 from pyvalue.poc2.net_income import NET_INCOME
 from pyvalue.poc2.operating_cash_flow import OPERATING_CASH_FLOW
 from pyvalue.poc2.operating_profit import OPERATING_PROFIT
@@ -35,23 +37,6 @@ from pyvalue.poc2.pretax_income import PRETAX_INCOME
 from pyvalue.poc2.revenue import REVENUE
 from pyvalue.poc2.spec import FigureSpec, Naming, Place
 from pyvalue.statements.figures import Figure
-
-# How a debt is told by its name.
-_DEBT_NAMES: Naming = Naming("borrowing", speaks_of_borrowing, speaks_of_something_else)
-
-# The current liabilities of a balance sheet; all its liabilities where it
-# prints no current part (``lines.current_lines``).
-CURRENT_LIABILITIES: Place = Place(
-    words="current liabilities",
-    opening_head=(
-        "THE LINES UNDER CURRENT LIABILITIES, as the balance sheets add them up; all the lines "
-        "of the balance sheets where they print no current part."
-    ),
-    shown="the lines under current liabilities",
-    lines=current_lines,
-    holds=lambda line: line.under_current,
-    is_total=lambda line: line.is_current_total,
-)
 
 
 def _among_liabilities(line: Line) -> bool:
@@ -100,8 +85,8 @@ LIABILITIES: Place = Place(
 )
 
 
-def can_be_debt(line: Line) -> bool:
-    """Say whether a line can hold borrowed money, so that the opening on a debt lists it.
+def can_be_total_debt(line: Line) -> bool:
+    """Say whether a line can hold borrowed money, so that the opening on total debt lists it.
 
     A line of a balance sheet can, unless the sheet counts it among its
     assets or its equity: a borrowing may stand inside accrued expenses, or
@@ -109,7 +94,11 @@ def can_be_debt(line: Line) -> bool:
     speaks of borrowing. Measured on the 16 companies of the sample, these
     are 11% of the list of every line, and hold every line of the company as
     a whole that the answers of four runs named but one, a broker's
-    repurchase agreements, which the last words are here for.
+    repurchase agreements, which those words are here for.
+
+    A line of the notes can too where its name speaks of a financing
+    obligation, which stands inside other liabilities and which only a note
+    states (Amazon, ADR 0142).
 
     Args:
         line: A line of the list of every line, or a part of one a balance
@@ -117,202 +106,19 @@ def can_be_debt(line: Line) -> bool:
     """
     if line.on_sheet or line.part is not None:
         return not line.asset_or_equity
-    return speaks_of_borrowing(line.text) or speaks_of_a_repurchase_agreement(line.text)
-
-
-def can_be_total_debt(line: Line) -> bool:
-    """Say whether a line can hold total debt: a debt, or a financing obligation of a note.
-
-    A financing obligation stands inside other liabilities, and only a note
-    states it (Amazon). It is total debt's alone (ADR 0142): short-term debt,
-    which no gate reads, keeps the list its runs were measured with.
-    """
-    return can_be_debt(line) or speaks_of_a_financing_obligation(line.text)
-
-
-# What short-term debt is. The lease rule is the first trial's (its prompt,
-# version 38), and the three figures of debt are the author's choice 1 of
-# 2026-12-07 (`docs/metric-inputs.md`).
-_SHORT_TERM_MEANING: str = (
-    "Borrowed money the company has to repay within a year: short-term borrowings, commercial "
-    "paper, bank loans and overdrafts, notes payable to lenders, and the part of its long-term "
-    "debt that falls due within a year. A line the company prints as debt with its finance "
-    "leases folded in is read whole. Not borrowings: lease liabilities printed as a line of "
-    "their own (a lease is no borrowing, also where the company counts it as indebtedness), "
-    "trade payables, accrued expenses, customers' deposits and deferred revenue."
-)
-
-# The words a conversation on a figure opens under, with the figure's own put
-# in: its name, what it is, what it is for, the lines its opening shows on
-# every wanted day, which lines its opening lists, and its own rules. The
-# rest is the same for every figure: how a search matches, how to answer, and
-# the rules of naming lines.
-_WORDS: str = """\
-You work out one figure of one company for a stock screen: its {name}. You name the \
-lines of the company's reports that the figure is read from. You never type an amount: code \
-reads the amounts from the lines you name, on every balance-sheet day of the company's ten \
-newest fiscal years, quarter ends included.
-
-WHAT THE FIGURE IS
-{meaning}
-
-WHAT IT IS FOR
-{purpose}
-
-WHAT YOU ARE SHOWN
-The opening words give you the picture at once:
-- every report of the company, tagged or in pages only;
-- {over_time}, on every wanted day;
-- the lines that can be {name}, with the days each is stated on: {listed};
-- every tag of the company's reports, each once, whatever its name: its balance sheets, \
-income statements, cash-flow statements and notes, and the tags stated for parts of the \
-company only.
-The first two lists are picked by where a line stands and by its name; look through the last \
-for a line of {name} they do not show. A search looks in every line.
-A line a balance sheet prints by parts of the company only, such as a maker's debt and its \
-lending arm's, is in the first two lists once for each part, as tag[part] and marked 'by part'.
-Decide from these lists. The tools show more: where each line that states a balance stands \
-and on how many days (list_lines), one report's \
-statement as printed (show_statement), any line on every wanted day (show_lines_over_time), \
-one search of every report's tagged lines and printed pages (search_all_reports), a report's \
-pages (search_pages, read_page), and the parts of a sum (show_sum).
-
-HOW A SEARCH MATCHES
-A search takes words. Every word has to be in the line's printed name or its tag, as a part \
-of a longer word and whatever its capitals: 'borrow' finds 'Borrowings' and \
-'ShortTermBorrowings'. There are no wildcard signs. search_all_reports takes alternatives \
-separated by |, such as: commercial paper | current portion debt | short-term borrow.
-
-HOW TO ANSWER
-An answer is lines, each read one of three ways and holding from 'since' to 'until':
-- sum: whichever of the tags a report states, added up, also where a tag is named for a part \
-of the company. For one line, for lines printed apart that are each whole by themselves, and \
-for every tag one line has had over the years.
-- all: the tags are only together the figure.
-- none: the company has no {name} in these days, which is zero.
-Each day is read from one line. No two lines may hold for the same day: a line neither adds \
-to another nor replaces it, and an answer whose lines share a day is refused. So every tag \
-that makes {name} on a day stands in the one line that holds for that day. Most \
-answers are one line with no 'since' and no 'until'.
-Call try_lines with your answer. Code reads the lines and shows you {name} on every \
-wanted day, where each amount came from, and its doubts. Mend the answer, or give your reason \
-for a doubt under its key. Then call submit.
-
-RULES
-- A company changes the tag of a line over the years. Name every tag the line has had in one \
-line read as 'sum': a report states the tag of its day and no other. The list of lines \
-shows the first and the last day each tag is stated on. Use 'since' and 'until' only where \
-what makes the figure changes, such as years in which the company has none.
-- A line printed by parts only has no amount for the company as a whole. Name each part that \
-is {name}: the tag, and as 'part' what stands in the square brackets. A company \
-spells its parts otherwise over the years, and the list has a row for each spelling: name \
-every spelling in the one line read as 'sum'. Where one report states a part and a part of \
-that part, which has one more thing after a |, name the larger only: a day that reads both \
-counts the money twice, and is refused.
-- Never name a sum and a line added into it. A note often states again, under another tag, \
-money that a line of the balance sheet already holds: commercial paper inside short-term \
-borrowings. Name the line of the balance sheet, and the note's line only where the balance \
-sheet prints none.
-{rules}- A report in pages only has no tags. The balance of its year-end is usually in the next \
-year's report as well, which is tagged; quote from its pages only for a day no tagged report \
-gives.
-- Say 'cannot_tell' where the reports do not let you decide, with what is missing.
-"""
-
-
-def _system(name: str, meaning: str, purpose: str, over_time: str, listed: str, rules: str) -> str:
-    """Write the words a conversation on a figure opens under.
-
-    Args:
-        name: What the figure is called.
-        meaning: What it is.
-        purpose: What the screen reads it for.
-        over_time: The lines the opening shows on every wanted day.
-        listed: The lines the opening lists as those that can be the figure.
-        rules: The figure's own rules, each a line that starts with a dash.
-    """
-    return _WORDS.format(
-        name=name, meaning=meaning, purpose=purpose, over_time=over_time, listed=listed, rules=rules
+    return (
+        speaks_of_borrowing(line.text)
+        or speaks_of_a_repurchase_agreement(line.text)
+        or speaks_of_a_financing_obligation(line.text)
     )
 
 
-# What can be a debt, in the words of an opening.
-_CAN_BE_DEBT: str = (
-    "every line a balance sheet prints outside its assets and its equity, and every line "
-    "of the notes whose name speaks of borrowing"
-)
-
-# What can be total debt, in the words of its opening.
-_CAN_BE_TOTAL_DEBT: str = f"{_CAN_BE_DEBT} or of a financing obligation"
-
-_SHORT_TERM_PURPOSE: str = """\
-The screen adds short-term and long-term debt to the company's debt. From debt it reads the \
-capital in the business (debt plus equity less cash) and the net debt. A line left out makes a \
-company look less indebted than it is, and a line counted twice more. Both are silent: the \
-amount looks like any other. So be exact about which lines, and for which years."""
-
-# The rules of short-term debt alone: where it stands when the balance sheet
-# prints none, the balance sheet's own split (prompt version 2), a balance
-# sheet without a current part (version 3), and when it is none.
-_SHORT_TERM_RULES: str = """\
-- Where the balance sheet prints no borrowing under current liabilities, the money may stand \
-inside another line, such as accrued liabilities, and be stated in a note. First look for a \
-tagged line of a note in the list of lines. Then search every report for a printed line. \
-Where a number is printed and not tagged, quote it by page and line in 'page_amounts', for \
-that report's day. Where no report states the figure for a day at all, name the day in \
-'not_stated' and say where you looked.
-- Follow the balance sheet's own split between current and long-term. Borrowings the company \
-keeps inside its long-term debt line stay long-term debt, also where they fall due within a \
-year: commercial paper or maturities it means to refinance under a long-term line of credit, a \
-bank's advances it does not reclassify. The screen adds short-term and long-term debt, so \
-naming them here would count them twice. On a day when all of a company's borrowings stand in \
-its long-term debt line, its short-term debt is 'none'. Borrowings that stand inside another \
-current line, such as accrued expenses or accounts payable, are short-term debt: nothing else \
-counts them.
-- Where the balance sheet has no current part, and prints all its liabilities in one list, \
-short-term debt is only the borrowings the company itself calls short-term or due within a \
-year: short-term borrowings, commercial paper, a warehouse or repurchase facility that funds \
-loans it holds for sale. Its notes, term loans, senior notes and other long-term borrowings \
-are long-term debt, whatever falls due within the year.
-- 'none' is for a company that owes no borrowed money due within a year. It is zero. A day \
-no report states is 'not_stated' and never 'none'. Before you answer 'none', search every \
-report for borrowings a sentence states and no line prints: line of credit | borrowings \
-outstanding | commercial paper.
-"""
-
-_SHORT_TERM_SYSTEM: str = _system(
-    "short-term debt",
-    _SHORT_TERM_MEANING,
-    _SHORT_TERM_PURPOSE,
-    "every line its balance sheets print under current liabilities",
-    _CAN_BE_DEBT,
-    _SHORT_TERM_RULES,
-)
-
-SHORT_TERM_DEBT: FigureSpec = FigureSpec(
-    figure=Figure.SHORT_TERM_DEBT,
-    name="short-term debt",
-    # Version 4 is the answer form of ADR 0140. Version 5 says that the
-    # opening lists the lines that can be the figure, and no longer every
-    # line (ADR 0141). Version 6 says that it ends with every tag of the
-    # company's reports (ADR 0151).
-    version="6",
-    meaning=_SHORT_TERM_MEANING,
-    system=_SHORT_TERM_SYSTEM,
-    naming=_DEBT_NAMES,
-    place=CURRENT_LIABILITIES,
-    listed=can_be_debt,
-    listed_words=_CAN_BE_DEBT,
-    within_a_year=True,
-    printed_apart="commercial paper and the current part of long-term debt",
-    tag_example="us-gaap:DebtCurrent",
-)
-
 # What total debt is (ADR 0141). The first trial's meaning is "all
-# borrowings"; the lease rule is short-term debt's, and whether leases count
-# as debt stays the author's open choice (ADR 0048). Financing obligations
-# are debt by the author's decision of 2026-12-28 (ADR 0142).
-_TOTAL_MEANING: str = (
+# borrowings"; the lease rule is the first trial's too (its prompt, version
+# 38), and whether leases count as debt stays the author's open choice (ADR
+# 0048). Financing obligations are debt by the author's decision of
+# 2026-12-28 (ADR 0142).
+_MEANING: str = (
     "All the money the company has borrowed and still owes on the day, whenever it falls due: "
     "short-term borrowings, commercial paper, bank loans and overdrafts, notes, bonds, "
     "debentures, term loans and convertible notes, the part due within a year and the part due "
@@ -325,7 +131,13 @@ _TOTAL_MEANING: str = (
     "expenses, customers' deposits, deferred revenue, and pension and tax liabilities."
 )
 
-_TOTAL_PURPOSE: str = """\
+# What can be total debt, in the words of its opening.
+_CAN_BE_TOTAL_DEBT: str = (
+    "every line a balance sheet prints outside its assets and its equity, and every line "
+    "of the notes whose name speaks of borrowing or of a financing obligation"
+)
+
+_PURPOSE: str = """\
 From debt the screen reads the capital in the business (debt plus equity less cash), the net \
 debt, and what the whole business costs. A line left out makes a company look less indebted \
 than it is, and a line counted twice more. Both are silent: the amount looks like any other. \
@@ -335,7 +147,7 @@ So be exact about which lines, and for which years."""
 # due, a total never beside its parts, the balance sheet's amounts and not a
 # note's, a borrowing inside another line, a business held for sale (ADR
 # 0110), a lending arm, and when it is none.
-_TOTAL_RULES: str = """\
+_RULES: str = """\
 - Total debt is every borrowing of the balance sheet, the part due within a year and the part \
 due later. Where the balance sheet prints them as lines of their own, name each of them in \
 the one line read as 'sum': short-term borrowings, the current portion of long-term debt, \
@@ -370,26 +182,91 @@ borrowings a sentence states and no line prints: line of credit | borrowings out
 commercial paper | notes payable.
 """
 
+# The words a conversation on total debt opens under: what it is, what it is
+# for, what the agent is shown, how a search matches, how to answer, and the
+# rules of naming lines, its own among them.
+_SYSTEM: str = f"""\
+You work out one figure of one company for a stock screen: its total debt. You name the lines of \
+the company's reports that the figure is read from. You never type an amount: code reads the \
+amounts from the lines you name, on every balance-sheet day of the company's ten newest fiscal \
+years, quarter ends included.
+
+WHAT THE FIGURE IS
+{_MEANING}
+
+WHAT IT IS FOR
+{_PURPOSE}
+
+WHAT YOU ARE SHOWN
+The opening words give you the picture at once:
+- every report of the company, tagged or in pages only;
+- every line its balance sheets print whose name speaks of borrowing, on every wanted day;
+- the lines that can be total debt, with the days each is stated on: {_CAN_BE_TOTAL_DEBT};
+- every tag of the company's reports, each once, whatever its name: its balance sheets, income \
+statements, cash-flow statements and notes, and the tags stated for parts of the company only.
+The first two lists are picked by where a line stands and by its name; look through the last for a \
+line of total debt they do not show. A search looks in every line.
+A line a balance sheet prints by parts of the company only, such as a maker's debt and its lending \
+arm's, is in the first two lists once for each part, as tag[part] and marked 'by part'.
+Decide from these lists. The tools show more: where each line that states a balance stands and on \
+how many days (list_lines), one report's statement as printed (show_statement), any line on every \
+wanted day (show_lines_over_time), one search of every report's tagged lines and printed pages \
+(search_all_reports), a report's pages (search_pages, read_page), and the parts of a sum \
+(show_sum).
+
+HOW A SEARCH MATCHES
+A search takes words. Every word has to be in the line's printed name or its tag, as a part of a \
+longer word and whatever its capitals: 'borrow' finds 'Borrowings' and 'ShortTermBorrowings'. \
+There are no wildcard signs. search_all_reports takes alternatives separated by |, such as: \
+commercial paper | current portion debt | short-term borrow.
+
+HOW TO ANSWER
+An answer is lines, each read one of three ways and holding from 'since' to 'until':
+- sum: whichever of the tags a report states, added up, also where a tag is named for a part of \
+the company. For one line, for lines printed apart that are each whole by themselves, and for \
+every tag one line has had over the years.
+- all: the tags are only together the figure.
+- none: the company has no total debt in these days, which is zero.
+Each day is read from one line. No two lines may hold for the same day: a line neither adds to \
+another nor replaces it, and an answer whose lines share a day is refused. So every tag that makes \
+total debt on a day stands in the one line that holds for that day. Most answers are one line with \
+no 'since' and no 'until'.
+Call try_lines with your answer. Code reads the lines and shows you total debt on every wanted \
+day, where each amount came from, and its doubts. Mend the answer, or give your reason for a doubt \
+under its key. Then call submit.
+
+RULES
+- A company changes the tag of a line over the years. Name every tag the line has had in one line \
+read as 'sum': a report states the tag of its day and no other. The list of lines shows the first \
+and the last day each tag is stated on. Use 'since' and 'until' only where what makes the figure \
+changes, such as years in which the company has none.
+- A line printed by parts only has no amount for the company as a whole. Name each part that is \
+total debt: the tag, and as 'part' what stands in the square brackets. A company spells its parts \
+otherwise over the years, and the list has a row for each spelling: name every spelling in the one \
+line read as 'sum'. Where one report states a part and a part of that part, which has one more \
+thing after a |, name the larger only: a day that reads both counts the money twice, and is \
+refused.
+- Never name a sum and a line added into it. A note often states again, under another tag, money \
+that a line of the balance sheet already holds: commercial paper inside short-term borrowings. \
+Name the line of the balance sheet, and the note's line only where the balance sheet prints none.
+{_RULES}- A report in pages only has no tags. The balance of its year-end is usually in the next \
+year's report as well, which is tagged; quote from its pages only for a day no tagged report \
+gives.
+- Say 'cannot_tell' where the reports do not let you decide, with what is missing.
+"""
+
 TOTAL_DEBT: FigureSpec = FigureSpec(
     figure=Figure.TOTAL_DEBT,
     name="total debt",
     # Version 2 counts financing obligations (ADR 0142). Version 3 says that
     # the opening ends with every tag of the company's reports (ADR 0151).
     version="3",
-    meaning=_TOTAL_MEANING,
-    system=_system(
-        "total debt",
-        _TOTAL_MEANING,
-        _TOTAL_PURPOSE,
-        "every line its balance sheets print whose name speaks of borrowing",
-        _CAN_BE_TOTAL_DEBT,
-        _TOTAL_RULES,
-    ),
-    naming=_DEBT_NAMES,
+    meaning=_MEANING,
+    system=_SYSTEM,
+    naming=Naming("borrowing", speaks_of_borrowing, speaks_of_something_else),
     place=LIABILITIES,
     listed=can_be_total_debt,
     listed_words=_CAN_BE_TOTAL_DEBT,
-    within_a_year=False,
     printed_apart="short-term borrowings, the current portion of long-term debt and long-term debt",
     tag_example="us-gaap:LongTermDebtNoncurrent",
 )
@@ -400,7 +277,6 @@ FIGURES: Mapping[str, FigureSpec] = {
     spec.key: spec
     for spec in (
         TOTAL_DEBT,
-        SHORT_TERM_DEBT,
         CASH,
         EQUITY,
         OPERATING_PROFIT,

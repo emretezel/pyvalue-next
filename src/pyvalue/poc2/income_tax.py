@@ -199,7 +199,6 @@ INCOME_TAX: FigureSpec = FigureSpec(
         "the lines that stand on no income statement and are the whole income tax of a period "
         "by their tag"
     ),
-    within_a_year=False,
     printed_apart="the current and the deferred income tax an income statement prints apart",
     tag_example="us-gaap:IncomeTaxExpenseBenefit",
     short=True,

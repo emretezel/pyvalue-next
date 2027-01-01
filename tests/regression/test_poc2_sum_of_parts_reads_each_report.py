@@ -19,14 +19,14 @@ from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.pages import Pages
-from pyvalue.poc2.figures import SHORT_TERM_DEBT
+from pyvalue.poc2.figures import TOTAL_DEBT
 from pyvalue.poc2.judgement import judge
 from pyvalue.poc2.lines import census
 from pyvalue.poc2.reading import Answer, DayState, read_days, wanted_days, years_of
 
 DEBT: str = "us-gaap:DebtCurrent"
 
-# The parts the made-up maker's short-term debt is printed by, as its reports
+# The parts the made-up maker's debt due within a year is printed by, as its reports
 # of 2024 spell them and as those of 2025 do (``conftest.poc2_by_parts``).
 _BY_SEGMENT: str = "us-gaap:StatementBusinessSegmentsAxis"
 _SEGMENTS: str = "srt:ConsolidationItemsAxis=us-gaap:OperatingSegmentsMember"
@@ -39,12 +39,12 @@ MILLION: int = 1_000_000
 
 
 def _one_line(*parts: str) -> Answer:
-    """An answer of one line: short-term debt by some parts, added up, for every day."""
+    """An answer of one line: debt due within a year by some parts, added up, for every day."""
     return Answer(
-        SHORT_TERM_DEBT,
+        TOTAL_DEBT,
         (
             AgentRow(
-                SHORT_TERM_DEBT.figure,
+                TOTAL_DEBT.figure,
                 RowKind.READ_ANY,
                 tuple(Term(DEBT, 1, part) for part in parts),
             ),

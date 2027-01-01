@@ -139,7 +139,7 @@ The file was `poc2-kinds-16.csv` until 2026-12-28. That day the author decided t
 
 Fifteen companies were read first, and their rows were committed as `poc2-short-term-debt-75.csv` and `poc2-kinds-15.csv` before any run of the agent on the sample. Charles Schwab's reports had been saved before the pages were, so there was no page to read. On the author's word of 2026-12-25 its pages were fetched from the SEC that day and added to its saved filings, and it was then read like the others, before the agent was run on it. The fifteen earlier readings are unchanged in the two files.
 
-`pyvalue poc2 score --run NAME` holds a run against the two files.
+`pyvalue poc2 score --run NAME` holds the kinds of a run against `poc2-kinds-18.csv`. Since 2027-01-01 short-term debt is no figure of the second trial (ADR 0164): `poc2-short-term-debt-80.csv` stays as the record its runs were scored against, and no command reads it.
 
 ## `poc2-total-debt-90.csv`
 
@@ -160,7 +160,7 @@ Each company was read by its own blind reader, a subagent of the session given t
 
 Amazon's five amounts were changed on 2026-12-28, after the first runs: the author decided that financing obligations are debt (ADR 0142). They were added from the same pages, 1,835 to 9,726 million a day; the blind amount and note stay in the note. The rows of Amazon are no longer blind, and the table's row on it is how it was read first. The pages of all 90 readings were searched for such obligations, and no other amount changes.
 
-Held against the file above, total debt is below short-term debt on none of the 80 days both hold. `pyvalue poc2 score --run NAME` holds a run against this file.
+Held against `poc2-short-term-debt-80.csv`, total debt is below short-term debt on none of the 80 days both hold. `pyvalue poc2 score --run NAME` holds a run against this file.
 
 ## `poc2-cash-100.csv`
 

@@ -7,7 +7,7 @@ written for a person and for the score:
   row where the run did not ask for it.
 - ``lines.csv``: the lines each figure is read from.
 - ``page_amounts.csv``: the numbers quoted from a page.
-- ``<figure>.csv``, such as ``short_term_debt.csv``: one figure on every
+- ``<figure>.csv``, such as ``total_debt.csv``: one figure on every
   wanted day, as code read it.
   For a figure of a period, every wanted quarter and fiscal year and the
   newest twelve months, each printed or worked out (ADR 0145).
@@ -102,8 +102,7 @@ AMOUNTS_HEADER: tuple[str, ...] = (
     "numbers",
     "amount",
 )
-# The columns of a figure's own file. They are those of the first runs'
-# ``short_term_debt.csv``, so that a run of then can still be scored.
+# The columns of the file of a figure of a day: one row a wanted day.
 DAYS_HEADER: tuple[str, ...] = (
     "company",
     "number",
@@ -193,7 +192,7 @@ def days_file(run_dir: Path, figure: str) -> Path:
 
     Args:
         run_dir: The run's folder.
-        figure: What names the figure: `short_term_debt`.
+        figure: What names the figure: `total_debt`.
     """
     return run_dir / f"{figure}.csv"
 
@@ -274,7 +273,7 @@ def read_figure(run_dir: Path, figure: str) -> tuple[FigureRow, ...]:
 
     Args:
         run_dir: The run's folder.
-        figure: What names the figure: `short_term_debt`.
+        figure: What names the figure: `total_debt`.
 
     Raises:
         Poc2Error: If the file cannot be read, or a cell is not what its

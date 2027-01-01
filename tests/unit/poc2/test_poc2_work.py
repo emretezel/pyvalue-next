@@ -18,7 +18,7 @@ from pyvalue.poc.agent.ledger import Ledger
 from pyvalue.poc.agent.loop import ToolError
 from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.pages import Pages
-from pyvalue.poc2.figures import SHORT_TERM_DEBT
+from pyvalue.poc2.figures import TOTAL_DEBT
 from pyvalue.poc2.kinds import Kind
 from pyvalue.poc2.lines import Side
 from pyvalue.poc2.prompt import SYSTEM_KIND
@@ -47,6 +47,7 @@ from pyvalue.poc2.work import (
 
 COMMERCIAL_PAPER: str = "us-gaap:CommercialPaper"
 CURRENT_PART: str = "us-gaap:LongTermDebtCurrent"
+LONG_TERM: str = "us-gaap:LongTermDebtNoncurrent"
 PAYABLES: str = "us-gaap:AccountsPayableCurrent"
 _USAGE: Usage = Usage(1_000, 100, 0, 0)
 _UNNAMED: str = f"unnamed:{COMMERCIAL_PAPER}"
@@ -77,12 +78,17 @@ def _calls(*asked: tuple[str, dict[str, object]]) -> Reply:
 
 
 def _lines(*tags: str, reasons: dict[str, str] | None = None) -> dict[str, object]:
-    """An answer that reads short-term debt as some tags added up."""
+    """An answer that reads total debt as some tags and Alpha's long-term debt, added up.
+
+    Every answer here names the long-term debt, 400 and then 380: what the
+    tests differ in is which of the two borrowings due within a year they
+    name beside it.
+    """
     return {
         "lines": [
             {
                 "read": "sum",
-                "tags": [{"tag": tag, "sign": "+", "part": ""} for tag in tags],
+                "tags": [{"tag": tag, "sign": "+", "part": ""} for tag in (*tags, LONG_TERM)],
                 "since": "",
                 "until": "",
             }
@@ -121,22 +127,22 @@ def test_the_agent_tries_its_lines_sees_a_doubt_mends_the_answer_and_code_keeps_
     model = scripted(play)
     ledger = _ledger(tmp_path)
 
-    outcome = work_figure(SHORT_TERM_DEBT, desk_of(poc2_alpha), model, ledger, "trial")
+    outcome = work_figure(TOTAL_DEBT, desk_of(poc2_alpha), model, ledger, "trial")
 
     assert outcome.verdict is Verdict.KEPT
     assert outcome.judgement is not None
-    assert [each.value for each in outcome.judgement.days] == [50_000_000] * 4 + [25_000_000] * 4
+    assert [each.value for each in outcome.judgement.days] == [450_000_000] * 4 + [405_000_000] * 4
     assert outcome.note == "the balance sheet"
     assert outcome.arguments == _submit(COMMERCIAL_PAPER, CURRENT_PART)
-    assert model.opened == [(SHORT_TERM_DEBT.system, figure_specs(SHORT_TERM_DEBT))]
-    # The opening words hold the picture: the reports, the lines under current
-    # liabilities on every wanted day, and the lines that can be the figure.
+    assert model.opened == [(TOTAL_DEBT.system, figure_specs(TOTAL_DEBT))]
+    # The opening words hold the picture: the reports, the borrowings of the
+    # balance sheets on every wanted day, and the lines that can be the figure.
     opening = _texts(model.sent[0])
-    assert opening.startswith("The company is Alpha. Name the lines its short-term debt is read")
+    assert opening.startswith("The company is Alpha. Name the lines its total debt is read")
     assert "for each of 8 wanted days from 2024-03-31 to 2025-12-31" in opening
     assert "ITS REPORTS, the newest first:" in opening
-    assert "THE LINES UNDER CURRENT LIABILITIES" in opening
-    assert "THE LINES THAT CAN BE SHORT-TERM DEBT:" in opening
+    assert "THE LINES OF THE BALANCE SHEETS WHOSE NAME SPEAKS OF BORROWING" in opening
+    assert "THE LINES THAT CAN BE TOTAL DEBT:" in opening
     assert "You may make 32 requests in this conversation" in opening
     # What trying the first answer gave: the amounts, and the line left out.
     tried = _texts(model.sent[1])
@@ -148,8 +154,8 @@ def test_the_agent_tries_its_lines_sees_a_doubt_mends_the_answer_and_code_keeps_
     assert outcome.spent.cost == ledger.spent > 0
     rows = (tmp_path / "ledger.csv").read_text(encoding="utf-8").splitlines()
     assert [row.split(",")[1:3] for row in rows[1:]] == [
-        ["trial", "0000001001-short_term_debt"],
-        ["trial", "0000001001-short_term_debt"],
+        ["trial", "0000001001-total_debt"],
+        ["trial", "0000001001-total_debt"],
     ]
 
 
@@ -160,7 +166,7 @@ def test_a_doubt_answered_with_a_reason_lets_the_answer_stand(
     reasons = {_UNNAMED: "it is repaid within days and the company nets it"}
     model = scripted(lambda *_: _call(SUBMIT, _submit(CURRENT_PART, reasons=reasons)))
 
-    outcome = work_figure(SHORT_TERM_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
+    outcome = work_figure(TOTAL_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
 
     assert outcome.verdict is Verdict.KEPT
     assert outcome.reasons == reasons
@@ -174,7 +180,7 @@ def test_an_answer_code_refuses_three_times_goes_to_a_person(
     """The agent is told why each time, and how often it may still answer."""
     model = scripted(lambda *_: _call(SUBMIT, _submit(CURRENT_PART)))
 
-    outcome = work_figure(SHORT_TERM_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
+    outcome = work_figure(TOTAL_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
 
     assert outcome.verdict is Verdict.REFUSED
     assert outcome.spent.turns == MAX_ANSWERS == 3
@@ -203,7 +209,7 @@ def test_an_answer_code_keeps_stands_behind_an_empty_answer_of_the_same_reply(
     kept = _submit(COMMERCIAL_PAPER, CURRENT_PART)
     model = scripted(lambda *_: _calls((SUBMIT, _PLACEHOLDER), (SUBMIT, kept)))
 
-    outcome = work_figure(SHORT_TERM_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
+    outcome = work_figure(TOTAL_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
 
     assert outcome.verdict is Verdict.KEPT
     assert outcome.arguments == kept
@@ -222,7 +228,7 @@ def test_an_answer_code_keeps_stands_behind_the_third_answer_it_refused(
         return _calls((SUBMIT, _PLACEHOLDER), (SUBMIT, kept))
 
     outcome = work_figure(
-        SHORT_TERM_DEBT, desk_of(poc2_alpha), scripted(play), _ledger(tmp_path), "trial"
+        TOTAL_DEBT, desk_of(poc2_alpha), scripted(play), _ledger(tmp_path), "trial"
     )
 
     assert outcome.verdict is Verdict.KEPT
@@ -238,7 +244,7 @@ def test_an_answer_code_keeps_stands_behind_any_number_it_refused_in_one_reply(
     kept = _submit(COMMERCIAL_PAPER, CURRENT_PART)
     model = scripted(lambda *_: _calls(refused, refused, refused, (SUBMIT, kept)))
 
-    outcome = work_figure(SHORT_TERM_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
+    outcome = work_figure(TOTAL_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
 
     assert outcome.verdict is Verdict.KEPT
     assert outcome.arguments == kept
@@ -252,7 +258,7 @@ def test_of_two_answers_code_can_keep_the_first_is_the_answer(
     second = _submit(CURRENT_PART, reasons={_UNNAMED: "it is repaid within days"})
     model = scripted(lambda *_: _calls((SUBMIT, first), (SUBMIT, second)))
 
-    outcome = work_figure(SHORT_TERM_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
+    outcome = work_figure(TOTAL_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
 
     assert outcome.verdict is Verdict.KEPT
     assert outcome.arguments == first and outcome.reasons == {}
@@ -264,7 +270,7 @@ def test_a_reply_of_answers_code_cannot_keep_uses_up_one_attempt_for_each(
     """Two refused in the first reply and the third in the second: it goes to a person."""
     model = scripted(lambda *_: _calls((SUBMIT, _submit(CURRENT_PART)), (SUBMIT, _PLACEHOLDER)))
 
-    outcome = work_figure(SHORT_TERM_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
+    outcome = work_figure(TOTAL_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
 
     assert outcome.verdict is Verdict.REFUSED
     assert outcome.spent.turns == 2
@@ -310,7 +316,7 @@ def test_the_agent_may_say_it_cannot_tell(
     }
     model = scripted(lambda *_: _call(SUBMIT, arguments))
 
-    outcome = work_figure(SHORT_TERM_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
+    outcome = work_figure(TOTAL_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
 
     assert (outcome.verdict, outcome.note) == (
         Verdict.CANNOT_TELL,
@@ -325,7 +331,7 @@ def test_a_conversation_without_an_answer_is_not_settled_and_says_why(
     """The model ends its turn twice without calling a tool."""
     model = scripted(lambda *_: Reply("I think it is the current part.", (), "end_turn", _USAGE))
 
-    outcome = work_figure(SHORT_TERM_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
+    outcome = work_figure(TOTAL_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path), "trial")
 
     assert (outcome.verdict, outcome.note) == (
         Verdict.NOT_SETTLED,
@@ -342,7 +348,7 @@ def test_no_request_is_made_once_the_money_is_spent(
     model = scripted(lambda *_: _call(TRY_LINES, _lines(CURRENT_PART)))
 
     outcome = work_figure(
-        SHORT_TERM_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path, "0.000001"), "trial"
+        TOTAL_DEBT, desk_of(poc2_alpha), model, _ledger(tmp_path, "0.000001"), "trial"
     )
 
     assert outcome.verdict is Verdict.NOT_SETTLED
@@ -355,14 +361,14 @@ def test_a_saved_answer_is_judged_again_with_no_request(poc2_alpha: CompanyFilin
     """From what the model wrote: the code of the day reads it."""
     desk = desk_of(poc2_alpha)
 
-    kept = replay_figure(SHORT_TERM_DEBT, desk, _submit(COMMERCIAL_PAPER, CURRENT_PART), Pages())
-    refused = replay_figure(SHORT_TERM_DEBT, desk, _submit(CURRENT_PART), Pages())
+    kept = replay_figure(TOTAL_DEBT, desk, _submit(COMMERCIAL_PAPER, CURRENT_PART), Pages())
+    refused = replay_figure(TOTAL_DEBT, desk, _submit(CURRENT_PART), Pages())
 
     assert (kept.verdict, refused.verdict) == (Verdict.KEPT, Verdict.REFUSED)
     assert kept.spent.turns == 0
     with pytest.raises(ToolError, match="'read' is one of"):
         replay_figure(
-            SHORT_TERM_DEBT,
+            TOTAL_DEBT,
             desk,
             {"answer": "lines", "lines": [{"read": "as_is"}], "reason": ""},
             Pages(),
@@ -373,7 +379,7 @@ def test_the_tools_show_every_line_and_any_line_on_every_wanted_day(
     poc2_alpha: CompanyFilings,
 ) -> None:
     """By nothing, by tags and by words."""
-    tools = figure_tools(SHORT_TERM_DEBT, desk_of(poc2_alpha), Pages())
+    tools = figure_tools(TOTAL_DEBT, desk_of(poc2_alpha), Pages())
 
     under = tools[SHOW_LINES_OVER_TIME]({"lines": ""}).text
     by_tag = tools[SHOW_LINES_OVER_TIME](
@@ -383,8 +389,11 @@ def test_the_tools_show_every_line_and_any_line_on_every_wanted_day(
     listed = tools[LIST_LINES]({"words": ""}).text
     some = tools[LIST_LINES]({"words": "longtermdebt"}).text
 
-    assert under.startswith("The lines under current liabilities. Amounts in millions;")
-    assert under.count("\n") == 5
+    assert under.startswith(
+        "The lines of the balance sheets whose name speaks of borrowing. Amounts in millions;"
+    )
+    # The commercial paper, the current part and the long-term debt.
+    assert under.count("\n") == 4
     assert by_tag.startswith(
         "The lines asked for. No report states a balance for: us-gaap:Nothing. Amounts"
     )
@@ -403,18 +412,16 @@ def test_the_tools_show_a_line_printed_by_parts_with_its_parts(
     debt = "us-gaap:DebtCurrent"
     maker = "us-gaap:StatementBusinessSegmentsAxis=alph:MakerMember"
     desk = desk_of(poc2_by_parts)
-    tools = figure_tools(SHORT_TERM_DEBT, desk, Pages())
+    tools = figure_tools(TOTAL_DEBT, desk, Pages())
 
     under = tools[SHOW_LINES_OVER_TIME]({"lines": ""}).text
     by_tag = tools[SHOW_LINES_OVER_TIME]({"lines": debt}).text
     as_written = tools[SHOW_LINES_OVER_TIME]({"lines": f"{debt}[{maker}]"}).text
     listed = tools[LIST_LINES]({"words": ""}).text
 
-    assert (
-        len(desk.parts[Side.OWED]) == 5 and len(desk.listed(SHORT_TERM_DEBT)) == len(desk.lines) + 5
-    )
-    # Payables, the five parts and the sum of the current liabilities.
-    assert under.count("\n") == 8
+    assert len(desk.parts[Side.OWED]) == 5 and len(desk.listed(TOTAL_DEBT)) == len(desk.lines) + 5
+    # The five parts: the payables and the sum of the current liabilities are no borrowing.
+    assert under.count("\n") == 6
     assert by_tag.startswith(
         "The lines asked for. 5 of the 5 parts of the company they are stated for are shown, "
         "the largest, each as tag[part]. Amounts in millions;"
@@ -430,7 +437,7 @@ def test_the_tools_show_a_line_printed_by_parts_with_its_parts(
 
 def test_the_tools_search_every_report_and_try_an_answer(poc2_alpha: CompanyFilings) -> None:
     """Trying changes nothing and ends nothing."""
-    tools = figure_tools(SHORT_TERM_DEBT, desk_of(poc2_alpha), Pages())
+    tools = figure_tools(TOTAL_DEBT, desk_of(poc2_alpha), Pages())
 
     searched = tools[SEARCH_ALL_REPORTS]({"words": "commercial paper"})
     tried = tools[TRY_LINES](_lines(COMMERCIAL_PAPER, CURRENT_PART))
@@ -438,7 +445,7 @@ def test_the_tools_search_every_report_and_try_an_answer(poc2_alpha: CompanyFili
     assert searched.text.startswith("Tagged lines found in all reports: 1.")
     assert tried.text.startswith("Code would keep this answer.")
     assert not tried.done
-    assert set(tools) == {spec.name for spec in figure_specs(SHORT_TERM_DEBT)} - {SUBMIT}
+    assert set(tools) == {spec.name for spec in figure_specs(TOTAL_DEBT)} - {SUBMIT}
 
 
 def test_the_kind_of_a_company_is_asked_with_its_profile_and_kept_where_it_holds(

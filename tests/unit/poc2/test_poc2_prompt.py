@@ -6,50 +6,25 @@ Author: Emre Tezel
 from collections.abc import Callable
 
 from pyvalue.poc.filings import CompanyFilings
-from pyvalue.poc2.figures import SHORT_TERM_DEBT
+from pyvalue.poc2.figures import TOTAL_DEBT
 from pyvalue.poc2.operating_profit import OPERATING_PROFIT
 from pyvalue.poc2.prompt import SYSTEM_KIND, budget_words, figure_opening, period_opening
 from pyvalue.poc2.tools import desk_of
 from pyvalue.poc2.views import TAGS_HEAD
 
-# The words of the one figure there is, as the tests below read them.
-MEANING: str = SHORT_TERM_DEBT.meaning
-SYSTEM_DEBT: str = SHORT_TERM_DEBT.system
+# The words of total debt, as the tests below read them.
+MEANING: str = TOTAL_DEBT.meaning
+SYSTEM_DEBT: str = TOTAL_DEBT.system
 
 
-def test_the_model_is_told_what_short_term_debt_is_and_what_it_is_for() -> None:
+def test_the_model_is_told_what_total_debt_is_and_what_it_is_for() -> None:
     """The meaning is the lasting part of the work (ADR 0138)."""
     assert MEANING in SYSTEM_DEBT
-    assert SHORT_TERM_DEBT.name == "short-term debt"
+    assert TOTAL_DEBT.name == "total debt"
     assert "A lease is no borrowing" not in SYSTEM_DEBT
     assert "a lease is no borrowing" in MEANING
     assert "debt plus equity less cash" in SYSTEM_DEBT
     assert "You never type an amount" in SYSTEM_DEBT
-
-
-def test_the_model_is_told_to_follow_the_balance_sheets_own_split() -> None:
-    """The rule of the first run on the picked companies (prompt version 2).
-
-    McDonald's keeps commercial paper inside its long-term debt line, and
-    Northern Trust the advances that fall due within a year: named as
-    short-term debt they would be counted twice, since the screen adds
-    short-term and long-term debt.
-    """
-    assert "Follow the balance sheet's own split between current and long-term." in SYSTEM_DEBT
-    assert "naming them here would count them twice" in SYSTEM_DEBT
-    # And a borrowing that only a sentence states is looked for before 'none'.
-    assert "Before you answer 'none', search every report" in SYSTEM_DEBT
-
-
-def test_the_model_is_told_what_counts_on_a_balance_sheet_without_a_current_part() -> None:
-    """The rule of the second run of the sample (prompt version 3).
-
-    PulteGroup prints all its liabilities in one list. One run read its
-    financial-services debt, the next named its senior notes and its term
-    loan too, and was wrong on every day.
-    """
-    assert "Where the balance sheet has no current part" in SYSTEM_DEBT
-    assert "Its notes, term loans, senior notes and other long-term borrowings" in SYSTEM_DEBT
 
 
 def test_the_model_is_told_that_a_sum_is_a_sum_and_a_day_has_one_line() -> None:
@@ -68,15 +43,16 @@ def test_the_model_is_told_that_a_sum_is_a_sum_and_a_day_has_one_line() -> None:
 def test_the_model_is_told_which_lines_the_opening_lists_and_where_the_others_are() -> None:
     """The opening lists the lines that can be the figure, and then every tag (ADR 0151).
 
-    Version 5 listed the lines that can be the figure and counted the others
-    (ADR 0141). A line whose name did not say what it is was among those
-    counted, and the agent did not see it. Version 6 says that the last list
-    is picked by nothing, and what it is for.
+    The words before listed the lines that can be the figure and counted
+    the others (ADR 0141). A line whose name did not say what it is was
+    among those counted, and the agent did not see it. Version 3 of total
+    debt's words says that the last list is picked by nothing, and what it
+    is for.
     """
-    assert SHORT_TERM_DEBT.version == "6"
-    assert "- the lines that can be short-term debt, with the days each is stated on" in SYSTEM_DEBT
+    assert TOTAL_DEBT.version == "3"
+    assert "- the lines that can be total debt, with the days each is stated on" in SYSTEM_DEBT
     assert "- every tag of the company's reports, each once, whatever its name" in SYSTEM_DEBT
-    assert "look through the last for a line of short-term debt they do not show" in SYSTEM_DEBT
+    assert "look through the last for a line of total debt they do not show" in SYSTEM_DEBT
     assert "are not in that list" not in SYSTEM_DEBT
 
 
@@ -88,7 +64,7 @@ def test_the_model_is_shown_a_line_printed_by_parts_and_told_how_to_name_it(
     part = "us-gaap:DebtCurrent[us-gaap:StatementBusinessSegmentsAxis=alph:BankMember]"
 
     opening = figure_opening(
-        SHORT_TERM_DEBT, desk.filings, desk.listed(SHORT_TERM_DEBT), desk.days, desk.tags, 32
+        TOTAL_DEBT, desk.filings, desk.listed(TOTAL_DEBT), desk.days, desk.tags, 32
     )
 
     assert (
@@ -114,13 +90,13 @@ def test_an_opening_on_a_balance_ends_with_every_tag_and_then_the_requests_it_ma
     desk = desk_of(poc2_alpha)
 
     opening = figure_opening(
-        SHORT_TERM_DEBT, desk.filings, desk.listed(SHORT_TERM_DEBT), desk.days, desk.tags, 32
+        TOTAL_DEBT, desk.filings, desk.listed(TOTAL_DEBT), desk.days, desk.tags, 32
     )
     tables, _, rest = opening.partition(TAGS_HEAD)
 
-    assert "THE LINES UNDER CURRENT LIABILITIES" in tables and "THE LINES THAT CAN BE" in tables
+    assert "WHOSE NAME SPEAKS OF BORROWING" in tables and "THE LINES THAT CAN BE" in tables
     assert rest.startswith(", each once, whatever its name: 6 tags. Any of them can be named")
-    assert "one that states nothing for short-term debt is refused" in rest
+    assert "one that states nothing for total debt is refused" in rest
     # Revenue can be no debt and states no balance: it is a tag all the same.
     assert "us-gaap:Revenues" not in tables
     assert (
@@ -143,14 +119,14 @@ def test_an_opening_on_a_period_ends_with_the_same_list(
         OPERATING_PROFIT, desk.filings, flows.lines, flows.calendar, desk.tags, 12
     )
     on_a_balance = figure_opening(
-        SHORT_TERM_DEBT, desk.filings, desk.listed(SHORT_TERM_DEBT), desk.days, desk.tags, 12
+        TOTAL_DEBT, desk.filings, desk.listed(TOTAL_DEBT), desk.days, desk.tags, 12
     )
 
     assert opening.count(TAGS_HEAD) == 1 and opening.endswith(budget_words(12))
     assert "more lines for a period, which are not listed here" not in opening
     # But for the figure the head names, the two lists are the same bytes.
     assert (
-        opening.partition(TAGS_HEAD)[2].replace("operating profit", "short-term debt")
+        opening.partition(TAGS_HEAD)[2].replace("operating profit", "total debt")
         == (on_a_balance.partition(TAGS_HEAD)[2])
     )
 
