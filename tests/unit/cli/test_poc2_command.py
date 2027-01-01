@@ -5,6 +5,7 @@
 Author: Emre Tezel
 """
 
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -372,7 +373,7 @@ def _fiscal_year(last_day: str, amount: str) -> list[str]:
     ]  # fmt: skip
 
 
-def _two_runs() -> None:
+def _two_runs(keep: Callable[..., None]) -> None:
     """A run with five fiscal years of pretax income and one with four of income tax."""
     runs = DEFAULT_POC2_DIR / "runs"
     pretax = [("2021-10-31", "100"), ("2022-10-30", "-100"), ("2023-10-29", "100"),
@@ -385,14 +386,18 @@ def _two_runs() -> None:
             [_fiscal_year(last_day, amount) for last_day, amount in years],
             Poc2Error,
         )
+        keep(runs / run)
 
 
 def test_the_rate_command_works_out_the_tax_rates_of_two_runs_and_prints_its_counts_once(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    keep_answers: Callable[..., None],
 ) -> None:
     """ADR 0149: a rate or a reason for every fiscal year, and no model asked."""
     monkeypatch.chdir(tmp_path)
-    _two_runs()
+    _two_runs(keep_answers)
 
     status = main(["poc2", "rate", "--pretax-run", "pt", "--tax-run", "tax"])
 
@@ -429,11 +434,14 @@ def test_the_rate_command_has_to_be_told_both_runs(capsys: pytest.CaptureFixture
 
 
 def test_a_run_the_rate_command_cannot_read_is_one_line_and_status_one(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    keep_answers: Callable[..., None],
 ) -> None:
     """A run that is not there, or that holds no such figure."""
     monkeypatch.chdir(tmp_path)
-    _two_runs()
+    _two_runs(keep_answers)
 
     # The run of income tax holds no pretax income.
     for runs in (("nowhere", "tax"), ("tax", "tax")):
@@ -445,26 +453,30 @@ def test_a_run_the_rate_command_cannot_read_is_one_line_and_status_one(
     assert not (DEFAULT_POC2_DIR / "worked").exists()
 
 
-# The ten options that name the runs the gates' figures are taken from.
+# The eleven options that name the runs the gates' figures are taken from.
 _GATE_RUNS: tuple[str, ...] = (
     "--operating-run", "--pretax-run", "--tax-run", "--debt-run", "--cash-run", "--equity-run",
     "--revenue-run", "--net-income-run", "--operating-cash-flow-run", "--depreciation-run",
+    "--interest-run",
 )  # fmt: skip
 
 # The twelve months to the end of March 2026 of the two figures that gate 6
 # reads: a net income of 40 and a cash of 36, exactly on its limit. And of
 # the two that gate 8 adds up: an operating profit of 40 and a depreciation
-# of 8, earnings of 48.
+# of 8, earnings of 48. And of the interest gate 9 holds that operating
+# profit against: 5, a cover of 8.
 _TWELVE_MONTHS: dict[str, str] = {
     "net_income": "40",
     "operating_cash_flow": "36",
     "operating_income": "40",
     "depreciation_amortization": "8",
+    "interest_expense": "5",
 }
 
 # The balances on the last day of those twelve months: a debt of 150 and a
 # cash of 30, a net debt of 120, which is exactly two and a half times the
-# earnings, gate 8's limit.
+# earnings, gate 8's limit: above one and a half times, so gate 9 reads the
+# interest.
 _NEWEST_BALANCES: dict[str, str] = {"total_debt": "150", "cash": "30", "total_equity": "0"}
 
 
@@ -474,7 +486,9 @@ def _gates_of(run: str, name: str) -> list[str]:
     return ["poc2", "gates", *named_runs, "--name", name]
 
 
-def _a_run_with_ten_figures() -> None:
+def _a_run_with_eleven_figures(
+    keep: Callable[..., None], not_kept: dict[tuple[str, str], str] | None = None
+) -> None:
     """Ten calendar years of Deere in one run: a return of 15%, and of 20% in the newest.
 
     The capital is 100 on every year end and 200 on the newest, held as debt
@@ -483,8 +497,10 @@ def _a_run_with_ten_figures() -> None:
     8% in the newest. The net income is 15 a year and 30 in the newest, and
     the operating cash flow 18 and 45: a cash conversion of 1.20, and of 1.50
     in the newest. The depreciation and amortisation is 5 a year and 8 in the
-    newest. The twelve months of four of them are ``_TWELVE_MONTHS``, and
-    the balances of their last day ``_NEWEST_BALANCES``.
+    newest, and the interest expense 4 and 5. The twelve months of five of
+    them are ``_TWELVE_MONTHS``, and the balances of their last day
+    ``_NEWEST_BALANCES``. Every answer is kept, but for those ``not_kept``
+    names by figure and SEC number.
     """
     run = DEFAULT_POC2_DIR / "runs" / "all"
     years = [str(year) for year in range(2016, 2026)]
@@ -496,6 +512,7 @@ def _a_run_with_ten_figures() -> None:
         ("net_income", "15", "30"),
         ("operating_cash_flow", "18", "45"),
         ("depreciation_amortization", "5", "8"),
+        ("interest_expense", "4", "5"),
     ):
         rows = [
             [
@@ -554,14 +571,18 @@ def _a_run_with_ten_figures() -> None:
             + [["Deere", "0000315189", "2026-03-31", "read", _NEWEST_BALANCES[figure], "", "", ""]],
             Poc2Error,
         )
+    keep(run, not_kept)
 
 
-def test_the_gates_command_works_out_eight_gates_of_ten_runs_and_prints_its_counts_once(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_the_gates_command_works_out_nine_gates_of_eleven_runs_and_prints_its_counts_once(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    keep_answers: Callable[..., None],
 ) -> None:
-    """ADR 0150 to 0160: a return, a margin and a conversion a year, a verdict a gate, no model."""
+    """ADR 0150 to 0163: a return, a margin and a conversion a year, a verdict a gate, no model."""
     monkeypatch.chdir(tmp_path)
-    _a_run_with_ten_figures()
+    _a_run_with_eleven_figures(keep_answers)
 
     status = main(_gates_of("all", "first"))
 
@@ -578,6 +599,8 @@ def test_the_gates_command_works_out_eight_gates_of_ten_runs_and_prints_its_coun
         "Net income: the run all",
         "Operating cash flow: the run all",
         "Depreciation and amortisation: the run all",
+        "Interest expense: the run all",
+        "Figures left unread, their answer not kept: 0",
         "Companies: 1",
         "Fiscal years of operating profit: 10",
         "Fiscal years of net income: 10",
@@ -587,6 +610,7 @@ def test_the_gates_command_works_out_eight_gates_of_ten_runs_and_prints_its_coun
         "  cash_conversion: 1 passes, 0 fails, 0 not_worked_out",
         "  cash_conversion_ten_years: 1 passes, 0 fails, 0 not_worked_out",
         "  leverage: 1 passes, 0 fails, 0 not_worked_out",
+        "  debt_service: 1 passes, 0 fails, 0 not_worked_out",
         "  no_loss_year: 1 passes, 0 fails, 0 not_worked_out",
         "  return_on_added_capital: 1 passes, 0 fails, 0 not_worked_out",
         f"The return of every fiscal year: {folder / 'returns.csv'}",
@@ -594,6 +618,8 @@ def test_the_gates_command_works_out_eight_gates_of_ten_runs_and_prints_its_coun
         "The cash conversion of every fiscal year and of the twelve months: "
         f"{folder / 'conversions.csv'}",
         f"The leverage of the twelve months: {folder / 'leverage.csv'}",
+        f"The interest cover of the twelve months: {folder / 'interest_cover.csv'}",
+        f"The figures left unread: {folder / 'refused.csv'}",
         f"The gates of every company: {folder / 'gates.csv'}",
     ]
     returns = (folder / "returns.csv").read_text(encoding="utf-8").splitlines()
@@ -615,6 +641,8 @@ def test_the_gates_command_works_out_eight_gates_of_ten_runs_and_prints_its_coun
         "Deere,0000315189,cash_conversion_ten_years,passes,1.20,the middle of 10 years",
         # 150 less 30, over 40 and 8: exactly on the limit.
         "Deere,0000315189,leverage,passes,2.50,the twelve months to 2026-03-31",
+        # Not spared by a leverage above 1.5: 40 over 5.
+        "Deere,0000315189,debt_service,passes,8.00,the twelve months to 2026-03-31",
         "Deere,0000315189,no_loss_year,passes,15,lowest in the year to 2016-12-31",
         # 30 less 15 after tax, over 200 less 100.
         "Deere,0000315189,return_on_added_capital,passes,15.00,2020-12-31 to 2025-12-31",
@@ -637,11 +665,60 @@ def test_the_gates_command_works_out_eight_gates_of_ten_runs_and_prints_its_coun
         "Deere,0000315189,2025-04-01,2026-03-31,150,30,120,40,8,48,2.50,"
     ]
 
+    # One row a company: the operating profit of its twelve months and their interest.
+    assert (folder / "interest_cover.csv").read_text(encoding="utf-8").splitlines()[1:] == [
+        "Deere,0000315189,2025-04-01,2026-03-31,40,5,8.00,"
+    ]
+    # Every answer was kept: nothing was left unread.
+    assert (folder / "refused.csv").read_text(encoding="utf-8").splitlines() == [
+        "company,number,figure,run,verdict"
+    ]
+
     # The same runs write the same bytes.
     assert main(_gates_of("all", "again")) == 0
     again = DEFAULT_POC2_DIR / "worked" / "again"
-    for file in ("returns.csv", "margins.csv", "conversions.csv", "leverage.csv", "gates.csv"):
+    for file in (
+        "returns.csv",
+        "margins.csv",
+        "conversions.csv",
+        "leverage.csv",
+        "interest_cover.csv",
+        "refused.csv",
+        "gates.csv",
+    ):
         assert (again / file).read_bytes() == (folder / file).read_bytes()
+
+
+def test_the_gates_command_reads_no_figure_of_an_answer_that_was_not_kept(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    keep_answers: Callable[..., None],
+) -> None:
+    """ADR 0162: a refused interest leaves gate 9 not worked out, and is listed."""
+    monkeypatch.chdir(tmp_path)
+    _a_run_with_eleven_figures(keep_answers, {("interest_expense", "0000315189"): "refused"})
+
+    status = main(_gates_of("all", "first"))
+
+    folder = DEFAULT_POC2_DIR / "worked" / "first"
+    printed = capsys.readouterr().out.splitlines()
+    assert status == 0
+    assert "Figures left unread, their answer not kept: 1" in printed
+    assert "  debt_service: 0 passes, 0 fails, 1 not_worked_out" in printed
+    # The other eight gates read other figures, and stand.
+    assert sum("1 passes, 0 fails, 0 not_worked_out" in line for line in printed) == 8
+    assert (folder / "refused.csv").read_text(encoding="utf-8").splitlines()[1:] == [
+        "Deere,0000315189,interest_expense,all,refused"
+    ]
+    gates = (folder / "gates.csv").read_text(encoding="utf-8").splitlines()
+    assert (
+        "Deere,0000315189,debt_service,not_worked_out,,"
+        "missing in the twelve months to 2026-03-31: interest expense"
+    ) in gates
+    assert (folder / "interest_cover.csv").read_text(encoding="utf-8").splitlines()[1:] == [
+        "Deere,0000315189,2025-04-01,2026-03-31,40,,,missing: interest expense"
+    ]
 
 
 def test_the_gates_command_has_to_be_told_every_run_and_the_folder(
@@ -659,11 +736,14 @@ def test_the_gates_command_has_to_be_told_every_run_and_the_folder(
 
 
 def test_a_run_the_gates_command_cannot_read_is_one_line_and_status_one(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    keep_answers: Callable[..., None],
 ) -> None:
     """A run that is not there: nothing is written."""
     monkeypatch.chdir(tmp_path)
-    _a_run_with_ten_figures()
+    _a_run_with_eleven_figures(keep_answers)
 
     status = main(_gates_of("nowhere", "first"))
 
@@ -673,10 +753,15 @@ def test_a_run_the_gates_command_cannot_read_is_one_line_and_status_one(
     assert not (DEFAULT_POC2_DIR / "worked").exists()
 
     # The run of net income alone is not there, or that of operating cash
-    # flow, or that of depreciation and amortisation: each is read before
-    # anything is written, so the returns and the margins leave no folder
-    # either.
-    for option in ("--net-income-run", "--operating-cash-flow-run", "--depreciation-run"):
+    # flow, of depreciation and amortisation, or of interest expense: each
+    # is read before anything is written, so the returns and the margins
+    # leave no folder either.
+    for option in (
+        "--net-income-run",
+        "--operating-cash-flow-run",
+        "--depreciation-run",
+        "--interest-run",
+    ):
         whole = _gates_of("all", "first")
         whole[whole.index(option) + 1] = "nowhere"
 

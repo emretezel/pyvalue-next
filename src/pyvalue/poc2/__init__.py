@@ -30,9 +30,12 @@ amortisation, of property and of intangible assets, is the eleventh figure
 (ADR 0159), and gate 8, the leverage, holds the debt less the cash against
 the operating profit of the twelve months with it added (ADR 0160,
 ``leverage``). Interest expense, what a company is charged for the money it
-borrowed, is the twelfth figure (ADR 0161): gate 9 will hold the operating
-profit against it. It is still a proof of concept, kept plain, until the
-author merges it into the production part of the tree.
+borrowed, is the twelfth figure (ADR 0161), and gate 9, the debt service,
+holds the operating profit of the twelve months against it, unless the
+company's leverage spares it (ADR 0163, ``interest_cover``). What code works
+out reads kept answers only: a figure whose answer was refused has no amount
+for any gate (ADR 0162, ``output``). It is still a proof of concept, kept
+plain, until the author merges it into the production part of the tree.
 
 Author: Emre Tezel
 """
@@ -52,13 +55,25 @@ from pyvalue.poc2.gates import (
     write_gates,
 )
 from pyvalue.poc2.income_tax import INCOME_TAX
+from pyvalue.poc2.interest_cover import (
+    InterestCover,
+    interest_covers_of_runs,
+    write_interest_covers,
+)
 from pyvalue.poc2.interest_expense import INTEREST_EXPENSE
 from pyvalue.poc2.leverage import Leverage, leverages_of_runs, write_leverages
 from pyvalue.poc2.margins import YearMargin, margins_of_runs, write_margins
 from pyvalue.poc2.net_income import NET_INCOME
 from pyvalue.poc2.operating_cash_flow import OPERATING_CASH_FLOW
 from pyvalue.poc2.operating_profit import OPERATING_PROFIT
-from pyvalue.poc2.output import WORKED_FOLDER, RunFiles, write_run
+from pyvalue.poc2.output import (
+    WORKED_FOLDER,
+    RunFiles,
+    Unread,
+    unread_of,
+    write_run,
+    write_unread,
+)
 from pyvalue.poc2.pretax_income import PRETAX_INCOME
 from pyvalue.poc2.returns import SixRuns, YearReturn, returns_of_runs, write_returns
 from pyvalue.poc2.revenue import REVENUE
@@ -112,17 +127,20 @@ __all__ = [
     "FigureSpec",
     "GateResult",
     "GateVerdict",
+    "InterestCover",
     "Leverage",
     "NoRate",
     "Poc2Error",
     "RunFiles",
     "RunOutcome",
     "SixRuns",
+    "Unread",
     "YearMargin",
     "YearRate",
     "YearReturn",
     "conversions_of_runs",
     "gates_of",
+    "interest_covers_of_runs",
     "leverages_of_runs",
     "margins_of_runs",
     "named",
@@ -134,12 +152,15 @@ __all__ = [
     "score_figure",
     "score_kinds",
     "tax_rate",
+    "unread_of",
     "write_conversions",
     "write_gates",
+    "write_interest_covers",
     "write_leverages",
     "write_margins",
     "write_rates",
     "write_returns",
     "write_run",
     "write_score",
+    "write_unread",
 ]

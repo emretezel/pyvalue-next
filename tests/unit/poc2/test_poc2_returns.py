@@ -7,6 +7,7 @@ makes a request.
 Author: Emre Tezel
 """
 
+from collections.abc import Callable
 from datetime import date
 from fractions import Fraction
 from pathlib import Path
@@ -335,7 +336,7 @@ def _a_day_row(day: str, amount: str) -> list[str]:
     return ["Alpha", _ALPHA, day, "read" if amount else "not_stated", amount, "", "", ""]
 
 
-def _six_runs(tmp_path: Path) -> SixRuns:
+def _six_runs(tmp_path: Path, keep: Callable[..., None]) -> SixRuns:
     """Three years of Alpha: the profits in one run, the balances in another."""
     flows, balances = tmp_path / "flows", tmp_path / "balances"
     for figure, amounts in (
@@ -366,12 +367,16 @@ def _six_runs(tmp_path: Path) -> SixRuns:
             [_a_day_row(day, amount) for day, amount in zip(days, on_days, strict=True)],
             Poc2Error,
         )
+    keep(flows)
+    keep(balances)
     return SixRuns(flows, flows, flows, balances, balances, balances)
 
 
-def test_the_returns_are_worked_out_from_the_files_of_the_runs(tmp_path: Path) -> None:
+def test_the_returns_are_worked_out_from_the_files_of_the_runs(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
     """A return, a year on no capital and a year with a balance missing, one row each."""
-    years = returns_of_runs(_six_runs(tmp_path))
+    years = returns_of_runs(_six_runs(tmp_path, keep_answers))
     path = write_returns(tmp_path / "worked" / "first", years)
 
     assert path == tmp_path / "worked" / "first" / RETURNS_FILE
@@ -387,9 +392,11 @@ def test_the_returns_are_worked_out_from_the_files_of_the_runs(tmp_path: Path) -
     ]
 
 
-def test_the_same_runs_give_the_same_bytes(tmp_path: Path) -> None:
+def test_the_same_runs_give_the_same_bytes(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
     """A fixed input gives a bit-identical file, run after run."""
-    runs = _six_runs(tmp_path)
+    runs = _six_runs(tmp_path, keep_answers)
 
     first = write_returns(tmp_path / "one", returns_of_runs(runs))
     second = write_returns(tmp_path / "two", returns_of_runs(runs))
@@ -398,10 +405,10 @@ def test_the_same_runs_give_the_same_bytes(tmp_path: Path) -> None:
 
 
 def test_a_run_without_the_figure_or_with_a_file_of_the_other_form_is_refused(
-    tmp_path: Path,
+    tmp_path: Path, keep_answers: Callable[..., None]
 ) -> None:
     """A run that is not there, one without the figure, and a file of the wrong form."""
-    runs = _six_runs(tmp_path)
+    runs = _six_runs(tmp_path, keep_answers)
     flows, balances = runs.operating, runs.debt
 
     with pytest.raises(Poc2Error, match="cannot read the run's figures"):

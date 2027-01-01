@@ -7,6 +7,7 @@ request.
 Author: Emre Tezel
 """
 
+from collections.abc import Callable
 from datetime import date
 from fractions import Fraction
 from pathlib import Path
@@ -305,7 +306,7 @@ def _days_of_a_figure(run: Path, figure: str, rows: list[tuple[str, str, str]]) 
     write_csv(days_file(run, figure), DAYS_HEADER, lines, Poc2Error)
 
 
-def _four_runs(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
+def _four_runs(tmp_path: Path, keep: Callable[..., None]) -> tuple[Path, Path, Path, Path]:
     """Five companies, each figure in a run of its own: the record's A, B, D and E, and one more.
 
     Gamma has no cash on the day, and Delta no depreciation.
@@ -332,12 +333,16 @@ def _four_runs(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     )
     _days_of_a_figure(debt, "total_debt", rows(["300", "400", "300", "300", "100"]))
     _days_of_a_figure(cash, "cash", rows(["100", "100", "", "100", "150"]))
+    for run in (operating, depreciation, debt, cash):
+        keep(run)
     return operating, depreciation, debt, cash
 
 
-def test_the_leverage_is_worked_out_from_the_files_of_the_runs(tmp_path: Path) -> None:
+def test_the_leverage_is_worked_out_from_the_files_of_the_runs(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
     """A leverage, one above the limit, a balance missing, a flow missing, no net debt."""
-    periods = leverages_of_runs(*_four_runs(tmp_path))
+    periods = leverages_of_runs(*_four_runs(tmp_path, keep_answers))
     path = write_leverages(tmp_path / "worked" / "first", periods)
 
     days = "2025-10-01,2026-09-30"
@@ -361,9 +366,11 @@ def test_net_debt_with_no_earnings_is_written_with_its_reason(tmp_path: Path) ->
     )
 
 
-def test_the_same_runs_give_the_same_bytes(tmp_path: Path) -> None:
+def test_the_same_runs_give_the_same_bytes(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
     """A fixed input gives a byte-identical file."""
-    runs = _four_runs(tmp_path)
+    runs = _four_runs(tmp_path, keep_answers)
 
     first = write_leverages(tmp_path / "first", leverages_of_runs(*runs))
     again = write_leverages(tmp_path / "again", leverages_of_runs(*runs))
@@ -372,10 +379,10 @@ def test_the_same_runs_give_the_same_bytes(tmp_path: Path) -> None:
 
 
 def test_a_run_without_the_figure_or_with_a_file_of_the_other_form_is_refused(
-    tmp_path: Path,
+    tmp_path: Path, keep_answers: Callable[..., None]
 ) -> None:
     """A run that did not ask for the figure, or whose file is of the other form."""
-    operating, depreciation, debt, cash = _four_runs(tmp_path)
+    operating, depreciation, debt, cash = _four_runs(tmp_path, keep_answers)
 
     # Each run holds one figure alone.
     with pytest.raises(Poc2Error):

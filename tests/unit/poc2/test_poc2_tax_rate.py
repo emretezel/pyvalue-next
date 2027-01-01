@@ -6,6 +6,7 @@ figures paired, and the file. No test makes a request.
 Author: Emre Tezel
 """
 
+from collections.abc import Callable
 from datetime import date
 from fractions import Fraction
 from pathlib import Path
@@ -239,7 +240,7 @@ def _period(
     return ["Alpha", number, period, first_day, last_day, state, "printed", amount, "", filing, ""]
 
 
-def _runs(tmp_path: Path) -> tuple[Path, Path]:
+def _runs(tmp_path: Path, keep: Callable[..., None]) -> tuple[Path, Path]:
     """Two runs, one with pretax income and one with income tax, for three years of Alpha."""
     pretax_run, tax_run = tmp_path / "pretax", tmp_path / "tax"
     write_csv(
@@ -263,12 +264,16 @@ def _runs(tmp_path: Path) -> tuple[Path, Path]:
         ],
         Poc2Error,
     )
+    keep(pretax_run)
+    keep(tax_run)
     return pretax_run, tax_run
 
 
-def test_the_rates_are_worked_out_from_the_files_of_two_runs(tmp_path: Path) -> None:
+def test_the_rates_are_worked_out_from_the_files_of_two_runs(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
     """Each figure from its own run, and one row a fiscal year in the file."""
-    pretax_run, tax_run = _runs(tmp_path)
+    pretax_run, tax_run = _runs(tmp_path, keep_answers)
 
     rates = rates_of_runs(pretax_run, tax_run)
     path = write_rates(tmp_path / "worked" / "first", rates)
@@ -282,9 +287,11 @@ def test_the_rates_are_worked_out_from_the_files_of_two_runs(tmp_path: Path) -> 
     ]
 
 
-def test_the_same_runs_give_the_same_bytes(tmp_path: Path) -> None:
+def test_the_same_runs_give_the_same_bytes(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
     """A fixed input gives a bit-identical file, run after run."""
-    pretax_run, tax_run = _runs(tmp_path)
+    pretax_run, tax_run = _runs(tmp_path, keep_answers)
 
     first = write_rates(tmp_path / "one", rates_of_runs(pretax_run, tax_run))
     second = write_rates(tmp_path / "two", rates_of_runs(pretax_run, tax_run))
@@ -293,10 +300,10 @@ def test_the_same_runs_give_the_same_bytes(tmp_path: Path) -> None:
 
 
 def test_a_run_without_the_figure_or_without_a_fiscal_year_of_it_is_refused(
-    tmp_path: Path,
+    tmp_path: Path, keep_answers: Callable[..., None]
 ) -> None:
     """A run that did not ask for the figure, and a file that is one of days."""
-    pretax_run, tax_run = _runs(tmp_path)
+    pretax_run, tax_run = _runs(tmp_path, keep_answers)
 
     with pytest.raises(Poc2Error, match="cannot read the run's figures"):
         rates_of_runs(tmp_path / "nowhere", tax_run)

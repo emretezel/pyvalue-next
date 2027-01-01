@@ -20,6 +20,12 @@ A figure's file is also read back here (``read_figure``), by the score and
 by what code works out of saved runs, such as the tax rate (ADR 0149): what
 writes a file and what reads it stand together.
 
+**What code works out reads kept answers only** (ADR 0162, the author's word
+of 2027-01-01). A refused answer's amounts are in the figure's file all the
+same, for the score to hold against the blind readings; so the reader of
+what is worked out (``read_figure_with``) looks up how each company's
+conversation ended, and hands out no amount of an answer that was not kept.
+
 Amounts are in whole units of the report's currency, as the load holds them.
 The rows follow the order of the companies, so the files are the same bytes
 however many agents worked.
@@ -28,13 +34,14 @@ Author: Emre Tezel
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 from pathlib import Path
 
 from pyvalue.csv_file import read_csv, write_csv
+from pyvalue.poc.agent.fixer import Verdict
 from pyvalue.poc.overrides import RowKind, tags_text
 from pyvalue.poc.page_amounts import numbers_text
 from pyvalue.poc2.errors import Poc2Error
@@ -54,6 +61,14 @@ OUTCOMES_FILE: str = "outcomes.csv"
 # the tax rates (ADR 0149), the returns on capital and the gates (ADR 0150).
 # It is here because more than one module writes there.
 WORKED_FOLDER: str = "worked"
+
+# The file, in such a folder, of the figures left unread because their
+# answer was not kept (ADR 0162): a gate's "missing" has its cause beside it.
+UNREAD_FILE: str = "refused.csv"
+UNREAD_HEADER: tuple[str, ...] = ("company", "number", "figure", "run", "verdict")
+# What the state of a row says where its answer was not kept. No run writes
+# it: the reader of what code works out gives it, with the amount taken away.
+UNREAD: str = "unread"
 
 KINDS_HEADER: tuple[str, ...] = (
     "company",
@@ -195,9 +210,12 @@ class FigureRow:
         first_day: The period's first day; None for a balance, and where
             the file gives none.
         last_day: The day, or the period's last day.
-        state: What the day or the period came to, as the file says it.
-        amount: The amount, in whole units; None where there is none. A
-            figure the company does not have is zero.
+        state: What the day or the period came to, as the file says it;
+            `unread` where the row is of an answer that was not kept and is
+            read for something code works out (ADR 0162).
+        amount: The amount, in whole units; None where there is none, and
+            for a row that is `unread`. A figure the company does not have
+            is zero.
         filing: The report the amount was read from; empty where there is
             none.
     """
@@ -305,6 +323,87 @@ _KIND_WORDS: dict[str, str] = {
 }
 
 
+@dataclass(frozen=True, slots=True)
+class Unread:
+    """One company's figure that nothing is worked out of: its answer was not kept (ADR 0162).
+
+    Attributes:
+        company: The company's name.
+        number: Its SEC number.
+        figure: What names the figure: `interest_expense`.
+        run: The name of the run the figure is taken from.
+        verdict: How the conversation ended, as the run's file says it:
+            `refused`, `cannot_tell` or `not_settled`.
+    """
+
+    company: str
+    number: str
+    figure: str
+    run: str
+    verdict: str
+
+
+def _not_kept(
+    run_dir: Path, figure: str, name: str, rows: Sequence[FigureRow]
+) -> tuple[Unread, ...]:
+    """Say whose answer on a figure a run did not keep, from how its conversations ended.
+
+    Args:
+        run_dir: The run's folder.
+        figure: What names the figure.
+        name: The figure in plain words, for the error.
+        rows: The rows of the figure's file: every company in them must
+            have a conversation on the figure.
+
+    Raises:
+        Poc2Error: If the run's file of conversations cannot be read, or
+            says nothing of a company the figure's file holds. Whether its
+            answer was kept can then not be told, and a guess either way
+            would read a refused figure or drop a kept one.
+    """
+    # The last word on a company stands, should a file ever hold two.
+    ended: dict[str, tuple[str, str]] = {}
+    what = "how the run's conversations ended"
+    for _, cells in read_csv(run_dir / OUTCOMES_FILE, OUTCOMES_HEADER, Poc2Error, what):
+        company, number, conversation, verdict = cells[:4]
+        if conversation == figure:
+            ended[number] = (company, verdict)
+    for row in rows:
+        if row.number not in ended:
+            raise Poc2Error(
+                f"the run in {run_dir} does not say how the conversation on {name} "
+                f"with {row.company} ended"
+            )
+    # A conversation that gave no answer has no row in the figure's file,
+    # and is said here all the same: the figure is not read for the company.
+    return tuple(
+        Unread(company, number, figure, run_dir.name, verdict)
+        for number, (company, verdict) in ended.items()
+        if verdict != Verdict.KEPT.value
+    )
+
+
+def unread_of(run_dir: Path, figure: str, name: str) -> tuple[Unread, ...]:
+    """Say which companies' answers on a figure a run did not keep (ADR 0162).
+
+    These are the companies ``read_figure_with`` hands out no amount for.
+
+    Args:
+        run_dir: The run's folder.
+        figure: What names the figure: `interest_expense`.
+        name: The figure in plain words, for the error.
+
+    Returns:
+        One for each conversation on the figure that did not end in a kept
+        answer, in the order of the run's file of conversations.
+
+    Raises:
+        Poc2Error: If a file cannot be read, or the run does not say how
+            the conversation with a company of the figure's file ended.
+    """
+    return _not_kept(run_dir, figure, name, read_figure(run_dir, figure))
+
+
 def read_figure_with(run_dir: Path, figure: str, kind: str, name: str) -> tuple[FigureRow, ...]:
     """Read one figure of a run that code works something out of, and refuse a run without it.
 
@@ -313,6 +412,11 @@ def read_figure_with(run_dir: Path, figure: str, kind: str, name: str) -> tuple[
     or the days of a balance. A run that did not ask for the figure, or
     whose file is of the other form, has none, and is refused here in one
     place and in one wording.
+
+    It reads kept answers only (ADR 0162): the rows of a company whose
+    answer on the figure was refused, or never came, are handed out with no
+    amount and the state `unread`. They are not dropped, so the company
+    stays in what is worked out, with the figure missing.
 
     Args:
         run_dir: The run's folder.
@@ -324,12 +428,41 @@ def read_figure_with(run_dir: Path, figure: str, kind: str, name: str) -> tuple[
         Every row of the file, in its order: those of other kinds too.
 
     Raises:
-        Poc2Error: If the file cannot be read, or holds no row of the kind.
+        Poc2Error: If a file cannot be read, the figure's holds no row of
+            the kind, or the run does not say how the conversation with a
+            company of the figure's file ended.
     """
     rows = read_figure(run_dir, figure)
     if not any(row.period == kind for row in rows):
         raise Poc2Error(f"the run in {run_dir} has no {_KIND_WORDS[kind]} of {name}")
-    return rows
+    left = {each.number for each in _not_kept(run_dir, figure, name, rows)}
+    return tuple(
+        replace(row, state=UNREAD, amount=None) if row.number in left else row for row in rows
+    )
+
+
+def write_unread(folder: Path, unread: Sequence[Unread]) -> Path:
+    """Write the figures left unread into a folder of what code worked out (ADR 0162).
+
+    Args:
+        folder: The folder; it is made where it is missing.
+        unread: The figures, in the order they are written. None gives a
+            file with its header alone: nothing was left unread.
+
+    Returns:
+        The file.
+
+    Raises:
+        Poc2Error: If the file cannot be written.
+    """
+    path = folder / UNREAD_FILE
+    write_csv(
+        path,
+        UNREAD_HEADER,
+        [[each.company, each.number, each.figure, each.run, each.verdict] for each in unread],
+        Poc2Error,
+    )
+    return path
 
 
 def periods_of(

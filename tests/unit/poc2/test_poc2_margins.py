@@ -6,6 +6,7 @@ company and fiscal year, and the file. No test makes a request.
 Author: Emre Tezel
 """
 
+from collections.abc import Callable
 from datetime import date
 from fractions import Fraction
 from pathlib import Path
@@ -194,7 +195,7 @@ def _a_period_row(last_day: str, amount: str) -> list[str]:
     return [*head, "read", "printed", amount, "", "", ""]
 
 
-def _two_runs(tmp_path: Path) -> tuple[Path, Path]:
+def _two_runs(tmp_path: Path, keep: Callable[..., None]) -> tuple[Path, Path]:
     """Four years of Alpha's profit in one run, and of its revenue in another."""
     operating, revenue = tmp_path / "op", tmp_path / "rev"
     profits = [
@@ -219,12 +220,15 @@ def _two_runs(tmp_path: Path) -> tuple[Path, Path]:
             [_a_period_row(last_day, amount) for last_day, amount in years],
             Poc2Error,
         )
+        keep(run)
     return operating, revenue
 
 
-def test_the_margins_are_worked_out_from_the_files_of_the_runs(tmp_path: Path) -> None:
+def test_the_margins_are_worked_out_from_the_files_of_the_runs(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
     """A margin, a margin below zero, a year without revenue and a year with a figure missing."""
-    years = margins_of_runs(*_two_runs(tmp_path))
+    years = margins_of_runs(*_two_runs(tmp_path, keep_answers))
     path = write_margins(tmp_path / "worked" / "first", years)
 
     assert path == tmp_path / "worked" / "first" / MARGINS_FILE
@@ -237,9 +241,11 @@ def test_the_margins_are_worked_out_from_the_files_of_the_runs(tmp_path: Path) -
     ]
 
 
-def test_the_same_runs_give_the_same_bytes(tmp_path: Path) -> None:
+def test_the_same_runs_give_the_same_bytes(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
     """A fixed input gives a byte-identical file."""
-    operating, revenue = _two_runs(tmp_path)
+    operating, revenue = _two_runs(tmp_path, keep_answers)
 
     first = write_margins(tmp_path / "first", margins_of_runs(operating, revenue))
     again = write_margins(tmp_path / "again", margins_of_runs(operating, revenue))
@@ -247,9 +253,11 @@ def test_the_same_runs_give_the_same_bytes(tmp_path: Path) -> None:
     assert first.read_bytes() == again.read_bytes()
 
 
-def test_a_run_without_the_figure_or_with_a_file_of_days_is_refused(tmp_path: Path) -> None:
+def test_a_run_without_the_figure_or_with_a_file_of_days_is_refused(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
     """A run that did not ask for the figure, and a file of a balance under its name."""
-    operating, revenue = _two_runs(tmp_path)
+    operating, revenue = _two_runs(tmp_path, keep_answers)
 
     # The run of revenue holds no operating profit, and the other way round.
     with pytest.raises(Poc2Error):

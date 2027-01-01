@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from pyvalue.csv_file import write_csv
 from pyvalue.db import Database, migrate
 from pyvalue.db.connection import connect
 from pyvalue.poc.agent.conversation import Conversation, Reply, ToolResult, ToolSpec
@@ -24,6 +25,16 @@ from pyvalue.poc.companies import Company
 from pyvalue.poc.filings import CompanyFilings, Report, as_read
 from pyvalue.poc.mapping import PlainMapping, Reading, Term
 from pyvalue.poc2.borrowing import speaks_of_borrowing, speaks_of_something_else
+from pyvalue.poc2.errors import Poc2Error
+from pyvalue.poc2.output import (
+    AMOUNTS_FILE,
+    DOUBTS_FILE,
+    KINDS_FILE,
+    LINES_FILE,
+    OUTCOMES_FILE,
+    OUTCOMES_HEADER,
+    read_figure,
+)
 from pyvalue.poc2.spec import FigureSpec, Naming, Place
 from pyvalue.sources.sec import PrintedReport, SavedReport, Statement, StatementKind
 from pyvalue.sources.sec.folder import Kind
@@ -1019,3 +1030,45 @@ class _ScriptedConversation:
 def scripted() -> Callable[..., ScriptedModel]:
     """Return a function that makes a scripted model from what it is to say."""
     return ScriptedModel
+
+
+# --- A saved run of the second trial, as what code works out reads it (ADR 0162) ----------------
+
+# Writes a made-up run's file of how its conversations ended, from the files
+# of figures the folder holds: the answer of every company in them kept, but
+# for those ``not_kept`` names, by the figure and the company's number, with
+# how each ended instead (`refused`, `cannot_tell`).
+type KeepAnswers = Callable[..., None]
+
+# The files of a run that are no figure's.
+_POC2_NO_FIGURE: frozenset[str] = frozenset(
+    {KINDS_FILE, LINES_FILE, AMOUNTS_FILE, DOUBTS_FILE, OUTCOMES_FILE}
+)
+
+
+@pytest.fixture
+def keep_answers() -> KeepAnswers:
+    """Return a function that says how the conversations of a made-up run ended.
+
+    What code works out of saved runs reads kept answers only, and refuses
+    a run that does not say how a conversation ended. A test that writes a
+    figure's file by hand calls this after it, so that the run is whole.
+    """
+
+    def keep(run_dir: Path, not_kept: Mapping[tuple[str, str], str] | None = None) -> None:
+        ended = not_kept or {}
+        rows: list[list[str]] = []
+        # Sorted, so that the file is the same bytes on every machine.
+        for path in sorted(run_dir.glob("*.csv")):
+            if path.name in _POC2_NO_FIGURE:
+                continue
+            figure = path.stem
+            # A dict keeps the order the companies first come in.
+            companies = {row.number: row.company for row in read_figure(run_dir, figure)}
+            for number, company in companies.items():
+                verdict = ended.get((figure, number), "kept")
+                spent = ["", "", "0", "0", "0", "0", "0", "0.0000", "no"]
+                rows.append([company, number, figure, verdict, *spent])
+        write_csv(run_dir / OUTCOMES_FILE, OUTCOMES_HEADER, rows, Poc2Error)
+
+    return keep

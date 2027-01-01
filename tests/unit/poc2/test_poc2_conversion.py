@@ -7,6 +7,7 @@ request.
 Author: Emre Tezel
 """
 
+from collections.abc import Callable
 from datetime import date
 from fractions import Fraction
 from pathlib import Path
@@ -256,7 +257,7 @@ def _a_period_row(kind: str, first_day: str, last_day: str, amount: str) -> list
     return ["Alpha", _ALPHA, kind, first_day, last_day, "read", "printed", amount, "", "", ""]
 
 
-def _two_runs(tmp_path: Path) -> tuple[Path, Path]:
+def _two_runs(tmp_path: Path, keep: Callable[..., None]) -> tuple[Path, Path]:
     """Four years and the twelve months of Alpha's net income in one run, its cash in another."""
     earned, cash = tmp_path / "ni", tmp_path / "ocf"
     net_income = [("2022", "100"), ("2023", "100"), ("2024", "-50"), ("2025", "100")]
@@ -271,12 +272,15 @@ def _two_runs(tmp_path: Path) -> tuple[Path, Path]:
         ]
         rows.append(_a_period_row(TWELVE_MONTHS, "2025-10-01", "2026-09-30", twelve))
         write_csv(days_file(run, figure), PERIODS_HEADER, rows, Poc2Error)
+        keep(run)
     return earned, cash
 
 
-def test_the_conversions_are_worked_out_from_the_files_of_the_runs(tmp_path: Path) -> None:
+def test_the_conversions_are_worked_out_from_the_files_of_the_runs(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
     """A conversion, one below zero, a loss year, a year without its cash, the twelve months."""
-    periods = conversions_of_runs(*_two_runs(tmp_path))
+    periods = conversions_of_runs(*_two_runs(tmp_path, keep_answers))
     path = write_conversions(tmp_path / "worked" / "first", periods)
 
     assert path == tmp_path / "worked" / "first" / CONVERSIONS_FILE
@@ -290,9 +294,11 @@ def test_the_conversions_are_worked_out_from_the_files_of_the_runs(tmp_path: Pat
     ]
 
 
-def test_the_same_runs_give_the_same_bytes(tmp_path: Path) -> None:
+def test_the_same_runs_give_the_same_bytes(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
     """A fixed input gives a byte-identical file."""
-    earned, cash = _two_runs(tmp_path)
+    earned, cash = _two_runs(tmp_path, keep_answers)
 
     first = write_conversions(tmp_path / "first", conversions_of_runs(earned, cash))
     again = write_conversions(tmp_path / "again", conversions_of_runs(earned, cash))
@@ -300,9 +306,11 @@ def test_the_same_runs_give_the_same_bytes(tmp_path: Path) -> None:
     assert first.read_bytes() == again.read_bytes()
 
 
-def test_a_run_without_the_figure_or_with_a_file_of_days_is_refused(tmp_path: Path) -> None:
+def test_a_run_without_the_figure_or_with_a_file_of_days_is_refused(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
     """A run that did not ask for the figure, and a file of a balance under its name."""
-    earned, cash = _two_runs(tmp_path)
+    earned, cash = _two_runs(tmp_path, keep_answers)
 
     # The run of operating cash flow holds no net income, and the other way
     # round.

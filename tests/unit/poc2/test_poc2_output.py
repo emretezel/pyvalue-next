@@ -9,9 +9,15 @@ what it works out.
 What a run writes is tested with the runs and the figures; this is the way
 back, which the score and the tax rate read (ADR 0149).
 
+What code works out reads kept answers only (ADR 0162): the rows of an
+answer that was refused, or never came, are handed out with no amount, the
+score still reads them, and ``unread_of`` and ``write_unread`` say which
+figures were left unread.
+
 Author: Emre Tezel
 """
 
+from collections.abc import Callable
 from datetime import date
 from fractions import Fraction
 from pathlib import Path
@@ -26,17 +32,25 @@ from pyvalue.poc2.output import (
     DAY,
     DAYS_HEADER,
     FISCAL_YEAR,
+    OUTCOMES_FILE,
+    OUTCOMES_HEADER,
     PERIODS_HEADER,
     QUARTER,
     TWELVE_MONTHS,
+    UNREAD,
+    UNREAD_FILE,
+    UNREAD_HEADER,
     FigureRow,
+    Unread,
     days_file,
     days_of,
     periods_of,
     read_figure,
     read_figure_with,
     two_decimals,
+    unread_of,
     whole_amount,
+    write_unread,
 )
 
 _NUMBER: str = "0000001001"
@@ -119,7 +133,9 @@ def test_a_cell_that_is_not_what_its_column_holds_is_refused(tmp_path: Path) -> 
         read_figure(tmp_path, "total_debt")
 
 
-def test_a_run_without_a_row_of_the_kind_a_caller_works_with_is_refused(tmp_path: Path) -> None:
+def test_a_run_without_a_row_of_the_kind_a_caller_works_with_is_refused(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
     """A file of days where fiscal years are meant, and the other way round."""
     write_csv(
         days_file(tmp_path, "cash"),
@@ -148,6 +164,7 @@ def test_a_run_without_a_row_of_the_kind_a_caller_works_with_is_refused(tmp_path
         ],
         Poc2Error,
     )
+    keep_answers(tmp_path)
 
     # Every row of the file is given, those of other kinds too.
     assert [row.period for row in read_figure_with(tmp_path, "cash", DAY, "cash")] == [DAY]
@@ -266,3 +283,134 @@ def test_a_value_of_whole_hundredths_is_written_as_it_is(hundredths: int) -> Non
 
     assert Fraction(written) == Fraction(hundredths, 100)
     assert len(written.split(".")[1]) == 2
+
+
+_BETA: str = "0000002002"
+_GAMMA: str = "0000003003"
+_INTEREST: str = "interest_expense"
+
+
+def _a_year_of(company: str, number: str, amount: str) -> list[str]:
+    """One fiscal year of a company in a run's file of a figure of a period."""
+    head = [company, number, FISCAL_YEAR, "2025-01-01", "2025-12-31"]
+    return [*head, "read", "printed", amount, "", "", ""]
+
+
+def _three_answers(run: Path, keep: Callable[..., None]) -> None:
+    """A run of interest expense: Alpha's answer kept, Beta's refused, Gamma's zero and kept."""
+    write_csv(
+        days_file(run, _INTEREST),
+        PERIODS_HEADER,
+        [
+            _a_year_of("Alpha", _NUMBER, "10"),
+            _a_year_of("Beta", _BETA, "12"),
+            _a_year_of("Gamma", _GAMMA, "0"),
+        ],
+        Poc2Error,
+    )
+    keep(run, {(_INTEREST, _BETA): "refused"})
+
+
+def test_what_code_works_out_reads_no_amount_of_an_answer_that_was_not_kept(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
+    """The record's example: a refused answer's row stays, without its amount (ADR 0162)."""
+    run = tmp_path / "ie"
+    _three_answers(run, keep_answers)
+
+    rows = read_figure_with(run, _INTEREST, FISCAL_YEAR, "interest expense")
+
+    # No row is dropped: the company stays in what is worked out.
+    assert [(row.company, row.state, row.amount) for row in rows] == [
+        ("Alpha", "read", 10),
+        ("Beta", UNREAD, None),
+        ("Gamma", "read", 0),
+    ]
+    # The score reads the refused answer as the run wrote it.
+    assert [row.amount for row in read_figure(run, _INTEREST)] == [10, 12, 0]
+
+
+@pytest.mark.parametrize("ending", ["refused", "cannot_tell", "not_settled"])
+def test_only_a_kept_answer_is_read(
+    tmp_path: Path, keep_answers: Callable[..., None], ending: str
+) -> None:
+    """However a conversation ended, if not in a kept answer its figure is left unread."""
+    write_csv(
+        days_file(tmp_path, "cash"),
+        DAYS_HEADER,
+        [["Alpha", _NUMBER, "2025-12-31", "read", "5", "", "", ""]],
+        Poc2Error,
+    )
+    keep_answers(tmp_path, {("cash", _NUMBER): ending})
+
+    (row,) = read_figure_with(tmp_path, "cash", DAY, "cash")
+
+    assert (row.state, row.amount) == (UNREAD, None)
+    assert unread_of(tmp_path, "cash", "cash") == (
+        Unread("Alpha", _NUMBER, "cash", tmp_path.name, ending),
+    )
+
+
+def test_the_figures_left_unread_are_told_and_written(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
+    """One row for each answer that was not kept, and a file with its header alone for none."""
+    run = tmp_path / "ie"
+    _three_answers(run, keep_answers)
+
+    unread = unread_of(run, _INTEREST, "interest expense")
+    path = write_unread(tmp_path / "worked" / "first", unread)
+
+    assert unread == (Unread("Beta", _BETA, _INTEREST, "ie", "refused"),)
+    assert path == tmp_path / "worked" / "first" / UNREAD_FILE
+    assert path.read_text(encoding="utf-8").splitlines() == [
+        ",".join(UNREAD_HEADER),
+        f"Beta,{_BETA},interest_expense,ie,refused",
+    ]
+    again = write_unread(tmp_path / "again", unread)
+    assert again.read_bytes() == path.read_bytes()
+
+    none = write_unread(tmp_path / "none", ())
+    assert none.read_text(encoding="utf-8").splitlines() == [",".join(UNREAD_HEADER)]
+
+
+def test_a_conversation_that_gave_no_answer_is_left_unread_too(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
+    """It wrote no row into the figure's file, and is still said."""
+    _three_answers(tmp_path, keep_answers)
+    path = tmp_path / OUTCOMES_FILE
+    # Delta was asked and could not tell: a conversation, and no row of the figure.
+    spent = ",,,0,0,0,0,0,0.0000,no"
+    path.write_text(
+        path.read_text(encoding="utf-8") + f"Delta,0000004004,{_INTEREST},cannot_tell{spent}\n",
+        encoding="utf-8",
+    )
+
+    unread = unread_of(tmp_path, _INTEREST, "interest expense")
+
+    assert [(each.company, each.verdict) for each in unread] == [
+        ("Beta", "refused"),
+        ("Delta", "cannot_tell"),
+    ]
+
+
+def test_a_run_that_does_not_say_how_a_conversation_ended_is_refused(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
+    """No file of conversations, or no row for a company of the figure's file."""
+    run = tmp_path / "ie"
+    _three_answers(run, keep_answers)
+    outcomes = run / OUTCOMES_FILE
+
+    # The conversations of another figure say nothing of this one.
+    kept = [["Alpha", _NUMBER, "cash", "kept", "", "", "0", "0", "0", "0", "0", "0.0000", "no"]]
+    write_csv(outcomes, OUTCOMES_HEADER, kept, Poc2Error)
+    with pytest.raises(Poc2Error, match="how the conversation on interest expense with Alpha"):
+        read_figure_with(run, _INTEREST, FISCAL_YEAR, "interest expense")
+    with pytest.raises(Poc2Error, match="how the conversation on interest expense with Alpha"):
+        unread_of(run, _INTEREST, "interest expense")
+
+    outcomes.unlink()
+    with pytest.raises(Poc2Error, match="cannot read how the run's conversations ended"):
+        read_figure_with(run, _INTEREST, FISCAL_YEAR, "interest expense")

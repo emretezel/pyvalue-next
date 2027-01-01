@@ -1,4 +1,4 @@
-"""Gates 1, 2, 5, 6, 7, 8, 10 and 13 of the screen, worked out by code (ADR 0150 to 0160).
+"""Gates 1, 2, 5, 6, 7, 8, 9, 10 and 13 of the screen, worked out by code (ADR 0150 to 0163).
 
 The three gates that read the return on capital (``docs/qarp-screen.md``):
 
@@ -39,6 +39,17 @@ depreciation and amortisation (ADR 0160):
   against anything. One with net debt and no earnings fails: nothing it
   earned stands against what it owes.
 
+And the one that reads the interest cover, operating profit over interest
+expense (ADR 0163):
+
+- **Gate 9**, ``debt_service``: the cover of the newest twelve months is at
+  least 6. A company whose leverage is at most 1.5 passes without its
+  interest being read, and so does one with no net debt, whatever it earns
+  (the author's choice of 2027-01-01): cash covers what it owes. One that
+  is charged no interest passes too. Where the leverage is not known, a
+  cover at or above the limit still passes, and one below it leaves the
+  gate not worked out: the leverage might have spared the company.
+
 And the one that reads net income:
 
 - **Gate 10**, ``no_loss_year``: none of the ten newest fiscal years has a
@@ -50,7 +61,11 @@ And the one that reads net income:
 What a year's return is, and which tax rate it is taken at, is
 ``pyvalue.poc2.returns``; what its margin is, ``pyvalue.poc2.margins``; what
 a period's cash conversion is, ``pyvalue.poc2.conversion``; what the leverage
-of the twelve months is, ``pyvalue.poc2.leverage``.
+of the twelve months is, ``pyvalue.poc2.leverage``; what their interest cover
+is, ``pyvalue.poc2.interest_cover``.
+A figure whose answer was not kept has no amount for any gate (ADR 0162):
+the reader of the runs' files sees to it (``output.read_figure_with``), so a
+gate meets it as it meets any missing amount.
 Three rules are the gates' own:
 
 - **A profitable year on no capital clears both limits** (the author's
@@ -88,9 +103,10 @@ from statistics import median
 from typing import Protocol
 
 from pyvalue.csv_file import write_csv
-from pyvalue.poc.screen import GATES, Gate
+from pyvalue.poc.screen import GATES, SPARING_LEVERAGE, Gate
 from pyvalue.poc2.conversion import Conversion, NoConversion
 from pyvalue.poc2.errors import Poc2Error
+from pyvalue.poc2.interest_cover import InterestCover, NoCover
 from pyvalue.poc2.leverage import Leverage, NoLeverage
 from pyvalue.poc2.margins import NoMargin, YearMargin
 from pyvalue.poc2.output import (
@@ -119,6 +135,10 @@ CONVERSION: Fraction = Fraction(9, 10)
 # Gate 8: the most net debt a company may have for each unit it earns in
 # twelve months, before interest, tax, depreciation and amortisation.
 LEVERAGE: Fraction = Fraction(5, 2)
+# Gate 9: the least a company's operating profit of twelve months has to be
+# of the interest it was charged in them. The leverage at or below which the
+# interest is not read is the first trial's, ``screen.SPARING_LEVERAGE``.
+COVER: Fraction = Fraction(6)
 # Gate 13: the lowest return on the capital added.
 ADDED: Fraction = Fraction(12, 100)
 
@@ -129,6 +149,7 @@ FLOOR_GATE: Gate = _SCREEN["operating_margin_floor"]
 CASH_GATE: Gate = _SCREEN["cash_conversion"]
 CASH_YEARS_GATE: Gate = _SCREEN["cash_conversion_ten_years"]
 LEVERAGE_GATE: Gate = _SCREEN["leverage"]
+DEBT_SERVICE_GATE: Gate = _SCREEN["debt_service"]
 LOSS_GATE: Gate = _SCREEN["no_loss_year"]
 ADDED_GATE: Gate = _SCREEN["return_on_added_capital"]
 
@@ -163,7 +184,7 @@ class GateResult:
         verdict: What the gate comes to.
         value: What the gate measured, as a file writes it: `9 of 10` for
             gate 1, a percentage with two decimals for gates 2, 5 and 13,
-            a ratio with two decimals for gates 6, 7 and 8, an amount in
+            a ratio with two decimals for gates 6, 7, 8 and 9, an amount in
             whole units for gate 10; empty where nothing was measured.
         reason: What a reader needs beside the value: the year the value is
             of, what is missing, why nothing was divided.
@@ -181,7 +202,8 @@ class _Year(Protocol):
     """What every gate needs of a fiscal year, whatever it is worked out of.
 
     A year of returns, a year of margins, a period of conversions, the
-    twelve months of a leverage and a row of a figure's file all are one:
+    twelve months of a leverage or of an interest cover and a row of a
+    figure's file all are one:
     whose it is, and its two days. The members are read only, so a frozen
     row meets it.
     """
@@ -576,6 +598,71 @@ def leverage(periods: Sequence[Leverage]) -> GateResult:
     return _result(gate, periods, verdict, two_decimals(found), span)
 
 
+def debt_service(periods: Sequence[InterestCover], levered: Sequence[Leverage]) -> GateResult:
+    """Work out gate 9: the interest cover of the newest twelve months at 6 or above.
+
+    A company with little or no net debt is spared its interest: the gate
+    passes on gate 8's leverage alone, and the cover is not looked at.
+
+    Args:
+        periods: One company's twelve months of operating profit with the
+            interest expense beside them (``interest_cover.interest_covers``),
+            the oldest first; at least one. The newest is read.
+        levered: The same company's twelve months with their leverage
+            (``leverage.leverages``); empty where it has none. The one of
+            the same days as the newest cover is read.
+
+    Returns:
+        The gate's result. Its value is the cover, where the gate read one,
+        and the reason names the twelve months by their last day, or says
+        what spared the company its interest.
+    """
+    gate = DEBT_SERVICE_GATE
+    twelve = periods[-1]
+    span = f"the twelve months to {twelve.last_day.isoformat()}"
+    # Gate 8's leverage of the same days: another stretch's says nothing of
+    # the debt this interest was charged on.
+    beside = next(
+        (
+            each
+            for each in reversed(levered)
+            if (each.first_day, each.last_day) == (twelve.first_day, twelve.last_day)
+        ),
+        None,
+    )
+    owed = None if beside is None else beside.verdict
+    if owed is NoLeverage.NO_NET_DEBT:
+        # ADR 0163, decision 2: whatever it earns. Cash covers what the
+        # company owes, so what the debt costs is not held against it.
+        reason = f"no net debt on {twelve.last_day.isoformat()}: the interest is not read"
+        return _result(gate, periods, GateVerdict.PASSES, "", reason)
+    if isinstance(owed, Fraction) and owed <= SPARING_LEVERAGE:
+        reason = f"a leverage of {two_decimals(owed)} in {span}: the interest is not read"
+        return _result(gate, periods, GateVerdict.PASSES, "", reason)
+
+    found = twelve.verdict
+    if found is NoCover.NO_INTEREST:
+        # Decision 3: nothing is divided. No interest is no debt service.
+        return _result(gate, periods, GateVerdict.PASSES, "", f"no interest in {span}")
+    if isinstance(found, NoCover):
+        # Decision 5: a company that owes money and prints no interest, or
+        # whose answer on it was not kept (ADR 0162).
+        reason = f"missing in {span}: {', '.join(twelve.lacking)}"
+        return _result(gate, periods, GateVerdict.NOT_WORKED_OUT, "", reason)
+    if found >= COVER:
+        # Sure whatever the leverage is: spared or not, the gate passes.
+        return _result(gate, periods, GateVerdict.PASSES, two_decimals(found), span)
+    if owed is None or owed is NoLeverage.MISSING:
+        # Decision 6: below the limit, and the leverage that might have
+        # spared the company is not known.
+        lacking = "the leverage" if beside is None else ", ".join(beside.lacking)
+        reason = f"missing in {span}: {lacking}"
+        return _result(gate, periods, GateVerdict.NOT_WORKED_OUT, two_decimals(found), reason)
+    # Net debt above one and a half times the earnings, or with no earnings
+    # at all (ADR 0160, decision 3), and too little earned for its interest.
+    return _result(gate, periods, GateVerdict.FAILS, two_decimals(found), span)
+
+
 def no_loss_year(years: Sequence[FigureRow]) -> GateResult:
     """Work out gate 10: none of the ten newest years with a net income below zero.
 
@@ -678,6 +765,7 @@ def gates_of(
     net_income: Sequence[FigureRow],
     conversions: Sequence[Conversion],
     leverages: Sequence[Leverage],
+    covers: Sequence[InterestCover],
 ) -> tuple[GateResult, ...]:
     """Work out the gates of every company.
 
@@ -694,22 +782,25 @@ def gates_of(
             twelve months (``conversion.conversions``).
         leverages: The twelve months of the companies with their leverage
             (``leverage.leverages``).
+        covers: The same with their interest cover
+            (``interest_cover.interest_covers``).
 
     Returns:
-        A company's gates in the order of the screen: 1, 2, 5, 6, 7, 8, 10
-        and 13. The companies are in the order they first come in: those of
-        the returns, then of the margins, then of net income, then of the
-        conversions, then of the leverages. The first two and the last are
-        made from the periods of operating profit, so a company is in all
-        three where its twelve months could be made; net income is a run of
-        its own and may hold other companies, and the conversions are made
-        from its periods. A company gets the gates that can be worked out
-        of what it is in.
+        A company's gates in the order of the screen: 1, 2, 5, 6, 7, 8, 9,
+        10 and 13. The companies are in the order they first come in: those
+        of the returns, then of the margins, then of net income, then of
+        the conversions, then of the leverages, then of the covers. The
+        first two and the last two are made from the periods of operating
+        profit, so a company is in all four where its twelve months could
+        be made; net income is a run of its own and may hold other
+        companies, and the conversions are made from its periods. A company
+        gets the gates that can be worked out of what it is in.
     """
     earned, kept, closed = _by_company(returns), _by_company(margins), _by_company(net_income)
     converted, levered = _by_company(conversions), _by_company(leverages)
+    covered = _by_company(covers)
     found: list[GateResult] = []
-    for number in dict.fromkeys([*earned, *kept, *closed, *converted, *levered]):
+    for number in dict.fromkeys([*earned, *kept, *closed, *converted, *levered, *covered]):
         of_company: list[GateResult] = []
         if number in earned:
             of_company.extend(return_gates(earned[number]))
@@ -732,6 +823,15 @@ def gates_of(
             # (ADR 0160, decision 6): the gate has nothing to read, and
             # says so, as gate 6 does of net income.
             of_company.append(_no_twelve_months(LEVERAGE_GATE, earned[number], "operating profit"))
+        if number in covered:
+            # Gate 9 is spared by gate 8, so it reads the company's leverage
+            # beside its cover; a company met only in the covers has none.
+            of_company.append(debt_service(covered[number], levered.get(number, ())))
+        elif number in earned:
+            # As gate 8 above: fiscal years, and no twelve months to read.
+            of_company.append(
+                _no_twelve_months(DEBT_SERVICE_GATE, earned[number], "operating profit")
+            )
         found.extend(sorted(of_company, key=lambda each: _PLACE[each.gate]))
     return tuple(found)
 
