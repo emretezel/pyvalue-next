@@ -22,6 +22,8 @@
 - An eleventh figure, depreciation and amortisation, was planned, built and run on 2026-12-31 ([ADR 0159](adr/0159-the-second-trial-reads-depreciation-and-amortisation.md)): what the cash-flow statement adds back for the wear of property and for intangible assets, on 32 companies: those of operating cash flow, and CME Group and Netflix. The author chose that the amortisation of contract costs, of debt costs and of the like is not in it. It is the first figure of a period that cannot be below zero. It agrees with 182 of 192 blind readings, 30 of them newest twelve months, which were read blind for the first time; six differ, none by a line misread, and four are quarters that cannot be compared, at five cents a company. One answer of 32 is refused. Gate 8, which reads it, is not worked out yet. See "The eleventh figure: depreciation and amortisation" at the end.
 - Gate 8, the leverage, was planned, built and measured on 2026-12-31 ([ADR 0160](adr/0160-the-second-trial-works-out-gate-8.md)): code holds the total debt less the cash on the last day of the newest twelve months against their operating profit plus their depreciation and amortisation, from four saved runs. The author chose that a company whose cash is at or above its debt passes whatever it earns, and that the gate is worked out on the 22 companies that have all four figures, with no conversation. Of the 22, 17 pass and 5 fail. Of the six that pass gates 1, 2, 5, 6, 7, 10 and 13, four pass it: McDonald's fails at 2.52 against a limit of 2.5, and HCA Healthcare at 3.11. See "Gate 8: leverage" at the end.
 - A twelfth figure, interest expense, was planned, built and run on 2026-12-31 ([ADR 0161](adr/0161-the-second-trial-reads-interest-expense.md)): the interest a company's income statement prints on what it borrowed, on 23 companies: the 22 gate 8 is worked out on, and Apple. The author chose the 23. Interest income is not taken off, a net line the statement calls an expense is read whole, a lending arm's interest is the company's, and a company that owes money and prints no interest has no amount, never zero. It agrees with 126 of 138 blind readings, 20 of them newest twelve months, and with all 30 of the five companies drawn; six differ, four of them at Monster Beverage, whose interest only sentences of the management discussion state, at four cents a company without the three costliest. Two answers of 23 are refused. Gate 9, which reads it, is not worked out yet. See "The twelfth figure: interest expense" at the end.
+- Since 2027-01-01 nothing code works out reads a figure whose answer was not kept ([ADR 0162](adr/0162-a-gate-reads-no-figure-of-an-answer-that-was-not-kept.md), the author's word: "no gate should use any refused figure"). Three answers in the runs the gates read are refused, and none of the eight gates built before rested on one: their rows are the same. See "No gate reads a refused figure" at the end.
+- Gate 9, the debt service, was planned, built and measured on 2027-01-01 ([ADR 0163](adr/0163-the-second-trial-works-out-gate-9.md)): code holds the operating profit of the newest twelve months against their interest expense, at least 6, and a company whose leverage is at most 1.5, or that has no net debt, passes without its interest being read. No request was made. Of the 22 companies gate 8 is worked out on, 18 pass, three fail and Ford is not worked out, its interest refused; the four that pass the eight gates built before pass gate 9 too. See "Gate 9: debt service" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -1964,7 +1966,7 @@ McDonald's would pass with a net debt 335 million lower, or with earnings 134 mi
 
 ## The twelfth figure: interest expense
 
-What a company is charged for the money it borrowed: the interest expense its income statement prints ([ADR 0161](adr/0161-the-second-trial-reads-interest-expense.md), which holds its rules, its doubts and what changed while it was built). Its description is `pyvalue.poc2.interest_expense`. Two runs on 2026-12-31, Claude Haiku 5.5 at high effort, USD 1.98; the ledger stands at USD 45.90 of 55. Gate 9 divides the operating profit of the newest twelve months by it, and is not worked out yet.
+What a company is charged for the money it borrowed: the interest expense its income statement prints ([ADR 0161](adr/0161-the-second-trial-reads-interest-expense.md), which holds its rules, its doubts and what changed while it was built). Its description is `pyvalue.poc2.interest_expense`. Two runs on 2026-12-31, Claude Haiku 5.5 at high effort, USD 1.98; the ledger stands at USD 45.90 of 55. Gate 9 divides the operating profit of the newest twelve months by it, and was worked out the next day: see "Gate 9: debt service".
 
 It stands on the income statement, as operating profit does, and it cannot be below zero, as depreciation and amortisation cannot (ADR 0152).
 
@@ -2068,9 +2070,105 @@ USD 1.61 of the 1.98 went to requests of more than 100,000 tokens, which cost fi
 
 ### What is left
 
-- **Gate 9 is not worked out.** It needs a decision for a company with debt and no interest amount, which Apple and Airbnb are, and for a company without net debt (ADR 0161, "Not decided here").
-- **Two answers are refused**: Ford's and Monster Beverage's. Neither was asked again.
+- **Gate 9 was not worked out that day.** It needed a decision for a company with debt and no interest amount, which Apple and Airbnb are, and for a company without net debt (ADR 0161, "Not decided here"). Since 2027-01-01 it is: a company without net debt passes with its interest not read, the author's choice, and one that is not spared and has no interest amount is not worked out (ADR 0163).
+- **Two answers are refused**: Ford's and Monster Beverage's. Neither was asked again, and since 2027-01-01 no gate reads their amounts (ADR 0162).
 - **Interest that only a sentence of the management discussion states is not read.** Four of the six readings that differ are of it, all at Monster Beverage, and none is above seven million.
 - **Ford's figure is on the basis of its lending arm from 2017 on in both trials, and now in every year.** Its fourth quarters of 2016 to 2023 have no amount: no report states Ford Credit's interest for nine months.
 - **Caterpillar's printed operating profit is already after the interest of its financial products**, which the figure holds too. Whether gate 9 counts it twice is not decided.
 - **The blind readers were given the author's rules.** They are no test of the rules themselves: 64 readings have a second reading.
+
+## No gate reads a refused figure
+
+The author's word of 2027-01-01, given with the request to plan gate 9: "no gate should use any refused figure" ([ADR 0162](adr/0162-a-gate-reads-no-figure-of-an-answer-that-was-not-kept.md), which holds the rule, its small example and what else was weighed).
+
+A run writes the amounts code read from a refused answer's lines into the figure's file, so that the score can hold them against the blind readings. Until that day what works the gates out read the same file and never looked at how the conversation had ended. Now the one reader of what code works out of saved runs, `output.read_figure_with`, reads the run's `outcomes.csv` too, and hands out the rows of an answer that was not kept with no amount: the company stays in what is worked out, with the figure missing. The tax rate, the returns, the margins, the conversions, the leverage and the interest cover all read through it; `pyvalue poc2 score` reads a refused answer as before. `refused.csv`, in the folder of what is worked out, lists what was left unread.
+
+Claude's, approved with the plan: an answer that ended `cannot_tell` or `not_settled` is left unread as a refused one is; a gate still says what is certain without the figure, and is otherwise not worked out, naming the figure as missing; a run that does not say how a company's conversation on the figure ended is refused whole; Ford and Monster Beverage are not asked for their interest expense again.
+
+| Measure | Found |
+|---|---|
+| Answers not kept in the eleven runs the gates read | Three, all refused: Revolution Medicines' depreciation and amortisation in `da-1`, and Ford's and Monster Beverage's interest expense in `ie-1`. They are the three rows of `gates-30-service/refused.csv`. No conversation of the eleven ended `cannot_tell` or `not_settled`, and every company of every figure's file has a row in its run's `outcomes.csv` |
+| The rows of gates 1, 2, 5, 6, 7, 8, 10 and 13 in `gates-30-service/gates.csv` against `gates-30-leverage`, and `returns.csv`, `margins.csv`, `conversions.csv` and `leverage.csv` beside them | The same rows, and the four files the same bytes: no verdict rested on a refused answer. Revolution Medicines is not among the 22 companies gate 8 reads depreciation for |
+| What gate 9 would have made of the two refused answers on interest expense | Ford: a cover of -0.85 and a failure, on 8,375 million of interest beside an operating loss of 7,136. It is not worked out. Monster Beverage has no net debt and passes without its interest either way |
+| A test on a made-up run (`tests/regression/test_poc2_a_refused_answer_reaches_no_gate.py`) | A refused interest of 10 beside a profit of 30 leaves gate 9 not worked out; with the rule switched off the same test fails, the gate reading a cover of 3 |
+
+## Gate 9: debt service
+
+Gate 9, `debt_service`, is worked out by code from the saved runs of operating profit and of interest expense, beside gate 8's leverage, with no conversation ([ADR 0163](adr/0163-the-second-trial-works-out-gate-9.md), which holds the rules and their small example): `pyvalue poc2 gates --operating-run op-5 --pretax-run pt-4 --tax-run tax-3 --debt-run debt-3 --cash-run cash-4 --equity-run equity-5 --revenue-run rev-2 --net-income-run ni-2 --operating-cash-flow-run ocf-1 --depreciation-run da-1 --interest-run ie-1 --name gates-30-service`, on 2027-01-01. A company's interest cover, the operating profit of its newest twelve months over their interest expense, is in `pyvalue.poc2.interest_cover`, and `interest_cover.csv` holds it with the two amounts: one row a company, 22 rows. The gate is in `pyvalue.poc2.gates`, and one file holds the nine gates of a company. No request was made: the ledger stands at USD 45.90 of 55.
+
+The author's choice of that day, asked on two made-up companies with a debt of 100, a cash of 150 and an interest of 10, one with an operating profit of 30 and one with an operating loss of 20: both pass gate 9, and their interest is not read. The other answers were the first trial's rule, by which the second company's interest is read, and reading the interest whatever the net debt.
+
+| Rule | In the periods the gate reads at the 22 companies |
+|---|---|
+| A company whose leverage is at most 1.5 passes, and its interest is not read | 12: PayPal, Intuit, ADP, Chevron, PulteGroup, Amazon, Insulet, CoStar Group, PACCAR, HP, S&P Global and Coherent |
+| A company with no net debt passes whatever it earns, and its interest is not read (the author's choice) | Monster Beverage, Airbnb and Coeur Mining. All three have earnings above zero, so the first trial's rule gives the same |
+| Otherwise the gate passes where the operating profit is at least 6 times the interest expense | Seven companies have a leverage above 1.5. Three pass, three fail, and Ford has no interest amount |
+| An interest expense of zero passes, and nothing is divided | None of the seven |
+| Not spared and no interest amount: the gate is not worked out | Ford, whose answer on interest expense was refused (ADR 0162) |
+| Where the leverage is missing, a cover of 6 or more still passes and one below leaves the gate not worked out | None: gate 8 is worked out at all 22 |
+
+### The 22 companies
+
+Millions of dollars, of the newest twelve months. The cover is in `interest_cover.csv` for a spared company too; the gate does not read it. The other eight gates are those of `gates-30-leverage`.
+
+| Company | Gate 9 | Leverage | Operating profit | Interest expense | Cover | Read by the gate | Gates 1, 2, 5, 6, 7, 8, 10 and 13 | All nine |
+|---|---|---|---|---|---|---|---|---|
+| Monster Beverage | passes | no net debt | 2,732 | none | | not read | pass | pass |
+| Airbnb | passes | no net debt | 3,134 | none | | not read | 5 fails; 1, 2, 7 and 10 not worked out | |
+| Coeur Mining | passes | no net debt | 1,068 | 34 | 31.17 | not read | 1, 2, 5 and 10 fail | |
+| PayPal | passes | 0.02 | 5,828 | 486 | 11.99 | not read | pass | pass |
+| Intuit | passes | 0.17 | 6,218 | 270 | 23.03 | not read | pass | pass |
+| ADP | passes | 0.25 | 5,946 | 472 | 12.60 | not read | pass | pass |
+| Chevron | passes | 0.32 | 40,216 | 1,362 | 29.53 | not read | 1, 2, 5 and 10 fail | |
+| PulteGroup | passes | 0.33 | 2,353 | 1 | 4,077.74 | not read | 2, 6 and 7 fail | |
+| Amazon | passes | 0.41 | 104,366 | 4,484 | 23.28 | not read | 5 and 10 fail | |
+| Insulet | passes | 0.54 | 588 | 59 | 9.91 | not read | 1, 2, 5 and 10 fail | |
+| CoStar Group | passes | 0.89 | 212 | 29 | 7.34 | not read | 1, 2, 5 and 13 fail | |
+| PACCAR | passes | 1.16 | 3,941 | 735 | 5.36 | not read | 1 and 2 fail | |
+| HP | passes | 1.18 | 3,107 | 388 | 8.01 | not read | 13 fails | |
+| S&P Global | passes | 1.28 | 7,301 | 321 | 22.74 | not read | 2 and 13 fail | |
+| Coherent | passes | 1.31 | 1,167 | 178 | 6.56 | not read | 1, 2, 5, 6, 10 and 13 fail | |
+| McDonald's | passes | 2.52 | 13,043 | 1,627 | 8.02 | 8.02 | 8 fails | |
+| Caterpillar | passes | 2.00 | 14,254 | 1,967 | 7.25 | 7.25 | 2 and 10 fail | |
+| Kroger | passes | 2.11 | 4,619 | 679 | 6.80 | 6.80 | 1, 5 and 13 fail | |
+| HCA Healthcare | fails | 3.11 | 12,185 | 2,362 | 5.16 | 5.16 | 8 fails | |
+| Deere | fails | 4.54 | 9,246 | 2,849 | 3.25 | 3.25 | 1, 2, 8 and 13 fail | |
+| Sempra | fails | 8.32 | 3,171 | 1,447 | 2.19 | 2.19 | 1, 2, 8 and 13 fail | |
+| Ford | not worked out | 180.89 | -7,136 | none | | | 1, 2, 5, 6, 8, 10 and 13 fail | |
+
+Gate 9: 18 pass, three fail and one is not worked out. **Gate 9 takes no company off the list of those that pass gates 1, 2, 5, 6, 7, 8, 10 and 13**: Monster Beverage, ADP, Intuit and PayPal pass all nine. Each fails or lacks nothing that the gate reads: three are spared by a leverage of at most 0.25, and Monster Beverage has no net debt.
+
+McDonald's, which gate 8 fails by 0.02, earns eight times its interest. HCA Healthcare fails both gates. PACCAR is the one spared company whose cover is below 6, at 5.36, with the interest of its lending arm in the figure (ADR 0161); it fails gates 1 and 2. Monster Beverage and Airbnb have no interest amount, the first for a refused answer and the second because it owes money and prints no interest line, and neither needs one.
+
+### The gate against what was counted before
+
+| Measure | Found |
+|---|---|
+| The verdicts and the values of the 22 against the count made by hand before the code (ADR 0163) | The same at all 22 |
+| The rows of gates 1, 2, 5, 6, 7, 8, 10 and 13, and the four other files, against `gates-30-leverage` | The same rows, and the same bytes (above) |
+| The same code on the first trial's figures of the same 22 (`data/poc/all-us-adr-0137/years.csv`: the twelve months, its interest expense and its net interest expense where it has no other, cash there being cash and short-term investments) | The same verdict at 20. Ford fails there at -4.96, on 1,440 million of interest without Ford Credit's, and is not worked out here. PACCAR fails there at 5.36, its leverage being 1.84 on the smaller cash, and is spared here at 1.16, where long-term marketable securities count as cash (ADR 0143) |
+| The command run twice | The same bytes in the seven files |
+
+Where the value differs from the first trial's at a company whose interest is read: Deere is 2.16 there, on a printed operating profit of 6,151 million, and 3.25 here, on 9,246, pretax income with the interest added back (ADR 0145); Sempra is 2.63 there, on 3,806 million, and 2.19 here, on 3,171. Both fail in both.
+
+### The blind readings in place of the run's amounts
+
+| Figure | Readings on the period the gate reads | Against the run | With each in place of the run's amount |
+|---|---|---|---|
+| Interest expense | 22, one for the twelve months of each company | 20 agree: to the dollar at 18, within 0.4% at CoStar Group, and at Airbnb both have no amount. The other two are the refused answers, which the gate does not read: the reader has 8,375 million at Ford and 2.1 million at Monster Beverage | One verdict would change: Ford would fail at -0.85, on the amount of its refused answer. Monster Beverage passes either way |
+| Operating profit | None is of the twelve months | | |
+| Total debt, cash and depreciation and amortisation, which decide who is spared | Those of gate 8 (above): 56 readings, none changes gate 8's verdict | | The leverage nearest the sparing limit is Coherent's, 1.31 |
+
+### Verdicts that rest on a value near the limit
+
+None is within 5% of a limit. Of the covers the gate reads, Kroger's 6.80 is the nearest pass and HCA Healthcare's 5.16 the nearest failure; of the leverages that spare, Coherent's 1.31 is the nearest to 1.5.
+
+### What is not shown by this
+
+- **The rule for a company without net debt and without earnings is the author's, and no company of the 22 is one.** Eight of the first trial's 406 are, and each fails gate 10 (ADR 0160).
+- **What gate 9 reads for a company that owes much and prints no interest line** is not decided: the non-operating line (ADR 0076) is not built. Apple would be one, were its debt, cash and operating profit read.
+- **PACCAR passes on its cash.** With the first trial's cash it is not spared and fails at 5.36. Long-term marketable securities count as cash by the author's choice (ADR 0143); the gate follows it.
+- **Caterpillar's printed operating profit is already after the interest of its financial products**, which the figure holds too (ADR 0161). It passes at 7.25 as it stands.
+- **Ford's gate 9 waits for an answer on its interest that is kept.** It fails seven other gates.
+- **No blind reading is of the twelve months of operating profit**, as for gates 6 and 8.
+- **The newest fiscal year in the twelve months' place (ADR 0092) is not built**: no company of the 22 needs it.
