@@ -29,6 +29,7 @@
 - On 2027-01-01 the author decided that a franchisor's expenses of its franchise business, and the advertising it pays from its franchisees' contributions, are a cost of revenue ([ADR 0166](adr/0166-a-franchisors-franchise-and-advertising-expenses-are-a-cost-of-revenue.md)). Code refuses an answer without them, and Yum! Brands was asked again. See "A franchisor's cost of revenue" at the end.
 - Gates 3 and 4, the gross margin and its steadiness, were planned, built and measured on 2027-01-01 ([ADR 0167](adr/0167-the-second-trial-works-out-gates-3-and-4.md)): code takes the cost of revenue off the revenue, from three saved runs, and reads the operating margin where the answer on the cost is 'none'. The author chose that Intuit is asked first and nobody else. Of the 30 companies, 15 pass gate 3 and 22 pass gate 4; four pass all eleven gates. See "Gates 3 and 4: the gross margin" at the end.
 - A fourteenth figure, the share count, was planned, built and run on 2027-01-01 ([ADR 0168](adr/0168-the-second-trial-reads-the-share-count-the-average-diluted.md)): the average diluted count a report states, on all 35 companies the trial has read a figure for. The author chose that count over the cover page's and the balance sheet's, and that the agent names its line, where Claude had recommended that code read the standard tags. It is the one figure that is no amount of money, and is never added or subtracted. The counts of a company's reports are put on one basis by code, after a split and where a report states them off in scale ([ADR 0169](adr/0169-share-counts-of-a-companys-reports-are-put-on-one-basis.md)). It agrees with 175 of 175 blind readings, at half a cent a company. See "The fourteenth figure: the share count" at the end.
+- Gate 11, the growth of the share count, was planned, built and measured on 2027-01-01 ([ADR 0170](adr/0170-the-second-trial-works-out-gate-11.md)): code holds the share count of the newest fiscal year against that of the fifth before it, at most 1% a year. The author chose the fiscal years over the newest quarter against the same quarter five years before. No request was made. Of the 35 companies, 25 pass and ten fail; the four that pass the eleven gates built before pass gate 11 too. See "Gate 11: the growth of the share count" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -2496,10 +2497,111 @@ USD 0.16 for 35 companies and 59 requests: half a cent a company, the least of a
 
 ### What is not shown by this
 
-- **Gate 11 is not worked out.** What it compares, and what it says of a company with fewer than six fiscal years, is not decided.
+- **Gate 11 was not worked out by these runs.** What it compares, and what it says of a company with fewer than six fiscal years, was decided afterwards (ADR 0170): see "Gate 11: the growth of the share count" below.
 - **Blackstone's count is not one kind of count in every year.** Its diluted average holds about 530 million partnership units in 2016 and 2018 and leaves them out in 2017 and from 2019, as antidilutive: 1,195 million, 666, 1,207, 676. It is as printed, and a growth over the five years to 2025 does not cross it.
 - **A year of loss counts fewer shares.** The diluted average is the basic one where options and convertible debt would make the loss per share smaller: Airbnb's 2019 and 2020, Ford's 2020 and 2025, Amazon's 2022, every year of Revolution Medicines. Each such company fails gate 10 already.
 - **A report is followed where it differs from the year's own.** Archer-Daniels-Midland's 2020 is 565 million in the report of February 2023, which the run and the reading take, and 563 in the report of 2021, with the same earnings per share.
 - **A split the reports never state again is not found**: where a report is missing between two others. `jump` asks only about a year more than one and a half times the year before, or under two thirds of it.
 - **The readers were not blind on the splits as they were on the counts.** Each wrote down what it remembered before it opened a page, and most remembered their companies' splits. None remembered Monster Beverage's of 2026, which the pages and the rule both give.
 - **Only five periods a company were read blind**, 35 of them quarters. The 1,088 other quarters and 205 other fiscal years are held against nothing but the two standard tags.
+
+## Gate 11: the growth of the share count
+
+Gate 11, `share_count_growth`, is worked out by code from the saved run of the share count, with no conversation and no request ([ADR 0170](adr/0170-the-second-trial-works-out-gate-11.md), which holds the rules and their small example): `pyvalue poc2 gates --operating-run op-5 --pretax-run pt-4 --tax-run tax-3 --debt-run debt-3 --cash-run cash-4 --equity-run equity-5 --revenue-run rev-3 --net-income-run ni-2 --operating-cash-flow-run ocf-1 --depreciation-run da-1 --interest-run ie-1 --cost-of-revenue-run cor-1 --share-count-run sc-1 --name gates-35-shares`, on 2027-01-01. The gate is in `pyvalue.poc2.gates`, beside gate 10, and one file holds the twelve gates of a company. No file of years is written: the counts are those of the run's `diluted_shares_average.csv`. The ledger stays at USD 49.74 of 55.
+
+The author's choice of that day, asked on a made-up company whose year 2020 counts 100 shares and whose year 2025 counts 104, while its third quarter of 2021 counts 100 and its third quarter of 2026 counts 107: the gate holds the newest fiscal year against the fifth before it, 104 against 100. The other answers were the newest quarter against the same quarter five years before, and whichever of the two is the newest.
+
+| Rule | In the years the gate reads at the 35 companies |
+|---|---|
+| The gate passes where the count of the newest fiscal year is at most 1.01 to the fifth power times that of the fifth fiscal year before it. Exactly 1% a year passes, and no root is taken for the verdict | 70 fiscal years, two at each company. 25 companies pass, and 21 of them count fewer shares than five years before |
+| Only the two years are read | Every year between them has a count too |
+| Both counts are on the basis of the newest report (ADR 0169) | Five of the 70 counts are multiplied by code, as the run's file says in its column `reason`: Monster Beverage's older year by 4 and its newest by 2, Sempra's older year by 2, Netflix's older year by 10, and McDonald's newest by a million, its report being off in scale |
+| A company with fewer than six fiscal years that follow one another has no verdict | None: Airbnb has seven and Revolution Medicines eight |
+| Where one of the two years has no count, or the answer was not kept, the gate is not worked out | None: all 35 answers of `sc-1` are kept |
+
+### The 35 companies
+
+The growth is a year's, between the two years named by their last days. The last column counts the company's other gates in `gates.csv`: passed, failed, not worked out.
+
+| Company | From the year to | To the year to | Shares, in millions | Growth a year | Gate 11 | The other gates |
+|---|---|---|---|---|---|---|
+| Deere | 2021-10-31 | 2026-11-01 | 314.0 to 270.8 | -2.92% | Passes | 6, 5, 0 |
+| Ford | 2020-12-31 | 2025-12-31 | 3,973.0 to 3,979.0 | 0.03% | Passes | 2, 8, 1 |
+| PayPal | 2020-12-31 | 2025-12-31 | 1,187.0 to 968.0 | -4.00% | Passes | 11, 0, 0 |
+| ADP | 2021-06-30 | 2026-06-30 | 428.1 to 403.3 | -1.19% | Passes | 11, 0, 0 |
+| McDonald's | 2020-12-31 | 2025-12-31 | 750.1 to 716.0 | -0.93% | Passes | 10, 1, 0 |
+| Amazon | 2020-12-31 | 2025-12-31 | 10,198.0 to 10,827.0 | 1.20% | Fails | 9, 2, 0 |
+| Monster Beverage | 2020-12-31 | 2025-12-31 | 2,139.2 to 1,968.9 | -1.65% | Passes | 11, 0, 0 |
+| HP | 2021-10-31 | 2026-10-31 | 1,220.0 to 926.0 | -5.37% | Passes | 9, 2, 0 |
+| Airbnb | 2020-12-31 | 2025-12-31 | 284.0 to 623.0 | 17.01% | Fails | 5, 1, 5 |
+| Caterpillar | 2020-12-31 | 2025-12-31 | 548.6 to 472.3 | -2.95% | Passes | 7, 2, 2 |
+| Sempra | 2020-12-31 | 2025-12-31 | 584.5 to 653.8 | 2.27% | Fails | 5, 6, 0 |
+| PACCAR | 2020-12-31 | 2025-12-31 | 521.2 to 526.8 | 0.21% | Passes | 8, 3, 0 |
+| Insulet | 2020-12-31 | 2025-12-31 | 65.9 to 71.9 | 1.74% | Fails | 7, 4, 0 |
+| Coherent | 2021-06-30 | 2026-06-30 | 115.0 to 195.4 | 11.18% | Fails | 5, 6, 0 |
+| S&P Global | 2020-12-31 | 2025-12-31 | 242.1 to 305.1 | 4.73% | Fails | 9, 2, 0 |
+| HCA Healthcare | 2020-12-31 | 2025-12-31 | 343.6 to 239.5 | -6.96% | Passes | 8, 3, 0 |
+| Chevron | 2020-12-31 | 2025-12-31 | 1,870.0 to 1,856.0 | -0.15% | Passes | 6, 5, 0 |
+| Berkshire Hathaway | 2020-12-31 | 2025-12-31 | 1.6 to 1.4 | -2.04% | Passes | 0, 3, 2 |
+| Kimberly-Clark | 2020-12-31 | 2025-12-31 | 342.5 to 333.2 | -0.55% | Passes | 5, 0, 0 |
+| Yum! Brands | 2020-12-31 | 2025-12-31 | 307.0 to 281.0 | -1.75% | Passes | 4, 1, 0 |
+| Revolution Medicines | 2020-12-31 | 2025-12-31 | 54.9 to 190.1 | 28.21% | Fails | 0, 1, 4 |
+| Altria | 2020-12-31 | 2025-12-31 | 1,859.0 to 1,683.0 | -1.97% | Passes | 4, 1, 0 |
+| Blackstone | 2020-12-31 | 2025-12-31 | 697.3 to 780.2 | 2.27% | Fails | 1, 2, 2 |
+| T-Mobile | 2020-12-31 | 2025-12-31 | 1,154.7 to 1,131.1 | -0.41% | Passes | 3, 0, 0 |
+| Archer-Daniels-Midland | 2020-12-31 | 2025-12-31 | 565.0 to 484.0 | -3.05% | Passes | 2, 1, 0 |
+| CME Group | 2020-12-31 | 2025-12-31 | 358.5 to 360.3 | 0.10% | Passes | None |
+| Netflix | 2020-12-31 | 2025-12-31 | 4,542.1 to 4,343.9 | -0.89% | Passes | None |
+| Apple | 2021-09-25 | 2026-09-26 | 16,864.9 to 14,720.3 | -2.68% | Passes | None |
+| UnitedHealth | 2020-12-31 | 2025-12-31 | 961.0 to 911.0 | -1.06% | Passes | 1, 1, 0 |
+| FedEx | 2021-05-31 | 2026-05-31 | 268.0 to 239.0 | -2.26% | Passes | 0, 0, 2 |
+| CoStar Group | 2020-12-31 | 2025-12-31 | 383.3 to 420.7 | 1.88% | Fails | 7, 4, 0 |
+| Kroger | 2021-01-30 | 2026-01-31 | 781.0 to 655.0 | -3.46% | Passes | 7, 4, 0 |
+| PulteGroup | 2020-12-31 | 2025-12-31 | 269.4 to 199.5 | -5.83% | Passes | 6, 3, 2 |
+| Coeur Mining | 2020-12-31 | 2025-12-31 | 242.5 to 614.7 | 20.44% | Fails | 5, 4, 2 |
+| Intuit | 2021-07-31 | 2026-07-31 | 273.0 to 277.0 | 0.29% | Passes | 11, 0, 0 |
+
+25 pass and ten fail; none is left without a verdict. The file holds 35 companies where `gates-30-gross` held 32: CME Group, Netflix and Apple have no other gate worked out, so gate 11 is their one row.
+
+The four companies that passed the eleven gates built before pass gate 11 too, so **four pass all twelve: PayPal, ADP, Monster Beverage and Intuit**. McDonald's passes eleven, and fails gate 8 at a leverage of 2.52. Amazon, which failed two gates, fails a third.
+
+### The gate against what was counted before
+
+| Measure | Result |
+|---|---|
+| The verdicts and the values of gate 11 | Those counted by hand before the code (ADR 0170), at every company: 25 pass, ten fail |
+| The rows of gates 1 to 10 and 13 | The same bytes as in `gates-30-gross` |
+| `returns.csv`, `margins.csv`, `gross_margins.csv`, `conversions.csv`, `leverage.csv`, `interest_cover.csv`, `refused.csv` | The same bytes as in `gates-30-gross` |
+| The command run twice | The same bytes in all eight files |
+| The counts code reads from the two standard tags alone | The run reads 34 of the 35 companies from those two tags and nothing else (`lines.csv`), so their verdicts are the same. Berkshire Hathaway states neither tag: its count is the agent's, the equivalent of its Class A shares |
+
+The first trial read no share count, so there is nothing of it to hold the gate against.
+
+### The blind readings in place of the run's counts
+
+The blind readings of the share count were made for this gate: at every company the newest fiscal year and the fifth before it are among the five periods read (ADR 0168, decision 12). With the readers' two counts in the run's place the gate comes to the same verdict at 35 of 35 companies. At 34 both counts are the run's to the share; McDonald's two are 0.03% and 0.06% off, and its growth is -0.92% by the readings and -0.93% by the run.
+
+### Verdicts that rest on a value near the limit
+
+The limit is a count 5.10% above that of five years before. These seven companies are within 5% of it: the last column says how far the newest count would have to move for the verdict to turn.
+
+| Company | Growth a year | Gate 11 | The newest count to the limit |
+|---|---|---|---|
+| Amazon | 1.20% | Fails | 1.0% lower |
+| Insulet | 1.74% | Fails | 3.6% lower |
+| CoStar Group | 1.88% | Fails | 4.3% lower |
+| Intuit | 0.29% | Passes | 3.6% higher |
+| PACCAR | 0.21% | Passes | 4.0% higher |
+| CME Group | 0.10% | Passes | 4.6% higher |
+| Ford | 0.03% | Passes | 4.9% higher |
+
+Every one of the fourteen counts agrees with its blind reading to the share. Amazon's verdict rests on 109 million shares of 10,827 million.
+
+### What is not shown by this
+
+- **The gate is up to a year behind.** It reads the newest fiscal year, and 32 of the 35 companies have a quarter after it. Held by the newest quarter against the same quarter five years before, which the author passed over, four companies that fail would pass: Airbnb, Sempra, Insulet and CoStar Group. None of the four passes its other gates. FedEx, which moved its year end, has no quarter five years back.
+- **A year of loss counts fewer shares** (ADR 0168): its diluted average is the basic one. Ford's two years are both years of loss. Airbnb's older year, 2020, is one, and so are both of Revolution Medicines'; each fails by far more than the difference.
+- **Blackstone's count is not one kind in every year** (ADR 0168). The five years to 2025 do not cross the change, so its 2.27% is of one kind of count.
+- **Shares given for a takeover fail the gate as any other.** Coeur Mining's count grew by 20.44% a year, and the doubt the run raised on its 2025 was answered with shares given for a takeover. The gate asks whether the count was kept down, not why it rose.
+- **The legacy screen read the shares outstanding on a day**, from EODHD. The gate is not held against it: the figure is another, by the author's choice (ADR 0168).
+- **A young company is not met.** The rule for fewer than six fiscal years, and the one for a count that is missing, are shown on made-up years only.
