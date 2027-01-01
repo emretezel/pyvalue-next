@@ -2204,3 +2204,92 @@ How it was checked:
 
 - **No conversation was held after the change.** What an agent is sent on total debt is made by the same code from the same words; the hash and the saved answers say so, and no run does.
 - **The saved answers of the figures of a period were not judged again.** The code that was deleted is reached by a figure of a balance sheet only, and the three that remain were judged.
+
+## The thirteenth figure: cost of revenue
+
+What it cost a company to make, buy and deliver what it sold ([ADR 0165](adr/0165-the-second-trial-reads-cost-of-revenue.md), which holds its rules, its doubts and what changed while it was built). The gross profit of gates 3 and 4 is the revenue less it, worked out by code when those gates are built. Its description is `pyvalue.poc2.cost_of_revenue`, its doubts `pyvalue.poc2.cost_of_revenue_doubts`, and what a report's own sums say of its gross profit `pyvalue.poc2.gross_sums`. Twelve figures can be asked for; it is the thirteenth the trial has had, short-term debt being taken out. Three runs on 2027-01-01, Claude Haiku 5.5 at high effort, USD 3.28; the ledger stands at USD 49.18 of 55.
+
+The author chose three things that day, each on a small example: a lending arm's interest is a cost of revenue where the statement prints it on a line of its own; a utility has none, whichever of its lines is the larger; and it is tried on revenue's 28 companies with UnitedHealth and FedEx. An answer 'none' is never a cost of zero: it says that no gross profit can be read, and the gates then read the operating margin.
+
+### With no request, before the readings
+
+An answer was made by code at each of the 30 companies from the lines the first trial read its cost of revenue from, year by year, and 'none' where the first trial had none. It was judged by the figure's code, and wrong answers were tried.
+
+| What | Count |
+|---|---|
+| Kept as it stands | 9: Deere, Amazon, Monster Beverage, HP, Insulet, Kimberly-Clark, UnitedHealth, CoStar Group, and Altria with every spelling of its two lines |
+| Asked for a reason | 21 |
+| Refused | None. Altria's lines cut by fiscal year are refused for six quarters whose reports tag them otherwise than the year's report: the check of the gross profit at work |
+| Fiscal years within 0.5% of the first trial's | 230 of 230 both have |
+| Wrong answers tried | 240: 'none', every sign turned, each line left out, each line that is never the figure named beside the answer, each cost line named alone at the four companies without a cost |
+| Wrong answers kept | None. One answer with a line left out is kept and not wrong: a second spelling at CoStar Group |
+
+What the 21 are asked: `other` and `rest` where the cost is built from lines the page does not call a cost of sales (PayPal, McDonald's, S&P Global, Chevron, Yum! Brands, Kroger, Coeur Mining, FedEx); `arm` for a lending arm's interest left out (Ford, Caterpillar, PACCAR); `named` for a cost of sales or a spelling of it left out (ADP, Caterpillar, Coherent, PulteGroup); `small` (Airbnb, Intuit, FedEx); `no_cost` for each 'none' (HCA Healthcare, Berkshire Hathaway, Revolution Medicines, Blackstone). Sempra's first-trial lines, the gas it bought, are asked about six ways.
+
+Three faults of the figure's own doubts showed on the real reports and on no made-up one, and each has a regression test: Chevron's "Purchased crude oil and products", under the tag of a cost of goods sold, was kept alone with nothing asked; Deere's "Finance and interest income" and Caterpillar's "Interest expense excluding Financial Products" were each asked about as a lending arm's interest left out.
+
+### The blind readings
+
+180 readings by six blind readers, `docs/readings/poc2-cost-of-revenue-180.csv`: 140 amounts and 40 `none`. `docs/readings/README.md` says how they were read and what the close calls are.
+
+### The runs
+
+| Measure | `rev-added-1` | `cor-picked-1` | `cor-drawn-1` |
+|---|---|---|---|
+| Figure | Revenue, version 1 | Cost of revenue, version 1 | Cost of revenue, version 1 |
+| Companies | UnitedHealth, FedEx | 25 picked | 5 drawn |
+| Answers kept | 2 | 23 | 3 |
+| Refused, 'cannot_tell', not settled | 0 | Caterpillar refused, Blackstone 'cannot_tell' | PulteGroup and Intuit not settled |
+| Readings that agree | Not read blind: 20 of 20 fiscal years within 0.5% of the first trial | 124 of 150 | 12 of 30 |
+| Readings that differ | | 9 | 6 |
+| Quarter inside a longer row | | 6 | 0 |
+| Not in the run | | 11 | 12 |
+| Cost | USD 0.03 | USD 2.33 | USD 0.92 |
+
+Together the two runs of cost of revenue agree with 136 of 180 readings, 19 of them newest twelve months. 15 differ, six are quarters inside a longer row, and 23 are not in a run.
+
+| Company | Readings | The run | The blind reader |
+|---|---|---|---|
+| S&P Global | 4 differ, 2 inside a longer row | Its "Operating-related expenses", as the first trial read and as ADR 0083 says | `none`, for a rating agency, with that line as the second reading |
+| Yum! Brands | 5 differ, 6% to 50% below | The company restaurants' expenses alone; the franchise and advertising expenses left out with a reason | All three expense lines, as the first trial read |
+| Coeur Mining | 6 differ, 7% to 10% above, 15% below in 2016 | "Costs applicable to sales" with the exploration line, a part of the same tag. **Wrong**: 985 million for 2025 where the page prints 898 | "Costs applicable to sales" alone |
+| Blackstone | 6 not in the run | 'cannot_tell' in its first reply, with the note "Placeholder" | `none`: an asset manager |
+| PulteGroup, Intuit | 12 not in the run | No answer: the limit ended one conversation, a reply cut off the other | Amounts |
+| Sempra, HCA Healthcare, Berkshire Hathaway, FedEx | 4 twelve months not in the run | 'none' for every quarter and year, and no twelve months: code makes none of quarters without an amount | `none` |
+| Revolution Medicines | 1 twelve months not in the run | 'none' to the first half of 2026 and "Cost of sales" since | An amount that rests on one printed number |
+
+What the measure of ADR 0165 asked for on the pages: Sempra, FedEx and Berkshire Hathaway are 'none', each with its reason, and so is HCA Healthcare; Blackstone has no answer. UnitedHealth is read with both lines in one request. Caterpillar is read with the interest of Financial Products, and its amounts agree with all six readings; its answer is refused for a cost of sales under an older tag that it left without a reason. Deere and Ford are read without their lending arms' interest, which their statements do not print apart.
+
+### The part named for exploration
+
+The run of the drawn kept Coeur Mining's answer, and it is wrong. Coeur states its exploration expense under the tag of its cost of goods sold, as a part of the company, and the agent named that part with the part that is sold, saying that together they make the printed line. Code asked why a line not called a cost of sales is named, and took the reason. The first trial made the same mistake, and its prompt came to say that the parts of a cost of sales add up to the printed line (ADR 0105).
+
+The check was mended in code after the runs, with no word changed: a named part that is called after exploration, depreciation, research, selling or administration is refused, whatever its tag. Judged again with no request, Coeur Mining's answer is refused, and the other 27 saved answers are judged as before, line for line. So of the five drawn, two answers are kept and right, one was kept wrongly and is now refused, and two were not given.
+
+### Against the first trial
+
+Of the fiscal years of the kept answers, 152 agree with the first trial's cost of revenue within 0.5%, and 55 differ, at six companies:
+
+| Company | Years | Why |
+|---|---|---|
+| Chevron | 10, 4% to 13% above | "Taxes other than on income" added, as the blind reader read |
+| Kroger | 10, 1% above | "Rent" added to the merchandise costs; the reader gave it as the second reading |
+| McDonald's | 8, up to 5% above | "Other restaurant expenses" added, as the blind reader read |
+| PACCAR | 8, 1% above | The interest of its financial services added, the author's choice |
+| Yum! Brands | 9, 40% to 50% below | The franchise and advertising expenses left out |
+| Coeur Mining | 10, 8% to 10% above | The exploration line added, wrongly |
+
+### What it cost
+
+USD 3.28 for the three runs, where they were to stop at USD 3.00: the limit stops new requests, and those under way when it was reached were paid for. The run of the 25 picked cost nine cents a company, where a figure of the income statement had cost two to five. Seven answers came in one request (Amazon, Monster Beverage, Insulet, HCA Healthcare, UnitedHealth, FedEx, CoStar Group). The costliest were Chevron (USD 0.43, eight requests), Coeur Mining (0.37, eleven), PACCAR (0.30), Intuit (0.26) and PulteGroup (0.25): a statement that lists its costs one by one, or by parts of the company, is asked about each line. The blind readings took about 1,060,000 tokens, not on the ledger.
+
+### What is not shown by this
+
+- **Five of the 30 companies have no kept answer**: Caterpillar and Coeur Mining are refused, Blackstone is 'cannot_tell', PulteGroup and Intuit were not given. No run holds all 30, so gates 3 and 4 have no one run to read.
+- **The words were not tuned.** The run of the picked left no money for a second run, and no word was changed after it. Yum! Brands' reading is the one the words might have mended.
+- **The drawn measure is three companies**, and one of the three was wrong.
+- **A doubt that asks can be answered wrongly.** Coeur Mining's was. The doubts `other`, `rest`, `nature` and `small` ask; what they let through is found only by a reading of the page.
+- **The blind readers were given the author's rules.** They are no test of the rules themselves: 118 readings have a second reading.
+- **Revenue of UnitedHealth and FedEx was not read blind.**
+- **FedEx changed its fiscal year and spun off its freight business on 1 June 2026**: its newest twelve months add a year with the business to quarters without it. It is 'none' in every period.
+
