@@ -25,6 +25,9 @@
 - Since 2027-01-01 nothing code works out reads a figure whose answer was not kept ([ADR 0162](adr/0162-a-gate-reads-no-figure-of-an-answer-that-was-not-kept.md), the author's word: "no gate should use any refused figure"). Three answers in the runs the gates read are refused, and none of the eight gates built before rested on one: their rows are the same. See "No gate reads a refused figure" at the end.
 - Gate 9, the debt service, was planned, built and measured on 2027-01-01 ([ADR 0163](adr/0163-the-second-trial-works-out-gate-9.md)): code holds the operating profit of the newest twelve months against their interest expense, at least 6, and a company whose leverage is at most 1.5, or that has no net debt, passes without its interest being read. No request was made. Of the 22 companies gate 8 is worked out on, 18 pass, three fail and Ford is not worked out, its interest refused; the four that pass the eight gates built before pass gate 9 too. See "Gate 9: debt service" at the end.
 - On 2027-01-01 the author had short-term debt, the figure the trial began with, taken out ([ADR 0164](adr/0164-short-term-debt-is-taken-out-of-the-second-trial.md)): no gate reads it. Its description is deleted with what the code held for it alone, and eleven figures remain. No request was made, and the words of the other figures are the same bytes. The sections from "What it does" to "What is not built" describe that figure, its tables and its runs as they were. See "Short-term debt taken out" at the end.
+- A thirteenth figure, cost of revenue, was planned, built and run on 2027-01-01 ([ADR 0165](adr/0165-the-second-trial-reads-cost-of-revenue.md)): what the gross profit of gates 3 and 4 is the revenue less, on 30 companies. The author chose that a lending arm's interest is in it where the statement prints it on a line of its own, and that a utility has none. 'none' is never a cost of zero. See "The thirteenth figure: cost of revenue" at the end.
+- On 2027-01-01 the author decided that a franchisor's expenses of its franchise business, and the advertising it pays from its franchisees' contributions, are a cost of revenue ([ADR 0166](adr/0166-a-franchisors-franchise-and-advertising-expenses-are-a-cost-of-revenue.md)). Code refuses an answer without them, and Yum! Brands was asked again. See "A franchisor's cost of revenue" at the end.
+- Gates 3 and 4, the gross margin and its steadiness, were planned, built and measured on 2027-01-01 ([ADR 0167](adr/0167-the-second-trial-works-out-gates-3-and-4.md)): code takes the cost of revenue off the revenue, from three saved runs, and reads the operating margin where the answer on the cost is 'none'. The author chose that Intuit is asked first and nobody else. Of the 30 companies, 15 pass gate 3 and 22 pass gate 4; four pass all eleven gates. See "Gates 3 and 4: the gross margin" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -2293,3 +2296,127 @@ USD 3.28 for the three runs, where they were to stop at USD 3.00: the limit stop
 - **Revenue of UnitedHealth and FedEx was not read blind.**
 - **FedEx changed its fiscal year and spun off its freight business on 1 June 2026**: its newest twelve months add a year with the business to quarters without it. It is 'none' in every period.
 
+## A franchisor's cost of revenue
+
+On 2027-01-01 the author decided that a franchisor's expenses of its franchise business, and the advertising it pays from its franchisees' contributions, are a cost of revenue ([ADR 0166](adr/0166-a-franchisors-franchise-and-advertising-expenses-are-a-cost-of-revenue.md), which holds the example the author was asked on: restaurant expenses 33, franchise expenses 4 and advertising 10 are 47). The franchise fees and the contributions are in the revenue (ADR 0153), and these lines are what they cost. It settles what the run of cost of revenue left open at Yum! Brands, and gate 4 turned on it: the saved answer, with the restaurants' expenses alone, gave a spread of 10.68 points.
+
+The rule is a check in code that refuses, `franchise:<tag>`, and no sentence in the figure's words, which stay version 1. A saved answer's file is named by the version of its words: with new words every company would have been asked again. The check is told by the printed name: a line of an income statement, for the company as a whole, that the page names after a franchise and that is an expense. A line named after refranchising or after a tax is none, and a line the reports' own sums add to the profit is an income. A named franchise line is no longer asked about under `other`, nor listed under `rest` where it is left out.
+
+| What | Found, with no request |
+|---|---|
+| The 28 saved answers judged again | Yum! Brands' is refused, for "Franchise advertising and other services expense", "Franchise and license expenses" and "Franchise and property expenses" |
+| The other 27 | Every period has the amount, the lines and the state it had. McDonald's is asked three doubts fewer: why it names "Franchised restaurants-occupancy expenses". Coeur Mining's is refused by the check mended after its run, as recorded above |
+
+Yum! Brands was then asked again, in the run `cor-1` below: kept in four requests, USD 0.17, with all three lines named from 2018 and the franchise expenses before.
+
+| Measure | Yum! Brands in `cor-1` |
+|---|---|
+| Its six blind readings | Five agree to the dollar; the sixth is a quarter inside a longer row, as before |
+| Its fiscal years against the first trial | Nine of ten within 0.5%. 2017 is 8.0% above: 3,191 million where the first trial had 2,954, without the franchise and property expenses of 237 |
+| Gate 3 | 44.70%, where the saved answer gave 67.35%. It passes either way |
+| Gate 4 | 2.20 points, where the saved answer gave 10.68: it passes |
+
+### What is not shown by this
+
+- **The name rule was tried on two franchisors**, Yum! Brands and McDonald's. A cable company's franchise fees, paid to a town, would be refused for too: no company of the 30 prints such a line.
+- **A franchise line stated by a part of the company is still asked about** when it is named, as Yum! Brands' continuing operations of 2016 were.
+
+## Gates 3 and 4: the gross margin
+
+Gates 3 and 4, `gross_margin` and `gross_margin_steadiness`, are worked out by code from the saved runs of revenue, of cost of revenue and of operating profit, with no conversation ([ADR 0167](adr/0167-the-second-trial-works-out-gates-3-and-4.md), which holds the rules and their small examples): `pyvalue poc2 gates --operating-run op-5 --pretax-run pt-4 --tax-run tax-3 --debt-run debt-3 --cash-run cash-4 --equity-run equity-5 --revenue-run rev-3 --net-income-run ni-2 --operating-cash-flow-run ocf-1 --depreciation-run da-1 --interest-run ie-1 --cost-of-revenue-run cor-1 --name gates-30-gross`, on 2027-01-01. A period's two margins are in `pyvalue.poc2.gross_margin`, and `gross_margins.csv` holds them: one row a fiscal year and one for the newest twelve months of each of the 30 companies of revenue, 325 rows. The two gates are in `pyvalue.poc2.margin_gates`, beside gate 5, which moved there; what every gate shares moved to `pyvalue.poc2.gate_parts`, and the files of `gates-30-service` were the same bytes after the move. One file holds the eleven gates of a company.
+
+The author's choice of that day: Intuit, whose reply on its cost of revenue had been cut off, is asked before the gates are worked out, and nobody else. The other answers were all five companies without a kept answer, those five with the operating profit of Berkshire Hathaway and FedEx, and nobody.
+
+| Rule | In the periods the gates read at the 30 companies |
+|---|---|
+| The gross margin is the revenue less the cost of revenue, over the revenue | 21 companies, with Yum! Brands and Intuit |
+| A period answered 'none' is read by its operating margin, against the same limits | Sempra and HCA Healthcare. Berkshire Hathaway and FedEx are 'none' too, and have no operating profit |
+| A gate never mixes the two margins; the twelve months are 'none' where one of their quarters is | Revolution Medicines: 'none' to the first half of 2026 and a cost of sales since. Its gate 3 reads the operating margin, which it does not have |
+| The spread of gate 4 is the population's standard deviation, held against the limit exactly | The widest that passes is Altria's, 5.66 points |
+| A period whose revenue is zero or below fails either gate | None |
+| Fewer than ten fiscal years: no verdict of gate 4 | Airbnb, seven years, and Revolution Medicines, eight |
+| A missing amount leaves a gate not worked out | Seven companies, below |
+
+### The runs `rev-3` and `cor-1`
+
+The command takes one run a figure, and each of the two figures was read in more than one.
+
+| Run | Made of | Result |
+|---|---|---|
+| `rev-3` | The 30 saved answers of `rev-2` and `rev-added-1` copied in and replayed | All 30 kept, no row added to the ledger, the 1,580 rows of the two runs |
+| `cor-1` | 27 saved answers of `cor-picked-1` and `cor-drawn-1` copied in and replayed; Yum! Brands and Intuit asked; PulteGroup not named | 26 kept, Caterpillar and Coeur Mining refused, Blackstone 'cannot_tell'. 1,467 rows: 275 fiscal years, 1,169 quarters and 23 newest twelve months |
+
+Intuit's answer came in six requests, USD 0.24, and is kept: the product and service lines of its cost of revenue. All six of its blind readings agree within 5%, and its ten fiscal years are the first trial's within 0.5%. The run stopped at USD 49.98 and cost USD 0.41 in ten requests; the ledger stands at USD 49.58 of 55. Held against the 180 blind readings, `cor-1` agrees with 147, where the two runs before agreed with 136: Yum! Brands' five and Intuit's six. Ten differ, S&P Global's four and Coeur Mining's six, whose answer is refused; six are quarters inside a longer row, and 17 are not in the run.
+
+### The 30 companies
+
+| Company | Read by | Gate 3, at least 35% | Gate 4, at most 7 points |
+|---|---|---|---|
+| Deere | Gross margin | Passes: 36.42% | Passes: 3.00 |
+| Ford | Gross margin | Fails: 8.38% | Passes: 2.79 |
+| PayPal | Gross margin | Passes: 40.55% | Passes: 3.10 |
+| ADP | Gross margin | Passes: 46.60% | Passes: 1.79 |
+| McDonald's | Gross margin | Passes: 57.62% | Passes: 4.99 |
+| Amazon | Gross margin | Passes: 51.37% | Passes: 4.73 |
+| Monster Beverage | Gross margin | Passes: 55.26% | Passes: 4.22 |
+| HP | Gross margin | Fails: 19.16% | Passes: 1.33 |
+| Airbnb | Gross margin | Passes: 83.12% | Not worked out: 7 fiscal years |
+| CoStar Group | Gross margin | Passes: 78.31% | Passes: 1.45 |
+| Kroger | Gross margin | Fails: 22.46% | Passes: 0.57 |
+| PulteGroup | Gross margin | Not worked out: cost of revenue is missing | Not worked out: cost of revenue is missing |
+| Coeur Mining | Gross margin | Not worked out: cost of revenue is missing | Not worked out: cost of revenue is missing |
+| Intuit | Gross margin | Passes: 80.63% | Passes: 1.73 |
+| Caterpillar | Gross margin | Not worked out: cost of revenue is missing | Not worked out: cost of revenue is missing |
+| Sempra | Operating margin | Fails: 23.33% | Passes: 4.38 |
+| PACCAR | Gross margin | Fails: 20.15% | Passes: 1.46 |
+| Insulet | Gross margin | Passes: 71.88% | Passes: 4.29 |
+| Coherent | Gross margin | Passes: 38.16% | Passes: 3.18 |
+| S&P Global | Gross margin | Passes: 71.12% | Passes: 2.17 |
+| HCA Healthcare | Operating margin | Fails: 15.48% | Passes: 1.67 |
+| Chevron | Gross margin | Fails: 30.28% | Passes: 2.89 |
+| Berkshire Hathaway | Operating margin | Not worked out: operating profit is missing | Not worked out: operating profit is missing |
+| Kimberly-Clark | Gross margin | Passes: 36.48% | Passes: 2.65 |
+| Yum! Brands | Gross margin | Passes: 44.70% | Passes: 2.20 |
+| Revolution Medicines | Operating margin | Not worked out: operating profit is missing | Not worked out: 8 fiscal years |
+| Altria | Gross margin | Passes: 63.35% | Passes: 5.66 |
+| Blackstone | Gross margin | Not worked out: cost of revenue is missing | Not worked out: cost of revenue is missing |
+| UnitedHealth | Gross margin | Fails: 19.84% | Passes: 1.88 |
+| FedEx | Operating margin | Not worked out: operating profit is missing | Not worked out: operating profit is missing |
+
+Gate 3: 15 pass, 8 fail, 7 are not worked out. Gate 4: 22 pass, none fails, 8 are not worked out. Fourteen companies pass both.
+
+The four companies that passed the nine gates built before pass gates 3 and 4 too, so **four pass all eleven: PayPal, ADP, Monster Beverage and Intuit**. McDonald's passes ten, and fails gate 8 at a leverage of 2.52.
+
+### The gates against what was counted before
+
+| Measure | Result |
+|---|---|
+| The verdicts and the values of gates 3 and 4 | Those counted by hand before the code (ADR 0167), at every company. Intuit and Yum! Brands, asked since, pass both, as the first trial's figures had them |
+| The rows of gates 1, 2, 5 to 10 and 13 | The same as in `gates-30-service` |
+| `returns.csv`, `margins.csv`, `conversions.csv`, `leverage.csv`, `interest_cover.csv` | The same bytes as in `gates-30-service` |
+| `refused.csv` | Six rows, three of them new: the cost of revenue of Coeur Mining, Caterpillar and Blackstone |
+| The command run twice | The same bytes in all eight files |
+| The same code on the first trial's figures of the 30 | The same two verdicts at 23. The seven: Caterpillar, Coeur Mining and PulteGroup have a cost there and no kept answer here; FedEx passed gate 3 there at 74.53% on a cost that left its salaries out, and is 'none' here; Revolution Medicines passed there at 99.83%; Sempra and HCA Healthcare had no cost and no operating profit there, and fail gate 3 here by their operating margin |
+
+### The blind readings in place of the run's amounts
+
+Each blind reading of cost of revenue that falls on a period the gates read, and differs from the run's amount, was put in the run's place and the two gates worked out again: 11 newest twelve months and 24 fiscal years.
+
+No verdict of a company with a kept answer changes. Four companies without a verdict would get one for gate 3 with the reader's amount: Caterpillar, 32.92%, and PulteGroup, 26.33%, would fail; Coeur Mining, 56.55%, would pass; and Revolution Medicines would pass at 99.83% on the cost of its first two quarters of sales, which the rule for twelve months with a 'none' quarter keeps from happening.
+
+### Verdicts that rest on a value near the limit
+
+| Company | Gate | Value | Limit |
+|---|---|---|---|
+| Deere | 3 | 36.42% | 35%. Read without its lending arm's interest, which its statement does not print apart (ADR 0165) |
+| Kimberly-Clark | 3 | 36.48% | 35% |
+
+No verdict of gate 4 is within 5% of its limit.
+
+### What is not shown by this
+
+- **Seven of the 30 companies have no verdict of gate 3.** Caterpillar, Coeur Mining, Blackstone and PulteGroup have no kept cost of revenue; Berkshire Hathaway, FedEx and Revolution Medicines are read by an operating margin, and operating profit is read at 22 companies that they are not among.
+- **Intuit's cost leaves out "Amortization of acquired technology"**, which its statement prints with its two cost lines under "Cost of revenue", and which the blind reader counts. The cost is 4% lower by the run, inside the 5% two amounts agree within; the first trial read the same lines. Gate 3 is 80.63% by the run and about 79.7% with the line.
+- **S&P Global is read by a gross margin** where its blind reader says 'none' (ADR 0165). It passes both gates either way: by its operating margin at 48.71% and 6.82 points, which is within 5% of gate 4's limit, and would be 7.19 by the sample's standard deviation.
+- **No twelve months of revenue or of operating profit was read blind**: the twelve months of cost of revenue were.
+- **The fallback to the newest fiscal year** where no twelve months can be made (ADR 0092) is not built. No company of the 30 needs it.
