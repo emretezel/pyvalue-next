@@ -58,8 +58,12 @@ def _lines_property(spec: FigureSpec) -> Mapping[str, object]:
                         "and for every spelling a line or its parts "
                         "have had over the years. all: the tags "
                         "are only together the figure, and a report that leaves one out gives no "
-                        f"amount. none: the company has no {spec.name} in these days, which is "
-                        "zero; no tags."
+                        "amount. none: "
+                        + (
+                            spec.none_means
+                            or f"the company has no {spec.name} in these days, which is zero"
+                        )
+                        + "; no tags."
                     ),
                 },
                 "tags": {

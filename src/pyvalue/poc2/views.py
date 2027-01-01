@@ -238,19 +238,23 @@ def days_text(name: str, days: Sequence[DayRead]) -> str:
     return "\n".join([*out, f"day | {name}, in millions | read from | report", *rows])
 
 
-def judgement_text(name: str, judgement: Judgement, reasons: Mapping[str, str]) -> str:
+def judgement_text(
+    name: str, judgement: Judgement, reasons: Mapping[str, str], *, none_is_zero: bool = True
+) -> str:
     """Write what an answer gives and what code makes of it, for the model.
 
     Args:
         name: What the figure is called.
         judgement: The answer, read and looked at.
         reasons: The agent's reasons so far, by the doubt's key.
+        none_is_zero: Whether a period answered 'none' is a zero
+            (``flow_views.periods_text``).
     """
     out = [
         "Code would keep this answer." if judgement.kept else "Code would not keep this answer.",
         days_text(name, judgement.days)
         if judgement.periods is None
-        else periods_text(name, judgement.periods),
+        else periods_text(name, judgement.periods, none_is_zero=none_is_zero),
     ]
     if judgement.refusals:
         out.append("Refused, and no reason mends these:")

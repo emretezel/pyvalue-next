@@ -269,6 +269,7 @@ def test_it_is_a_figure_of_a_period_on_the_cash_flow_statement() -> None:
         "revenue",
         "net_income",
         "interest_expense",
+        "cost_of_revenue",
     }
 
 

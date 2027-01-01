@@ -33,7 +33,10 @@ the operating profit of the twelve months with it added (ADR 0160,
 ``leverage``). Interest expense, what a company is charged for the money it
 borrowed, is the twelfth figure (ADR 0161), and gate 9, the debt service,
 holds the operating profit of the twelve months against it, unless the
-company's leverage spares it (ADR 0163, ``interest_cover``). What code works
+company's leverage spares it (ADR 0163, ``interest_cover``). Cost of revenue,
+which the gross profit is worked out from, is the thirteenth figure: where
+none can be read, as for a utility, the answer says so and is never a cost
+of zero (ADR 0165). What code works
 out reads kept answers only: a figure whose answer was refused has no amount
 for any gate (ADR 0162, ``output``). It is still a proof of concept, kept
 plain, until the author merges it into the production part of the tree.
@@ -44,6 +47,7 @@ Author: Emre Tezel
 from pyvalue.poc2.cash import CASH
 from pyvalue.poc2.companies import DRAWN, KNOWN, PICKED, SAMPLE, named, picked_for
 from pyvalue.poc2.conversion import Conversion, conversions_of_runs, write_conversions
+from pyvalue.poc2.cost_of_revenue import COST_OF_REVENUE
 from pyvalue.poc2.depreciation import DEPRECIATION
 from pyvalue.poc2.equity import EQUITY
 from pyvalue.poc2.errors import Poc2Error
@@ -101,6 +105,7 @@ from pyvalue.poc2.tax_rate import (
 __all__ = [
     "AGENTS_SIDE_BY_SIDE",
     "CASH",
+    "COST_OF_REVENUE",
     "DEFAULT_LIMIT",
     "DEFAULT_POC2_DIR",
     "DEPRECIATION",

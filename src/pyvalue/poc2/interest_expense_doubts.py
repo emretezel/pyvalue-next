@@ -29,18 +29,19 @@ figure that cannot be below zero. What is of interest expense alone:
 
 A second line is told by its name, among the lines of the statement and
 those it prints by parts only. A report's sums are the guard: a line added
-into one that is read, or one that holds it, is no second line.
+into one that is read, or one that holds it, is no second line. What tells
+that, and the sign a report's sums give a line, is shared with cost of
+revenue (``period_lines``).
 
 Author: Emre Tezel
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
 from datetime import date, timedelta
 
 from pyvalue.poc.agent.views import millions
 from pyvalue.poc.filings import CompanyFilings
-from pyvalue.poc.mapping import breakdown_key, tag_key
+from pyvalue.poc.mapping import tag_key
 from pyvalue.poc2.borrowing import speaks_of_borrowing
 from pyvalue.poc2.doubts import Doubt, held_by_sums, listed
 from pyvalue.poc2.flow_doubts import named_alone
@@ -55,78 +56,16 @@ from pyvalue.poc2.interest_expense import (
     states_income_less_expense,
 )
 from pyvalue.poc2.lines import Line, census
-from pyvalue.poc2.reading import Answer, DayRead, DayState
-from pyvalue.poc2.sums import signs_under
-from pyvalue.poc2.tax_sums import taxed_sums
+from pyvalue.poc2.period_lines import (
+    every_period,
+    lines_named,
+    periods_read,
+    signs_to_pretax,
+    stands_beside,
+    stated_in,
+)
+from pyvalue.poc2.reading import Answer, DayState
 from pyvalue.statements.periods import NEAR
-
-# What names a line: what its tag is matched by, and what its part of the
-# company is matched by, None for the company as a whole.
-type _Key = tuple[str, str | None]
-
-
-def _key_of(tag: str, breakdown: str | None) -> _Key:
-    """Return what names a line, from its tag and its part as a report or an answer writes them."""
-    return tag_key(tag), None if breakdown is None else breakdown_key(breakdown)
-
-
-@dataclass(frozen=True, slots=True)
-class _Read:
-    """One wanted period that an answer reads from tagged lines.
-
-    Attributes:
-        each: The period, as the answer gives it.
-        years: Whether it is a fiscal year.
-        keys: The lines it is read from.
-        named: The lines the answer names for it: those of the line of the
-            answer that holds on its last day. One of them may not be read,
-            where the report the period is read from states another.
-        on_statement: Whether a line it is read from stands on an income
-            statement of the company, in whichever report.
-    """
-
-    each: DayRead
-    years: bool
-    keys: frozenset[_Key]
-    named: frozenset[_Key]
-    on_statement: bool
-
-    @property
-    def amounts(self) -> set[int]:
-        """The amounts of the lines read, whatever their sign."""
-        return {abs(part.value) for part in self.each.parts if part.tag and part.value is not None}
-
-
-def _periods(read: PeriodsRead) -> list[tuple[DayRead, bool]]:
-    """Return every wanted period, each with whether it is a fiscal year."""
-    return [*((each, True) for each in read.years), *((each, False) for each in read.quarters)]
-
-
-def _periods_read(lines: Sequence[FlowLine], read: PeriodsRead, answer: Answer) -> list[_Read]:
-    """Return the wanted periods an answer reads from tagged lines, each with what it reads.
-
-    Where a line stands is told by the line, over all the reports: a later
-    report may state in a note what an earlier one printed on its income
-    statement, and the period is still read from the statement's line.
-    """
-    on_statement = {(line.key, line.part_key) for line in lines if line.on_sheet}
-    found: list[_Read] = []
-    for each, years in _periods(read):
-        keys = frozenset(_key_of(part.tag, part.breakdown) for part in each.parts if part.tag)
-        if each.state is not DayState.READ or not keys:
-            continue
-        row = answer.row_for(each.day)
-        named = frozenset(
-            _key_of(term.tag, term.breakdown) for term in (() if row is None else row.terms)
-        )
-        found.append(_Read(each, years, keys, named, bool(keys & on_statement)))
-    return found
-
-
-def _stated(line: FlowLine, day: date, years: bool) -> int:
-    """Return what the reports state for a line in a period; zero where they state nothing."""
-    stated = (line.by_year if years else line.by_day).get(day)
-    return 0 if stated is None else stated.value
 
 
 def _is_an_expense_there(line: FlowLine, amount: int) -> bool:
@@ -165,7 +104,7 @@ def read_from_a_note_instead(
     """
     printed = _printed_alone(lines)
     found: dict[str, tuple[FlowLine, str, list[date]]] = {}
-    for period in _periods_read(lines, read, answer):
+    for period in periods_read(lines, read, answer):
         if period.on_statement:
             continue
         each = period.each
@@ -173,7 +112,7 @@ def read_from_a_note_instead(
         for line in printed:
             if (line.key, line.part_key) in period.named:
                 continue
-            if _is_an_expense_there(line, _stated(line, each.day, period.years)):
+            if _is_an_expense_there(line, stated_in(line, each.day, period.years)):
                 found.setdefault(line.written, (line, written, []))[2].append(each.day)
     return [
         Doubt(
@@ -188,33 +127,6 @@ def read_from_a_note_instead(
         )
         for key, (line, written, days) in sorted(found.items())
     ]
-
-
-def _beside_the_read(line: FlowLine, period: _Read, holds: dict[str, set[str]]) -> bool:
-    """Say whether a line is a second line beside those a period reads.
-
-    It is none where the answer names it for the period, where it is the
-    whole of a line whose parts are read or a part of one read whole, where
-    its part of the company is read under another tag, and where a report's
-    own sum adds it into a line that is read or a line that is read into it.
-
-    Args:
-        line: A line of an income statement that is an interest expense.
-        period: The period, with the lines it is read from.
-        holds: For every sum of a report, the lines added into it, however
-            deep (``doubts.held_by_sums``).
-    """
-    if (line.key, line.part_key) in period.keys | period.named:
-        return False
-    whole = {key for key, part in period.keys if part is None}
-    by_part = {key for key, part in period.keys if part is not None}
-    if line.key in (by_part if line.part is None else whole):
-        return False
-    if line.part_key is not None and line.part_key in {part for _, part in period.keys}:
-        return False
-    return not any(
-        line.key in holds.get(key, ()) or key in holds.get(line.key, ()) for key in whole | by_part
-    )
 
 
 def second_line_left_out(
@@ -239,14 +151,14 @@ def second_line_left_out(
     printed = _printed_alone(lines)
     holds = held_by_sums(filings)
     found: dict[str, tuple[FlowLine, int, date, list[date]]] = {}
-    for period in _periods_read(lines, read, answer):
+    for period in periods_read(lines, read, answer):
         if not period.on_statement:
             continue
         each = period.each
         amounts = period.amounts
         for line in printed:
-            amount = _stated(line, each.day, period.years)
-            if not amount or abs(amount) in amounts or not _beside_the_read(line, period, holds):
+            amount = stated_in(line, each.day, period.years)
+            if not amount or abs(amount) in amounts or not stands_beside(line, period, holds):
                 continue
             found.setdefault(line.written, (line, amount, each.day, []))[3].append(each.day)
     return [
@@ -306,16 +218,6 @@ def two_lines_added(read: PeriodsRead) -> list[Doubt]:
     ]
 
 
-def _named(lines: Sequence[FlowLine], answer: Answer) -> list[FlowLine]:
-    """Return the lines an answer names, of the company or of a part of it, in a fixed order."""
-    by_key = {(line.key, line.part_key): line for line in lines}
-    named = sorted(
-        {_key_of(term.tag, term.breakdown) for row in answer.rows for term in row.terms},
-        key=lambda key: (key[0], key[1] or ""),
-    )
-    return [by_key[key] for key in named if key in by_key]
-
-
 def named_what_is_never_the_figure(lines: Sequence[FlowLine], answer: Answer) -> list[Doubt]:
     """Refuse a named line that is called an income, or is a line of other income and expenses.
 
@@ -337,7 +239,7 @@ def named_what_is_never_the_figure(lines: Sequence[FlowLine], answer: Answer) ->
             "it; where no report states it, say 'not_stated'.",
             refused=True,
         )
-        for line in _named(lines, answer)
+        for line in lines_named(lines, answer)
         if is_never_the_figure(line)
     ]
 
@@ -350,7 +252,7 @@ def named_with_something_else(lines: Sequence[FlowLine], answer: Answer) -> list
         answer: The answer.
     """
     doubts: list[Doubt] = []
-    for line in _named(lines, answer):
+    for line in lines_named(lines, answer):
         if is_never_the_figure(line):
             continue
         if not can_be_interest_expense(line):
@@ -376,21 +278,6 @@ def named_with_something_else(lines: Sequence[FlowLine], answer: Answer) -> list
     return doubts
 
 
-def _signs_to_pretax(filings: CompanyFilings) -> dict[str, set[int]]:
-    """Return the sign each line has in the income before tax, by every report's own sums.
-
-    The income before tax of a report is the line its own sum takes the
-    income tax from (``tax_sums.taxed_sums``).
-    """
-    found: dict[str, set[int]] = {}
-    for report in filings.reports:
-        for taxed in taxed_sums(report):
-            for pretax in taxed.before:
-                for key, sign in signs_under(report, pretax).items():
-                    found.setdefault(key, set()).add(sign)
-    return found
-
-
 def _by_its_tag(tag: str) -> int | None:
     """Return the sign a standard tag of interest is named with; None for another tag."""
     if states_an_expense(tag):
@@ -411,7 +298,7 @@ def sign_not_the_sums(filings: CompanyFilings, answer: Answer) -> list[Doubt]:
         filings: The company and its reports.
         answer: The answer.
     """
-    in_sums = _signs_to_pretax(filings)
+    in_sums = signs_to_pretax(filings)
     doubts: dict[str, Doubt] = {}
     for row in answer.rows:
         for term in row.terms:
@@ -481,7 +368,7 @@ def none_unproven(
         calendar: The wanted periods, which say when each begins.
         read: The figure for every wanted period, as the answer gives it.
     """
-    without = [(each, years) for each, years in _periods(read) if each.state is DayState.NONE]
+    without = [(each, years) for each, years in every_period(read) if each.state is DayState.NONE]
     if not without:
         return []
     states = [line for line in lines if is_interest_expense_alone(line)]
@@ -495,7 +382,7 @@ def none_unproven(
     owed: dict[str, list[date]] = {}
     unproven: list[date] = []
     for each, years in without:
-        line = next((line for line in states if _stated(line, each.day, years)), None)
+        line = next((line for line in states if stated_in(line, each.day, years)), None)
         first_day = first_days.get((each.day, years), each.day)
         owes = None if line is not None else _owed_in(borrowings, first_day, each.day)
         if line is not None:

@@ -25,6 +25,7 @@ from pyvalue.poc2.borrowing import (
     speaks_of_something_else,
 )
 from pyvalue.poc2.cash import CASH
+from pyvalue.poc2.cost_of_revenue import COST_OF_REVENUE
 from pyvalue.poc2.depreciation import DEPRECIATION
 from pyvalue.poc2.equity import EQUITY
 from pyvalue.poc2.income_tax import INCOME_TAX
@@ -287,5 +288,6 @@ FIGURES: Mapping[str, FigureSpec] = {
         OPERATING_CASH_FLOW,
         DEPRECIATION,
         INTEREST_EXPENSE,
+        COST_OF_REVENUE,
     )
 }

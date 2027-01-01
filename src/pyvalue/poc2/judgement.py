@@ -13,7 +13,7 @@ those of any such figure (``flow_doubts``, ADR 0145) and those of the figure
 alone (``operating_profit_doubts``, ``pretax_income_doubts``,
 ``income_tax_doubts``, ``revenue_doubts``, ``net_income_doubts``,
 ``operating_cash_flow_doubts``, ``depreciation_doubts``,
-``interest_expense_doubts``).
+``interest_expense_doubts``, ``cost_of_revenue_doubts``).
 
 Author: Emre Tezel
 """
@@ -25,6 +25,7 @@ from datetime import date
 from pyvalue.poc.accept import page_refusals
 from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.pages import Pages
+from pyvalue.poc2.cost_of_revenue_doubts import cost_of_revenue_doubts
 from pyvalue.poc2.depreciation_doubts import depreciation_doubts
 from pyvalue.poc2.doubts import (
     Doubt,
@@ -93,6 +94,7 @@ _OWN: Mapping[Figure, OwnDoubts] = {
     Figure.OPERATING_CASH_FLOW: operating_cash_flow_doubts,
     Figure.DEPRECIATION_AMORTIZATION: depreciation_doubts,
     Figure.INTEREST_EXPENSE: interest_expense_doubts,
+    Figure.COST_OF_REVENUE: cost_of_revenue_doubts,
 }
 
 

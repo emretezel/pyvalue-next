@@ -99,7 +99,8 @@ def test_debt_and_cash_cannot_be_below_zero_and_equity_profits_and_revenue_can()
     below zero is a loss (ADR 0155), and an operating cash flow below zero is
     cash the company used (ADR 0157). Depreciation and amortisation is a cost
     charged, and the first figure of a period that cannot be below zero (ADR
-    0159); interest expense is the second (ADR 0161).
+    0159); interest expense is the second (ADR 0161) and cost of revenue the
+    third (ADR 0165).
     """
     cannot = {key for key, spec in FIGURES.items() if spec.never_below_zero}
 
@@ -108,6 +109,7 @@ def test_debt_and_cash_cannot_be_below_zero_and_equity_profits_and_revenue_can()
         "cash",
         "depreciation_amortization",
         "interest_expense",
+        "cost_of_revenue",
     }
     assert set(FIGURES) - cannot == {
         "total_equity",

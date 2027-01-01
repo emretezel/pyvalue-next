@@ -116,6 +116,11 @@ class FigureSpec:
             zero (ADR 0161). A line under such a tag that the answer takes
             away is as it should be, and is not asked about for standing
             below zero. None where no tag of the figure is so.
+        none_means: What an answer 'none' says of the figure, where that is
+            not that the company has none of it, which is zero: for cost of
+            revenue, that none can be read (ADR 0165). The form of the
+            answer and the view of what an answer gives say so. None for a
+            figure whose 'none' is zero.
     """
 
     figure: Figure
@@ -132,6 +137,7 @@ class FigureSpec:
     short: bool = False
     most_requests: int | None = None
     turned_by_its_tag: Callable[[str], bool] | None = None
+    none_means: str | None = None
 
     @property
     def of_a_period(self) -> bool:

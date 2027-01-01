@@ -284,9 +284,10 @@ def work_figure(
         if len(last) >= MAX_ANSWERS:
             return ToolOutput("Code refused the answer again. It goes to a person.", done=True)
         assert outcome.judgement is not None
-        return ToolOutput(
-            f"{judgement_text(spec.name, outcome.judgement, outcome.reasons)}\n{_again(len(last))}"
+        shown = judgement_text(
+            spec.name, outcome.judgement, outcome.reasons, none_is_zero=spec.none_means is None
         )
+        return ToolOutput(f"{shown}\n{_again(len(last))}")
 
     spent = _hold(
         model,

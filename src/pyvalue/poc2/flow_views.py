@@ -93,7 +93,7 @@ def flows_over_time_text(lines: Sequence[FlowLine], calendar: Calendar, head: st
     )
 
 
-def periods_text(name: str, read: PeriodsRead) -> str:
+def periods_text(name: str, read: PeriodsRead, *, none_is_zero: bool = True) -> str:
     """Show a figure for every wanted period, with the lines that gave it.
 
     A line is written once and called by a short name after that, as in the
@@ -102,9 +102,11 @@ def periods_text(name: str, read: PeriodsRead) -> str:
     Args:
         name: What the figure is called.
         read: The figure for every wanted period.
+        none_is_zero: Whether a period answered 'none' is a zero. For cost
+            of revenue it is not: none can be read (ADR 0165).
     """
     words: Mapping[DayState, str] = {
-        DayState.NONE: "0 (the company has none)",
+        DayState.NONE: "0 (the company has none)" if none_is_zero else "none (never a zero)",
         DayState.NOT_STATED: "- (no report states it)",
         DayState.JOINED: "- (inside a longer period a later report restated)",
         DayState.EMPTY: "- (NO AMOUNT, AND NOTHING SAID)",

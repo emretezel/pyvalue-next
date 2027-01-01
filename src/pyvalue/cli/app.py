@@ -46,6 +46,7 @@ from pyvalue.poc.agent import (
 from pyvalue.poc2 import AGENTS_SIDE_BY_SIDE as POC2_AGENTS
 from pyvalue.poc2 import (
     CASH,
+    COST_OF_REVENUE,
     DEFAULT_POC2_DIR,
     DEPRECIATION,
     DRAWN,
@@ -475,6 +476,7 @@ POC2_READINGS: Mapping[str, Path] = {
     OPERATING_CASH_FLOW.key: Path("docs/readings/poc2-operating-cash-flow-150.csv"),
     DEPRECIATION.key: Path("docs/readings/poc2-depreciation-amortisation-192.csv"),
     INTEREST_EXPENSE.key: Path("docs/readings/poc2-interest-expense-138.csv"),
+    COST_OF_REVENUE.key: Path("docs/readings/poc2-cost-of-revenue-180.csv"),
 }
 POC2_KIND_READINGS: Path = Path("docs/readings/poc2-kinds-18.csv")
 

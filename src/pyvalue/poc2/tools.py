@@ -581,7 +581,10 @@ def figure_tools(spec: FigureSpec, desk: Desk, pages: Pages) -> dict[str, Tool]:
 
     def try_lines(arguments: Mapping[str, object]) -> ToolOutput:
         answer, reasons = parse_answer(spec, arguments)
-        return ToolOutput(judgement_text(spec.name, desk.judge(answer, reasons, pages), reasons))
+        judgement = desk.judge(answer, reasons, pages)
+        return ToolOutput(
+            judgement_text(spec.name, judgement, reasons, none_is_zero=spec.none_means is None)
+        )
 
     tools: dict[str, Tool] = {
         **(_flow_views if spec.of_a_period else _balance_views)(spec, desk, pages),

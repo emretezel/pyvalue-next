@@ -1,4 +1,4 @@
-"""The companies of the second trial: sixteen, and more by figure (ADR 0139 to 0161).
+"""The companies of the second trial: sixteen, and more by figure (ADR 0139 to 0165).
 
 They are written down because they were chosen. Eleven were picked for a
 difficulty known beforehand, and the prompt and the tools are tuned on them.
@@ -162,6 +162,20 @@ ADDED_FOR_INTEREST_EXPENSE: tuple[Company, ...] = (
     Company("Apple", "0000320193"),
 )
 
+# The two the author added for cost of revenue on 2027-01-01 (ADR 0165),
+# picked and so tuned on. Each is a kind of company the first trial passed
+# at the gross-margin gate with a cost that left most of it out, and none
+# of the others is either. Neither is among the first trial's 36 companies;
+# both are among its 406.
+ADDED_FOR_COST_OF_REVENUE: tuple[Company, ...] = (
+    # A health insurer: what it pays for its members' care stands on one
+    # line, and the cost of the products it sells on another (ADR 0102).
+    Company("UnitedHealth", "0000731766"),
+    # A carrier: it lists its costs by their nature, salaries, purchased
+    # transportation and fuel, and prints no cost of sales (ADR 0103).
+    Company("FedEx", "0001048911"),
+)
+
 # The two that are left out of the screen as a bank and a broker (ADR 0139),
 # and that operating profit is not tried on.
 _LEFT_OUT: frozenset[str] = frozenset({"Northern Trust", "Charles Schwab"})
@@ -207,6 +221,9 @@ PICKED_FOR: Mapping[str, tuple[Company, ...]] = {
     # reads the figure beside it. And the one added for it (ADR 0161, the
     # author's choice of 2026-12-31).
     "interest_expense": _FOR_OPERATING_PROFIT + ADDED_FOR_INTEREST_EXPENSE,
+    # Those of revenue, which the cost is taken off, and the two added for
+    # it (ADR 0165, the author's choice of 2027-01-01).
+    "cost_of_revenue": _FOR_REVENUE + ADDED_FOR_COST_OF_REVENUE,
 }
 
 
@@ -236,6 +253,7 @@ KNOWN: tuple[Company, ...] = tuple(
         + ADDED_FOR_OPERATING_CASH_FLOW
         + ADDED_FOR_DEPRECIATION
         + ADDED_FOR_INTEREST_EXPENSE
+        + ADDED_FOR_COST_OF_REVENUE
         + COMPANIES
     )
 )
