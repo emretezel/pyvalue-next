@@ -22,6 +22,7 @@ from pyvalue.poc2.margins import (
     MARGINS_HEADER,
     NoMargin,
     YearMargin,
+    margin_of,
     margins_of_runs,
     write_margins,
     year_margins,
@@ -275,3 +276,25 @@ def test_a_run_without_the_figure_or_with_a_file_of_days_is_refused(
     )
     with pytest.raises(Poc2Error, match="has no fiscal year of revenue"):
         margins_of_runs(operating, of_days)
+
+
+@pytest.mark.parametrize(
+    ("kept", "revenue", "margin"),
+    [
+        (40, 100, Fraction(2, 5)),
+        (-30, 100, Fraction(-3, 10)),
+        (0, 100, Fraction(0)),
+        # Nothing is divided by a revenue of zero, and below zero a loss
+        # would come out as a margin above zero.
+        (40, 0, NoMargin.NO_REVENUE),
+        (-40, -100, NoMargin.NO_REVENUE),
+        # Where both hold, what is missing is said.
+        (None, 0, NoMargin.MISSING),
+        (40, None, NoMargin.MISSING),
+    ],
+)
+def test_one_rule_divides_every_margin_the_gates_read(
+    kept: int | None, revenue: int | None, margin: Fraction | NoMargin
+) -> None:
+    """ADR 0167: the operating margin of gate 5 and the gross margin of gates 3 and 4."""
+    assert margin_of(kept, revenue) == margin

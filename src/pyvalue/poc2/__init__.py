@@ -36,7 +36,11 @@ holds the operating profit of the twelve months against it, unless the
 company's leverage spares it (ADR 0163, ``interest_cover``). Cost of revenue,
 which the gross profit is worked out from, is the thirteenth figure: where
 none can be read, as for a utility, the answer says so and is never a cost
-of zero (ADR 0165). What code works
+of zero (ADR 0165); a franchisor's franchise and advertising expenses are in
+it (ADR 0166). Gates 3 and 4, the gross margin of the twelve months and how
+far it spread over ten years, take it off the revenue, and read the
+operating margin where the answer is 'none' (ADR 0167, ``gross_margin`` and
+``margin_gates``). What code works
 out reads kept answers only: a figure whose answer was refused has no amount
 for any gate (ADR 0162, ``output``). It is still a proof of concept, kept
 plain, until the author merges it into the production part of the tree.
@@ -52,13 +56,9 @@ from pyvalue.poc2.depreciation import DEPRECIATION
 from pyvalue.poc2.equity import EQUITY
 from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.figures import FIGURES, TOTAL_DEBT
-from pyvalue.poc2.gates import (
-    GateResult,
-    GateVerdict,
-    gates_of,
-    net_income_of_run,
-    write_gates,
-)
+from pyvalue.poc2.gate_parts import GateResult, GateVerdict
+from pyvalue.poc2.gates import gates_of, net_income_of_run, write_gates
+from pyvalue.poc2.gross_margin import GrossMargin, gross_margins_of_runs, write_gross_margins
 from pyvalue.poc2.income_tax import INCOME_TAX
 from pyvalue.poc2.interest_cover import (
     InterestCover,
@@ -132,6 +132,7 @@ __all__ = [
     "FigureSpec",
     "GateResult",
     "GateVerdict",
+    "GrossMargin",
     "InterestCover",
     "Leverage",
     "NoRate",
@@ -145,6 +146,7 @@ __all__ = [
     "YearReturn",
     "conversions_of_runs",
     "gates_of",
+    "gross_margins_of_runs",
     "interest_covers_of_runs",
     "leverages_of_runs",
     "margins_of_runs",
@@ -160,6 +162,7 @@ __all__ = [
     "unread_of",
     "write_conversions",
     "write_gates",
+    "write_gross_margins",
     "write_interest_covers",
     "write_leverages",
     "write_margins",

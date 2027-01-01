@@ -14,7 +14,10 @@ calls its cost of sales, that line is the figure, whole. Where it lists its
 costs one by one, the figure is the lines that are wholly a cost of what is
 sold (ADR 0078, the author's). A lending arm's interest is one where the
 statement prints it on a line of its own (the author's choice of
-2027-01-01).
+2027-01-01). So are a franchisor's expenses of its franchise business and
+the advertising it pays from its franchisees' contributions (ADR 0166, the
+author's choice of the same day): the fees and the contributions are in the
+revenue.
 
 Some companies have no cost of revenue that can be read: a business that
 sells nothing at a cost (ADR 0083), a utility (the author's choice of
@@ -146,6 +149,13 @@ _LENDING_ARM: tuple[str, ...] = ("financ", "credit", "lending", "captive")
 # What says that a line is of the rest of the company, and not of the arm
 # it names: Caterpillar's "Interest expense excluding Financial Products".
 _NOT_THE_ARM: tuple[str, ...] = ("exclud", "other than", "eliminat")
+# What a franchisor's lines for its franchise business are named after:
+# "Franchise and property expenses", "Franchise advertising and other
+# services expense", "Franchised restaurants-occupancy expenses" (ADR 0166).
+_FRANCHISE: str = "franchis"
+# What is named after a franchise and is no expense of a franchise
+# business: the sale of restaurants to franchisees, and a state's tax.
+_NOT_A_FRANCHISE_EXPENSE: tuple[str, ...] = ("refranchis", "tax")
 # What a line of an income statement is called that is a cost or an
 # expense: the opening shows such lines beside the figure.
 _A_COST: tuple[str, ...] = (
@@ -382,6 +392,23 @@ def is_another_cost(line: Line) -> bool:
     if any(word in text for word in _NOT_A_COST) or can_be_revenue(line):
         return False
     return any(word in text for word in _A_COST)
+
+
+def is_a_franchise_expense(line: Line) -> bool:
+    """Say whether an income statement prints a line for an expense of a franchise business.
+
+    A franchisor's franchise expenses, and the advertising it pays from its
+    franchisees' contributions, are a cost of revenue (ADR 0166, the
+    author's choice of 2027-01-01): the fees and the contributions are in
+    the revenue. The printed name decides, for the company as a whole. The
+    fees and the contributions themselves are a revenue, and no such line.
+    """
+    if not (line.on_sheet and line.part is None and line.label):
+        return False
+    name = line.label.lower()
+    if _FRANCHISE not in name or any(word in name for word in _NOT_A_FRANCHISE_EXPENSE):
+        return False
+    return is_another_cost(line)
 
 
 def _speaks_of_the_figure(text: str) -> bool:

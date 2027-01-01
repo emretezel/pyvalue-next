@@ -29,6 +29,7 @@ from pyvalue.poc2.companies import DRAWN, picked_for
 from pyvalue.poc2.cost_of_revenue import (
     COST_OF_REVENUE,
     called_a_cost_of_sales,
+    is_a_franchise_expense,
     is_a_lending_arms,
     is_never_the_figure,
     is_of_staff_or_upkeep,
@@ -890,3 +891,43 @@ def test_a_conversation_that_answers_none_is_told_that_it_is_no_zero(
 
     assert outcome.verdict is Verdict.KEPT and outcome.spent.turns == 2
     assert "none (never a zero)" in sent[0] and "the company has none" not in sent[0]
+
+
+@pytest.mark.parametrize(
+    ("label", "tag", "is_one"),
+    [
+        # Yum! Brands' three lines and McDonald's one (ADR 0166).
+        ("Franchise and property expenses", "us-gaap:FranchisorCosts", True),
+        ("Franchise and license expenses", "us-gaap:FranchiseCosts", True),
+        (
+            "Franchise advertising and other services expense",
+            "us-gaap:CooperativeAdvertisingExpense",
+            True,
+        ),
+        ("Franchised restaurants-occupancy expenses", "own:FranchisedOccupancyExpenses", True),
+        # What the franchisees pay is a revenue.
+        ("Franchise and property revenues", "us-gaap:FranchiseRevenue", False),
+        ("Franchise contributions for advertising and other services", "own:Contributions", False),
+        # The sale of restaurants to franchisees, and a state's tax, are no
+        # expense of a franchise business.
+        ("Refranchising (gain) loss", "own:RefranchisingGainLoss", False),
+        ("Franchise taxes", "us-gaap:TaxesOther", False),
+        # A cost that names no franchise.
+        ("Company restaurant expenses", "us-gaap:CostOfGoodsAndServicesSold", False),
+    ],
+)
+def test_an_expense_of_a_franchise_business_is_told_by_its_printed_name(
+    label: str, tag: str, is_one: bool
+) -> None:
+    """ADR 0166: the line the page names after a franchise, where it is an expense."""
+    assert is_a_franchise_expense(_line(label, tag)) is is_one
+
+
+def test_a_franchise_expense_is_one_on_an_income_statement_for_the_whole_company() -> None:
+    """A note's line and a part's line are not asked for."""
+    label, tag = "Franchise and property expenses", "us-gaap:FranchisorCosts"
+
+    assert not is_a_franchise_expense(_line(label, tag, on_sheet=False))
+    assert not is_a_franchise_expense(_line(label, tag, part="own:SegmentAxis=own:EastMember"))
+    # A line no page names is not told by its tag.
+    assert not is_a_franchise_expense(_line("", tag))

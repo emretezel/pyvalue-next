@@ -24,7 +24,8 @@ import pytest
 
 from pyvalue.csv_file import write_csv
 from pyvalue.poc2.errors import Poc2Error
-from pyvalue.poc2.gates import GateVerdict, debt_service
+from pyvalue.poc2.gate_parts import GateVerdict
+from pyvalue.poc2.gates import debt_service
 from pyvalue.poc2.interest_cover import interest_covers_of_runs
 from pyvalue.poc2.leverage import leverages_of_runs
 from pyvalue.poc2.output import DAYS_HEADER, PERIODS_HEADER, days_file

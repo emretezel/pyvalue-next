@@ -71,6 +71,7 @@ from pyvalue.poc2 import (
     Unread,
     conversions_of_runs,
     gates_of,
+    gross_margins_of_runs,
     interest_covers_of_runs,
     leverages_of_runs,
     margins_of_runs,
@@ -85,6 +86,7 @@ from pyvalue.poc2 import (
     unread_of,
     write_conversions,
     write_gates,
+    write_gross_margins,
     write_interest_covers,
     write_leverages,
     write_margins,
@@ -632,6 +634,10 @@ _POC2_DEPRECIATION_RUN: str = "depreciation"
 # The run interest expense is taken from: the interest cover of gate 9 holds
 # the operating profit of the run named above against it (ADR 0163).
 _POC2_INTEREST_RUN: str = "interest"
+# The run cost of revenue is taken from: the gross margin of gates 3 and 4
+# takes it off the revenue of the run named above, and reads the operating
+# profit in its place where the answer is 'none' (ADR 0167).
+_POC2_COST_OF_REVENUE_RUN: str = "cost_of_revenue"
 # Every run the gates' figures are taken from, in the order they are printed
 # in: the name the command's arguments hold each under, less its `_run`, and
 # the figure.
@@ -642,14 +648,15 @@ _POC2_GATE_RUNS: tuple[tuple[str, FigureSpec], ...] = (
     (_POC2_OPERATING_CASH_FLOW_RUN, OPERATING_CASH_FLOW),
     (_POC2_DEPRECIATION_RUN, DEPRECIATION),
     (_POC2_INTEREST_RUN, INTEREST_EXPENSE),
+    (_POC2_COST_OF_REVENUE_RUN, COST_OF_REVENUE),
 )
 
 
 def _poc2_gates(arguments: argparse.Namespace) -> int:
-    """Work out gates 1, 2, 5 to 10 and 13 from eleven saved runs of the second trial."""
+    """Work out gates 1 to 10 and 13 from twelve saved runs of the second trial."""
     runs = DEFAULT_POC2_DIR / RUNS_FOLDER
     # Each figure is asked in a conversation of its own, and often in a run
-    # of its own, so the eleven runs are named apart.
+    # of its own, so the twelve runs are named apart.
     named_runs: dict[str, str] = {
         option: getattr(arguments, f"{option}_run") for option, _ in _POC2_GATE_RUNS
     }
@@ -670,7 +677,12 @@ def _poc2_gates(arguments: argparse.Namespace) -> int:
     covers = interest_covers_of_runs(
         runs / named_runs["operating"], runs / named_runs[_POC2_INTEREST_RUN]
     )
-    results = gates_of(years, margins, net_income, conversions, leverages, covers)
+    grossed = gross_margins_of_runs(
+        runs / named_runs[_POC2_REVENUE_RUN],
+        runs / named_runs[_POC2_COST_OF_REVENUE_RUN],
+        runs / named_runs["operating"],
+    )
+    results = gates_of(years, margins, net_income, conversions, leverages, covers, grossed)
     # What none of the above read (ADR 0162): the figures of the answers
     # their runs did not keep, in the order the runs are named in.
     unread: list[Unread] = [
@@ -683,6 +695,7 @@ def _poc2_gates(arguments: argparse.Namespace) -> int:
     folder = DEFAULT_POC2_DIR / WORKED_FOLDER / arguments.name
     returns_file = write_returns(folder, years)
     margins_file = write_margins(folder, margins)
+    grossed_file = write_gross_margins(folder, grossed)
     conversions_file = write_conversions(folder, conversions)
     leverage_file = write_leverages(folder, leverages)
     covers_file = write_interest_covers(folder, covers)
@@ -707,6 +720,7 @@ def _poc2_gates(arguments: argparse.Namespace) -> int:
         print(f"  {gate}: {counts}")
     print(f"The return of every fiscal year: {returns_file}")
     print(f"The margin of every fiscal year: {margins_file}")
+    print(f"The gross margin of every fiscal year and of the twelve months: {grossed_file}")
     print(f"The cash conversion of every fiscal year and of the twelve months: {conversions_file}")
     print(f"The leverage of the twelve months: {leverage_file}")
     print(f"The interest cover of the twelve months: {covers_file}")
@@ -912,7 +926,7 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
 
     gates = commands.add_parser(
         "gates",
-        help="work out gates 1, 2, 5 to 10 and 13 of the screen from eleven saved runs",
+        help="work out gates 1 to 10 and 13 of the screen from twelve saved runs",
         description=(
             "Work out the return on capital of each fiscal year and the three gates that read "
             "it (ADR 0150), from six saved runs: operating profit, pretax income, income tax, "
@@ -945,12 +959,20 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
             "expense. It passes where that is at least 6, where no interest is charged, and, "
             "with the interest not read, where the leverage is at most 1.5 or the cash is at "
             "or above the debt. "
+            "Gates 3 and 4 (ADR 0167) read a twelfth, of cost of revenue: a period's gross "
+            "margin is its revenue less its cost of revenue, over its revenue. Gate 3 passes "
+            "where that of the newest twelve months is at least 35%, and gate 4 where the "
+            "margins of the ten newest fiscal years spread around their average by at most 7 "
+            "points. A company whose answer says that no cost of revenue can be read is read "
+            "by its operating margin against the same limits, in every period a gate reads "
+            "where one of them has none. "
             "A gate is "
             "`not_worked_out` for a company with too few fiscal years, or where a figure its "
             "verdict turns on has no amount. A figure whose answer its run did not keep has "
             "none (ADR 0162), and is listed in refused.csv. One row a fiscal year is written to "
             f"{DEFAULT_POC2_DIR}/{WORKED_FOLDER}/<name>/returns.csv and to margins.csv beside "
-            "it, one row a fiscal year and one for the twelve months to conversions.csv, one "
+            "it, one row a fiscal year and one for the twelve months to gross_margins.csv and "
+            "to conversions.csv, one "
             "row a company's twelve months to leverage.csv and to interest_cover.csv, and one "
             "row a company and gate to gates.csv. No model is asked."
         ),
@@ -969,8 +991,8 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
         required=True,
         metavar="NAME",
         help=(
-            "the folder the returns, the margins, the conversions, the leverage, the interest "
-            "cover, the figures left unread and the gates are written to"
+            "the folder the returns, the margins, the gross margins, the conversions, the "
+            "leverage, the interest cover, the figures left unread and the gates are written to"
         ),
     )
     gates.set_defaults(run=_poc2_gates)

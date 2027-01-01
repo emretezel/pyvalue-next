@@ -15,6 +15,10 @@ of cost of revenue alone look for a cost that leaves something out.
 - The income statement prints a lending arm's interest on a line of its
   own, and the answer does not read it (``arm``, the author's choice of
   2027-01-01).
+- The income statement prints an expense of a franchise business, and the
+  answer does not read it (``franchise``, the author's choice of 2027-01-01,
+  ADR 0166). It is refused, not asked: what a name can tell is not left to
+  a reason, and a reason for leaving such a line out was once kept.
 - The answer names a line that is never a cost of what is sold: selling,
   administration, research, income taxes, depreciation on a line of its own
   (``never``, ADR 0078); or a part of the company named for exploration,
@@ -52,6 +56,7 @@ from pyvalue.poc.filings import CompanyFilings
 from pyvalue.poc.mapping import tag_key
 from pyvalue.poc2.cost_of_revenue import (
     can_be_cost_of_revenue,
+    is_a_franchise_expense,
     is_a_lending_arms,
     is_a_lending_arms_interest,
     is_another_cost,
@@ -292,6 +297,42 @@ def lending_arms_interest_left_out(
     ]
 
 
+def franchise_expenses_left_out(
+    filings: CompanyFilings, lines: Sequence[FlowLine], read: PeriodsRead, answer: Answer
+) -> list[Doubt]:
+    """Refuse an answer that leaves out an expense of a franchise business (ADR 0166).
+
+    A franchisor's franchise fees and its franchisees' advertising
+    contributions are in the revenue, so what it spends on the franchise
+    business and from those contributions is a cost of that revenue (the
+    author's choice of 2027-01-01). A line the reports' own sums add to the
+    profit is an income, whatever it is called, and is not asked for.
+
+    Args:
+        filings: The company and its reports.
+        lines: Every line the agent is shown in a list.
+        read: The figure for every wanted period, as the answer gives it.
+        answer: The answer.
+    """
+    added = {key for key, signs in signs_to_pretax(filings).items() if signs == {1}}
+
+    def is_one(line: FlowLine) -> bool:
+        return is_a_franchise_expense(line) and line.key not in added
+
+    return [
+        Doubt(
+            f"franchise:{key}",
+            f"{_printed_there(key, beside)}, and the answer leaves it out. A franchisor's "
+            "expenses of its franchise business, and the advertising it pays from its "
+            "franchisees' contributions, are a cost of revenue: the franchise fees and the "
+            "contributions are in the revenue, and these are what they cost. Name the line "
+            "with the rest, with '+', for every period it is stated for.",
+            refused=True,
+        )
+        for key, beside in sorted(_left_out(filings, lines, read, answer, is_one).items())
+    ]
+
+
 def staff_or_upkeep_left_out(
     filings: CompanyFilings, lines: Sequence[FlowLine], read: PeriodsRead, answer: Answer
 ) -> list[Doubt]:
@@ -387,6 +428,10 @@ def named_what_is_not_the_figure(
             continue
         if is_called_a_cost_of_what_is_sold(line) or line.key in by_the_statement:
             continue
+        if is_a_franchise_expense(line):
+            # A cost of revenue by the author's rule (ADR 0166): code
+            # refuses an answer without it, so it does not ask why it is in.
+            continue
         if is_never_the_figure(line):
             doubts.append(
                 Doubt(
@@ -433,8 +478,9 @@ def other_costs_left_out(
     69% where 22% is right. So where a period is read from a line the
     statement does not print as a cost of what it sells, the other costs
     it prints are listed, and the answer says of each why it is left out.
-    A line that is never the figure, a line of interest and a line of the
-    company's staff are not listed: each has a doubt of its own or none.
+    A line that is never the figure, a line of interest, a line of the
+    company's staff and an expense of a franchise business are not listed:
+    each has a doubt of its own or none.
 
     That a line is a cost is told by the reports' own sums, which take it
     away from the income before tax, whatever the page calls it; by its
@@ -459,7 +505,10 @@ def other_costs_left_out(
         if not line.on_sheet or line.part is not None or printed_as_a_cost(line):
             return False
         set_aside = (
-            is_never_the_figure(line) or speaks_of_an_interest(line) or is_of_staff_or_upkeep(line)
+            is_never_the_figure(line)
+            or speaks_of_an_interest(line)
+            or is_of_staff_or_upkeep(line)
+            or is_a_franchise_expense(line)
         )
         return (line.key in taken_away or is_another_cost(line)) and not set_aside
 
@@ -597,6 +646,7 @@ def cost_of_revenue_doubts(
         *named_what_is_not_the_figure(filings, lines, answer),
         *cost_of_sales_left_out(filings, lines, read, answer),
         *lending_arms_interest_left_out(filings, lines, read, answer),
+        *franchise_expenses_left_out(filings, lines, read, answer),
         *staff_or_upkeep_left_out(filings, lines, read, answer),
         *other_costs_left_out(filings, lines, read, answer),
         *small_beside_what_is_spent(filings, read),

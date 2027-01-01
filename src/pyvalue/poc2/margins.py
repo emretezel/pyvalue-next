@@ -13,7 +13,7 @@ fiscal year and divides.
 - **A year without revenue has no margin**: nothing can be divided by a
   revenue of zero, and below zero the ratio would turn a loss into a margin
   above zero. What a gate makes of such a year is the gate's
-  (``pyvalue.poc2.gates``).
+  (``pyvalue.poc2.margin_gates``).
 - **The two figures of a year cover the same days.** A revenue of another
   stretch that ends on the same day is not the year's, and the year's
   revenue is then missing.
@@ -53,12 +53,36 @@ MARGINS_HEADER: tuple[str, ...] = (
 
 
 class NoMargin(StrEnum):
-    """Why a fiscal year has no operating margin. Where both hold, the first is said."""
+    """Why a period has no margin. Where both hold, the first is said."""
 
     # One of the two figures has no amount.
     MISSING = "missing"
     # The revenue is zero or below.
     NO_REVENUE = "no_revenue"
+
+
+def margin_of(kept: int | None, revenue: int | None) -> Fraction | NoMargin:
+    """Divide what a period kept of its revenue by that revenue, or say why it cannot be.
+
+    The one rule of every margin the gates read: the operating margin of
+    gate 5, and the gross margin of gates 3 and 4 with the operating margin
+    in its place (``pyvalue.poc2.gross_margin``).
+
+    Args:
+        kept: What is held against the revenue: the operating profit, or the
+            revenue less the cost of revenue; None where it has no amount.
+        revenue: The period's revenue; None where it has no amount.
+
+    Returns:
+        The margin as an exact fraction, or the reason there is none.
+    """
+    if kept is None or revenue is None:
+        return NoMargin.MISSING
+    if revenue <= 0:
+        # Zero is here too: nothing is divided by it. Below zero a loss
+        # over the revenue would come out as a margin above zero.
+        return NoMargin.NO_REVENUE
+    return Fraction(kept, revenue)
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,13 +110,7 @@ class YearMargin:
     @property
     def verdict(self) -> Fraction | NoMargin:
         """The year's operating margin, or the reason it has none."""
-        if self.operating_profit is None or self.revenue is None:
-            return NoMargin.MISSING
-        if self.revenue <= 0:
-            # Zero is here too: nothing is divided by it. Below zero a loss
-            # over the revenue would come out as a margin above zero.
-            return NoMargin.NO_REVENUE
-        return Fraction(self.operating_profit, self.revenue)
+        return margin_of(self.operating_profit, self.revenue)
 
     @property
     def lacking(self) -> tuple[str, ...]:
