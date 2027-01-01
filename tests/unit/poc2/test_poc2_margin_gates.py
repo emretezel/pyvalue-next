@@ -293,7 +293,7 @@ def test_a_company_with_fewer_than_ten_years_has_no_verdict_of_gate_4() -> None:
     # The fourth of twelve years is gone: eight follow one another to the newest.
     years = _years([60] * 12)
     del years[3]
-    results = gates_of([], [], [], [], [], [], years)
+    results = gates_of([], [], [], [], [], [], years, [])
     assert [(each.gate, each.reason) for each in results] == [
         ("gross_margin", "missing: the twelve months of revenue"),
         ("gross_margin_steadiness", "young: 8 fiscal years that follow one another, of 10"),
@@ -411,7 +411,7 @@ def test_a_company_with_fewer_than_seven_years_is_too_young_for_gate_5() -> None
     # The fourth of ten years is gone: six follow one another to the newest.
     years = _margins([10] * 10)
     del years[3]
-    results = gates_of([], years, [], [], [], [], [])
+    results = gates_of([], years, [], [], [], [], [], [])
     assert [each.reason for each in results] == [
         "young: 6 fiscal years that follow one another, of 7"
     ]

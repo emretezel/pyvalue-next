@@ -40,7 +40,10 @@ of zero (ADR 0165); a franchisor's franchise and advertising expenses are in
 it (ADR 0166). Gates 3 and 4, the gross margin of the twelve months and how
 far it spread over ten years, take it off the revenue, and read the
 operating margin where the answer is 'none' (ADR 0167, ``gross_margin`` and
-``margin_gates``). What code works
+``margin_gates``). The share count, the average diluted count a report
+states, is the fourteenth figure and the one that is no amount of money
+(ADR 0168), and gate 11 holds the count of the newest fiscal year against
+that of the fifth before it (ADR 0170). What code works
 out reads kept answers only: a figure whose answer was refused has no amount
 for any gate (ADR 0162, ``output``). It is still a proof of concept, kept
 plain, until the author merges it into the production part of the tree.
@@ -57,7 +60,7 @@ from pyvalue.poc2.equity import EQUITY
 from pyvalue.poc2.errors import Poc2Error
 from pyvalue.poc2.figures import FIGURES, TOTAL_DEBT
 from pyvalue.poc2.gate_parts import GateResult, GateVerdict
-from pyvalue.poc2.gates import gates_of, net_income_of_run, write_gates
+from pyvalue.poc2.gates import gates_of, net_income_of_run, share_count_of_run, write_gates
 from pyvalue.poc2.gross_margin import GrossMargin, gross_margins_of_runs, write_gross_margins
 from pyvalue.poc2.income_tax import INCOME_TAX
 from pyvalue.poc2.interest_cover import (
@@ -160,6 +163,7 @@ __all__ = [
     "run_companies",
     "score_figure",
     "score_kinds",
+    "share_count_of_run",
     "tax_rate",
     "unread_of",
     "write_conversions",

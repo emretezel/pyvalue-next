@@ -57,7 +57,8 @@ class GateResult:
             gate 1, a percentage with two decimals for gates 2, 3, 5 and
             13, points of margin with two decimals for gate 4, a ratio with
             two decimals for gates 6, 7, 8 and 9, an amount in whole units
-            for gate 10; empty where nothing was measured.
+            for gate 10, a growth a year in percent with two decimals for
+            gate 11; empty where nothing was measured.
         reason: What a reader needs beside the value: the year the value is
             of, what is missing, why nothing was divided.
     """

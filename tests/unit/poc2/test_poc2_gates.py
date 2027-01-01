@@ -1,12 +1,12 @@
-"""Tests for ``pyvalue.poc2.gates``: gates 1, 2, 6 to 10 and 13, and a company's gates together.
+"""Tests for ``pyvalue.poc2.gates``: gates 1, 2, 6 to 11 and 13, and a company's gates together.
 
 The gates that read a margin, 3, 4 and 5, are tested with their module
 (``test_poc2_margin_gates``); here they are met where a company's gates are
-put together (ADR 0150 to 0167).
+put together (ADR 0150 to 0170).
 
 Each gate on made-up years and by properties, the years a gate reads, what a
 gate says where a figure is missing, the file, and the fiscal years of net
-income read from a run. No test makes a request.
+income and of the share count read from a run. No test makes a request.
 
 Author: Emre Tezel
 """
@@ -36,6 +36,8 @@ from pyvalue.poc2.gates import (
     DEBT_SERVICE_GATE,
     GATES_FILE,
     GATES_HEADER,
+    GROWTH,
+    GROWTH_GATE,
     LEVERAGE,
     LEVERAGE_GATE,
     LOSS_GATE,
@@ -52,8 +54,11 @@ from pyvalue.poc2.gates import (
     net_income_of_run,
     no_loss_year,
     return_gates,
+    share_count_growth,
+    share_count_of_run,
     worst_year,
     write_gates,
+    yearly_growth,
     years_above,
 )
 from pyvalue.poc2.gross_margin import GrossMargin
@@ -77,6 +82,7 @@ _DELTA: str = "0000004004"
 _EPSILON: str = "0000005005"
 _ZETA: str = "0000006006"
 _ETA: str = "0000007007"
+_THETA: str = "0000008008"
 
 # The newest fiscal year of every made-up company.
 _NEWEST: int = 2025
@@ -213,6 +219,21 @@ def _earnings(
     ]
 
 
+def _counts(
+    counts: Sequence[int | None], *, name: str = "Alpha", number: str = _ALPHA
+) -> list[FigureRow]:
+    """Calendar fiscal years of the share count that follow one another and end with the newest.
+
+    A row of a figure's file is the same whatever the figure, so these are
+    the rows of ``_earnings`` with numbers of shares in them.
+
+    Args:
+        counts: The share count of each year, the oldest first; None for a
+            year the run has no count for.
+    """
+    return _earnings(counts, name=name, number=number)
+
+
 def _twelve_months(
     cash: int | None, net_income: int | None, *, name: str = "Alpha", number: str = _ALPHA
 ) -> Conversion:
@@ -288,6 +309,8 @@ def test_the_gates_names_and_years_are_the_screens_and_the_limits_the_legacy_scr
     assert (WORST_GATE.key, WORST_GATE.fiscal_years) == ("return_on_capital_worst_year", 10)
     assert (ADDED_GATE.key, ADDED_GATE.fiscal_years) == ("return_on_added_capital", 6)
     assert (LOSS_GATE.key, LOSS_GATE.fiscal_years) == ("no_loss_year", 10)
+    # A change over five years needs both ends, as gate 13.
+    assert (GROWTH_GATE.key, GROWTH_GATE.fiscal_years) == ("share_count_growth", 6)
     # Gate 6 reads the twelve months, and no fiscal year.
     assert (CASH_GATE.key, CASH_GATE.fiscal_years, CASH_GATE.trailing) == (
         "cash_conversion",
@@ -314,6 +337,7 @@ def test_the_gates_names_and_years_are_the_screens_and_the_limits_the_legacy_scr
     assert YEARS_ABOVE == 7
     assert Fraction(7, 100) == WORST
     assert Fraction(12, 100) == ADDED
+    assert Fraction(1, 100) == GROWTH
 
 
 @pytest.mark.parametrize(
@@ -576,8 +600,8 @@ def test_gate_13_says_only_what_is_certain_where_a_figure_is_missing() -> None:
     )
 
 
-def test_every_company_gets_its_eleven_gates_in_the_order_of_the_screen(tmp_path: Path) -> None:
-    """Eleven rows a company in the file, the companies as they first come in."""
+def test_every_company_gets_its_twelve_gates_in_the_order_of_the_screen(tmp_path: Path) -> None:
+    """Twelve rows a company in the file, the companies as they first come in."""
     beta = _company([30] * 10, name="Beta", number=_BETA)
     alpha = _company([100, 1, 1, 1, 1, 150], capital=[7, 500, 7, 7, 7, 7, 800])
     # The margins and the net income come in the other order: the order is
@@ -600,8 +624,15 @@ def test_every_company_gets_its_eleven_gates_in_the_order_of_the_screen(tmp_path
     # Beta keeps 40% in every year and in its twelve months; Alpha's six
     # years have no twelve months of revenue after them.
     grossed = [*_grossed([70] * 6), *_grossed([60] * 10, 60, name="Beta", number=_BETA)]
+    # Alpha counts 104 shares where it counted 100 five years before; Beta
+    # bought a tenth of its shares back in its ten years, and the five the
+    # gate reads began at 95.
+    counted = [
+        *_counts([100, 7, 7, 7, 7, 104]),
+        *_counts([100, 99, 98, 97, 95, 94, 93, 92, 91, 90], name="Beta", number=_BETA),
+    ]
 
-    results = gates_of([*beta, *alpha], kept, closed, converted, levered, covered, grossed)
+    results = gates_of([*beta, *alpha], kept, closed, converted, levered, covered, grossed, counted)
     path = write_gates(tmp_path / "worked" / "first", results)
 
     assert [(each.company, each.gate) for each in results] == [
@@ -615,6 +646,7 @@ def test_every_company_gets_its_eleven_gates_in_the_order_of_the_screen(tmp_path
         ("Beta", "leverage"),
         ("Beta", "debt_service"),
         ("Beta", "no_loss_year"),
+        ("Beta", "share_count_growth"),
         ("Beta", "return_on_added_capital"),
         ("Alpha", "return_on_capital_years"),
         ("Alpha", "return_on_capital_worst_year"),
@@ -626,6 +658,7 @@ def test_every_company_gets_its_eleven_gates_in_the_order_of_the_screen(tmp_path
         ("Alpha", "leverage"),
         ("Alpha", "debt_service"),
         ("Alpha", "no_loss_year"),
+        ("Alpha", "share_count_growth"),
         ("Alpha", "return_on_added_capital"),
     ]
     assert path == tmp_path / "worked" / "first" / GATES_FILE
@@ -642,6 +675,8 @@ def test_every_company_gets_its_eleven_gates_in_the_order_of_the_screen(tmp_path
         f"Beta,{_BETA},leverage,passes,2.00,the twelve months to 2026-09-30",
         f"Beta,{_BETA},debt_service,passes,8.00,the twelve months to 2026-09-30",
         f"Beta,{_BETA},no_loss_year,passes,20,lowest in the year to 2016-12-31",
+        # 90 over 95, between the newest year and the fifth before it.
+        f"Beta,{_BETA},share_count_growth,passes,-1.08,2020-12-31 to 2025-12-31",
         f"Beta,{_BETA},return_on_added_capital,fails,,"
         "2020-12-31 to 2025-12-31; the after-tax profit did not rise",
         f"Alpha,{_ALPHA},return_on_capital_years,not_worked_out,,{young}",
@@ -656,6 +691,8 @@ def test_every_company_gets_its_eleven_gates_in_the_order_of_the_screen(tmp_path
         f"Alpha,{_ALPHA},debt_service,not_worked_out,,"
         "missing: the twelve months of operating profit",
         f"Alpha,{_ALPHA},no_loss_year,not_worked_out,,{young}",
+        # Six years are enough for gate 11, as for gate 13.
+        f"Alpha,{_ALPHA},share_count_growth,passes,0.79,2020-12-31 to 2025-12-31",
         f"Alpha,{_ALPHA},return_on_added_capital,passes,16.67,2020-12-31 to 2025-12-31",
     ]
 
@@ -671,7 +708,8 @@ def test_a_company_gets_the_gates_that_can_be_worked_out_of_what_it_is_in() -> N
     months has a gate 8 that says so (ADR 0160, decision 6), and a gate 9
     too. A company met only in the gross margins gets gates 3 and 4 alone. A
     company met only in the covers gets gate 9 alone, with no
-    leverage to spare it.
+    leverage to spare it. A company met only in the share counts gets gate
+    11 alone (ADR 0170).
     """
     results = gates_of(
         _company([30] * 10, name="Beta", number=_BETA),
@@ -681,6 +719,7 @@ def test_a_company_gets_the_gates_that_can_be_worked_out_of_what_it_is_in() -> N
         [_levered(300, 100, 80, 20, name="Epsilon", number=_EPSILON)],
         [_covered(80, 10, name="Zeta", number=_ZETA)],
         _grossed([60] * 10, 60, name="Eta", number=_ETA),
+        _counts([100] * 6, name="Theta", number=_THETA),
     )
 
     assert [(each.company, each.gate) for each in results] == [
@@ -697,6 +736,7 @@ def test_a_company_gets_the_gates_that_can_be_worked_out_of_what_it_is_in() -> N
         ("Zeta", "debt_service"),
         ("Eta", "gross_margin"),
         ("Eta", "gross_margin_steadiness"),
+        ("Theta", "share_count_growth"),
     ]
     for gate in ("leverage", "debt_service"):
         without = next(each for each in results if (each.company, each.gate) == ("Beta", gate))
@@ -774,7 +814,7 @@ def test_a_company_with_fewer_than_ten_years_has_no_verdict_of_gate_10() -> None
     # newest, and the loss before the gap is not read.
     years = _earnings([-3] + [10] * 11)
     del years[3]
-    results = gates_of([], [], years, [], [], [], [])
+    results = gates_of([], [], years, [], [], [], [], [])
     assert [(each.verdict, each.reason) for each in results] == [
         (GateVerdict.NOT_WORKED_OUT, reason)
     ]
@@ -967,7 +1007,7 @@ def test_a_year_the_conversions_lack_is_not_counted_over_by_gate_7() -> None:
     years = _converted([110] * 11)
     del years[4]
 
-    results = gates_of([], [], [], years, [], [], [])
+    results = gates_of([], [], [], years, [], [], [], [])
 
     assert [(each.gate, each.verdict) for each in results] == [
         ("cash_conversion", GateVerdict.NOT_WORKED_OUT),
@@ -1179,6 +1219,138 @@ def test_gate_9_reads_the_newest_twelve_months() -> None:
     assert (found.verdict, found.value, found.reason) == (GateVerdict.PASSES, "7.00", _SPAN)
 
 
+@pytest.mark.parametrize(
+    ("old", "new", "verdict", "value"),
+    [
+        # The record's companies A, B and C.
+        (100, 104, GateVerdict.PASSES, "0.79"),
+        (100, 106, GateVerdict.FAILS, "1.17"),
+        # Shares bought back: the count fell, and the value is below zero.
+        (100, 90, GateVerdict.PASSES, "-2.09"),
+        (100, 100, GateVerdict.PASSES, "0.00"),
+        # D: exactly 1% a year is at most 1% a year, and one share more is not.
+        (100**5, 101**5, GateVerdict.PASSES, "1.00"),
+        (100**5, 101**5 + 1, GateVerdict.FAILS, "1.00"),
+    ],
+)
+def test_gate_11_passes_where_the_share_count_grew_by_at_most_one_percent_a_year(
+    old: int, new: int, verdict: GateVerdict, value: str
+) -> None:
+    """Decisions 1, 4 and 6 of ADR 0170: the newest year against the fifth before it."""
+    found = share_count_growth(_counts([old, 7, 7, 7, 7, new]))
+
+    assert (found.company, found.number) == ("Alpha", _ALPHA)
+    assert (found.gate, found.verdict, found.value, found.reason) == (
+        "share_count_growth",
+        verdict,
+        value,
+        "2020-12-31 to 2025-12-31",
+    )
+
+
+def test_gate_11_reads_the_newest_year_and_the_fifth_before_it_alone() -> None:
+    """Decision 5 of ADR 0170: not the years between, with or without a count, nor those before."""
+    found = share_count_growth(_counts([1, 1, 1, 1, 100, 900, None, 3, 900, 104]))
+
+    assert (found.verdict, found.value) == (GateVerdict.PASSES, "0.79")
+    assert found.reason == "2020-12-31 to 2025-12-31"
+
+
+def test_a_company_with_fewer_than_six_years_has_no_verdict_of_gate_11() -> None:
+    """Decision 2 of ADR 0170, the author's standing rule: whatever its counts say."""
+    # The record's company E: its count doubled in the years it has.
+    young = share_count_growth(_counts([100, 100, 100, 100, 200]))
+    assert (young.verdict, young.value, young.reason) == (
+        GateVerdict.NOT_WORKED_OUT,
+        "",
+        "young: 5 fiscal years that follow one another, of 6",
+    )
+    # Six are just enough.
+    assert share_count_growth(_counts([100] * 6)).verdict is GateVerdict.PASSES
+
+    # The fifth of eight years is gone: three follow one another to the
+    # newest, and the years before the gap are not counted over.
+    years = _counts([100] * 8)
+    del years[4]
+    results = gates_of([], [], [], [], [], [], [], years)
+    assert [(each.gate, each.verdict, each.reason) for each in results] == [
+        (
+            "share_count_growth",
+            GateVerdict.NOT_WORKED_OUT,
+            "young: 3 fiscal years that follow one another, of 6",
+        )
+    ]
+
+
+def test_gate_11_is_not_worked_out_where_one_of_its_two_years_has_no_count() -> None:
+    """Decision 3 of ADR 0170: the year is named, and nothing is divided."""
+    span = "2020-12-31 to 2025-12-31"
+    older = "the share count in the year to 2020-12-31"
+    newer = "the share count in the year to 2025-12-31"
+
+    for counts, missing in (
+        ([None, 7, 7, 7, 7, 104], older),
+        ([100, 7, 7, 7, 7, None], newer),
+        ([None, 7, 7, 7, 7, None], f"{older}, {newer}"),
+        # No kept answer holds a count of zero or below (ADR 0168): a file
+        # that does has no count to divide by.
+        ([0, 7, 7, 7, 7, 104], older),
+        ([100, 7, 7, 7, 7, -4], newer),
+    ):
+        found = share_count_growth(_counts(counts))
+        assert (found.verdict, found.value, found.reason) == (
+            GateVerdict.NOT_WORKED_OUT,
+            "",
+            f"{span}; missing: {missing}",
+        )
+
+
+def test_the_growth_a_year_is_written_with_two_decimals_and_its_sign() -> None:
+    """The fifth root in decimals, rounded half to even: the writing alone reads it."""
+    assert yearly_growth(Fraction(104, 100), 5) == "0.79"
+    assert yearly_growth(Fraction(90, 100), 5) == "-2.09"
+    assert yearly_growth(Fraction(1), 5) == "0.00"
+    # Twice as many shares in one year, and in five.
+    assert yearly_growth(Fraction(2), 1) == "100.00"
+    assert yearly_growth(Fraction(2), 5) == "14.87"
+    # A count far larger than any company's: nothing is lost to a float.
+    assert yearly_growth(Fraction(101**5 * 10**30, 100**5 * 10**30), 5) == "1.00"
+
+
+# Numbers of shares, from a handful to more than any company counts.
+_COUNTS: st.SearchStrategy[int] = st.integers(min_value=1, max_value=10**13)
+
+
+@given(old=_COUNTS, new=_COUNTS, more=st.integers(min_value=0, max_value=10**13))
+def test_more_shares_in_the_newest_year_never_turn_a_fail_of_gate_11_into_a_pass(
+    old: int, new: int, more: int
+) -> None:
+    """A count that grew further did not grow less."""
+    if share_count_growth(_counts([old, 7, 7, 7, 7, new])).verdict is GateVerdict.FAILS:
+        grown = share_count_growth(_counts([old, 7, 7, 7, 7, new + more]))
+        assert grown.verdict is GateVerdict.FAILS
+
+
+@given(old=_COUNTS, new=_COUNTS, times=st.integers(min_value=1, max_value=1_000_000))
+def test_a_split_of_both_years_does_not_change_gate_11(old: int, new: int, times: int) -> None:
+    """Both counts on another basis (ADR 0169): the same verdict and the same value."""
+    found = share_count_growth(_counts([old, 7, 7, 7, 7, new]))
+    split = share_count_growth(_counts([old * times, 7, 7, 7, 7, new * times]))
+
+    assert (split.verdict, split.value) == (found.verdict, found.value)
+
+
+@given(old=_COUNTS, new=_COUNTS)
+def test_gate_11_passes_exactly_where_the_count_is_within_the_limits_fifth_power(
+    old: int, new: int
+) -> None:
+    """Whole numbers alone: new times 100 to the fifth against old times 101 to the fifth."""
+    found = share_count_growth(_counts([old, 7, 7, 7, 7, new]))
+
+    within = new * 100**5 <= old * 101**5
+    assert found.verdict is (GateVerdict.PASSES if within else GateVerdict.FAILS)
+
+
 def _period(company: str, number: str, kind: str, year: int, amount: str) -> list[str]:
     """One row of a file of periods: a calendar year of a company, or its last quarter."""
     first = f"{year}-01-01" if kind == FISCAL_YEAR else f"{year}-10-01"
@@ -1243,6 +1415,89 @@ def test_a_run_gate_10_cannot_read_is_refused(
     )
     with pytest.raises(Poc2Error, match="the net income of Alpha has the fiscal year"):
         net_income_of_run(twice)
+
+
+def _share_count_file(run: Path, rows: Sequence[Sequence[str]], keep: Callable[..., None]) -> None:
+    """Write a run's file of the share count, and say how its conversations ended."""
+    write_csv(days_file(run, "diluted_shares_average"), PERIODS_HEADER, rows, Poc2Error)
+    keep(run)
+
+
+def test_the_fiscal_years_of_the_share_count_are_read_from_a_runs_file(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
+    """As those of net income: a company's years the oldest first, and no quarter."""
+    _share_count_file(
+        tmp_path,
+        [
+            _period("Beta", _BETA, FISCAL_YEAR, 2025, "700"),
+            _period("Alpha", _ALPHA, QUARTER, 2025, "205"),
+            _period("Alpha", _ALPHA, FISCAL_YEAR, 2025, "204"),
+            _period("Alpha", _ALPHA, FISCAL_YEAR, 2024, "200"),
+        ],
+        keep_answers,
+    )
+
+    years = share_count_of_run(tmp_path)
+
+    assert [(each.company, each.last_day, each.amount) for each in years] == [
+        ("Beta", date(2025, 12, 31), 700),
+        ("Alpha", date(2024, 12, 31), 200),
+        ("Alpha", date(2025, 12, 31), 204),
+    ]
+    assert all(each.period == FISCAL_YEAR for each in years)
+
+
+def test_gate_11_reads_no_count_of_an_answer_that_was_not_kept(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
+    """ADR 0162: a refused answer's counts stay in the file, and the gate meets none."""
+    rows = [
+        _period(company, number, FISCAL_YEAR, year, str(100 + year - 2020))
+        for company, number in (("Alpha", _ALPHA), ("Beta", _BETA))
+        for year in range(2020, 2026)
+    ]
+    write_csv(days_file(tmp_path, "diluted_shares_average"), PERIODS_HEADER, rows, Poc2Error)
+    keep_answers(tmp_path, {("diluted_shares_average", _ALPHA): "refused"})
+
+    results = gates_of([], [], [], [], [], [], [], share_count_of_run(tmp_path))
+
+    assert [(each.company, each.verdict, each.value, each.reason) for each in results] == [
+        (
+            "Alpha",
+            GateVerdict.NOT_WORKED_OUT,
+            "",
+            "2020-12-31 to 2025-12-31; missing: the share count in the year to 2020-12-31, "
+            "the share count in the year to 2025-12-31",
+        ),
+        # 105 over 100.
+        ("Beta", GateVerdict.PASSES, "0.98", "2020-12-31 to 2025-12-31"),
+    ]
+
+
+def test_a_run_gate_11_cannot_read_is_refused(
+    tmp_path: Path, keep_answers: Callable[..., None]
+) -> None:
+    """No file, no fiscal year in it, or one fiscal year of a company twice."""
+    with pytest.raises(Poc2Error):
+        share_count_of_run(tmp_path / "nowhere")
+
+    quarters = tmp_path / "quarters"
+    _share_count_file(quarters, [_period("Alpha", _ALPHA, QUARTER, 2025, "205")], keep_answers)
+    with pytest.raises(Poc2Error, match="has no fiscal year of share count"):
+        share_count_of_run(quarters)
+
+    twice = tmp_path / "twice"
+    _share_count_file(
+        twice,
+        [
+            _period("Alpha", _ALPHA, FISCAL_YEAR, 2025, "204"),
+            _period("Alpha", _ALPHA, FISCAL_YEAR, 2025, "205"),
+        ],
+        keep_answers,
+    )
+    with pytest.raises(Poc2Error, match="the share count of Alpha has the fiscal year"):
+        share_count_of_run(twice)
 
 
 # Amounts of either sign, small enough to read in a failing example.

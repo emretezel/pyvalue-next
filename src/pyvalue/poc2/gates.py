@@ -1,6 +1,6 @@
-"""Gates 1, 2, 6, 7, 8, 9, 10 and 13 of the screen, and a company's gates put together.
+"""Gates 1, 2, 6 to 11 and 13 of the screen, and a company's gates put together.
 
-Worked out by code from saved runs, with no conversation (ADR 0150 to 0167).
+Worked out by code from saved runs, with no conversation (ADR 0150 to 0170).
 The gates that read a margin, 3, 4 and 5, are ``pyvalue.poc2.margin_gates``;
 what every gate shares, ``pyvalue.poc2.gate_parts``.
 
@@ -55,6 +55,17 @@ And the one that reads net income:
   years of the run's own file (``net_income_of_run``), and no file of years
   stands between.
 
+And the one that reads the share count:
+
+- **Gate 11**, ``share_count_growth``: the share count of the newest fiscal
+  year is at most 1% a year above that of the fifth fiscal year before it
+  (ADR 0170; the two years are the author's choice of 2027-01-01). A count
+  that fell passes: the gate asks whether the owners' part of the profit is
+  kept from leaking away, and shares bought back enlarge it. The count is
+  the average diluted one of a fiscal year, on the basis of the company's
+  newest report (ADR 0168, ADR 0169), read from the run's own file
+  (``share_count_of_run``), as gate 10 reads net income.
+
 What a year's return is, and which tax rate it is taken at, is
 ``pyvalue.poc2.returns``; what a period's cash conversion is,
 ``pyvalue.poc2.conversion``; what the leverage of the twelve months is,
@@ -91,6 +102,7 @@ Author: Emre Tezel
 """
 
 from collections.abc import Sequence
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from fractions import Fraction
 from pathlib import Path
 from statistics import median
@@ -144,6 +156,9 @@ LEVERAGE: Fraction = Fraction(5, 2)
 # of the interest it was charged in them. The leverage at or below which the
 # interest is not read is the first trial's, ``screen.SPARING_LEVERAGE``.
 COVER: Fraction = Fraction(6)
+# Gate 11: the most a company's share count may grow in a year, over the
+# years between the two the gate holds against each other.
+GROWTH: Fraction = Fraction(1, 100)
 # Gate 13: the lowest return on the capital added.
 ADDED: Fraction = Fraction(12, 100)
 
@@ -154,6 +169,7 @@ CASH_YEARS_GATE: Gate = SCREEN["cash_conversion_ten_years"]
 LEVERAGE_GATE: Gate = SCREEN["leverage"]
 DEBT_SERVICE_GATE: Gate = SCREEN["debt_service"]
 LOSS_GATE: Gate = SCREEN["no_loss_year"]
+GROWTH_GATE: Gate = SCREEN["share_count_growth"]
 ADDED_GATE: Gate = SCREEN["return_on_added_capital"]
 
 # Where each gate stands in the screen: a company's gates are written in the
@@ -540,11 +556,109 @@ def no_loss_year(years: Sequence[FigureRow]) -> GateResult:
     return gate_result(gate, read, verdict, value, "; ".join(notes))
 
 
+def yearly_growth(ratio: Fraction, years: int) -> str:
+    """Write the growth a year that a ratio over some years stands for, in percent.
+
+    A root is no fraction, so it is taken in decimals, with far more digits
+    than are written: the same text on every machine. The verdict does not
+    read it: the ratio itself is held against the limit's power.
+
+    Args:
+        ratio: The newer count over the older one; above zero.
+        years: How many years lie between the two.
+
+    Returns:
+        The growth a year with two decimals: `0.79` for 104 shares where
+        there were 100 five years before, and `-2.09` for 90.
+    """
+    with localcontext() as context:
+        context.prec = 50
+        whole = Decimal(ratio.numerator) / Decimal(ratio.denominator)
+        # ``ln`` and ``exp`` are rounded correctly at the context's digits,
+        # whatever the machine: a power with a fraction as its exponent is.
+        a_year = (whole.ln() / years).exp() - 1
+        return str((a_year * 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN))
+
+
+def share_count_growth(years: Sequence[FigureRow]) -> GateResult:
+    """Work out gate 11: the share count at most 1% a year above that of five years before.
+
+    The newest fiscal year is held against the fifth before it. The years
+    between them are not read: the gate asks where the count came to, not
+    how it got there.
+
+    Args:
+        years: One company's fiscal years of the share count that follow
+            one another, the oldest first; every count on one basis
+            (ADR 0169).
+
+    Returns:
+        The gate's result. Its value is the growth a year in percent,
+        below zero where the count fell, and the reason names the last
+        days of the two years, and a year without a count.
+    """
+    gate = GROWTH_GATE
+    young = too_young(gate, years)
+    if young is not None:
+        return young
+    read = years[-gate.fiscal_years :]
+    old, new = read[0], read[-1]
+    span = f"{old.last_day.isoformat()} to {new.last_day.isoformat()}"
+    # A count is above zero wherever an answer is kept (ADR 0168, decision
+    # 8). One that is not is no count to divide by, and is met as a year
+    # without one, so a file made by hand cannot stop the gates.
+    lacking = [
+        f"the share count in {the_year(year)}"
+        for year in (old, new)
+        if year.amount is None or year.amount <= 0
+    ]
+    # The two tests for None say again what ``lacking`` holds: they tell
+    # the type checker that both counts are numbers below.
+    if lacking or old.amount is None or new.amount is None:
+        reason = f"{span}; missing: {', '.join(lacking)}"
+        return gate_result(gate, read, GateVerdict.NOT_WORKED_OUT, "", reason)
+    ratio = Fraction(new.amount, old.amount)
+    between = len(read) - 1
+    # The limit's power, and no root of the ratio: both sides are fractions,
+    # so a company exactly at 1% a year passes, and one share more fails.
+    verdict = GateVerdict.PASSES if ratio <= (1 + GROWTH) ** between else GateVerdict.FAILS
+    return gate_result(gate, read, verdict, yearly_growth(ratio, between), span)
+
+
+def _fiscal_years_of_run(run: Path, figure: Figure, name: str) -> tuple[FigureRow, ...]:
+    """Read the fiscal years of one figure from the file of a saved run.
+
+    For a gate that reads a figure as the run gives it: nothing is joined
+    or divided, so the years are the rows of the file.
+
+    Args:
+        run: The folder of the run the figure is taken from.
+        figure: The figure.
+        name: The figure in plain words, for the error.
+
+    Returns:
+        One row a fiscal year: the companies in the order they first come
+        in, and a company's years the oldest first.
+
+    Raises:
+        Poc2Error: If the file cannot be read, holds no fiscal year (a run
+            that did not ask for the figure), or has one fiscal year of a
+            company twice.
+    """
+    rows = read_figure_with(run, figure.value, FISCAL_YEAR, name)
+    of_company = by_company(tuple(fiscal_years(rows, name).values()))
+    return tuple(
+        year
+        for years in of_company.values()
+        for year in sorted(years, key=lambda each: each.last_day)
+    )
+
+
 def net_income_of_run(run: Path) -> tuple[FigureRow, ...]:
     """Read the fiscal years of net income from the file of a saved run.
 
-    Gate 10 reads the figure as the run gives it: nothing is joined or
-    divided, so the years are the rows of the file.
+    Gate 10 reads the figure as the run gives it, with no file of years
+    between.
 
     Args:
         run: The folder of the run net income is taken from.
@@ -558,13 +672,30 @@ def net_income_of_run(run: Path) -> tuple[FigureRow, ...]:
             that did not ask for the figure), or has one fiscal year of a
             company twice.
     """
-    rows = read_figure_with(run, Figure.NET_INCOME.value, FISCAL_YEAR, "net income")
-    of_company = by_company(tuple(fiscal_years(rows, "net income").values()))
-    return tuple(
-        year
-        for years in of_company.values()
-        for year in sorted(years, key=lambda each: each.last_day)
-    )
+    return _fiscal_years_of_run(run, Figure.NET_INCOME, "net income")
+
+
+def share_count_of_run(run: Path) -> tuple[FigureRow, ...]:
+    """Read the fiscal years of the share count from the file of a saved run.
+
+    Gate 11 reads the figure as the run gives it. A fiscal year's count is
+    what a report states for the year, never worked out of its quarters
+    (ADR 0168), and the run has put every count on the basis of the
+    company's newest report (ADR 0169).
+
+    Args:
+        run: The folder of the run the share count is taken from.
+
+    Returns:
+        One row a fiscal year: the companies in the order they first come
+        in, and a company's years the oldest first.
+
+    Raises:
+        Poc2Error: If the file cannot be read, holds no fiscal year (a run
+            that did not ask for the figure), or has one fiscal year of a
+            company twice.
+    """
+    return _fiscal_years_of_run(run, Figure.DILUTED_SHARES_AVERAGE, "share count")
 
 
 def return_gates(years: Sequence[YearReturn]) -> tuple[GateResult, ...]:
@@ -588,6 +719,7 @@ def gates_of(
     leverages: Sequence[Leverage],
     covers: Sequence[InterestCover],
     grossed: Sequence[GrossMargin],
+    counted: Sequence[FigureRow],
 ) -> tuple[GateResult, ...]:
     """Work out the gates of every company.
 
@@ -609,13 +741,16 @@ def gates_of(
         grossed: The periods of the companies with their gross margin: a
             company's fiscal years the oldest first, then its twelve months
             (``gross_margin.gross_margins``).
+        counted: The fiscal years of the companies with their share count,
+            as the run's file gives them (``share_count_of_run``).
 
     Returns:
-        A company's gates in the order of the screen: 1 to 10 and 13. The
+        A company's gates in the order of the screen: 1 to 11 and 13. The
         companies are in the order they first come in: those of the
         returns, then of the margins, then of net income, then of the
         conversions, then of the leverages, then of the covers, then of
-        the gross margins. The first two and the fifth and sixth are made
+        the gross margins, then of the share counts. The share count is a
+        run of its own too. The first two and the fifth and sixth are made
         from the periods of operating profit, so a company is in all four
         where its twelve months could be made; net income is a run of its
         own and may hold other companies, and the conversions are made from
@@ -625,9 +760,11 @@ def gates_of(
     """
     earned, kept, closed = by_company(returns), by_company(margins), by_company(net_income)
     converted, levered = by_company(conversions), by_company(leverages)
-    covered, sold = by_company(covers), by_company(grossed)
+    covered, sold, shared = by_company(covers), by_company(grossed), by_company(counted)
     found: list[GateResult] = []
-    for number in dict.fromkeys([*earned, *kept, *closed, *converted, *levered, *covered, *sold]):
+    for number in dict.fromkeys(
+        [*earned, *kept, *closed, *converted, *levered, *covered, *sold, *shared]
+    ):
         of_company: list[GateResult] = []
         if number in earned:
             of_company.extend(return_gates(earned[number]))
@@ -642,6 +779,8 @@ def gates_of(
             of_company.append(margin_floor(newest_following(kept[number])))
         if number in closed:
             of_company.append(no_loss_year(newest_following(closed[number])))
+        if number in shared:
+            of_company.append(share_count_growth(newest_following(shared[number])))
         if number in converted:
             periods = converted[number]
             of_company.append(cash_conversion(periods))

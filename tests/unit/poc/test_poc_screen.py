@@ -66,7 +66,9 @@ def test_the_document_gives_each_gate_the_periods_the_table_gives_it() -> None:
 
     for gate in GATES:
         periods = rows[gate.key][6].lower()
-        if gate.checked and gate.fiscal_years:
+        # Gate 11 too, which the first trial does not check: the second
+        # works it out from the years the table names (ADR 0170).
+        if gate.fiscal_years:
             assert f"{gate.fiscal_years} fiscal years" in periods, gate.key
         assert ("trailing twelve months" in periods) == gate.trailing, gate.key
 
@@ -82,6 +84,8 @@ def test_a_gate_that_is_not_checked_reads_nothing_of_the_statements() -> None:
 
     assert [gate.key for gate in unchecked] == ["share_count_growth"]
     assert all(gate.needs == () for gate in unchecked)
+    # A change over five years needs both ends, as gate 13 (ADR 0170).
+    assert [gate.fiscal_years for gate in unchecked] == [6]
 
 
 def test_no_input_is_a_share_count() -> None:

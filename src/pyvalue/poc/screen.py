@@ -181,8 +181,9 @@ GATES: tuple[Gate, ...] = (
     Gate("leverage", (_DEBT, _CASH, _OPERATING_PROFIT, _DEPRECIATION), 0, True),
     Gate("debt_service", (_OPERATING_PROFIT, _INTEREST), 0, True, spared_by_leverage=(_INTEREST,)),
     Gate("no_loss_year", (_NET_INCOME,), TEN_YEARS, False),
-    # Read from the share counts, which the trial leaves out.
-    Gate("share_count_growth", (), 5, False, checked=False),
+    # Read from the share counts, which the trial leaves out. A change over
+    # five years needs both ends: six years (ADR 0170, for the second trial).
+    Gate("share_count_growth", (), 6, False, checked=False),
     # The price is not designed (ADR 0042); the gate's figures from the
     # statements are checked. Five years of owner earnings each subtract the
     # working capital added of three years, so eight years are read; cash is

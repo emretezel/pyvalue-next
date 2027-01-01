@@ -84,6 +84,7 @@ from pyvalue.poc2 import (
     run_companies,
     score_figure,
     score_kinds,
+    share_count_of_run,
     unread_of,
     write_conversions,
     write_gates,
@@ -640,6 +641,9 @@ _POC2_INTEREST_RUN: str = "interest"
 # takes it off the revenue of the run named above, and reads the operating
 # profit in its place where the answer is 'none' (ADR 0167).
 _POC2_COST_OF_REVENUE_RUN: str = "cost_of_revenue"
+# The run the share count is taken from: gate 11 reads it alone, the newest
+# fiscal year against the fifth before it (ADR 0170).
+_POC2_SHARE_COUNT_RUN: str = "share_count"
 # Every run the gates' figures are taken from, in the order they are printed
 # in: the name the command's arguments hold each under, less its `_run`, and
 # the figure.
@@ -651,14 +655,15 @@ _POC2_GATE_RUNS: tuple[tuple[str, FigureSpec], ...] = (
     (_POC2_DEPRECIATION_RUN, DEPRECIATION),
     (_POC2_INTEREST_RUN, INTEREST_EXPENSE),
     (_POC2_COST_OF_REVENUE_RUN, COST_OF_REVENUE),
+    (_POC2_SHARE_COUNT_RUN, SHARE_COUNT),
 )
 
 
 def _poc2_gates(arguments: argparse.Namespace) -> int:
-    """Work out gates 1 to 10 and 13 from twelve saved runs of the second trial."""
+    """Work out gates 1 to 11 and 13 from thirteen saved runs of the second trial."""
     runs = DEFAULT_POC2_DIR / RUNS_FOLDER
     # Each figure is asked in a conversation of its own, and often in a run
-    # of its own, so the twelve runs are named apart.
+    # of its own, so the thirteen runs are named apart.
     named_runs: dict[str, str] = {
         option: getattr(arguments, f"{option}_run") for option, _ in _POC2_GATE_RUNS
     }
@@ -684,7 +689,8 @@ def _poc2_gates(arguments: argparse.Namespace) -> int:
         runs / named_runs[_POC2_COST_OF_REVENUE_RUN],
         runs / named_runs["operating"],
     )
-    results = gates_of(years, margins, net_income, conversions, leverages, covers, grossed)
+    counted = share_count_of_run(runs / named_runs[_POC2_SHARE_COUNT_RUN])
+    results = gates_of(years, margins, net_income, conversions, leverages, covers, grossed, counted)
     # What none of the above read (ADR 0162): the figures of the answers
     # their runs did not keep, in the order the runs are named in.
     unread: list[Unread] = [
@@ -708,10 +714,12 @@ def _poc2_gates(arguments: argparse.Namespace) -> int:
         print(f"{spec.name.capitalize()}: the run {named_runs[option]}")
     print(f"Figures left unread, their answer not kept: {len(unread):,}")
     # Net income is a run of its own, and may hold companies the run of
-    # operating profit does not: the two counts of years are said apart.
+    # operating profit does not, and so is the share count: the three counts
+    # of years are said apart.
     print(f"Companies: {len({each.number for each in results}):,}")
     print(f"Fiscal years of operating profit: {len(years):,}")
     print(f"Fiscal years of net income: {len(net_income):,}")
+    print(f"Fiscal years of the share count: {len(counted):,}")
     # The gates in the order they are worked out in, each once.
     for gate in dict.fromkeys(each.gate for each in results):
         counts = ", ".join(
@@ -928,7 +936,7 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
 
     gates = commands.add_parser(
         "gates",
-        help="work out gates 1 to 10 and 13 of the screen from twelve saved runs",
+        help="work out gates 1 to 11 and 13 of the screen from thirteen saved runs",
         description=(
             "Work out the return on capital of each fiscal year and the three gates that read "
             "it (ADR 0150), from six saved runs: operating profit, pretax income, income tax, "
@@ -968,6 +976,9 @@ def _add_poc2_commands(groups: argparse._SubParsersAction[argparse.ArgumentParse
             "points. A company whose answer says that no cost of revenue can be read is read "
             "by its operating margin against the same limits, in every period a gate reads "
             "where one of them has none. "
+            "Gate 11 (ADR 0170) reads a thirteenth, of the share count: it passes where the "
+            "average diluted count of the newest fiscal year is at most 1% a year above that "
+            "of the fifth fiscal year before it, and a count that fell passes. "
             "A gate is "
             "`not_worked_out` for a company with too few fiscal years, or where a figure its "
             "verdict turns on has no amount. A figure whose answer its run did not keep has "
