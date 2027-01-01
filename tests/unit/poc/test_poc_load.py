@@ -15,11 +15,12 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from pyvalue.db import FoundAs
-from pyvalue.poc.filings import CompanyFilings, Report
+from pyvalue.poc.filings import CompanyFilings, Report, as_read
 from pyvalue.poc.load import Negative, load, tagged_amount
 from pyvalue.poc.mapping import PlainMapping, Reading, Term, packaged_plain_mapping
 from pyvalue.poc.overrides import AgentRow, RowKind
 from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
+from pyvalue.sources.xbrl import SHARES
 from pyvalue.statements.figures import Figure
 from pyvalue.statements.periods import Row
 
@@ -1308,3 +1309,82 @@ def test_working_capital_added_is_read_from_the_reports_own_sum_before_the_rows(
     fallback = without.in_year(Figure.WORKING_CAPITAL_ADDED, without.closed[0])
     assert fallback is not None
     assert fallback.value == 5 * _M
+
+
+# --- A share count (ADR 0168) ------------------------------------------------------------------
+
+_DILUTED: str = "us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding"
+
+
+def _counting(poc_report: PocReport, poc_filings: PocFilings, unit: str | None) -> CompanyFilings:
+    """Two yearly reports that each state the year's diluted average, read in one unit."""
+    reports = []
+    for year, shares in ((2024, 100 * _M), (2025, 104 * _M)):
+        period = (date(year, 1, 1), date(year, 12, 31))
+        report = poc_report(
+            "10-K",
+            date(year + 1, 2, 1),
+            {period: {_REVENUE: 400}},
+            counts={period: {_DILUTED: shares}},
+        )
+        reports.append(report if unit is None else as_read(report.printed, "Alpha", None, unit))
+    return poc_filings(reports)
+
+
+def test_a_share_count_is_kept_as_the_reports_state_it_and_makes_no_row(
+    poc_report: PocReport, poc_filings: PocFilings
+) -> None:
+    """An average is neither a flow to subtract nor a balance (ADR 0052).
+
+    Read in shares, each report's statement is kept with its unit, and no
+    row, no fiscal year's sum and no twelve months are made of it.
+    """
+    filings = _counting(poc_report, poc_filings, SHARES)
+    row = AgentRow(Figure.DILUTED_SHARES_AVERAGE, RowKind.READ_ANY, (Term(_DILUTED, 1),))
+
+    loaded = load(filings, {}, (row,))
+
+    stated = loaded.counts[Figure.DILUTED_SHARES_AVERAGE]
+    assert [(each.rank, each.value, each.currency) for each in stated] == [
+        (0, 100 * _M, SHARES),
+        (1, 104 * _M, SHARES),
+    ]
+    assert Figure.DILUTED_SHARES_AVERAGE not in loaded.rows
+    assert not loaded.twelve_months
+    assert [loaded.sources[place].fact for each in stated for place in each.facts] == [
+        fact for report in filings.reports for fact in report.facts.values()
+    ]
+
+
+def test_a_report_read_in_its_currency_states_no_share_count(
+    poc_report: PocReport, poc_filings: PocFilings
+) -> None:
+    """A report is read in one unit: money, unless it is read for a share count."""
+    filings = _counting(poc_report, poc_filings, None)
+    row = AgentRow(Figure.DILUTED_SHARES_AVERAGE, RowKind.READ_ANY, (Term(_DILUTED, 1),))
+
+    loaded = load(filings, {}, (row,))
+
+    assert not loaded.counts
+    assert all(report.unit is None for report in filings.reports)
+    assert {fact.unit for report in filings.reports for fact in report.facts.values()} == {"USD"}
+
+
+def test_a_year_printed_as_two_periods_has_no_share_count(
+    poc_report: PocReport, poc_filings: PocFilings
+) -> None:
+    """Two halves of a year are added up where they are money, and only there (ADR 0127)."""
+    first = (date(2025, 1, 1), date(2025, 2, 9))
+    second = (date(2025, 2, 10), date(2025, 12, 31))
+    report = poc_report(
+        "10-K",
+        date(2026, 2, 1),
+        {first: {_REVENUE: 40}, second: {_REVENUE: 360}},
+        counts={first: {_DILUTED: 90 * _M}, second: {_DILUTED: 100 * _M}},
+    )
+
+    counted = as_read(report.printed, "Alpha", None, SHARES)
+
+    assert report.joined == {(date(2025, 1, 1), date(2025, 12, 31))}
+    assert counted.joined == frozenset()
+    assert {key[1:] for key in counted.facts} == {first, second}

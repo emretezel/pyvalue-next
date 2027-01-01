@@ -36,6 +36,7 @@ from pyvalue.poc2.operating_cash_flow import OPERATING_CASH_FLOW
 from pyvalue.poc2.operating_profit import OPERATING_PROFIT
 from pyvalue.poc2.pretax_income import PRETAX_INCOME
 from pyvalue.poc2.revenue import REVENUE
+from pyvalue.poc2.share_count import SHARE_COUNT
 from pyvalue.poc2.spec import FigureSpec, Naming, Place
 from pyvalue.statements.figures import Figure
 
@@ -289,5 +290,6 @@ FIGURES: Mapping[str, FigureSpec] = {
         DEPRECIATION,
         INTEREST_EXPENSE,
         COST_OF_REVENUE,
+        SHARE_COUNT,
     )
 }

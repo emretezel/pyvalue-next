@@ -25,7 +25,7 @@ Author: Emre Tezel
 """
 
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 from pyvalue.poc.agent.answer_form import text_of
@@ -69,6 +69,7 @@ from pyvalue.poc2.lines import (
 )
 from pyvalue.poc2.reading import Answer, wanted_days, years_of
 from pyvalue.poc2.spec import FigureSpec
+from pyvalue.poc2.stated_periods import in_shares
 from pyvalue.poc2.tags import Tag, every_tag
 from pyvalue.poc2.views import (
     MOST_LINES_OVER_TIME,
@@ -128,6 +129,10 @@ class Desk:
             every conversation's opening ends with (ADR 0151).
         flows: For each figure of a period the desk is laid out for, by what
             names it, its periods and lines.
+        counted: The same company laid out from its reports read in shares,
+            for the conversations on a share count (ADR 0168): its lines and
+            tags are numbers of shares, and it holds no amount of money.
+            None where the desk is laid out for no share count.
     """
 
     filings: CompanyFilings
@@ -137,6 +142,24 @@ class Desk:
     parts: Mapping[Side, tuple[Line, ...]]
     tags: tuple[Tag, ...]
     flows: Mapping[str, Flows] = field(default_factory=dict)
+    counted: Desk | None = None
+
+    def for_figure(self, spec: FigureSpec) -> Desk:
+        """Return the desk a conversation on a figure works on.
+
+        This one for an amount of money; the one laid out in shares for a
+        share count. A report is read in one unit, so that a conversation on
+        money is shown no number of shares and one on shares no money.
+
+        Raises:
+            Poc2Error: If the figure is a share count the desk was not laid
+                out for.
+        """
+        if not spec.is_a_count:
+            return self
+        if self.counted is None:
+            raise Poc2Error(f"the desk is not laid out for {spec.name}")
+        return self.counted
 
     def listed(self, spec: FigureSpec) -> tuple[Line, ...]:
         """Every line the agent is shown in a list, in a conversation on a figure.
@@ -176,10 +199,14 @@ def _flows(filings: CompanyFilings, loaded: Loaded, spec: FigureSpec) -> Flows:
     """Lay out the periods and lines of a figure of a period."""
     calendar = calendar_of(filings, loaded)
     statement = spec.place.statement
+    # A share count has an amount only for a period a report states it for.
+    as_stated = spec.is_a_count
     by_parts = (
-        line for line in flows_printed_by_parts(filings, calendar, statement) if spec.listed(line)
+        line
+        for line in flows_printed_by_parts(filings, calendar, statement, as_stated)
+        if spec.listed(line)
     )
-    return Flows(calendar, (*flow_census(filings, calendar, statement), *by_parts))
+    return Flows(calendar, (*flow_census(filings, calendar, statement, as_stated), *by_parts))
 
 
 def desk_of(filings: CompanyFilings, figures: Sequence[FigureSpec] = ()) -> Desk:
@@ -189,7 +216,18 @@ def desk_of(filings: CompanyFilings, figures: Sequence[FigureSpec] = ()) -> Desk
         filings: The company and its reports.
         figures: The figures the conversations are on. Only those of a
             period need be named: their lines are gathered for them alone.
+            For a share count among them the reports are laid out a second
+            time, read in shares (``Desk.counted``).
     """
+    counts = [spec for spec in figures if spec.is_a_count]
+    desk = _laid_out(filings, [spec for spec in figures if not spec.is_a_count])
+    if not counts:
+        return desk
+    return replace(desk, counted=_laid_out(in_shares(filings, desk.loaded), counts))
+
+
+def _laid_out(filings: CompanyFilings, figures: Sequence[FigureSpec]) -> Desk:
+    """Lay out a company's reports, as they were read, for some figures of one unit."""
     loaded = years_of(filings)
     days = wanted_days(filings, loaded)
     lines = census(filings)
@@ -250,19 +288,34 @@ _LIST_FLOW_LINES: ToolSpec = ToolSpec(
 )
 
 
+def _over_time_words(spec: FigureSpec) -> str:
+    """Say what the tool that shows lines over time shows, for a figure."""
+    if spec.is_a_count:
+        # A count is never worked out of two periods (ADR 0168).
+        return (
+            "Show lines for every wanted fiscal year and quarter, one row a line and one column "
+            "a period, each count as the newest report that states that very period states it. "
+            "Nothing is worked out: a period no report states by itself has a dash. Use it to "
+            "see where a tag "
+        )
+    if spec.of_a_period:
+        return (
+            "Show lines for every wanted fiscal year and quarter, one row a line and one column "
+            "a period. A quarter no report states is worked out from the years to date. Use it "
+            "to see where a tag "
+        )
+    return (
+        "Show lines on every wanted day, quarter ends included, one row a line and one "
+        "column a day, each amount from the newest report that states the day. Use it to see "
+        "where a tag "
+    )
+
+
 def _show_lines_over_time(spec: FigureSpec) -> ToolSpec:
     """Return the tool that shows lines on every wanted day, for a figure."""
     return ToolSpec(
         SHOW_LINES_OVER_TIME,
-        (
-            "Show lines for every wanted fiscal year and quarter, one row a line and one column "
-            "a period. A quarter no report states is worked out from the years to date. Use it "
-            "to see where a tag "
-            if spec.of_a_period
-            else "Show lines on every wanted day, quarter ends included, one row a line and one "
-            "column a day, each amount from the newest report that states the day. Use it to see "
-            "where a tag "
-        )
+        _over_time_words(spec)
         + "starts and stops, and whether two tags are the same line under two names. Asked for a "
         "tag, it shows the parts of the company the tag is stated for as well, each as "
         "tag[part]: use it to see every way a company has spelled a part over the years.",
@@ -481,7 +534,7 @@ def _chosen_flows(
     if ":" in asked:
         keys = _keys_of(asked)
         whole = tuple(line for line in flows.lines if line.key in keys and line.part is None)
-        parts = flow_parts_of(filings, flows.calendar, spec.place.statement, keys)
+        parts = flow_parts_of(filings, flows.calendar, spec.place.statement, keys, spec.is_a_count)
         largest = sorted(parts, key=_size_of_a_flow, reverse=True)[:MOST_PARTS_OVER_TIME]
         return (*whole, *largest), _head_of(
             len(largest), len(parts), keys - {line.key for line in (*whole, *parts)}, "an amount"
@@ -525,16 +578,20 @@ def _flow_views(spec: FigureSpec, desk: Desk, pages: Pages) -> dict[str, Tool]:
     def list_lines(arguments: Mapping[str, object]) -> ToolOutput:
         words = text_of(arguments, "words")
         return ToolOutput(
-            flow_census_text(found(flows.lines, words) if words else flows.lines, calendar)
+            flow_census_text(
+                found(flows.lines, words) if words else flows.lines, calendar, spec.is_a_count
+            )
         )
 
     def show_lines_over_time(arguments: Mapping[str, object]) -> ToolOutput:
         lines, head = _chosen_flows(spec, desk.filings, flows, text_of(arguments, "lines"))
-        return ToolOutput(flows_over_time_text(lines, calendar, head))
+        return ToolOutput(flows_over_time_text(lines, calendar, head, spec.is_a_count))
 
     def search_all_reports(arguments: Mapping[str, object]) -> ToolOutput:
         words = text_of(arguments, "words")
-        return ToolOutput(flow_search_text(desk.filings, pages, flows.lines, calendar, words))
+        return ToolOutput(
+            flow_search_text(desk.filings, pages, flows.lines, calendar, words, spec.is_a_count)
+        )
 
     return {
         LIST_LINES: list_lines,

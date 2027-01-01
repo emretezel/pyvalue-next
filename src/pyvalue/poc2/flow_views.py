@@ -8,19 +8,38 @@ Author: Emre Tezel
 
 from collections.abc import Mapping, Sequence
 from datetime import date
+from fractions import Fraction
 
 from pyvalue.poc.agent.views import millions
 from pyvalue.poc2.flows import STATEMENT_WORDS, Calendar, FlowLine, PeriodsRead
 from pyvalue.poc2.lines import Stated
 from pyvalue.poc2.reading import DayRead, DayState, Where
 
+# Below how many shares a count is written whole: in millions with one
+# decimal it would read 0.0. A report that states 205 million shares as 205
+# (ADR 0169) is then seen for what it is.
+_FEWEST_IN_MILLIONS: int = 50_000
 
-def flow_census_text(lines: Sequence[FlowLine], calendar: Calendar) -> str:
+
+def amount_text(value: int | None, counts: bool = False) -> str:
+    """Write an amount in millions; a count of shares too small for that, whole.
+
+    Args:
+        value: The amount, or the number of shares; None for none.
+        counts: Whether it is a number of shares (ADR 0168).
+    """
+    if counts and value is not None and abs(value) < _FEWEST_IN_MILLIONS:
+        return f"{value:,} shares"
+    return millions(value)
+
+
+def flow_census_text(lines: Sequence[FlowLine], calendar: Calendar, counts: bool = False) -> str:
     """List some lines with where they stand, for which periods, and their newest amounts.
 
     Args:
         lines: The lines (``flows.flow_census``).
         calendar: The wanted periods.
+        counts: Whether the lines are numbers of shares (``amount_text``).
     """
     by_parts = [line for line in lines if line.part is not None]
     by_part = len(by_parts)
@@ -42,7 +61,7 @@ def flow_census_text(lines: Sequence[FlowLine], calendar: Calendar) -> str:
             f"{line.label} | {line.written} | {line.stands} | "
             f"{len(line.by_day)} of {len(calendar.quarters)} | "
             f"{len(line.by_year)} of {len(calendar.years)} | "
-            f"{_newest(line.by_day)} | {_newest(line.by_year)}"
+            f"{_newest(line.by_day, counts)} | {_newest(line.by_year, counts)}"
         )
     return "\n".join(out)
 
@@ -52,21 +71,24 @@ def _a(words: str) -> str:
     return f"{'an' if words[0] in 'aeiou' else 'a'} {words}"
 
 
-def _newest(amounts: Mapping[date, Stated]) -> str:
+def _newest(amounts: Mapping[date, Stated], counts: bool = False) -> str:
     """Write a line's newest amount with the day its period ends on."""
     if not amounts:
         return "-"
     day = max(amounts)
-    return f"{millions(amounts[day].value)} ({day.isoformat()})"
+    return f"{amount_text(amounts[day].value, counts)} ({day.isoformat()})"
 
 
-def flows_over_time_text(lines: Sequence[FlowLine], calendar: Calendar, head: str) -> str:
+def flows_over_time_text(
+    lines: Sequence[FlowLine], calendar: Calendar, head: str, counts: bool = False
+) -> str:
     """Show some lines by fiscal year and by quarter, one row a line and one column a period.
 
     Args:
         lines: The lines to show.
         calendar: The wanted periods.
         head: What the lines are, said in the first row.
+        counts: Whether the lines are numbers of shares (``amount_text``).
     """
     if not lines:
         return f"{head}\nNo such line."
@@ -78,7 +100,9 @@ def flows_over_time_text(lines: Sequence[FlowLine], calendar: Calendar, head: st
             if not amounts:
                 continue
             cells = (amounts.get(day) for day in days)
-            written = " | ".join(millions(None if cell is None else cell.value) for cell in cells)
+            written = " | ".join(
+                amount_text(None if cell is None else cell.value, counts) for cell in cells
+            )
             rows.append(f"{line.label} | {line.written} | {line.stands} | {written}")
         return rows
 
@@ -93,6 +117,13 @@ def flows_over_time_text(lines: Sequence[FlowLine], calendar: Calendar, head: st
     )
 
 
+def times_text(times: Fraction) -> str:
+    """Write what a count was multiplied by: `2`, `3/2`, `1,000,000`."""
+    if times.denominator == 1:
+        return f"{times.numerator:,}"
+    return f"{times.numerator:,}/{times.denominator:,}"
+
+
 def periods_text(name: str, read: PeriodsRead, *, none_is_zero: bool = True) -> str:
     """Show a figure for every wanted period, with the lines that gave it.
 
@@ -105,10 +136,17 @@ def periods_text(name: str, read: PeriodsRead, *, none_is_zero: bool = True) -> 
         none_is_zero: Whether a period answered 'none' is a zero. For cost
             of revenue it is not: none can be read (ADR 0165).
     """
+    # A share count is never worked out of two periods (ADR 0168): a quarter
+    # without a count is the fourth, which no report states by itself.
+    a_count = read.basis is not None
     words: Mapping[DayState, str] = {
         DayState.NONE: "0 (the company has none)" if none_is_zero else "none (never a zero)",
         DayState.NOT_STATED: "- (no report states it)",
-        DayState.JOINED: "- (inside a longer period a later report restated)",
+        DayState.JOINED: (
+            "- (inside its fiscal year: no report counts the shares of these three months)"
+            if a_count
+            else "- (inside a longer period a later report restated)"
+        ),
         DayState.EMPTY: "- (NO AMOUNT, AND NOTHING SAID)",
     }
     short: dict[tuple[str, Where], str] = {}
@@ -121,9 +159,11 @@ def periods_text(name: str, read: PeriodsRead, *, none_is_zero: bool = True) -> 
             called = part.written
             if part.where is not Where.PAGE:
                 called = short.setdefault((part.written, part.where), f"L{len(short) + 1}")
-                called += "" if part.value is None else f" {millions(part.value)}"
+                called += "" if part.value is None else f" {amount_text(part.value, a_count)}"
             sign = "-" if part.weight < 0 else "+"
             read_from += f" {sign} {called}" if read_from or sign == "-" else called
+        if each.times is not None:
+            read_from += f" x {times_text(each.times)}"
         return (
             f"{each.day.isoformat()} | {millions(each.value)} | {each.made.value} | "
             f"{read_from.strip()} | {each.filing}"
@@ -141,4 +181,10 @@ def periods_text(name: str, read: PeriodsRead, *, none_is_zero: bool = True) -> 
     lines = [f"{called} = {written} ({where.value})" for (written, where), called in short.items()]
     if lines:
         lines.insert(0, "The lines read, each under the short name the periods call it by:")
+    if any(each.times is not None for each in (*read.years, *read.quarters)):
+        rows.append(
+            "A count marked 'x' is its report's count times that ratio: code put it on the "
+            "basis of the newest report, after a split of the shares or where a report states "
+            "its counts off in scale."
+        )
     return "\n".join([*lines, *rows])

@@ -77,6 +77,7 @@ from pyvalue.poc2.place_doubts import (
 from pyvalue.poc2.pretax_income_doubts import pretax_income_doubts
 from pyvalue.poc2.reading import NO_MAPPING, Answer, DayRead, read_days
 from pyvalue.poc2.revenue_doubts import revenue_doubts
+from pyvalue.poc2.share_count_doubts import share_count_doubts
 from pyvalue.statements.figures import Figure
 
 # What tells the doubts of one figure of a period alone.
@@ -95,6 +96,7 @@ _OWN: Mapping[Figure, OwnDoubts] = {
     Figure.DEPRECIATION_AMORTIZATION: depreciation_doubts,
     Figure.INTEREST_EXPENSE: interest_expense_doubts,
     Figure.COST_OF_REVENUE: cost_of_revenue_doubts,
+    Figure.DILUTED_SHARES_AVERAGE: share_count_doubts,
 }
 
 
@@ -195,6 +197,13 @@ def period_doubts_of(
         The doubts that refuse the answer first, then those the agent may
         answer with a reason.
     """
+    if answer.spec.is_a_count:
+        return tuple(
+            sorted(
+                _count_doubts(filings, lines, calendar, read, answer),
+                key=lambda doubt: not doubt.refused,
+            )
+        )
     # What the answer's own lines give, without what code adds by itself:
     # the doubts about lines are the agent's to mend (ADR 0157).
     own = named_alone(read, answer)
@@ -217,6 +226,32 @@ def period_doubts_of(
         *sum_beside_its_parts(own.quarters, answer.spec.name),
     ]
     return tuple(sorted(found, key=lambda doubt: not doubt.refused))
+
+
+def _count_doubts(
+    filings: CompanyFilings,
+    lines: Sequence[FlowLine],
+    calendar: Calendar,
+    read: PeriodsRead,
+    answer: Answer,
+) -> list[Doubt]:
+    """Say what is doubted of an answer on a share count (ADR 0168).
+
+    Of the doubts any figure of a period is asked, those an average can
+    raise: a period left empty, a line no report states, a line written
+    twice. Those of a flow of money are left out: a count has no quarter
+    worked out of two years to date, no sum of a report above it, and no
+    twelve months; one count under two tags is read once (``flows``), and a
+    line outside the statement is asked about with the count's own doubts.
+    """
+    return [
+        *periods_empty(read),
+        *said_and_read((*read.quarters, *read.years), answer),
+        *quoted_and_none(answer),
+        *lines_not_stated(filings, lines, calendar, answer),
+        *written_twice(answer),
+        *_OWN[answer.spec.figure](filings, lines, calendar, read, answer),
+    ]
 
 
 def judge(

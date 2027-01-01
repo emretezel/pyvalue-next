@@ -259,7 +259,8 @@ def work_company(run: Run, company: Company) -> CompanyWorked:
     # One reading of a page serves every conversation.
     pages = Pages()
     kind = _kind(run, desk, pages) if run.asks_kind else None
-    figures = tuple(_figure(run, spec, desk, pages) for spec in run.figures)
+    # A share count is asked on the reports read in shares (ADR 0168).
+    figures = tuple(_figure(run, spec, desk.for_figure(spec), pages) for spec in run.figures)
     return CompanyWorked(company, desk.days, kind, figures)
 
 

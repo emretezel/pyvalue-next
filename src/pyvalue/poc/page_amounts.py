@@ -42,6 +42,12 @@ from pyvalue.poc.errors import PocError
 from pyvalue.sources.pages import CELL_SEPARATOR
 from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, STATEMENT_FIGURES, Figure
 
+# The figures an answer of the agent may read: the amounts of money of the
+# three statements, and the one share count the second trial reads, the
+# average diluted count (ADR 0168). The first trial's files name no share
+# count (``mapping``, ``answer_key``, ``overrides``).
+READ_BY_AN_ANSWER: frozenset[Figure] = STATEMENT_FIGURES | {Figure.DILUTED_SHARES_AVERAGE}
+
 # The file of the page amounts code kept, under the trial's folder.
 AMOUNTS_FILE: str = "page_amounts.csv"
 
@@ -214,7 +220,7 @@ class PageAmount:
     def __post_init__(self) -> None:
         """Refuse an amount that names no number, a period that is none, or a fraction of a unit."""
         where = f"a page amount of {self.figure.value}"
-        if self.figure not in STATEMENT_FIGURES:
+        if self.figure not in READ_BY_AN_ANSWER:
             raise PocError(f"{where}: a share count is not read by the trial")
         if not self.numbers:
             raise PocError(f"{where}: it names no number of a page")

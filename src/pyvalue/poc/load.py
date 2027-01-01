@@ -73,7 +73,12 @@ from pyvalue.poc.working_capital import (
 )
 from pyvalue.sources.sec import StatementKind
 from pyvalue.sources.xbrl import Fact
-from pyvalue.statements.figures import BALANCE_SHEET_FIGURES, NEVER_NEGATIVE, Figure
+from pyvalue.statements.figures import (
+    BALANCE_SHEET_FIGURES,
+    NEVER_NEGATIVE,
+    SHARE_COUNTS,
+    Figure,
+)
 from pyvalue.statements.load.report_view import STATEMENT_OF
 from pyvalue.statements.load.years import Year, YearlyPeriods, fiscal_years
 from pyvalue.statements.periods import Row, Stated, balance_rows, flow_rows
@@ -197,6 +202,13 @@ class Loaded:
             a way no quarter can be: a row took a part out of one line, by
             a note only the yearly report gives (ADR 0131). They have no
             trailing twelve months.
+        counts: For a share count, what each report states of it, in the
+            order the reports were read: every period of every report, also
+            one a newer report states again. No row is made of a share
+            count (ADR 0052, ADR 0168): an average is neither a flow to
+            subtract nor a balance, and two reports may count the same
+            shares on two bases (ADR 0169). A statement names its facts by
+            their place in ``sources``, as a row does.
     """
 
     years: tuple[Year, ...]
@@ -205,6 +217,7 @@ class Loaded:
     negatives: tuple[Negative, ...]
     twelve_months: Mapping[Figure, Row] = field(default_factory=dict)
     by_year_only: frozenset[Figure] = frozenset()
+    counts: Mapping[Figure, tuple[Stated, ...]] = field(default_factory=dict)
 
     @property
     def closed(self) -> tuple[Year, ...]:
@@ -357,6 +370,18 @@ def _row_for(figure: Figure, last_day: date, rows: Sequence[AgentRow]) -> AgentR
     return chosen
 
 
+def statement_of(figure: Figure) -> StatementKind:
+    """Return the statement a figure stands on.
+
+    The average share count stands at the foot of the income statement (ADR
+    0168). It is no figure of the three statements' list, which holds
+    amounts of money only (ADR 0052), so it is told here.
+    """
+    if figure is Figure.DILUTED_SHARES_AVERAGE:
+        return StatementKind.INCOME
+    return STATEMENT_OF[figure]
+
+
 def _stated(report: Report, term: Term, first_day: date | None, last_day: date) -> Fact | None:
     """Return a report's amount for one tag of a reading and one period; None where it has none.
 
@@ -481,7 +506,7 @@ def _fullest(
     # day: a shorter period is held against the longer ones that end with it.
     ending: dict[tuple[Figure, date], list[tuple[date, int]]] = {}
     for (figure, first_day, last_day), count in fullest.items():
-        if first_day is not None and STATEMENT_OF[figure] is StatementKind.CASH_FLOW:
+        if first_day is not None and statement_of(figure) is StatementKind.CASH_FLOW:
             ending.setdefault((figure, last_day), []).append((first_day, count))
     for figure, first_day, last_day in fullest:
         if first_day is not None and (figure, last_day) in ending:
@@ -524,9 +549,9 @@ def _read_figure(
     """
     chosen = _row_for(figure, last_day, rows)
     if chosen is None:
-        lines = report.view.lines.get(STATEMENT_OF[figure], frozenset())
+        lines = report.view.lines.get(statement_of(figure), frozenset())
         if figure is Figure.WORKING_CAPITAL_ADDED:
-            labels = statement_labels(report, STATEMENT_OF[figure])
+            labels = statement_labels(report, statement_of(figure))
             own = own_sum_reading(report.view.signed, lines, labels)
             found = None if own is None else _read(report, (own,), first_day, last_day)
             if found is None:
@@ -827,8 +852,10 @@ def load(
                 ids = tuple(range(len(sources), len(sources) + len(resting_on)))
                 sources.extend(resting_on)
                 on_the_sheet = first_day is not None or last_day in view.balance_days
+                # A report read in shares states numbers of shares (ADR 0168).
+                unit = report.unit or view.currency
                 (stated if on_the_sheet else beside).setdefault(figure, []).append(
-                    Stated(rank, first_day, last_day, value, view.currency, rounding, found_as, ids)
+                    Stated(rank, first_day, last_day, value, unit, rounding, found_as, ids)
                 )
                 if first_day is not None and figure in NEVER_NEGATIVE and value < 0:
                     stated_negative.append(
@@ -852,6 +879,10 @@ def load(
 
     made: dict[Figure, list[Row]] = {}
     for figure, statements in sorted(stated.items()):
+        if figure in SHARE_COUNTS:
+            # Kept as the reports state it (``Loaded.counts``): a quarter of
+            # an average is not one year to date less another.
+            continue
         if figure in BALANCE_SHEET_FIGURES:
             made[figure] = list(balance_rows(statements)[0])
             continue
@@ -894,6 +925,11 @@ def load(
         },
         sources=tuple(sources),
         negatives=_told_once(negatives),
+        counts={
+            figure: tuple(statements)
+            for figure, statements in sorted(stated.items())
+            if figure in SHARE_COUNTS
+        },
     )
     closed = loaded.closed
     newest_year = closed[-1].last_day if closed else None
@@ -1093,7 +1129,9 @@ def _by_years_to_date(
 
     found: dict[Figure, Row] = {}
     for figure, statements in stated.items():
-        if figure in BALANCE_SHEET_FIGURES or loaded.four_quarters(figure) is not None:
+        if figure in BALANCE_SHEET_FIGURES or figure in SHARE_COUNTS:
+            continue
+        if loaded.four_quarters(figure) is not None:
             continue
         whole_year = loaded.in_year(figure, year)
         to_date = loaded.between(figure, running_from, last_day)

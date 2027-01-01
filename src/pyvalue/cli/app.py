@@ -61,6 +61,7 @@ from pyvalue.poc2 import (
     PRETAX_INCOME,
     REVENUE,
     RUNS_FOLDER,
+    SHARE_COUNT,
     TOTAL_DEBT,
     WORKED_FOLDER,
     Agreement,
@@ -479,6 +480,7 @@ POC2_READINGS: Mapping[str, Path] = {
     DEPRECIATION.key: Path("docs/readings/poc2-depreciation-amortisation-192.csv"),
     INTEREST_EXPENSE.key: Path("docs/readings/poc2-interest-expense-138.csv"),
     COST_OF_REVENUE.key: Path("docs/readings/poc2-cost-of-revenue-180.csv"),
+    SHARE_COUNT.key: Path("docs/readings/poc2-share-count-175.csv"),
 }
 POC2_KIND_READINGS: Path = Path("docs/readings/poc2-kinds-18.csv")
 

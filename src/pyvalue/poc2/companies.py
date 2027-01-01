@@ -224,6 +224,17 @@ PICKED_FOR: Mapping[str, tuple[Company, ...]] = {
     # Those of revenue, which the cost is taken off, and the two added for
     # it (ADR 0165, the author's choice of 2027-01-01).
     "cost_of_revenue": _FOR_REVENUE + ADDED_FOR_COST_OF_REVENUE,
+    # Every company the trial has read a figure for (ADR 0168, the author's
+    # choice of 2027-01-01): 30 picked, and the five drawn beside them. All
+    # seven companies that split their shares in the ten years are among
+    # them, and the two whose reports state a count a million times off.
+    "diluted_shares_average": (
+        _FOR_REVENUE
+        + ADDED_FOR_OPERATING_CASH_FLOW
+        + ADDED_FOR_DEPRECIATION
+        + ADDED_FOR_INTEREST_EXPENSE
+        + ADDED_FOR_COST_OF_REVENUE
+    ),
 }
 
 

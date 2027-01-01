@@ -29,7 +29,7 @@ from pyvalue.poc.agent.views import millions
 from pyvalue.poc.filings import CompanyFilings, Report, label_of
 from pyvalue.poc.mapping import tag_key
 from pyvalue.poc.pages import PageError, Pages
-from pyvalue.poc2.flow_views import flow_census_text, periods_text
+from pyvalue.poc2.flow_views import amount_text, flow_census_text, periods_text
 from pyvalue.poc2.flows import Calendar, FlowLine
 from pyvalue.poc2.judgement import Judgement
 from pyvalue.poc2.lines import Line, alternatives, found, matches
@@ -140,14 +140,15 @@ def _states(tag: Tag) -> str:
     return "period" if tag.of_a_period else "day"
 
 
-def _newest_text(newest: Newest | None) -> str:
+def _newest_text(newest: Newest | None, counts: bool = False) -> str:
     """Write a tag's newest amount, for a period with how many months it is for; a dash for none."""
     if newest is None or newest.months is None:
-        return millions(None if newest is None else newest.value)
-    return f"{millions(newest.value)} for {newest.months} month{'s' if newest.months != 1 else ''}"
+        return amount_text(None if newest is None else newest.value, counts)
+    months = f"{newest.months} month{'s' if newest.months != 1 else ''}"
+    return f"{amount_text(newest.value, counts)} for {months}"
 
 
-def tags_text(tags: Sequence[Tag], name: str) -> str:
+def tags_text(tags: Sequence[Tag], name: str, counts: bool = False) -> str:
     """List every tag of the company's reports, each once, by where it stands (ADR 0151).
 
     The list is long, so a row is short: what a group's head says of every
@@ -157,6 +158,8 @@ def tags_text(tags: Sequence[Tag], name: str) -> str:
         tags: The tags, in the order of the list (``tags.every_tag``).
         name: The figure the conversation is on, for the sentence that says
             a tag which states nothing for it is refused.
+        counts: Whether the tags are numbers of shares, of a company's
+            reports read in shares (ADR 0168).
     """
     whole = [tag for tag in tags if not tag.by_parts_only]
     only = [tag for tag in tags if tag.by_parts_only]
@@ -173,7 +176,7 @@ def tags_text(tags: Sequence[Tag], name: str) -> str:
         out.extend(("", f"{head} ({len(rows)})"))
         out.extend(
             f"{tag.label} | {tag.tag} | {_states(tag)} | {tag.first.isoformat()} to "
-            f"{tag.last.isoformat()} | {_newest_text(tag.newest)}"
+            f"{tag.last.isoformat()} | {_newest_text(tag.newest, counts)}"
             for tag in rows
         )
     if only:
@@ -376,6 +379,7 @@ def flow_search_text(
     lines: Sequence[FlowLine],
     calendar: Calendar,
     words: str,
+    counts: bool = False,
 ) -> str:
     """Search every report of the company for an amount of a period, or for words on a page.
 
@@ -385,13 +389,14 @@ def flow_search_text(
         lines: Every line the company states for a period.
         calendar: The wanted periods.
         words: What to look for (``_search``).
+        counts: Whether the lines are numbers of shares (ADR 0168).
     """
     return _search(
         filings,
         pages,
         lines,
         words,
-        lambda shown: flow_census_text(shown, calendar),
+        lambda found: flow_census_text(found, calendar, counts),
         of_a_period=True,
     )
 

@@ -100,7 +100,8 @@ def test_debt_and_cash_cannot_be_below_zero_and_equity_profits_and_revenue_can()
     cash the company used (ADR 0157). Depreciation and amortisation is a cost
     charged, and the first figure of a period that cannot be below zero (ADR
     0159); interest expense is the second (ADR 0161) and cost of revenue the
-    third (ADR 0165).
+    third (ADR 0165). A share count is not on that list, which is of amounts
+    of money: its own doubt refuses a count of zero or below (ADR 0168).
     """
     cannot = {key for key, spec in FIGURES.items() if spec.never_below_zero}
 
@@ -119,6 +120,7 @@ def test_debt_and_cash_cannot_be_below_zero_and_equity_profits_and_revenue_can()
         "revenue",
         "net_income",
         "operating_cash_flow",
+        "diluted_shares_average",
     }
 
 

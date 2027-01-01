@@ -189,9 +189,9 @@ def period_opening(
             f"{years[0].isoformat() if years else 'none'}, and of {len(calendar.quarters)} "
             f"quarters, the newest ending on {calendar.quarters[-1].isoformat()}.",
             "ITS REPORTS, the newest first:\n" + reports_list(filings),
-            flows_over_time_text(shown, calendar, spec.place.opening_head),
-            flows_over_time_text(rest, calendar, head),
-            tags_text(tags, spec.name),
+            flows_over_time_text(shown, calendar, spec.place.opening_head, spec.is_a_count),
+            flows_over_time_text(rest, calendar, head, spec.is_a_count),
+            tags_text(tags, spec.name, spec.is_a_count),
             budget_words(max_turns),
         )
     )

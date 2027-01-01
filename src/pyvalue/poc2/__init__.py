@@ -93,6 +93,7 @@ from pyvalue.poc2.run import (
     run_companies,
 )
 from pyvalue.poc2.score import Agreement, score_figure, score_kinds, write_score
+from pyvalue.poc2.share_count import SHARE_COUNT
 from pyvalue.poc2.spec import FigureSpec
 from pyvalue.poc2.tax_rate import (
     NoRate,
@@ -106,6 +107,7 @@ __all__ = [
     "AGENTS_SIDE_BY_SIDE",
     "CASH",
     "COST_OF_REVENUE",
+    "SHARE_COUNT",
     "DEFAULT_LIMIT",
     "DEFAULT_POC2_DIR",
     "DEPRECIATION",

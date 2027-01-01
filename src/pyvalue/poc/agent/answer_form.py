@@ -27,7 +27,7 @@ from pyvalue.poc.agent.loop import ToolError
 from pyvalue.poc.errors import PocError
 from pyvalue.poc.mapping import Term
 from pyvalue.poc.overrides import FIRST_TRIAL_KINDS, AgentRow, RowKind
-from pyvalue.poc.page_amounts import PageAmount, PrintedNumber, Scale
+from pyvalue.poc.page_amounts import READ_BY_AN_ANSWER, PageAmount, PrintedNumber, Scale
 from pyvalue.statements.figures import STATEMENT_FIGURES, Figure
 
 # The form of one row. Every property is required and nothing else is
@@ -255,7 +255,7 @@ def parse_rows(arguments: Mapping[str, object]) -> tuple[AgentRow, ...]:
                 f"'{each.get('figure')}' with kind '{each.get('kind')}' is not a figure with a "
                 "kind of row."
             ) from None
-        if figure not in STATEMENT_FIGURES:
+        if figure not in READ_BY_AN_ANSWER:
             raise ToolError(f"{figure.value} is a share count, which the trial does not read.")
         tags = each.get("tags")
         if not isinstance(tags, list):

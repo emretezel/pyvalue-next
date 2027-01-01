@@ -29,6 +29,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from enum import StrEnum
+from fractions import Fraction
 
 from pyvalue.poc.filings import CompanyFilings, Report
 from pyvalue.poc.load import Loaded, Source, load, sold_receivables_lines
@@ -236,6 +237,12 @@ class DayRead:
             stretch is taken as its first report states it, and not as a
             later report restated it: the other stretch it is worked out
             with was never restated (ADR 0147).
+        times: For a share count, what the report's count was multiplied by
+            to stand on the basis of the company's newest report: a split's
+            ratio, or a power of a thousand where the report states its
+            counts off in scale (ADR 0169). ``value`` is the count after
+            it, and the lines of ``parts`` hold what the report states.
+            None where it was multiplied by nothing.
     """
 
     day: date
@@ -247,6 +254,7 @@ class DayRead:
     made: Made | None = None
     stretches: tuple[StretchRead, ...] = ()
     first_reported: bool = False
+    times: Fraction | None = None
 
 
 def years_of(filings: CompanyFilings) -> Loaded:

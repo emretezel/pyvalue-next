@@ -245,6 +245,13 @@ def test_a_balance_sheet_figure_is_for_a_day() -> None:
     assert cash.value == 5_121_000_000
 
 
+def test_the_average_diluted_share_count_may_be_quoted_from_a_page() -> None:
+    """The one share count an answer of the second trial reads (ADR 0168)."""
+    quoted = _amount(PrintedNumber("r.htm", 1, "104.3", 1), figure=Figure.DILUTED_SHARES_AVERAGE)
+
+    assert quoted.value == 104_300_000
+
+
 @pytest.mark.parametrize(
     ("build", "message"),
     [

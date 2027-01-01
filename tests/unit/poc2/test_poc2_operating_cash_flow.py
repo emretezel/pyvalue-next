@@ -270,6 +270,8 @@ def test_it_is_a_figure_of_a_period_on_the_cash_flow_statement() -> None:
         "net_income",
         "interest_expense",
         "cost_of_revenue",
+        # At the foot of the income statement (ADR 0168).
+        "diluted_shares_average",
     }
 
 

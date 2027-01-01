@@ -122,6 +122,8 @@ def statement(report: Report, kind: StatementKind) -> str:
     """
     view = report.view
     saved = report.printed.report
+    # A report read for a share count shows its numbers of shares (ADR 0168).
+    unit = report.unit or view.currency
     sections = [each.section for each in saved.statements if each.kind is kind]
     words = _STATEMENT_WORDS[kind]
     if not sections:
@@ -133,16 +135,13 @@ def statement(report: Report, kind: StatementKind) -> str:
     )
     out = [
         f"{words.capitalize()} of {saved.form} {saved.filing}, filed {saved.filed_on.isoformat()}. "
-        f"Amounts as tagged, in millions of {view.currency}.",
+        f"Amounts as tagged, in millions of {unit}.",
         "label | tag | " + " | ".join(_period(start, end) for start, end in columns),
     ]
     for section in sections:
         out.append(f"-- {section.definition}")
         for line in report.printed.outlines.get(section.role, ()):
-            facts = [
-                view.by_tag.get((line.tag, start, end, view.currency or ""))
-                for start, end in columns
-            ]
+            facts = [view.by_tag.get((line.tag, start, end, unit or "")) for start, end in columns]
             label = label_of(report, line.tag, line.label)
             indent = "  " * max(line.depth - 1, 0)
             if all(fact is None for fact in facts):

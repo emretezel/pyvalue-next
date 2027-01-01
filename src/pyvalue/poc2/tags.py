@@ -12,7 +12,9 @@ reports state, on any statement and in any note, the same for every figure
 for a day or a period that a statement of the report shows: what a report's
 ``facts`` and ``parts`` hold, which is all an answer can be read from. A
 share count or an amount per share is not among them, and a report in pages
-only has no tags.
+only has no tags. For the conversation on the share count the reports are
+read in shares (ADR 0168, ``stated_periods.in_shares``): the list is then
+of the tags that count shares, and holds no tag of money.
 
 **One row a tag.** A company's own tag written under two prefixes is one
 tag, as it is one line everywhere (``mapping.tag_key``). The one exception

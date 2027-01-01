@@ -87,6 +87,10 @@ class Report:
             company's and a new one's after a fresh start, each as one
             period from the first day of the first to the last of the
             second. ``facts`` holds the sums of the two for it (ADR 0127).
+        unit: What its amounts are counted in where that is not the report's
+            currency: `shares`, for a report read for a share count (ADR
+            0168). ``facts`` and ``parts`` then hold its numbers of shares
+            and no amount of money. None for a report read in its currency.
     """
 
     printed: PrintedReport
@@ -97,6 +101,7 @@ class Report:
     only_by_part: OnlyByPart = field(default_factory=dict)
     days_beside: frozenset[date] = frozenset()
     joined: frozenset[tuple[date, date]] = frozenset()
+    unit: str | None = None
 
     @property
     def flow_periods(self) -> frozenset[tuple[date, date]]:
@@ -179,16 +184,28 @@ def statement_labels(report: Report, kind: StatementKind) -> dict[str, str]:
     return found
 
 
-def as_read(printed: PrintedReport, company: str, path: Path | None = None) -> Report:
+def as_read(
+    printed: PrintedReport, company: str, path: Path | None = None, unit: str | None = None
+) -> Report:
     """Make the trial's view of one report.
+
+    A report is read in one unit. Every figure but a share count is an
+    amount of money, and is read from the facts in the report's currency. A
+    share count is read from the facts counted in shares (ADR 0168): the
+    same report, read again, holds those and nothing else, so that no
+    conversation on money is shown a number of shares and none on shares an
+    amount of money.
 
     Args:
         printed: The report as saved, with its lines and labels.
         company: The company's name, which the view writes into what it
             reports.
         path: The zip the report was read from; None where there is none.
+        unit: What the facts read are counted in: `shares`. None for the
+            report's currency.
     """
     view = ReportView(printed.report, company)
+    wanted = view.currency if unit is None else unit
     # The days that open or close a period of the other statements, without
     # a column of the balance sheet (ADR 0097).
     days_beside = frozenset(
@@ -200,7 +217,7 @@ def as_read(printed: PrintedReport, company: str, path: Path | None = None) -> R
 
     def read(fact: Fact) -> bool:
         """Say whether an amount is of a period or day the load reads from this report."""
-        if fact.unit != view.currency:
+        if fact.unit != wanted:
             return False
         return view.shows(fact) or (fact.start is None and fact.end in days_beside)
 
@@ -222,8 +239,12 @@ def as_read(printed: PrintedReport, company: str, path: Path | None = None) -> R
     for (tag, _, first_day, last_day), fact in parts.items():
         if (tag, first_day, last_day) not in facts:
             only_by_part.setdefault((tag, first_day, last_day), fact.tag)
-    joined = _join_the_years(view, facts) if printed.report.yearly else frozenset()
-    return Report(printed, view, facts, path, parts, only_by_part, days_beside, joined)
+    # A year printed as two periods is their sum where it is money. An
+    # average number of shares of two periods is not (ADR 0052): such a year
+    # has no count.
+    joins = printed.report.yearly and unit is None
+    joined = _join_the_years(view, facts) if joins else frozenset()
+    return Report(printed, view, facts, path, parts, only_by_part, days_beside, joined, unit)
 
 
 # How many days a fiscal year has, counting both ends: 52 or 53 weeks, or a

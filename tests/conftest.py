@@ -12,7 +12,8 @@ import shutil
 import sqlite3
 import urllib.request
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
-from datetime import date
+from datetime import date, timedelta
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -40,7 +41,7 @@ from pyvalue.sources.sec import PrintedReport, SavedReport, Statement, Statement
 from pyvalue.sources.sec.folder import Kind
 from pyvalue.sources.sec.index import Filing
 from pyvalue.sources.sec.package import Member, build_package
-from pyvalue.sources.xbrl import Fact, Instance, PrintedLine, Section, Sum
+from pyvalue.sources.xbrl import SHARES, Fact, Instance, PrintedLine, Section, Sum
 from pyvalue.statements.figures import Figure
 from pyvalue.universe import FUNDS
 
@@ -507,7 +508,10 @@ def poc_report() -> PocReport:
     sums: for each total, the lines its statement adds up to it, a line
     written with a minus before it taken away. A sum stands in the statement
     that shows its total. What ``under`` states is the outline of the
-    cash-flow statement: for each heading, the lines printed under it.
+    cash-flow statement: for each heading, the lines printed under it. What
+    ``counts`` states is the numbers of shares at the foot of the income
+    statement, in whole shares and not in millions, so that a test can state
+    one off in scale (ADR 0169).
     """
 
     def build(
@@ -521,8 +525,14 @@ def poc_report() -> PocReport:
         parts: PartColumns | None = None,
         sums: Mapping[str, Sequence[str]] | None = None,
         under: Mapping[str, Sequence[str]] | None = None,
+        counts: Columns | None = None,
     ) -> Report:
         shown = _facts(columns)
+        counted = [
+            Fact(tag, start, end, SHARES, shares, 1, None)
+            for (start, end), by_tag in (counts or {}).items()
+            for tag, shares in by_tag.items()
+        ]
         split = [
             Fact(tag, start, end, "USD", amount * _MILLION, _MILLION, breakdown)
             for (start, end), by_tag in (parts or {}).items()
@@ -532,6 +542,8 @@ def poc_report() -> PocReport:
         tags: dict[StatementKind, dict[str, None]] = {}
         for fact in (*shown, *split):
             tags.setdefault(_kind(fact, on_cash_flow), {})[fact.tag] = None
+        for fact in counted:
+            tags.setdefault(StatementKind.INCOME, {})[fact.tag] = None
         statements = tuple(
             Statement(
                 kind,
@@ -568,7 +580,13 @@ def poc_report() -> PocReport:
             address=f"https://www.sec.gov/Archives/edgar/data/1001/{filing}.xml",
             checksum=hashlib.sha256(filing.encode()).hexdigest(),
             instance=Instance(
-                (*shown, *split, *_facts(notes or {})), {}, POC_COMPANY.number, {}, 0, 0, ()
+                (*shown, *split, *counted, *_facts(notes or {})),
+                {},
+                POC_COMPANY.number,
+                {},
+                0,
+                0,
+                (),
             ),
             statements=statements,
         )
@@ -980,6 +998,108 @@ def poc2_second_figure() -> FigureSpec:
 
 # What a scripted model says: (the opening words of the conversation, the
 # turn from 1, what was sent in this turn) -> its reply.
+# --- A company by the numbers of shares its reports state (ADR 0168) ---------------------------
+
+_POC2_REVENUE: str = "us-gaap:Revenues"
+
+# What the reports of a year state a share count to be, in whole shares:
+# year -> tag -> the first, second and third quarter and the year, None
+# where no report states the period.
+type Poc2Counts = Mapping[int, Mapping[str, Sequence[int | None]]]
+
+# Builds Alpha's quarterly and yearly reports of some years from the counts
+# they state, and by name the words printed for a tag (``labels``), the
+# ratio every report from a year on counts its shares at against the reports
+# before it (``splits``: year -> ratio), and the reports that state their
+# counts off in scale (``off``: (year, which of its four reports) -> what
+# its counts are divided by).
+type Poc2Counter = Callable[..., CompanyFilings]
+
+
+@pytest.fixture
+def poc2_counter(poc_report: PocReport) -> Poc2Counter:
+    """Return a function that builds Alpha's reports from the share counts they state.
+
+    As companies do: a quarterly report states its three months and, from
+    the second quarter on, the year to date, each beside the same period of
+    the year before; a yearly report states the year and the two before it.
+    No report states a fourth quarter. A period of an earlier year is stated
+    again as that year's reports stated it, times every split since. Every
+    report prints a revenue of 100 for each period, so that it has a
+    currency.
+    """
+
+    def build(
+        years: Poc2Counts,
+        *,
+        labels: Mapping[str, str] | None = None,
+        splits: Mapping[int, Fraction] | None = None,
+        off: Mapping[tuple[int, int], int] | None = None,
+    ) -> CompanyFilings:
+        def since(earlier: int, year: int) -> Fraction:
+            """What a count of an earlier year is multiplied by in a report of a later one."""
+            ratio = Fraction(1)
+            for split_in, by in (splits or {}).items():
+                if earlier < split_in <= year:
+                    ratio *= by
+            return ratio
+
+        def stated(of: int, which: int, in_year: int) -> dict[str, int]:
+            """The counts of one period of a year, as a report of a later year states them."""
+            found: dict[str, int] = {}
+            for tag, counts in years.get(of, {}).items():
+                count = counts[which]
+                if count is not None:
+                    found[tag] = round(count * since(of, in_year))
+            return found
+
+        reports: list[Report] = []
+        for year in sorted(years):
+            quarters = _quarters(year)
+            for index in range(4):
+                first, last = quarters[index]
+                columns: dict[tuple[date | None, date], dict[str, int]] = {}
+                if index == 3:
+                    # The year, and the two before it.
+                    for back in range(3):
+                        period = (date(year - back, 1, 1), date(year - back, 12, 31))
+                        columns[period] = stated(year - back, 3, year)
+                else:
+                    # The three months, beside those of the year before. The
+                    # year to date states another count, seven shares more:
+                    # an average of six months is not that of three.
+                    begins = first if index == 0 else quarters[index - 1][1] + timedelta(days=1)
+                    for back in range(2):
+                        quarter = stated(year - back, index, year)
+                        columns[
+                            (begins.replace(year=year - back), last.replace(year=year - back))
+                        ] = quarter
+                        if index > 0:
+                            columns[
+                                (first.replace(year=year - back), last.replace(year=year - back))
+                            ] = {tag: count + 7 for tag, count in quarter.items()}
+                by = (off or {}).get((year, index), 1)
+                counts = {
+                    period: {tag: count // by for tag, count in by_tag.items()}
+                    for period, by_tag in columns.items()
+                    if by_tag
+                }
+                filed_on = date(year + (last.month == 12), last.month % 12 + 1, 1)
+                reports.append(
+                    poc_report(
+                        "10-K" if index == 3 else "10-Q",
+                        filed_on,
+                        {period: {_POC2_REVENUE: 100} for period in counts},
+                        labels=labels,
+                        counts=counts,
+                    )
+                )
+        ordered = sorted(reports, key=lambda each: each.printed.report.filed_on)
+        return CompanyFilings(POC_COMPANY, tuple(ordered), 0)
+
+    return build
+
+
 type Play = Callable[[str, int, str | Sequence[ToolResult]], Reply]
 
 

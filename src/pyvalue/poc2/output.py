@@ -45,6 +45,7 @@ from pyvalue.poc.agent.fixer import Verdict
 from pyvalue.poc.overrides import RowKind, tags_text
 from pyvalue.poc.page_amounts import numbers_text
 from pyvalue.poc2.errors import Poc2Error
+from pyvalue.poc2.flow_views import times_text
 from pyvalue.poc2.flows import PeriodsRead
 from pyvalue.poc2.reading import DayRead, written_lines
 from pyvalue.poc2.run import CompanyWorked
@@ -618,6 +619,13 @@ class _Rows:
     days: dict[str, list[list[str]]]
 
 
+def _times(each: DayRead) -> str:
+    """Say what a share count was multiplied by to stand on one basis; nothing where by nothing."""
+    if each.times is None:
+        return ""
+    return f"{times_text(each.times)} times what the report states, on the newest report's basis"
+
+
 def _period_row(head: list[str], period: str, each: DayRead, why: str) -> list[str]:
     """Write what one period came to: its lines with a minus before one taken away."""
     return [
@@ -630,7 +638,7 @@ def _period_row(head: list[str], period: str, each: DayRead, why: str) -> list[s
         "" if each.value is None else str(each.value),
         written_lines(each.parts),
         each.filing,
-        why or (_AS_FIRST_REPORTED if each.first_reported else ""),
+        why or (_AS_FIRST_REPORTED if each.first_reported else "") or _times(each),
     ]
 
 

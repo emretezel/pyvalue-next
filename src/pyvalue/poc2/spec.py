@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 from pyvalue.poc2.lines import Line, Side
 from pyvalue.sources.sec import StatementKind
-from pyvalue.statements.figures import NEVER_NEGATIVE, Figure
+from pyvalue.statements.figures import NEVER_NEGATIVE, SHARE_COUNTS, Figure
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,6 +153,17 @@ class FigureSpec:
         Equity and a profit can be below zero, and are not on that list.
         """
         return self.figure in NEVER_NEGATIVE
+
+    @property
+    def is_a_count(self) -> bool:
+        """Whether the figure is a number of shares, and not an amount of money (ADR 0168).
+
+        A count is read from the facts a report counts in shares, and for
+        the periods a report states it for alone: it is never added or
+        subtracted (ADR 0052). The kind is read from the statements' own
+        list of share counts, as ``never_below_zero`` is from theirs.
+        """
+        return self.figure in SHARE_COUNTS
 
     @property
     def key(self) -> str:

@@ -22,6 +22,10 @@ This module is what the second trial adds around it:
 - **A quarter worked out of two reports is on one basis** (``bases``,
   ADR 0147), and so are the newest twelve months. A fiscal year is what the
   newest report states.
+- **A share count is read as stated** (``stated_periods``, ADR 0168): a
+  fiscal year and a quarter where a report states that very period, nothing
+  worked out and no twelve months, each count on the basis of the newest
+  report (``share_basis``, ADR 0169).
 
 Author: Emre Tezel
 """
@@ -57,7 +61,9 @@ from pyvalue.poc2.reading import (
     added_by_the_load,
     weight_of,
 )
+from pyvalue.poc2.share_basis import Basis, Counted, basis_of
 from pyvalue.poc2.spec import FigureSpec
+from pyvalue.poc2.stated_periods import counted_for, periods_as_stated
 from pyvalue.sources.sec import StatementKind
 from pyvalue.sources.xbrl import Fact
 from pyvalue.statements.load.years import Year
@@ -169,12 +175,16 @@ class PeriodsRead:
             from (ADR 0064): a year to date a report states so, and a
             quarter the difference of two years to date would make so.
             Empty for any other figure.
+        basis: For a share count, what each report's counts were multiplied
+            by to stand on one basis, and what was found on the way (ADR
+            0169). None for an amount of money.
     """
 
     quarters: tuple[DayRead, ...]
     years: tuple[DayRead, ...]
     twelve_months: DayRead | None
     negatives: tuple[Negative, ...] = ()
+    basis: Basis | None = None
 
 
 def _whole_years(years: Sequence[Year]) -> set[tuple[date, date]]:
@@ -265,6 +275,7 @@ def _lines(
     calendar: Calendar,
     statement: StatementKind,
     facts_of: Callable[[Report], Mapping[tuple[str, str | None, date, date], Fact]],
+    as_stated: bool = False,
 ) -> tuple[FlowLine, ...]:
     """Gather amounts for periods, as lines.
 
@@ -275,6 +286,10 @@ def _lines(
             called what that statement prints for it.
         facts_of: What of a report is gathered: by what the tag is matched
             by, what the part is matched by, and the period.
+        as_stated: Whether a line has an amount only for a period a report
+            states it for, with no quarter worked out and no year added up:
+            for a share count (ADR 0168). The amounts are then as the newest
+            report states them, on no common basis.
     """
     newest: dict[tuple[str, str | None], tuple[str, str, str | None]] = {}
     on_own: set[tuple[str, str | None]] = set()
@@ -302,20 +317,28 @@ def _lines(
                 on_own.add(line)
             elif fact.tag in other:
                 on_other.add(line)
-            stated.setdefault(line, []).append(stated_by_a_report(rank, fact, report.view.currency))
+            unit = report.unit or report.view.currency
+            stated.setdefault(line, []).append(stated_by_a_report(rank, fact, unit))
     found: list[FlowLine] = []
     for line, statements in stated.items():
         by_quarter: dict[date, LineStated] = {}
         by_year: dict[date, LineStated] = {}
-        for year in calendar.every_year:
-            rows = flow_rows(statements, year.first_day, year.last_day)[0]
-            for day, row in _laid_out(rows, calendar.quarters)[0].items():
-                by_quarter[day] = LineStated(row.value, _filing(filings, row.facts))
-            if year.last_day is not None and _makes_the_year(rows, year):
-                facts = tuple(fact for row in rows for fact in row.facts)
-                by_year[year.last_day] = LineStated(
-                    sum(row.value for row in rows), _filing(filings, facts)
-                )
+        if as_stated:
+            periods = periods_as_stated(statements, calendar.every_year, calendar.quarters)
+            by_quarter = {
+                day: _line_stated(filings, each) for day, each in periods.quarters.items()
+            }
+            by_year = {day: _line_stated(filings, each) for day, each in periods.years.items()}
+        else:
+            for year in calendar.every_year:
+                rows = flow_rows(statements, year.first_day, year.last_day)[0]
+                for day, row in _laid_out(rows, calendar.quarters)[0].items():
+                    by_quarter[day] = LineStated(row.value, _filing(filings, row.facts))
+                if year.last_day is not None and _makes_the_year(rows, year):
+                    facts = tuple(fact for row in rows for fact in row.facts)
+                    by_year[year.last_day] = LineStated(
+                        sum(row.value for row in rows), _filing(filings, facts)
+                    )
         if not by_quarter and not by_year:
             continue
         tag, label, part = newest[line]
@@ -353,8 +376,17 @@ def _filing(filings: CompanyFilings, ranks: Sequence[int]) -> str:
     return filings.reports[max(ranks)].printed.report.filing
 
 
+def _line_stated(filings: CompanyFilings, stated: Stated) -> LineStated:
+    """Return what a line states for one period, as its report states it."""
+    assert stated.value is not None
+    return LineStated(stated.value, _filing(filings, (stated.rank,)))
+
+
 def flow_census(
-    filings: CompanyFilings, calendar: Calendar, statement: StatementKind
+    filings: CompanyFilings,
+    calendar: Calendar,
+    statement: StatementKind,
+    as_stated: bool = False,
 ) -> tuple[FlowLine, ...]:
     """List every line the company's reports state for a period, for the company as a whole.
 
@@ -365,6 +397,7 @@ def flow_census(
         filings: The company and its reports, the oldest first.
         calendar: The wanted periods.
         statement: The statement the figure stands on.
+        as_stated: Whether the lines are of a share count (``_lines``).
     """
     return _lines(
         filings,
@@ -375,11 +408,15 @@ def flow_census(
             for (key, first, last), fact in report.facts.items()
             if first is not None
         },
+        as_stated,
     )
 
 
 def flows_printed_by_parts(
-    filings: CompanyFilings, calendar: Calendar, statement: StatementKind
+    filings: CompanyFilings,
+    calendar: Calendar,
+    statement: StatementKind,
+    as_stated: bool = False,
 ) -> tuple[FlowLine, ...]:
     """List the parts of every line a statement prints by parts of the company only.
 
@@ -390,6 +427,7 @@ def flows_printed_by_parts(
         filings: The company and its reports, the oldest first.
         calendar: The wanted periods.
         statement: The statement the figure stands on.
+        as_stated: Whether the lines are of a share count (``_lines``).
     """
 
     def facts_of(report: Report) -> dict[tuple[str, str | None, date, date], Fact]:
@@ -403,11 +441,15 @@ def flows_printed_by_parts(
             and not any(word in part.lower() for word in (_A_SUBSIDIARY, *_AS_RESTATED))
         }
 
-    return _lines(filings, calendar, statement, facts_of)
+    return _lines(filings, calendar, statement, facts_of, as_stated)
 
 
 def flow_parts_of(
-    filings: CompanyFilings, calendar: Calendar, statement: StatementKind, keys: frozenset[str]
+    filings: CompanyFilings,
+    calendar: Calendar,
+    statement: StatementKind,
+    keys: frozenset[str],
+    as_stated: bool = False,
 ) -> tuple[FlowLine, ...]:
     """List every part some tags are stated for over a period, on a statement or in a note.
 
@@ -416,6 +458,7 @@ def flow_parts_of(
         calendar: The wanted periods.
         statement: The statement the figure stands on.
         keys: The tags, each by what it is matched by (``mapping.tag_key``).
+        as_stated: Whether the lines are of a share count (``_lines``).
     """
     return _lines(
         filings,
@@ -426,6 +469,7 @@ def flow_parts_of(
             for (key, part, first, last), fact in report.parts.items()
             if first is not None and key in keys
         },
+        as_stated,
     )
 
 
@@ -612,6 +656,98 @@ def _ends(row: Row) -> tuple[date, date]:
     return row.first_day, row.last_day
 
 
+def _without(answer: Answer, day: date) -> DayRead:
+    """Say what a period without an amount is: none, not stated, or left empty."""
+    row = answer.row_for(day)
+    if row is not None and row.kind is RowKind.NOT_PRINTED:
+        return DayRead(day, DayState.NONE, 0)
+    not_stated = any(each.day == day for each in answer.not_stated)
+    return DayRead(day, DayState.NOT_STATED if not_stated else DayState.EMPTY, None)
+
+
+def _once(loaded: Loaded, stated: Stated) -> Stated:
+    """Read one count a report states under two tags once, and not twice.
+
+    A statement prints one line for the basic and the diluted average where
+    the two are the same, and some reports tag that one number under the
+    tag of the diluted average too. An answer names both tags in one line,
+    which adds up whichever a report states: the same count twice. Two
+    lines that state one number of shares for one period are one line.
+    """
+    facts = [loaded.sources[place].fact for place in stated.facts]
+    counts = {fact.value for fact in facts if fact is not None}
+    if len(facts) < 2 or len(counts) != 1 or any(fact is None for fact in facts):
+        return stated
+    return replace(stated, value=counts.pop(), facts=stated.facts[:1])
+
+
+def _read_counts(
+    filings: CompanyFilings, loaded: Loaded, calendar: Calendar, answer: Answer
+) -> PeriodsRead:
+    """Read a share count for every wanted period, as the reports state it (ADR 0168).
+
+    A period has a count where a report states the answer's lines for that
+    very period: nothing is worked out of two periods. The newest report
+    that states a period has the last word, and its count is put on the
+    basis of the company's newest report (ADR 0169). The fourth quarter is
+    inside its year, and there are no twelve months.
+
+    Args:
+        filings: The company and its reports, read in shares.
+        loaded: The company read by the answer: what each report states of
+            the count (``Loaded.counts``).
+        calendar: The wanted periods.
+        answer: The answer.
+    """
+    statements = [_once(loaded, each) for each in loaded.counts.get(answer.spec.figure, ())]
+    basis = basis_of(
+        [
+            Counted(each.rank, each.first_day, each.last_day, each.value)
+            for each in statements
+            if each.first_day is not None and each.value is not None
+        ]
+    )
+    found = periods_as_stated(statements, calendar.every_year, calendar.quarters)
+
+    def read(day: date, stated: Stated) -> DayRead:
+        assert stated.value is not None
+        # One row, of the period as its report states it: the lines and the
+        # report are told as for any period that is read and not worked out.
+        row = Row(
+            stated.first_day,
+            stated.last_day,
+            stated.value,
+            stated.currency,
+            stated.found_as,
+            stated.facts,
+        )
+        as_its_report = _period(filings, loaded, answer, day, (row,))
+        times = basis.factor(stated.rank)
+        if times == 1:
+            return as_its_report
+        return replace(
+            as_its_report,
+            value=basis.on_it(stated.rank, stated.value),
+            made=Made.WORKED_OUT,
+            times=times,
+        )
+
+    def quarter(day: date) -> DayRead:
+        if day in found.quarters:
+            return read(day, found.quarters[day])
+        # The fourth quarter is inside its year, and so is a quarter no
+        # report counts shares for under any tag: neither is a gap.
+        if day in found.inside or not counted_for(filings, *found.wanted[day]):
+            return DayRead(day, DayState.JOINED, None)
+        return _without(answer, day)
+
+    years = tuple(
+        read(day, found.years[day]) if day in found.years else _without(answer, day)
+        for day in calendar.year_ends
+    )
+    return PeriodsRead(tuple(quarter(day) for day in calendar.quarters), years, None, (), basis)
+
+
 def read_periods(filings: CompanyFilings, calendar: Calendar, answer: Answer) -> PeriodsRead:
     """Read a figure of a period for every wanted period, by the agent's answer to it.
 
@@ -621,20 +757,16 @@ def read_periods(filings: CompanyFilings, calendar: Calendar, answer: Answer) ->
         answer: The agent's answer.
     """
     loaded = load(filings, NO_MAPPING, answer.rows, answer.amounts)
+    if answer.spec.is_a_count:
+        return _read_counts(filings, loaded, calendar, answer)
     rows = loaded.rows.get(answer.spec.figure, ())
-    not_stated = {each.day for each in answer.not_stated}
     # What no report is asked about when two stretches are put on one basis:
     # as the reading does, a quarter's column tagged as a year is no year.
     whole_years = _whole_years(calendar.years)
     silent = [quarters_tagged_as_years(report, whole_years) for report in filings.reports]
 
     def without(day: date) -> DayRead:
-        """Say what a period without an amount is."""
-        row = answer.row_for(day)
-        if row is not None and row.kind is RowKind.NOT_PRINTED:
-            return DayRead(day, DayState.NONE, 0)
-        state = DayState.NOT_STATED if day in not_stated else DayState.EMPTY
-        return DayRead(day, state, None)
+        return _without(answer, day)
 
     single: dict[date, Row] = {}
     joined: set[date] = set()
