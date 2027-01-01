@@ -28,6 +28,7 @@
 - A thirteenth figure, cost of revenue, was planned, built and run on 2027-01-01 ([ADR 0165](adr/0165-the-second-trial-reads-cost-of-revenue.md)): what the gross profit of gates 3 and 4 is the revenue less, on 30 companies. The author chose that a lending arm's interest is in it where the statement prints it on a line of its own, and that a utility has none. 'none' is never a cost of zero. See "The thirteenth figure: cost of revenue" at the end.
 - On 2027-01-01 the author decided that a franchisor's expenses of its franchise business, and the advertising it pays from its franchisees' contributions, are a cost of revenue ([ADR 0166](adr/0166-a-franchisors-franchise-and-advertising-expenses-are-a-cost-of-revenue.md)). Code refuses an answer without them, and Yum! Brands was asked again. See "A franchisor's cost of revenue" at the end.
 - Gates 3 and 4, the gross margin and its steadiness, were planned, built and measured on 2027-01-01 ([ADR 0167](adr/0167-the-second-trial-works-out-gates-3-and-4.md)): code takes the cost of revenue off the revenue, from three saved runs, and reads the operating margin where the answer on the cost is 'none'. The author chose that Intuit is asked first and nobody else. Of the 30 companies, 15 pass gate 3 and 22 pass gate 4; four pass all eleven gates. See "Gates 3 and 4: the gross margin" at the end.
+- A fourteenth figure, the share count, was planned, built and run on 2027-01-01 ([ADR 0168](adr/0168-the-second-trial-reads-the-share-count-the-average-diluted.md)): the average diluted count a report states, on all 35 companies the trial has read a figure for. The author chose that count over the cover page's and the balance sheet's, and that the agent names its line, where Claude had recommended that code read the standard tags. It is the one figure that is no amount of money, and is never added or subtracted. The counts of a company's reports are put on one basis by code, after a split and where a report states them off in scale ([ADR 0169](adr/0169-share-counts-of-a-companys-reports-are-put-on-one-basis.md)). It agrees with 175 of 175 blind readings, at half a cent a company. See "The fourteenth figure: the share count" at the end.
 - This file is the record of what was built, run and found, as `docs/poc-agent.md` is for the first trial.
 
 ## What it does
@@ -961,7 +962,7 @@ A conversation's opening is what it was, with one list added below its tables an
 
 | What | How |
 |---|---|
-| What a tag of the list is | An amount of money in a report's currency, for a day or a period that a statement of the report shows: what an answer can be read from. Share counts and amounts per share are not read by the trial, and a report in pages only has no tags |
+| What a tag of the list is | An amount of money in a report's currency, for a day or a period that a statement of the report shows: what an answer can be read from. Share counts and amounts per share are not read by the trial, and a report in pages only has no tags. Since ADR 0168 the conversation on the share count is held on the reports read in shares, and its list is of the tags that count shares, with no tag of money |
 | One row a tag | A company's own tag under two prefixes is one row. A tag that states a balance in some reports and an amount for a period in others is two rows, each saying which: Sempra has six such, Ford one |
 | Where a tag stands | Under the first statement that shows it in any report: balance sheet, income statement, cash-flow statement, else notes |
 | What a row says | Printed name, tag, a balance on a day or an amount for a period, the first and the last date, and the newest amount. For a period that is the amount of the longest period ending on the last date, with its months |
@@ -2420,3 +2421,85 @@ No verdict of gate 4 is within 5% of its limit.
 - **S&P Global is read by a gross margin** where its blind reader says 'none' (ADR 0165). It passes both gates either way: by its operating margin at 48.71% and 6.82 points, which is within 5% of gate 4's limit, and would be 7.19 by the sample's standard deviation.
 - **No twelve months of revenue or of operating profit was read blind**: the twelve months of cost of revenue were.
 - **The fallback to the newest fiscal year** where no twelve months can be made (ADR 0092) is not built. No company of the 30 needs it.
+
+## The fourteenth figure: the share count
+
+How many shares a company's profit is divided among: the average diluted count a report states ([ADR 0168](adr/0168-the-second-trial-reads-the-share-count-the-average-diluted.md), which holds its rules, its doubts and what changed while it was built). Gate 11 asks whether a company keeps it down. Its description is `pyvalue.poc2.share_count`, its doubts `pyvalue.poc2.share_count_doubts`, the reading of its periods `pyvalue.poc2.stated_periods`, and the rule that puts the counts of a company's reports on one basis `pyvalue.poc2.share_basis` ([ADR 0169](adr/0169-share-counts-of-a-companys-reports-are-put-on-one-basis.md)). Thirteen figures can be asked for. Two runs on 2027-01-01, Claude Haiku 5.5 at high effort, USD 0.16; the ledger stands at USD 49.74 of 55.
+
+The author chose three things that day. The figure is the average diluted count, asked on a made-up report that prints 100 shares on its balance sheet, 99 on its cover page and 104 as the diluted average: 104. The agent names its line, where Claude had recommended that code read the two standard tags with no conversation. And it is tried on all 35 companies the trial has read a figure for.
+
+It is the one figure that is no amount of money, and two things follow.
+
+- **A conversation on it is shown numbers of shares alone.** The company's reports are read a second time, in shares (`stated_periods.in_shares`, `Desk.counted`): the tables, the list of every tag and every tool hold counts, and no amount of money. An opening is 10,000 to 19,000 characters, a tenth of one on money.
+- **It is never added or subtracted.** A fiscal year has the count a report states for the year, and a quarter the count a report states for the three months. The fourth quarter has none, nor a quarter no report counts shares for, and there are no twelve months.
+
+### On one basis
+
+A report counts its shares as they stand when it is filed. After a split of two for one every later report counts twice the shares, and states only the two years before it again. Code walks the reports from the oldest and takes the ratio at which each states an earlier period again; where every ratio of a report is one number, every count of the reports before it is multiplied by that number. A report that states its counts a thousand or a million times off is told the same way, and the larger count is right.
+
+| Company | What code found in the reports | Periods of the run multiplied |
+|---|---|---|
+| Amazon | 20 for 1, first in the report of July 2022 | 20 by 20 |
+| Apple | 4 for 1, October 2020 | 10 by 4 |
+| CoStar Group | 10 for 1, July 2021 | 16 by 10 |
+| Netflix | 10 for 1, January 2026 | 34 by 10 |
+| Sempra | 2 for 1, November 2023 | 25 by 2 |
+| PACCAR | 3 for 2, February 2023; three reports of 2019 a million times off | 19 by 3/2, 3 by 1,500,000 |
+| Monster Beverage | 3 for 1, March 2017; 2 for 1, May 2023; 2 for 1, in the quarterly report of November 2026, which no yearly report has stated again | 23 by 4, 18 by 2 |
+| McDonald's | Every report since February 2024 a million times off, twelve so far | 17 by 1,000,000 |
+| Coherent | One quarterly report, of May 2020, a thousand times off | 1 by 1,000 |
+
+39 of the 345 fiscal years and 147 of the 1,123 quarters are multiplied. The file of the run says by what, in its column `reason`. The blind readers found the same nine splits on the pages, with the same ratios.
+
+### With no request, before the readings
+
+An answer was made by code at each of the 35 companies from the standard tags it states: the diluted average, and the one line for the basic and the diluted average. It was judged by the figure's code, and wrong answers were tried. No number of shares was printed.
+
+| What | Count |
+|---|---|
+| Kept as it stands | 29 |
+| Asked for a reason | 5: `jump` at Airbnb and Revolution Medicines, in the year each went public, at Coeur Mining in 2025 and at Blackstone in three years; `two` at Altria, where one report states both standard tags with two counts |
+| Refused | 1: Berkshire Hathaway, which states neither tag and prints its average by class |
+| Fiscal years read | 335 of 345; the ten are Berkshire Hathaway's |
+| Quarters read, inside their year, left empty | 1,090, 344 and 33 of 1,467; the 33 are Berkshire Hathaway's |
+| Wrong answers tried | 105: the basic average, the basic and the diluted average together, and 'none', at each company |
+| Wrong answers kept | None |
+
+Five things showed on the real reports and on no made-up one, and each was mended in code before any request (ADR 0168, "What changed while it was built"): one count that a report states under two tags was read twice; a quarter no report counts shares for was left empty, at Yum! Brands and FedEx, which changed their fiscal calendars; a line in a note under its standard tag was asked about at six companies; a second line was told by another report's statement of the period; and a count typed without its millions was shown as 0.0. The rule for a fault of scale changed too (ADR 0169): the larger count is right, and not the scale most reports state, since every report of McDonald's since 2024 is off.
+
+### The blind readings
+
+175 readings by seven blind readers, `docs/readings/poc2-share-count-175.csv`, and the splits the pages state, `docs/readings/poc2-share-splits-35.csv`: five periods at each company, the newest fiscal year, the fifth before it, two more fiscal years and one quarter. All are amounts. `docs/readings/README.md` says how they were read, and what the second readings are.
+
+### The runs
+
+| Measure | `sc-picked-1` | `sc-drawn-1` | `sc-1` |
+|---|---|---|---|
+| Companies | The 30 picked | The 5 drawn, the words frozen | All 35, the saved answers judged again |
+| Answers kept | 30 of 30 | 5 of 5 | 35 of 35 |
+| Readings that agree within 5% | 150 of 150 | 25 of 25 | 175 of 175 |
+| Readings that agree within 0.5% | 150 | 25 | 175 |
+| Readings the run gives to the share | 148 | 25 | 173 |
+| Requests | 53 | 6 | None |
+| Cost | USD 0.14 | USD 0.01 | USD 0.00 |
+
+No reading differs, so no word was changed: the words are version 1. The two readings that are not given to the share are McDonald's 2021 and 2025, 0.03% and 0.06% off: a report that states 716.4 million shares as 716 has lost the decimal, and a million times 716 is 716.0 million.
+
+- **Periods.** 345 of 345 fiscal years have a count, and 1,123 of 1,467 quarters. The other 344 quarters are inside their year: 336 fourth quarters, and eight no report counts shares for, three of Yum! Brands' after its change of calendar in 2016 and five of FedEx's after it moved its year end in 2026. No period is left empty or said not to be stated, and no number is quoted from a page.
+- **Against the two standard tags alone.** 335 fiscal years are the count code reads from them with no conversation. The other ten are Berkshire Hathaway's, which states neither: the agent read the average of its Class A shares to June 2016 and its "Average equivalent Class A shares outstanding" after, under the tag of a basic average and by class, and all five of its readings agree.
+- **The lines.** 31 companies are read from the diluted average alone. Revolution Medicines and Insulet are read from it and from the one line for both averages. Altria is read in thirteen lines cut by day: its reports tag some periods under the one tag, some under the other, and some under both with two counts.
+- **The doubts.** Six, all `jump`, each answered with a reason: Airbnb's 2021 and Revolution Medicines' 2020, whose preferred shares became common shares when they went public; Coeur Mining's 2025, shares given for a takeover; and Blackstone's 2017, 2018 and 2019.
+
+### What it cost
+
+USD 0.16 for 35 companies and 59 requests: half a cent a company, the least of any figure of a period. A conversation on it is shown a tenth of what one on money is, and 23 of the 35 took one request. The blind readings took about 1,250,000 tokens of the session, which are not on the ledger.
+
+### What is not shown by this
+
+- **Gate 11 is not worked out.** What it compares, and what it says of a company with fewer than six fiscal years, is not decided.
+- **Blackstone's count is not one kind of count in every year.** Its diluted average holds about 530 million partnership units in 2016 and 2018 and leaves them out in 2017 and from 2019, as antidilutive: 1,195 million, 666, 1,207, 676. It is as printed, and a growth over the five years to 2025 does not cross it.
+- **A year of loss counts fewer shares.** The diluted average is the basic one where options and convertible debt would make the loss per share smaller: Airbnb's 2019 and 2020, Ford's 2020 and 2025, Amazon's 2022, every year of Revolution Medicines. Each such company fails gate 10 already.
+- **A report is followed where it differs from the year's own.** Archer-Daniels-Midland's 2020 is 565 million in the report of February 2023, which the run and the reading take, and 563 in the report of 2021, with the same earnings per share.
+- **A split the reports never state again is not found**: where a report is missing between two others. `jump` asks only about a year more than one and a half times the year before, or under two thirds of it.
+- **The readers were not blind on the splits as they were on the counts.** Each wrote down what it remembered before it opened a page, and most remembered their companies' splits. None remembered Monster Beverage's of 2026, which the pages and the rule both give.
+- **Only five periods a company were read blind**, 35 of them quarters. The 1,088 other quarters and 205 other fiscal years are held against nothing but the two standard tags.
