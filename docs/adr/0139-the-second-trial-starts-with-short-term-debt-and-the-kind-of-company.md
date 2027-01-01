@@ -7,6 +7,7 @@
 - Changed by ADR 0140 in its answer form, its tools and its doubts: a sum is a sum also for a line stated by a part of the company, a day has one line, and a line printed only by parts is shown. The other decisions stand.
 - Followed by ADR 0141, which adds a phase: total debt as a second figure, asked directly, tried on the 16 and two more companies. A run then holds the conversation on the kind and those on the figures it names.
 - Changed by ADR 0142 in decision 3: a company with a genuine business of its own stays, also with a large lending arm or large stakes. A lender or an insurer is left out as before.
+- Changed by [ADR 0164](0164-short-term-debt-is-taken-out-of-the-second-trial.md) in the figure of its first phase: short-term debt is taken out of the code. What the phase found stands as a record.
 - Goes with: ADR 0070 (the agent names where a number is, code reads it), ADR 0120 (a balance quoted from the page of a report without tagged statements), ADR 0039 and ADR 0082 (which businesses are kept out of the universe).
 
 ## Context

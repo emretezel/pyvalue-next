@@ -6,6 +6,7 @@
 - Adds a phase to those of [ADR 0139](0139-the-second-trial-starts-with-short-term-debt-and-the-kind-of-company.md). Its decisions stand, with two widened for the new figure: the sample (decision 6) and which conversations a run holds (decision 9).
 - Changed by ADR 0142 in what total debt is: financing obligations count. The sample's Deere, Ford, Caterpillar and Sempra stay in the screen.
 - Changed by [ADR 0151](0151-a-conversation-opens-with-every-unique-tag-of-the-companys-reports.md) in what the opening lists (decision 5): every unique tag of the company's reports, in place of the figure's part of the lines. That record's code is not built yet.
+- Changed by [ADR 0164](0164-short-term-debt-is-taken-out-of-the-second-trial.md) in decision 2: short-term debt is taken out of the code, and no run can name it. Its saved answers and its blind readings stay as a record.
 - Goes with: ADR 0138 (one figure of one company per conversation), ADR 0140 (how a line is read, and the checks on parts), ADR 0110 (debt is all the company owes on the day), ADR 0048 (figures that can be read two ways are kept apart).
 
 ## Context
